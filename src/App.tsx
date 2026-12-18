@@ -63,8 +63,8 @@ import {
 } from './utils/careerProfile';
 import { playCardPlace } from './utils/soundFx';
 
-const SQUADBREAK_LOGO = '/src/assets/images/squadbreak_logo_emblem_1797579188629.jpg';
-const SQUADBREAK_LOGO_BANNER = '/src/assets/images/squadbreak_logo_clean_1797579456357.jpg';
+const SQUADBREAK_LOGO = '/assets/aistudio/image_1c7f44a0.png';
+const SQUADBREAK_LOGO_BANNER = '/assets/aistudio/image_1c7f44a0.png';
 const STADIUM_BACKDROP = '/assets/aistudio/image_c83a11fa.png';
 const SPORT_SOCCER_IMG = '/assets/aistudio/image_11ceaed5.png';
 const SPORT_NBA_IMG = '/assets/aistudio/image_c2420784.png';
