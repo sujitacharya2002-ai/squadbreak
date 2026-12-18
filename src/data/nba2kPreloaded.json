@@ -1,0 +1,4920 @@
+[
+  {
+    "id": "j979c4r0nzvw024rfb59s658a17vj1sb",
+    "name": "Victor Wembanyama",
+    "overall": 98,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "Backline Diming Finisher",
+    "height": "7'4\"",
+    "weight": "235 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Victor-Wembanyama-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 9,
+      "silver": 9,
+      "gold": 9,
+      "hallOfFame": 6,
+      "total": 33
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 84,
+      "drivingDunk": 85,
+      "perimeterDefense": 80,
+      "interiorDefense": 97,
+      "block": 99,
+      "steal": 70,
+      "passAccuracy": 79,
+      "speed": 66
+    }
+  },
+  {
+    "id": "j979q64fc6amw3qzwde63wnczd7vjd1p",
+    "name": "Luka Doncic",
+    "overall": 97,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Los Angeles Lakers",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'8\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Luka-Doncic-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Lakers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 5,
+      "gold": 20,
+      "hallOfFame": 4,
+      "total": 33
+    },
+    "attributes": {
+      "threePointShot": 96,
+      "midRangeShot": 94,
+      "drivingDunk": 75,
+      "perimeterDefense": 59,
+      "interiorDefense": 58,
+      "block": 60,
+      "steal": 80,
+      "passAccuracy": 95,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j976c0rhz9774577c071eng5g57vjy4w",
+    "name": "Shai Gilgeous-Alexander",
+    "overall": 97,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "2-Way Mid-Post Playmaker",
+    "height": "6'6\"",
+    "weight": "195 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Shai-Gilgeous-Alexander-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 16,
+      "gold": 10,
+      "hallOfFame": 5,
+      "total": 34
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 99,
+      "drivingDunk": 75,
+      "perimeterDefense": 86,
+      "interiorDefense": 69,
+      "block": 67,
+      "steal": 70,
+      "passAccuracy": 97,
+      "speed": 88
+    }
+  },
+  {
+    "id": "j9719zpyrksbwscd3a25fhf8bx89j82t",
+    "name": "Giannis Antetokounmpo",
+    "overall": 97,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Miami Heat",
+    "archetype": "2-Way Paint Slasher",
+    "height": "6'11\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Giannis-Antetokounmpo-Vice-City-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Miami-Heat-Vice-City-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 16,
+      "gold": 18,
+      "hallOfFame": 3,
+      "total": 41
+    },
+    "attributes": {
+      "threePointShot": 63,
+      "midRangeShot": 59,
+      "drivingDunk": 91,
+      "perimeterDefense": 87,
+      "interiorDefense": 90,
+      "block": 78,
+      "steal": 62,
+      "passAccuracy": 84,
+      "speed": 89
+    }
+  },
+  {
+    "id": "j97dy9mky9kendg9sp96bwazds7vj0y9",
+    "name": "Nikola Jokic",
+    "overall": 95,
+    "positions": [
+      "C"
+    ],
+    "team": "Denver Nuggets",
+    "archetype": "High-Post Playmaker",
+    "height": "6'11\"",
+    "weight": "284 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Nikola-Jokic-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Denver-Nuggets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 4,
+      "gold": 14,
+      "hallOfFame": 10,
+      "total": 33
+    },
+    "attributes": {
+      "threePointShot": 77,
+      "midRangeShot": 88,
+      "drivingDunk": 75,
+      "perimeterDefense": 61,
+      "interiorDefense": 83,
+      "block": 67,
+      "steal": 63,
+      "passAccuracy": 93,
+      "speed": 63
+    }
+  },
+  {
+    "id": "j976y0g62kbgdzv1sx5p29a9k97vjctt",
+    "name": "Cade Cunningham",
+    "overall": 95,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "2-Way 3-Level Playmaker",
+    "height": "6'6\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cade-Cunningham-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 7,
+      "gold": 16,
+      "hallOfFame": 2,
+      "total": 28
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 97,
+      "drivingDunk": 75,
+      "perimeterDefense": 83,
+      "interiorDefense": 63,
+      "block": 65,
+      "steal": 63,
+      "passAccuracy": 92,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j973k0z2h2gk5r6swc031r1y5s7vkybq",
+    "name": "Stephen Curry",
+    "overall": 95,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'2\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Stephen-Curry-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 1,
+      "gold": 13,
+      "hallOfFame": 8,
+      "total": 26
+    },
+    "attributes": {
+      "threePointShot": 99,
+      "midRangeShot": 94,
+      "drivingDunk": 36,
+      "perimeterDefense": 69,
+      "interiorDefense": 30,
+      "block": 35,
+      "steal": 76,
+      "passAccuracy": 90,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97654zc670g33069j6et6fybx7vk284",
+    "name": "Anthony Edwards",
+    "overall": 95,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Minnesota Timberwolves",
+    "archetype": "2-Way Slashing Iso Sniper",
+    "height": "6'4\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Anthony-Edwards-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Minnesota-Timberwolves-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 13,
+      "gold": 14,
+      "hallOfFame": 2,
+      "total": 33
+    },
+    "attributes": {
+      "threePointShot": 92,
+      "midRangeShot": 89,
+      "drivingDunk": 97,
+      "perimeterDefense": 85,
+      "interiorDefense": 59,
+      "block": 61,
+      "steal": 56,
+      "passAccuracy": 79,
+      "speed": 94
+    }
+  },
+  {
+    "id": "j97fgzwxntf4nrfzjs8hemhg517vj6p0",
+    "name": "Jalen Brunson",
+    "overall": 95,
+    "positions": [
+      "PG"
+    ],
+    "team": "New York Knicks",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'2\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jalen-Brunson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-York-Knicks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 1,
+      "gold": 18,
+      "hallOfFame": 1,
+      "total": 25
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 97,
+      "drivingDunk": 35,
+      "perimeterDefense": 73,
+      "interiorDefense": 55,
+      "block": 47,
+      "steal": 38,
+      "passAccuracy": 96,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j97f6cq7knb75h1b8jm65r99wh7vk12m",
+    "name": "Jayson Tatum",
+    "overall": 94,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Boston Celtics",
+    "archetype": "2-Way Bucket Chaser",
+    "height": "6'8\"",
+    "weight": "229 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jayson-Tatum-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 14,
+      "gold": 12,
+      "hallOfFame": 0,
+      "total": 37
+    },
+    "attributes": {
+      "threePointShot": 88,
+      "midRangeShot": 88,
+      "drivingDunk": 89,
+      "perimeterDefense": 85,
+      "interiorDefense": 81,
+      "block": 66,
+      "steal": 63,
+      "passAccuracy": 78,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j97dy7zkbft90fc84kyqqpc3ps7vjawn",
+    "name": "Karl-Anthony Towns",
+    "overall": 93,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "New York Knicks",
+    "archetype": "Diming Post Popper",
+    "height": "7'0\"",
+    "weight": "248 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Karl-Anthony-Towns-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-York-Knicks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 10,
+      "gold": 10,
+      "hallOfFame": 0,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 78,
+      "drivingDunk": 75,
+      "perimeterDefense": 50,
+      "interiorDefense": 71,
+      "block": 55,
+      "steal": 42,
+      "passAccuracy": 75,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j970saktm4j6wq38tt4xhz7xz97vjeaf",
+    "name": "Tyrese Maxey",
+    "overall": 93,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Philadelphia 76ers",
+    "archetype": "Athletic Iso Savant",
+    "height": "6'2\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tyrese-Maxey-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Philadelphia-76ers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 6,
+      "gold": 15,
+      "hallOfFame": 3,
+      "total": 26
+    },
+    "attributes": {
+      "threePointShot": 88,
+      "midRangeShot": 90,
+      "drivingDunk": 70,
+      "perimeterDefense": 79,
+      "interiorDefense": 54,
+      "block": 53,
+      "steal": 66,
+      "passAccuracy": 80,
+      "speed": 96
+    }
+  },
+  {
+    "id": "j9758e665bpggagex9x6e0er518a8jdq",
+    "name": "Kawhi Leonard",
+    "overall": 93,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "2-Way Mid-Post Creator",
+    "height": "6'7\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Kawhi-Leonard-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 10,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 29
+    },
+    "attributes": {
+      "threePointShot": 88,
+      "midRangeShot": 94,
+      "drivingDunk": 80,
+      "perimeterDefense": 89,
+      "interiorDefense": 81,
+      "block": 52,
+      "steal": 93,
+      "passAccuracy": 79,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j979yhxn016t3msnzkx56en4kd7vjewn",
+    "name": "Donovan Mitchell",
+    "overall": 92,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Cleveland Cavaliers",
+    "archetype": "Hash-Sinking Slasher",
+    "height": "6'2\"",
+    "weight": "228 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Donovan-Mitchell-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Cleveland-Cavaliers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 6,
+      "gold": 10,
+      "hallOfFame": 3,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 88,
+      "midRangeShot": 89,
+      "drivingDunk": 92,
+      "perimeterDefense": 75,
+      "interiorDefense": 68,
+      "block": 51,
+      "steal": 59,
+      "passAccuracy": 80,
+      "speed": 95
+    }
+  },
+  {
+    "id": "j97e7z2msd3n5cq7g5g8ncpenn7vkc1e",
+    "name": "Kevin Durant",
+    "overall": 92,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "Offensive Engine",
+    "height": "6'11\"",
+    "weight": "234 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Kevin-Durant-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 5,
+      "gold": 9,
+      "hallOfFame": 3,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 92,
+      "midRangeShot": 99,
+      "drivingDunk": 85,
+      "perimeterDefense": 77,
+      "interiorDefense": 70,
+      "block": 71,
+      "steal": 35,
+      "passAccuracy": 78,
+      "speed": 78
+    }
+  },
+  {
+    "id": "j97bmbcjmj4pahhqp62s585mn97vjdjf",
+    "name": "Devin Booker",
+    "overall": 92,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Phoenix Suns",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'5\"",
+    "weight": "206 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Devin-Booker-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Phoenix-Suns-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 6,
+      "gold": 17,
+      "hallOfFame": 0,
+      "total": 26
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 94,
+      "drivingDunk": 75,
+      "perimeterDefense": 75,
+      "interiorDefense": 58,
+      "block": 47,
+      "steal": 49,
+      "passAccuracy": 80,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j972bev4pq9qap3zs0n8dekymx8703tv",
+    "name": "Anthony Davis",
+    "overall": 92,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Washington Wizards",
+    "archetype": "2-Way Post Bully",
+    "height": "6'10\"",
+    "weight": "253 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Anthony-Davis-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Washington-Wizards-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 12,
+      "gold": 12,
+      "hallOfFame": 0,
+      "total": 30
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 80,
+      "drivingDunk": 85,
+      "perimeterDefense": 80,
+      "interiorDefense": 90,
+      "block": 80,
+      "steal": 53,
+      "passAccuracy": 60,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j976g49xyvajz93f1dvp92b0pn7vjbx9",
+    "name": "Cooper Flagg",
+    "overall": 91,
+    "positions": [
+      "SF",
+      "PG"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "2-Way Mid-Paint Maestro",
+    "height": "6'10\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cooper-Flagg-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 6,
+      "gold": 10,
+      "hallOfFame": 0,
+      "total": 28
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 92,
+      "drivingDunk": 80,
+      "perimeterDefense": 83,
+      "interiorDefense": 81,
+      "block": 62,
+      "steal": 88,
+      "passAccuracy": 79,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j9751wjg4f6r0v8yfrnbacykdx7vjhvp",
+    "name": "Jamal Murray",
+    "overall": 91,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Denver Nuggets",
+    "archetype": "Bucket Chaser",
+    "height": "6'4\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jamal-Murray-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Denver-Nuggets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 12,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 93,
+      "midRangeShot": 90,
+      "drivingDunk": 82,
+      "perimeterDefense": 77,
+      "interiorDefense": 35,
+      "block": 65,
+      "steal": 49,
+      "passAccuracy": 84,
+      "speed": 80
+    }
+  },
+  {
+    "id": "j971yzcd1k9hvtsdry61s0r1ax7vjvwg",
+    "name": "Alperen Sengun",
+    "overall": 91,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "Diming Post Popper",
+    "height": "6'11\"",
+    "weight": "271 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Alperen-Sengun-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 3,
+      "gold": 10,
+      "hallOfFame": 1,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 86,
+      "drivingDunk": 80,
+      "perimeterDefense": 63,
+      "interiorDefense": 72,
+      "block": 67,
+      "steal": 49,
+      "passAccuracy": 79,
+      "speed": 52
+    }
+  },
+  {
+    "id": "j97bpg3kkpztyxnf7ske83yqgn7vjy80",
+    "name": "Scottie Barnes",
+    "overall": 91,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "2-Way Mid-Post Maestro",
+    "height": "6'8\"",
+    "weight": "237 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Scottie-Barnes-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 6,
+      "gold": 8,
+      "hallOfFame": 1,
+      "total": 26
+    },
+    "attributes": {
+      "threePointShot": 77,
+      "midRangeShot": 87,
+      "drivingDunk": 80,
+      "perimeterDefense": 91,
+      "interiorDefense": 90,
+      "block": 75,
+      "steal": 93,
+      "passAccuracy": 82,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j9716nvdbggejt60zabjc65ne58a8bb8",
+    "name": "Jaylen Brown",
+    "overall": 91,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Philadelphia 76ers",
+    "archetype": "2-Way Mid-Post Slasher",
+    "height": "6'6\"",
+    "weight": "223 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jaylen-Brown-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Philadelphia-76ers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 13,
+      "silver": 11,
+      "gold": 8,
+      "hallOfFame": 1,
+      "total": 33
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 90,
+      "drivingDunk": 94,
+      "perimeterDefense": 90,
+      "interiorDefense": 84,
+      "block": 52,
+      "steal": 53,
+      "passAccuracy": 78,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j97c6kvg8w3jc57re7f6x5m4g57vjgkt",
+    "name": "Tyrese Haliburton",
+    "overall": 90,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'5\"",
+    "weight": "185 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tyrese-Haliburton-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 6,
+      "gold": 14,
+      "hallOfFame": 1,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 87,
+      "midRangeShot": 90,
+      "drivingDunk": 65,
+      "perimeterDefense": 77,
+      "interiorDefense": 60,
+      "block": 56,
+      "steal": 63,
+      "passAccuracy": 97,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j9709eka46426k9taphhjeswy57vkq7j",
+    "name": "Joel Embiid",
+    "overall": 90,
+    "positions": [
+      "C"
+    ],
+    "team": "Philadelphia 76ers",
+    "archetype": "2-Way Mid-Post Maestro",
+    "height": "7'0\"",
+    "weight": "270 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Joel-Embiid-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Philadelphia-76ers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 10,
+      "gold": 14,
+      "hallOfFame": 0,
+      "total": 32
+    },
+    "attributes": {
+      "threePointShot": 73,
+      "midRangeShot": 90,
+      "drivingDunk": 75,
+      "perimeterDefense": 68,
+      "interiorDefense": 86,
+      "block": 65,
+      "steal": 38,
+      "passAccuracy": 74,
+      "speed": 60
+    }
+  },
+  {
+    "id": "j978mwcxawa88tms3mdy2pknc18bhepc",
+    "name": "LeBron James",
+    "overall": 90,
+    "positions": [
+      "PF",
+      "PG"
+    ],
+    "team": "Philadelphia 76ers",
+    "archetype": "Slashing Paint Playmaker",
+    "height": "6'9\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/LeBron-James-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Philadelphia-76ers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 4,
+      "gold": 14,
+      "hallOfFame": 1,
+      "total": 30
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 81,
+      "drivingDunk": 85,
+      "perimeterDefense": 74,
+      "interiorDefense": 74,
+      "block": 61,
+      "steal": 53,
+      "passAccuracy": 90,
+      "speed": 81
+    }
+  },
+  {
+    "id": "j972tzv28x2mhz0cmknafjwx4d7vk4px",
+    "name": "Austin Reaves",
+    "overall": 89,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Los Angeles Lakers",
+    "archetype": "Playmaking 3PT Creator",
+    "height": "6'5\"",
+    "weight": "197 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Austin-Reaves-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Lakers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 10,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 90,
+      "midRangeShot": 69,
+      "drivingDunk": 70,
+      "perimeterDefense": 66,
+      "interiorDefense": 35,
+      "block": 50,
+      "steal": 46,
+      "passAccuracy": 85,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j9724g93cera0n3m641c3yf1mh7vjpwe",
+    "name": "Franz Wagner",
+    "overall": 89,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Orlando Magic",
+    "archetype": "Mid-Paint Playmaker",
+    "height": "6'10\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Franz-Wagner-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Orlando-Magic-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 6,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 71,
+      "midRangeShot": 90,
+      "drivingDunk": 80,
+      "perimeterDefense": 73,
+      "interiorDefense": 56,
+      "block": 45,
+      "steal": 47,
+      "passAccuracy": 84,
+      "speed": 70
+    }
+  },
+  {
+    "id": "j97cvh5r18dz8dx6zgvyzdmj917vkp8c",
+    "name": "Deni Avdija",
+    "overall": 89,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "2-Way Mid-Paint Maestro",
+    "height": "6'8\"",
+    "weight": "228 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Deni-Avdija-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 8,
+      "gold": 7,
+      "hallOfFame": 0,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 89,
+      "drivingDunk": 75,
+      "perimeterDefense": 80,
+      "interiorDefense": 62,
+      "block": 51,
+      "steal": 46,
+      "passAccuracy": 79,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97f828xcqr3hv3dmzb04c5z317vjvje",
+    "name": "Pascal Siakam",
+    "overall": 88,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "2-Way Paint Creator",
+    "height": "6'9\"",
+    "weight": "245 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Pascal-Siakam-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 14,
+      "silver": 7,
+      "gold": 7,
+      "hallOfFame": 0,
+      "total": 28
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 75,
+      "drivingDunk": 80,
+      "perimeterDefense": 79,
+      "interiorDefense": 85,
+      "block": 30,
+      "steal": 42,
+      "passAccuracy": 72,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j97f5njsk8nneefbvaqhae96dx7vkdbt",
+    "name": "Bam Adebayo",
+    "overall": 88,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Miami Heat",
+    "archetype": "2-Way Post Bully",
+    "height": "6'9\"",
+    "weight": "260 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Bam-Adebayo-Vice-City-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Miami-Heat-Vice-City-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 14,
+      "gold": 9,
+      "hallOfFame": 1,
+      "total": 32
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 79,
+      "drivingDunk": 80,
+      "perimeterDefense": 88,
+      "interiorDefense": 95,
+      "block": 62,
+      "steal": 89,
+      "passAccuracy": 72,
+      "speed": 74
+    }
+  },
+  {
+    "id": "j9752z6b5s5c0357j1ts0xy1pd7vktrz",
+    "name": "Stephon Castle",
+    "overall": 88,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "2-Way Playmaking Slasher",
+    "height": "6'6\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Stephon-Castle-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 10,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 25
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 80,
+      "drivingDunk": 88,
+      "perimeterDefense": 90,
+      "interiorDefense": 84,
+      "block": 45,
+      "steal": 53,
+      "passAccuracy": 84,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j97115n6k7jq35w310w0bf22v17vjp56",
+    "name": "Jalen Johnson",
+    "overall": 87,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Atlanta Hawks",
+    "archetype": "Slashing Paint Playmaker",
+    "height": "6'8\"",
+    "weight": "219 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jalen-Johnson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Atlanta-Hawks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 13,
+      "gold": 8,
+      "hallOfFame": 0,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 79,
+      "drivingDunk": 96,
+      "perimeterDefense": 66,
+      "interiorDefense": 66,
+      "block": 56,
+      "steal": 42,
+      "passAccuracy": 83,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j976bw4qghqbh9z5x887va0bv17vj33c",
+    "name": "Evan Mobley",
+    "overall": 87,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Cleveland Cavaliers",
+    "archetype": "2-Way Post Pro",
+    "height": "6'11\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Evan-Mobley-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Cleveland-Cavaliers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 13,
+      "silver": 12,
+      "gold": 3,
+      "hallOfFame": 4,
+      "total": 32
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 79,
+      "drivingDunk": 85,
+      "perimeterDefense": 82,
+      "interiorDefense": 93,
+      "block": 80,
+      "steal": 36,
+      "passAccuracy": 69,
+      "speed": 72
+    }
+  },
+  {
+    "id": "j975nqqx8cwge1wr2pqzdx1adh7vk0s4",
+    "name": "Kyrie Irving",
+    "overall": 87,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "Iso Savant",
+    "height": "6'2\"",
+    "weight": "195 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Kyrie-Irving-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 2,
+      "gold": 16,
+      "hallOfFame": 3,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 96,
+      "drivingDunk": 30,
+      "perimeterDefense": 67,
+      "interiorDefense": 32,
+      "block": 53,
+      "steal": 59,
+      "passAccuracy": 80,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97advjdyeras4ba3d44r1s2gs7vjwc5",
+    "name": "Amen Thompson",
+    "overall": 87,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "2-Way Versatile Slasher",
+    "height": "6'7\"",
+    "weight": "227 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Amen-Thompson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 6,
+      "gold": 12,
+      "hallOfFame": 2,
+      "total": 27
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 66,
+      "drivingDunk": 96,
+      "perimeterDefense": 93,
+      "interiorDefense": 78,
+      "block": 61,
+      "steal": 46,
+      "passAccuracy": 80,
+      "speed": 96
+    }
+  },
+  {
+    "id": "j97cs2x5atnb7rf1ckn9s6n4nn7vjbhn",
+    "name": "Zion Williamson",
+    "overall": 87,
+    "positions": [
+      "PF",
+      "PG"
+    ],
+    "team": "New Orleans Pelicans",
+    "archetype": "Ball-Hawking Paint Punisher",
+    "height": "6'6\"",
+    "weight": "277 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Zion-Williamson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-Orleans-Pelicans-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 4,
+      "gold": 13,
+      "hallOfFame": 3,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 81,
+      "drivingDunk": 93,
+      "perimeterDefense": 55,
+      "interiorDefense": 59,
+      "block": 60,
+      "steal": 80,
+      "passAccuracy": 65,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j972kv66rtwzync2wdg4m3n46s7vk3c0",
+    "name": "OG Anunoby",
+    "overall": 87,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "New York Knicks",
+    "archetype": "2-Way Poster Dunker",
+    "height": "6'7\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/OG-Anunoby-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-York-Knicks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 9,
+      "gold": 8,
+      "hallOfFame": 1,
+      "total": 29
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 76,
+      "drivingDunk": 85,
+      "perimeterDefense": 94,
+      "interiorDefense": 89,
+      "block": 61,
+      "steal": 46,
+      "passAccuracy": 58,
+      "speed": 81
+    }
+  },
+  {
+    "id": "j97fb04ejs8zj9jsetgdk5qwh97vjnds",
+    "name": "Paolo Banchero",
+    "overall": 87,
+    "positions": [
+      "PF"
+    ],
+    "team": "Orlando Magic",
+    "archetype": "Mid-Paint Glass Cleaner",
+    "height": "6'10\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Paolo-Banchero-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Orlando-Magic-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 13,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 26
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 82,
+      "drivingDunk": 85,
+      "perimeterDefense": 66,
+      "interiorDefense": 68,
+      "block": 55,
+      "steal": 36,
+      "passAccuracy": 74,
+      "speed": 80
+    }
+  },
+  {
+    "id": "j97eqbzw3g6wdya1dn29d6gs5n7vkkp4",
+    "name": "Damian Lillard",
+    "overall": 87,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "Offensive Engine",
+    "height": "6'2\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Damian-Lillard-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 6,
+      "gold": 12,
+      "hallOfFame": 2,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 90,
+      "midRangeShot": 95,
+      "drivingDunk": 85,
+      "perimeterDefense": 69,
+      "interiorDefense": 31,
+      "block": 37,
+      "steal": 40,
+      "passAccuracy": 84,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97087n799hr9b084bts352fr97vkrwe",
+    "name": "Ausar Thompson",
+    "overall": 86,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "2-Way High-Flying Slasher",
+    "height": "6'7\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ausar-Thompson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 5,
+      "gold": 7,
+      "hallOfFame": 6,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 50,
+      "midRangeShot": 57,
+      "drivingDunk": 91,
+      "perimeterDefense": 97,
+      "interiorDefense": 89,
+      "block": 73,
+      "steal": 95,
+      "passAccuracy": 70,
+      "speed": 94
+    }
+  },
+  {
+    "id": "j979n6hwj8wa858ej84mdcyjds7vkfd1",
+    "name": "Ty Jerome",
+    "overall": 86,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'5\"",
+    "weight": "195 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ty-Jerome-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 0,
+      "silver": 12,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 85,
+      "drivingDunk": 45,
+      "perimeterDefense": 56,
+      "interiorDefense": 32,
+      "block": 37,
+      "steal": 40,
+      "passAccuracy": 90,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j97djc4ppj3wpaemzjqqtrtwt57vjgg5",
+    "name": "Jaden McDaniels",
+    "overall": 86,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Minnesota Timberwolves",
+    "archetype": "2-Way 3-Level Scorer",
+    "height": "6'9\"",
+    "weight": "185 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jaden-McDaniels-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Minnesota-Timberwolves-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 8,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 90,
+      "drivingDunk": 75,
+      "perimeterDefense": 91,
+      "interiorDefense": 87,
+      "block": 65,
+      "steal": 42,
+      "passAccuracy": 44,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j979ttfmkqt010szg9z064jdz97vk4f6",
+    "name": "Chet Holmgren",
+    "overall": 86,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "Backline Middy Scooper",
+    "height": "7'1\"",
+    "weight": "208 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Chet-Holmgren-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 8,
+      "gold": 6,
+      "hallOfFame": 2,
+      "total": 28
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 87,
+      "drivingDunk": 75,
+      "perimeterDefense": 75,
+      "interiorDefense": 95,
+      "block": 89,
+      "steal": 67,
+      "passAccuracy": 60,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j977n7we96x8n2qewac1xp714x7vj35r",
+    "name": "Domantas Sabonis",
+    "overall": 86,
+    "positions": [
+      "C"
+    ],
+    "team": "Sacramento Kings",
+    "archetype": "Mid-Post Glass Visionary",
+    "height": "6'10\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Domantas-Sabonis-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Sacramento-Kings-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 7,
+      "gold": 10,
+      "hallOfFame": 1,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 73,
+      "midRangeShot": 86,
+      "drivingDunk": 75,
+      "perimeterDefense": 49,
+      "interiorDefense": 70,
+      "block": 30,
+      "steal": 36,
+      "passAccuracy": 82,
+      "speed": 48
+    }
+  },
+  {
+    "id": "j97356z292kndhjvesfva5ncwx7vjc6h",
+    "name": "Dylan Harper",
+    "overall": 86,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "Versatile Slasher",
+    "height": "6'5\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Dylan-Harper-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 6,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 79,
+      "drivingDunk": 86,
+      "perimeterDefense": 70,
+      "interiorDefense": 52,
+      "block": 35,
+      "steal": 64,
+      "passAccuracy": 83,
+      "speed": 88
+    }
+  },
+  {
+    "id": "j97fap9xezq3sp4dyqggkqxa058716mp",
+    "name": "Jaren Jackson Jr.",
+    "overall": 86,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Utah Jazz",
+    "archetype": "2-Way Post-Up Stretch",
+    "height": "6'10\"",
+    "weight": "242 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jaren-Jackson-Jr.-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Utah-Jazz-2K-Roster-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 11,
+      "gold": 12,
+      "hallOfFame": 0,
+      "total": 29
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 57,
+      "drivingDunk": 80,
+      "perimeterDefense": 80,
+      "interiorDefense": 92,
+      "block": 83,
+      "steal": 42,
+      "passAccuracy": 45,
+      "speed": 63
+    }
+  },
+  {
+    "id": "j974xq75xp8k573bf08ywazhbx89k0ae",
+    "name": "LaMelo Ball",
+    "overall": 86,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Minnesota Timberwolves",
+    "archetype": "Ball-Hawking PlayShot",
+    "height": "6'7\"",
+    "weight": "180 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/LaMelo-Ball-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Minnesota-Timberwolves-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 10,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 73,
+      "drivingDunk": 75,
+      "perimeterDefense": 70,
+      "interiorDefense": 45,
+      "block": 30,
+      "steal": 90,
+      "passAccuracy": 93,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j972bnz88tf2fw6zhpdmkf4bvd7vje80",
+    "name": "Jalen Duren",
+    "overall": 85,
+    "positions": [
+      "C"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "Board-Enforcing Paint Bully",
+    "height": "6'10\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jalen-Duren-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 6,
+      "gold": 9,
+      "hallOfFame": 3,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 35,
+      "midRangeShot": 70,
+      "drivingDunk": 90,
+      "perimeterDefense": 62,
+      "interiorDefense": 89,
+      "block": 70,
+      "steal": 42,
+      "passAccuracy": 59,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j975zrmzsppre5dc4wpmab8j0s7vjt15",
+    "name": "Jimmy Butler",
+    "overall": 85,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "2-Way Mid-Paint Playmaker",
+    "height": "6'6\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jimmy-Butler-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 17,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 31
+    },
+    "attributes": {
+      "threePointShot": 76,
+      "midRangeShot": 90,
+      "drivingDunk": 75,
+      "perimeterDefense": 86,
+      "interiorDefense": 80,
+      "block": 40,
+      "steal": 66,
+      "passAccuracy": 85,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j970tbfm0mcd2ek6y2ttxa0a597vkmsz",
+    "name": "Cedric Coward",
+    "overall": 85,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "Ball-Snatching Silky Sniper",
+    "height": "6'6\"",
+    "weight": "206 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cedric-Coward-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 8,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 87,
+      "midRangeShot": 74,
+      "drivingDunk": 80,
+      "perimeterDefense": 73,
+      "interiorDefense": 58,
+      "block": 55,
+      "steal": 80,
+      "passAccuracy": 71,
+      "speed": 88
+    }
+  },
+  {
+    "id": "j979mazv3zf0ayyacwpzdgmnq97vk2j5",
+    "name": "Jalen Williams",
+    "overall": 85,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "2-Way Playmaking Glider",
+    "height": "6'5\"",
+    "weight": "211 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jalen-Williams-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 8,
+      "gold": 12,
+      "hallOfFame": 0,
+      "total": 31
+    },
+    "attributes": {
+      "threePointShot": 77,
+      "midRangeShot": 79,
+      "drivingDunk": 80,
+      "perimeterDefense": 88,
+      "interiorDefense": 85,
+      "block": 50,
+      "steal": 66,
+      "passAccuracy": 78,
+      "speed": 86
+    }
+  },
+  {
+    "id": "j977bmtmn4fjfm9w89nkxdmmn17vjqah",
+    "name": "Donovan Clingan",
+    "overall": 85,
+    "positions": [
+      "C"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "Paint-Protecting Stretch",
+    "height": "7'2\"",
+    "weight": "280 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Donovan-Clingan-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 7,
+      "gold": 12,
+      "hallOfFame": 0,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 84,
+      "drivingDunk": 75,
+      "perimeterDefense": 49,
+      "interiorDefense": 89,
+      "block": 97,
+      "steal": 37,
+      "passAccuracy": 55,
+      "speed": 44
+    }
+  },
+  {
+    "id": "j97capqv5d5eepsx5ystf0cgx57vjy97",
+    "name": "Keyonte George",
+    "overall": 85,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Utah Jazz",
+    "archetype": "Mid-Paint Creator",
+    "height": "6'5\"",
+    "weight": "185 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Keyonte-George-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Utah-Jazz-2K-Roster-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 5,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 88,
+      "drivingDunk": 65,
+      "perimeterDefense": 65,
+      "interiorDefense": 34,
+      "block": 35,
+      "steal": 41,
+      "passAccuracy": 85,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j97bvefrv1pzs1sy74enrnffvh871sp9",
+    "name": "Trae Young",
+    "overall": 85,
+    "positions": [
+      "PG"
+    ],
+    "team": "Washington Wizards",
+    "archetype": "Floor General",
+    "height": "6'1\"",
+    "weight": "164 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Trae-Young-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Washington-Wizards-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 5,
+      "gold": 8,
+      "hallOfFame": 2,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 76,
+      "drivingDunk": 30,
+      "perimeterDefense": 55,
+      "interiorDefense": 31,
+      "block": 32,
+      "steal": 49,
+      "passAccuracy": 92,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j977ep6ga805s7gfrz4pc9va4x870j26",
+    "name": "Ayo Dosunmu",
+    "overall": 85,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Minnesota Timberwolves",
+    "archetype": "Crafty Sharpshooter",
+    "height": "6'4\"",
+    "weight": "201 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ayo-Dosunmu-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Minnesota-Timberwolves-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 5,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 91,
+      "midRangeShot": 90,
+      "drivingDunk": 75,
+      "perimeterDefense": 69,
+      "interiorDefense": 38,
+      "block": 51,
+      "steal": 63,
+      "passAccuracy": 72,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j972eywf9eb8gywsc9athr1nsh89kdzb",
+    "name": "Tyler Herro",
+    "overall": 85,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Milwaukee Bucks",
+    "archetype": "Crafty Offensive Engine",
+    "height": "6'5\"",
+    "weight": "195 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tyler-Herro-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Milwaukee-Bucks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 3,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 86,
+      "drivingDunk": 60,
+      "perimeterDefense": 69,
+      "interiorDefense": 46,
+      "block": 42,
+      "steal": 43,
+      "passAccuracy": 79,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j979aefvxd128n7y7kx03r5nrx8chxt9",
+    "name": "James Harden",
+    "overall": 85,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Cleveland Cavaliers",
+    "archetype": "Shot-Hunting Bully",
+    "height": "6'4\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/James-Harden-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Cleveland-Cavaliers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 6,
+      "gold": 15,
+      "hallOfFame": 0,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 84,
+      "drivingDunk": 75,
+      "perimeterDefense": 70,
+      "interiorDefense": 62,
+      "block": 53,
+      "steal": 43,
+      "passAccuracy": 78,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j979rhjy458vp9c8qkvm539rd98cgdn0",
+    "name": "Darius Acuff Jr.",
+    "overall": 85,
+    "positions": [
+      "PG"
+    ],
+    "team": "Sacramento Kings",
+    "archetype": "Playmaking 3PT Creator",
+    "height": "6'2\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Darius-Acuff-Jr-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Sacramento-Kings-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 7,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 83,
+      "drivingDunk": 80,
+      "perimeterDefense": 61,
+      "interiorDefense": 30,
+      "block": 35,
+      "steal": 41,
+      "passAccuracy": 87,
+      "speed": 92
+    }
+  },
+  {
+    "id": "j97218p712b1xjzb8x7cd14b797vk1w0",
+    "name": "Dyson Daniels",
+    "overall": 84,
+    "positions": [
+      "SF",
+      "PG"
+    ],
+    "team": "Atlanta Hawks",
+    "archetype": "Defensive Playmaker",
+    "height": "6'7\"",
+    "weight": "199 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Dyson-Daniels-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Atlanta-Hawks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 3,
+      "gold": 9,
+      "hallOfFame": 1,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 69,
+      "midRangeShot": 68,
+      "drivingDunk": 75,
+      "perimeterDefense": 94,
+      "interiorDefense": 67,
+      "block": 47,
+      "steal": 99,
+      "passAccuracy": 77,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j97958n0g8xsrcxdctscfcvbz97vkv0x",
+    "name": "Nickeil Alexander-Walker",
+    "overall": 84,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Atlanta Hawks",
+    "archetype": "2-Way Sniping Layup Bully",
+    "height": "6'5\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Nickeil-Alexander-Walker-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Atlanta-Hawks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 10,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 83,
+      "drivingDunk": 60,
+      "perimeterDefense": 84,
+      "interiorDefense": 52,
+      "block": 52,
+      "steal": 66,
+      "passAccuracy": 75,
+      "speed": 72
+    }
+  },
+  {
+    "id": "j97c6evfrgqst6cw56cs3yzk7d7vj5gy",
+    "name": "Michael Porter Jr.",
+    "overall": 84,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Brooklyn Nets",
+    "archetype": "Sharpshooting Layup Bully",
+    "height": "6'10\"",
+    "weight": "232 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Michael-Porter-Jr.-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Brooklyn-Nets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 6,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 84,
+      "drivingDunk": 80,
+      "perimeterDefense": 64,
+      "interiorDefense": 60,
+      "block": 56,
+      "steal": 49,
+      "passAccuracy": 65,
+      "speed": 80
+    }
+  },
+  {
+    "id": "j979a5emxphp5jf1ja830zx2k97vj3r3",
+    "name": "Kon Knueppel",
+    "overall": 84,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Charlotte Hornets",
+    "archetype": "Crafty Sniper",
+    "height": "6'6\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Kon-Knueppel-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Charlotte-Hornets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 3,
+      "gold": 6,
+      "hallOfFame": 1,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 94,
+      "midRangeShot": 72,
+      "drivingDunk": 55,
+      "perimeterDefense": 70,
+      "interiorDefense": 48,
+      "block": 42,
+      "steal": 38,
+      "passAccuracy": 75,
+      "speed": 65
+    }
+  },
+  {
+    "id": "j97fpyae22kh7ns4cqpnh77kv17vk006",
+    "name": "Jarrett Allen",
+    "overall": 84,
+    "positions": [
+      "C"
+    ],
+    "team": "Cleveland Cavaliers",
+    "archetype": "2-Way Mid-Paint Master",
+    "height": "6'9\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jarrett-Allen-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Cleveland-Cavaliers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 11,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 71,
+      "midRangeShot": 80,
+      "drivingDunk": 85,
+      "perimeterDefense": 72,
+      "interiorDefense": 88,
+      "block": 80,
+      "steal": 40,
+      "passAccuracy": 25,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j978t9ddnrx2g7kpfqcjxkcz9n7vja11",
+    "name": "Rudy Gobert",
+    "overall": 84,
+    "positions": [
+      "C"
+    ],
+    "team": "Minnesota Timberwolves",
+    "archetype": "Rising Board Enforcer",
+    "height": "7'1\"",
+    "weight": "258 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Rudy-Gobert-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Minnesota-Timberwolves-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 4,
+      "gold": 7,
+      "hallOfFame": 2,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 29,
+      "midRangeShot": 54,
+      "drivingDunk": 75,
+      "perimeterDefense": 64,
+      "interiorDefense": 96,
+      "block": 72,
+      "steal": 31,
+      "passAccuracy": 68,
+      "speed": 48
+    }
+  },
+  {
+    "id": "j979xw2q4snd2qg0q343e23yd97vjcz8",
+    "name": "Lauri Markkanen",
+    "overall": 84,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Utah Jazz",
+    "archetype": "Post Bully Sniper",
+    "height": "7'1\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Lauri-Markkanen-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Utah-Jazz-2K-Roster-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 8,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 72,
+      "drivingDunk": 80,
+      "perimeterDefense": 65,
+      "interiorDefense": 66,
+      "block": 58,
+      "steal": 37,
+      "passAccuracy": 67,
+      "speed": 63
+    }
+  },
+  {
+    "id": "j97cr2vvgg7r4ycpfnghcs1vt9870yr8",
+    "name": "Ivica Zubac",
+    "overall": 84,
+    "positions": [
+      "C"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "2-Way Post Bully Crasher",
+    "height": "7'0\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ivica-Zubac-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 6,
+      "gold": 13,
+      "hallOfFame": 2,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 26,
+      "midRangeShot": 76,
+      "drivingDunk": 80,
+      "perimeterDefense": 63,
+      "interiorDefense": 88,
+      "block": 67,
+      "steal": 25,
+      "passAccuracy": 70,
+      "speed": 43
+    }
+  },
+  {
+    "id": "j97d20f93wn067h8q40a42vh4s871tn0",
+    "name": "Darius Garland",
+    "overall": 84,
+    "positions": [
+      "PG"
+    ],
+    "team": "Los Angeles Clippers",
+    "archetype": "Athletic Shot Hunter",
+    "height": "6'1\"",
+    "weight": "192 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Darius-Garland-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Clippers-Primary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 9,
+      "gold": 8,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 90,
+      "drivingDunk": 40,
+      "perimeterDefense": 71,
+      "interiorDefense": 31,
+      "block": 30,
+      "steal": 36,
+      "passAccuracy": 85,
+      "speed": 88
+    }
+  },
+  {
+    "id": "j97f60d36bfr4qajpy3b5gq3gx89kfb5",
+    "name": "Julius Randle",
+    "overall": 84,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Brooklyn Nets",
+    "archetype": "Mid-Post Bully",
+    "height": "6'9\"",
+    "weight": "256 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Julius-Randle-2K-Photo-1-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Brooklyn-Nets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 3,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 85,
+      "drivingDunk": 80,
+      "perimeterDefense": 73,
+      "interiorDefense": 77,
+      "block": 42,
+      "steal": 43,
+      "passAccuracy": 70,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j974580rfm1f9a0hnmpc3qgf7h8a9f84",
+    "name": "Paul George",
+    "overall": 84,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Boston Celtics",
+    "archetype": "Pesky PlayShot Bully",
+    "height": "6'8\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Paul-George-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 17,
+      "silver": 10,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 27
+    },
+    "attributes": {
+      "threePointShot": 88,
+      "midRangeShot": 80,
+      "drivingDunk": 80,
+      "perimeterDefense": 79,
+      "interiorDefense": 71,
+      "block": 52,
+      "steal": 97,
+      "passAccuracy": 78,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j975st6hbe5hc1kcd0nnh3167d8a8brv",
+    "name": "Walker Kessler",
+    "overall": 84,
+    "positions": [
+      "C"
+    ],
+    "team": "Los Angeles Lakers",
+    "archetype": "Paint Terror",
+    "height": "7'1\"",
+    "weight": "245 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Walker-Kessler-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Lakers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 5,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 70,
+      "midRangeShot": 74,
+      "drivingDunk": 75,
+      "perimeterDefense": 65,
+      "interiorDefense": 84,
+      "block": 93,
+      "steal": 56,
+      "passAccuracy": 42,
+      "speed": 37
+    }
+  },
+  {
+    "id": "j97bvp3c2aymq4rkcwg66r7nwx8a9eth",
+    "name": "Ja Morant",
+    "overall": 84,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "Versatile Slasher",
+    "height": "6'2\"",
+    "weight": "174 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ja-Morant-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 7,
+      "gold": 10,
+      "hallOfFame": 2,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 84,
+      "drivingDunk": 96,
+      "perimeterDefense": 72,
+      "interiorDefense": 49,
+      "block": 40,
+      "steal": 49,
+      "passAccuracy": 87,
+      "speed": 95
+    }
+  },
+  {
+    "id": "j970g7n0e714b59aqerthwrzfn8ch625",
+    "name": "Cameron Boozer",
+    "overall": 84,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "Break-Starting Middy Ace",
+    "height": "6'8\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cameron-Boozer-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 10,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 81,
+      "drivingDunk": 70,
+      "perimeterDefense": 59,
+      "interiorDefense": 74,
+      "block": 61,
+      "steal": 37,
+      "passAccuracy": 78,
+      "speed": 68
+    }
+  },
+  {
+    "id": "j97442v4ptzvk24bsx7v55831d7vjka1",
+    "name": "Brandon Miller",
+    "overall": 83,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Charlotte Hornets",
+    "archetype": "High-Flying Slasher",
+    "height": "6'7\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Brandon-Miller-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Charlotte-Hornets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 5,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 80,
+      "drivingDunk": 87,
+      "perimeterDefense": 73,
+      "interiorDefense": 50,
+      "block": 62,
+      "steal": 53,
+      "passAccuracy": 75,
+      "speed": 78
+    }
+  },
+  {
+    "id": "j978x5x9c55hmp99a3jf40ayw57vjs62",
+    "name": "Josh Giddey",
+    "overall": 83,
+    "positions": [
+      "PG",
+      "SF"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "Grab & Go Playmaker",
+    "height": "6'8\"",
+    "weight": "214 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Josh-Giddey-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 9,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 70,
+      "drivingDunk": 65,
+      "perimeterDefense": 62,
+      "interiorDefense": 50,
+      "block": 57,
+      "steal": 32,
+      "passAccuracy": 90,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j97enap9kmrvtnf7xfq5jfb3zx7vkqew",
+    "name": "Davion Mitchell",
+    "overall": 83,
+    "positions": [
+      "PG"
+    ],
+    "team": "Miami Heat",
+    "archetype": "2-Way Playmaking Creator",
+    "height": "6'0\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Davion-Mitchell-Vice-City-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Miami-Heat-Vice-City-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 4,
+      "gold": 10,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 82,
+      "drivingDunk": 40,
+      "perimeterDefense": 86,
+      "interiorDefense": 52,
+      "block": 57,
+      "steal": 56,
+      "passAccuracy": 90,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j97e3yd74z8f7cn8vrknej22097vk58v",
+    "name": "Ajay Mitchell",
+    "overall": 83,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "Mid-Paint Creator",
+    "height": "6'4\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Ajay-Mitchell-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 5,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 87,
+      "drivingDunk": 70,
+      "perimeterDefense": 77,
+      "interiorDefense": 43,
+      "block": 52,
+      "steal": 66,
+      "passAccuracy": 74,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j9758yts0z4mwbn2kdf9b8m0c17vj3qd",
+    "name": "Desmond Bane",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Orlando Magic",
+    "archetype": "2-Way Iso Sniper",
+    "height": "6'6\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Desmond-Bane-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Orlando-Magic-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 8,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 12
+    },
+    "attributes": {
+      "threePointShot": 87,
+      "midRangeShot": 76,
+      "drivingDunk": 75,
+      "perimeterDefense": 79,
+      "interiorDefense": 59,
+      "block": 53,
+      "steal": 41,
+      "passAccuracy": 74,
+      "speed": 74
+    }
+  },
+  {
+    "id": "j970pev3a8nm3g8av6ykv91dt57vk3zh",
+    "name": "V.J. Edgecombe",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Philadelphia 76ers",
+    "archetype": "Versatile Slasher",
+    "height": "6'5\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/VJ-Edgecombe-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Philadelphia-76ers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 9,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 84,
+      "drivingDunk": 89,
+      "perimeterDefense": 77,
+      "interiorDefense": 53,
+      "block": 51,
+      "steal": 73,
+      "passAccuracy": 75,
+      "speed": 89
+    }
+  },
+  {
+    "id": "j974vftvrj2dwjrys37yt8r4ws7vjvtp",
+    "name": "Zach LaVine",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Sacramento Kings",
+    "archetype": "Hash-Sinking Slasher",
+    "height": "6'5\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Zach-LaVine-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Sacramento-Kings-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 9,
+      "silver": 7,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 79,
+      "drivingDunk": 94,
+      "perimeterDefense": 61,
+      "interiorDefense": 47,
+      "block": 52,
+      "steal": 42,
+      "passAccuracy": 70,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j977fks2ap8jkbt299jsnj0bqd7vj9sj",
+    "name": "R.J. Barrett",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "2-Way Mid-Paint Playmaker",
+    "height": "6'6\"",
+    "weight": "214 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/RJ-Barrett-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 4,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 77,
+      "midRangeShot": 84,
+      "drivingDunk": 80,
+      "perimeterDefense": 81,
+      "interiorDefense": 58,
+      "block": 53,
+      "steal": 33,
+      "passAccuracy": 79,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j9729gyv3ds0ry59trykxfe85n7vjsvk",
+    "name": "Immanuel Quickley",
+    "overall": 83,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "2-Way Pull-Up Pro",
+    "height": "6'3\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Immanuel-Quickley-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 7,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 88,
+      "drivingDunk": 55,
+      "perimeterDefense": 80,
+      "interiorDefense": 37,
+      "block": 32,
+      "steal": 53,
+      "passAccuracy": 84,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j97945pa6drems2a02kerrbk358a8051",
+    "name": "Norman Powell",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "2-Way Crafty Layup Pro",
+    "height": "6'4\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Norman-Powell-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 11,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 75,
+      "drivingDunk": 80,
+      "perimeterDefense": 79,
+      "interiorDefense": 50,
+      "block": 37,
+      "steal": 70,
+      "passAccuracy": 74,
+      "speed": 79
+    }
+  },
+  {
+    "id": "j979xhr964rjfe42y0jnqpp0v98a9tba",
+    "name": "Brandon Ingram",
+    "overall": 83,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Los Angeles Clippers",
+    "archetype": "Iso-Scoring Post Pro",
+    "height": "6'8\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Brandon-Ingram-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Clippers-Primary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 8,
+      "gold": 1,
+      "hallOfFame": 1,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 90,
+      "drivingDunk": 80,
+      "perimeterDefense": 69,
+      "interiorDefense": 54,
+      "block": 61,
+      "steal": 38,
+      "passAccuracy": 75,
+      "speed": 74
+    }
+  },
+  {
+    "id": "j979n5h3m6jdgjfb6mtnsr9fdh8chqgr",
+    "name": "Yaxel Lendeborg",
+    "overall": 83,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "Above-the-Rim Slasher",
+    "height": "6'9\"",
+    "weight": "247 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Yaxel-Lendeborg-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 3,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 13
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 76,
+      "drivingDunk": 85,
+      "perimeterDefense": 70,
+      "interiorDefense": 70,
+      "block": 63,
+      "steal": 43,
+      "passAccuracy": 70,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97fehe91tkshzf749veyxfq7d7vjk0f",
+    "name": "Derrick White",
+    "overall": 82,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Boston Celtics",
+    "archetype": "2-Way Pull-Up Pro",
+    "height": "6'4\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Derrick-White-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 10,
+      "gold": 6,
+      "hallOfFame": 1,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 85,
+      "drivingDunk": 55,
+      "perimeterDefense": 95,
+      "interiorDefense": 58,
+      "block": 61,
+      "steal": 56,
+      "passAccuracy": 84,
+      "speed": 88
+    }
+  },
+  {
+    "id": "j976w2s5qgw064tatakvqwcta57vktmc",
+    "name": "Matas Buzelis",
+    "overall": 82,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "Middy High Flyer",
+    "height": "6'9\"",
+    "weight": "196 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Matas-Buzelis-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 6,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 11
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 89,
+      "drivingDunk": 89,
+      "perimeterDefense": 62,
+      "interiorDefense": 58,
+      "block": 63,
+      "steal": 35,
+      "passAccuracy": 65,
+      "speed": 86
+    }
+  },
+  {
+    "id": "j978sn153ec433fg7zq15fv0ds7vkan2",
+    "name": "Jabari Smith Jr.",
+    "overall": 82,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "Rim-Rocking Stretch",
+    "height": "6'11\"",
+    "weight": "231 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jabari-Smith-Jr-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 4,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 90,
+      "drivingDunk": 85,
+      "perimeterDefense": 69,
+      "interiorDefense": 70,
+      "block": 68,
+      "steal": 38,
+      "passAccuracy": 65,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j97de4xzfbw4nf5vq6y2anzt1h7vkesw",
+    "name": "Trey Murphy III",
+    "overall": 82,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "New Orleans Pelicans",
+    "archetype": "Bulldozer",
+    "height": "6'9\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Trey-Murphy-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-Orleans-Pelicans-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 9,
+      "gold": 8,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 74,
+      "drivingDunk": 88,
+      "perimeterDefense": 69,
+      "interiorDefense": 69,
+      "block": 42,
+      "steal": 43,
+      "passAccuracy": 59,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j976cp0re8fxsvg0dq5w7n3mh97vksnr",
+    "name": "Isaiah Hartenstein",
+    "overall": 82,
+    "positions": [
+      "C"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "2-Way Lob Threat",
+    "height": "7'0\"",
+    "weight": "250 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Isaiah-Hartenstein-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 5,
+      "gold": 6,
+      "hallOfFame": 2,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 55,
+      "midRangeShot": 79,
+      "drivingDunk": 80,
+      "perimeterDefense": 41,
+      "interiorDefense": 83,
+      "block": 51,
+      "steal": 63,
+      "passAccuracy": 50,
+      "speed": 62
+    }
+  },
+  {
+    "id": "j971g2f3sc4rqawpyvhbqatq9s7vjvxz",
+    "name": "Jrue Holiday",
+    "overall": 82,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "2-Way Silky Diming Sniper",
+    "height": "6'4\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jrue-Holiday-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 6,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 23
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 81,
+      "drivingDunk": 65,
+      "perimeterDefense": 89,
+      "interiorDefense": 66,
+      "block": 45,
+      "steal": 70,
+      "passAccuracy": 80,
+      "speed": 78
+    }
+  },
+  {
+    "id": "j97dxz8w556cg1g7c8cke6r001871bg5",
+    "name": "C.J. McCollum",
+    "overall": 82,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Atlanta Hawks",
+    "archetype": "Perimeter Shot Hunter",
+    "height": "6'2\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/CJ-McCollum-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Atlanta-Hawks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 9,
+      "silver": 6,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 88,
+      "drivingDunk": 40,
+      "perimeterDefense": 70,
+      "interiorDefense": 35,
+      "block": 57,
+      "steal": 59,
+      "passAccuracy": 72,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j97e5hmrt9vkbzg1e9vfwdsbz589khwq",
+    "name": "Naz Reid",
+    "overall": 82,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Charlotte Hornets",
+    "archetype": "Throwback Post Bully",
+    "height": "6'9\"",
+    "weight": "264 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Naz-Reid-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Charlotte-Hornets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 5,
+      "gold": 11,
+      "hallOfFame": 0,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 73,
+      "drivingDunk": 80,
+      "perimeterDefense": 54,
+      "interiorDefense": 78,
+      "block": 56,
+      "steal": 42,
+      "passAccuracy": 59,
+      "speed": 50
+    }
+  },
+  {
+    "id": "j977dv0myjhcm6jnt2s266105h8c2fvp",
+    "name": "Caleb Wilson",
+    "overall": 82,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "Ball-Hawking Slasher",
+    "height": "6'10\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Caleb-Wilson-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 3,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 80,
+      "drivingDunk": 90,
+      "perimeterDefense": 75,
+      "interiorDefense": 79,
+      "block": 65,
+      "steal": 83,
+      "passAccuracy": 59,
+      "speed": 85
+    }
+  },
+  {
+    "id": "j97ct0j0p6cy51ge6gkwvqf7wx7vk2qh",
+    "name": "Onyeka Okongwu",
+    "overall": 81,
+    "positions": [
+      "C"
+    ],
+    "team": "Atlanta Hawks",
+    "archetype": "3-Level Scorer",
+    "height": "6'10\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Onyeka-Okongwu-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Atlanta-Hawks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 9,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 21
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 88,
+      "drivingDunk": 85,
+      "perimeterDefense": 64,
+      "interiorDefense": 79,
+      "block": 67,
+      "steal": 46,
+      "passAccuracy": 51,
+      "speed": 74
+    }
+  },
+  {
+    "id": "j97byxadc40200vtt4se1q4shx7vjkg2",
+    "name": "Duncan Robinson",
+    "overall": 81,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "Sharpshooter",
+    "height": "6'7\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Duncan-Robinson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 0,
+      "silver": 2,
+      "gold": 3,
+      "hallOfFame": 1,
+      "total": 6
+    },
+    "attributes": {
+      "threePointShot": 96,
+      "midRangeShot": 87,
+      "drivingDunk": 70,
+      "perimeterDefense": 67,
+      "interiorDefense": 50,
+      "block": 37,
+      "steal": 63,
+      "passAccuracy": 66,
+      "speed": 59
+    }
+  },
+  {
+    "id": "j97940m5hsx0mfsvavn7mhgww57vk2mn",
+    "name": "Brandin Podziemski",
+    "overall": 81,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "Crafty Iso Sniper",
+    "height": "6'4\"",
+    "weight": "208 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Brandin-Podziemski-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 3,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 79,
+      "drivingDunk": 60,
+      "perimeterDefense": 63,
+      "interiorDefense": 45,
+      "block": 56,
+      "steal": 53,
+      "passAccuracy": 69,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j972vvev99726bc62f2bqvax6x7vjqq9",
+    "name": "Fred VanVleet",
+    "overall": 81,
+    "positions": [
+      "PG"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "2-Way Shot Hunter",
+    "height": "6'0\"",
+    "weight": "213 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Fred-VanVleet-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 2,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 11
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 93,
+      "drivingDunk": 35,
+      "perimeterDefense": 80,
+      "interiorDefense": 27,
+      "block": 51,
+      "steal": 56,
+      "passAccuracy": 84,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97b34r8dhtq1gqjez6jr1w22s7vjj4c",
+    "name": "Alex Caruso",
+    "overall": 81,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "2-Way Shot Hunter",
+    "height": "6'5\"",
+    "weight": "186 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Alex-Caruso-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 2,
+      "gold": 7,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 82,
+      "drivingDunk": 75,
+      "perimeterDefense": 90,
+      "interiorDefense": 51,
+      "block": 68,
+      "steal": 97,
+      "passAccuracy": 75,
+      "speed": 82
+    }
+  },
+  {
+    "id": "j975jccxjntdttxh3xxc90k1r17vj4f9",
+    "name": "Cason Wallace",
+    "overall": 81,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Oklahoma City Thunder",
+    "archetype": "Pressure Cooker",
+    "height": "6'3\"",
+    "weight": "195 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cason-Wallace-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Oklahoma-City-Thunder-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 1,
+      "gold": 8,
+      "hallOfFame": 1,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 81,
+      "midRangeShot": 73,
+      "drivingDunk": 70,
+      "perimeterDefense": 93,
+      "interiorDefense": 72,
+      "block": 52,
+      "steal": 98,
+      "passAccuracy": 75,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97e80rzkm10dk40y1zsv4j1hs7vjk72",
+    "name": "Wendell Carter Jr.",
+    "overall": 81,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Orlando Magic",
+    "archetype": "Rim-Rocking Stretch",
+    "height": "6'10\"",
+    "weight": "262 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Wendell-Carter-Jr-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Orlando-Magic-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 8,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 88,
+      "drivingDunk": 80,
+      "perimeterDefense": 47,
+      "interiorDefense": 78,
+      "block": 63,
+      "steal": 42,
+      "passAccuracy": 56,
+      "speed": 68
+    }
+  },
+  {
+    "id": "j972aezp25dqrdbnfc9xgf2qb57vj8n6",
+    "name": "Dillon Brooks",
+    "overall": 81,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Phoenix Suns",
+    "archetype": "2-Way Post Bully Iso Sniper",
+    "height": "6'7\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Dillon-Brooks-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Phoenix-Suns-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 4,
+      "gold": 8,
+      "hallOfFame": 0,
+      "total": 17
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 80,
+      "drivingDunk": 75,
+      "perimeterDefense": 88,
+      "interiorDefense": 77,
+      "block": 37,
+      "steal": 40,
+      "passAccuracy": 59,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j9701rv7awzkwkz6c0c6yztemh7vk4ye",
+    "name": "Shaedon Sharpe",
+    "overall": 81,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "Versatile Slasher",
+    "height": "6'5\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Shaedon-Sharpe-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 7,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 77,
+      "drivingDunk": 95,
+      "perimeterDefense": 69,
+      "interiorDefense": 49,
+      "block": 32,
+      "steal": 73,
+      "passAccuracy": 67,
+      "speed": 87
+    }
+  },
+  {
+    "id": "j9740w4035vfvbhfx4qbvdftwn7vktcg",
+    "name": "Devin Vassell",
+    "overall": 81,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "Pesky Playmaking Creator",
+    "height": "6'5\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Devin-Vassell-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 7,
+      "gold": 2,
+      "hallOfFame": 1,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 92,
+      "drivingDunk": 60,
+      "perimeterDefense": 80,
+      "interiorDefense": 62,
+      "block": 42,
+      "steal": 86,
+      "passAccuracy": 76,
+      "speed": 72
+    }
+  },
+  {
+    "id": "j97c5d9gw1etqaq2hq1dst5rph7vk0hh",
+    "name": "Kyshawn George",
+    "overall": 81,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Washington Wizards",
+    "archetype": "Shot-Erasing Sharpshooter",
+    "height": "6'8\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/KyShawn-George-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Washington-Wizards-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 4,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 9
+    },
+    "attributes": {
+      "threePointShot": 86,
+      "midRangeShot": 82,
+      "drivingDunk": 60,
+      "perimeterDefense": 70,
+      "interiorDefense": 70,
+      "block": 71,
+      "steal": 37,
+      "passAccuracy": 66,
+      "speed": 64
+    }
+  },
+  {
+    "id": "j972y4t3ex3zgpang2p6p5jwqn870kr2",
+    "name": "Kristaps Porzingis",
+    "overall": 81,
+    "positions": [
+      "C"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "Post-Scoring Stretch",
+    "height": "7'2\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Kristaps-Porzingis-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 10,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 90,
+      "drivingDunk": 75,
+      "perimeterDefense": 56,
+      "interiorDefense": 75,
+      "block": 84,
+      "steal": 40,
+      "passAccuracy": 50,
+      "speed": 66
+    }
+  },
+  {
+    "id": "j978zdnx5fkeh5hgbe5n4xs74n89k185",
+    "name": "Miles Bridges",
+    "overall": 81,
+    "positions": [
+      "PF"
+    ],
+    "team": "Phoenix Suns",
+    "archetype": "Paint Bully",
+    "height": "6'7\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Miles-Bridges-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Phoenix-Suns-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 6,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 13
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 57,
+      "drivingDunk": 88,
+      "perimeterDefense": 59,
+      "interiorDefense": 60,
+      "block": 62,
+      "steal": 49,
+      "passAccuracy": 69,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97chhyrm5276sdqnz32hsfrsh8a9xfd",
+    "name": "Tobias Harris",
+    "overall": 81,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "Offensive Engine",
+    "height": "6'8\"",
+    "weight": "226 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tobias-Harris-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 9,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 84,
+      "drivingDunk": 75,
+      "perimeterDefense": 68,
+      "interiorDefense": 67,
+      "block": 55,
+      "steal": 46,
+      "passAccuracy": 77,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97avab2ayrpndq9vajnf31pq58c22wm",
+    "name": "AJ Dybantsa",
+    "overall": 81,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Washington Wizards",
+    "archetype": "Off-the-Bounce Killer",
+    "height": "6'9\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/AJ-Dybantsa-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Washington-Wizards-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 1,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 8
+    },
+    "attributes": {
+      "threePointShot": 73,
+      "midRangeShot": 82,
+      "drivingDunk": 85,
+      "perimeterDefense": 70,
+      "interiorDefense": 59,
+      "block": 47,
+      "steal": 56,
+      "passAccuracy": 66,
+      "speed": 87
+    }
+  },
+  {
+    "id": "j97az436dcka27cemwqq739js18khewp",
+    "name": "Dejounte Murray",
+    "overall": 81,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Phoenix Suns",
+    "archetype": "2-Way Mid-Paint Creator",
+    "height": "6'4\"",
+    "weight": "188 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Dejounte-Murray-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Phoenix-Suns-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 8,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 73,
+      "midRangeShot": 84,
+      "drivingDunk": 75,
+      "perimeterDefense": 83,
+      "interiorDefense": 53,
+      "block": 57,
+      "steal": 73,
+      "passAccuracy": 82,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97b0qrajs15qwwwww1fdjf9pd7vj1sk",
+    "name": "Payton Pritchard",
+    "overall": 80,
+    "positions": [
+      "PG"
+    ],
+    "team": "Boston Celtics",
+    "archetype": "3-Level Facilitator",
+    "height": "6'1\"",
+    "weight": "212 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Payton-Pritchard-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 1,
+      "gold": 8,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 82,
+      "drivingDunk": 35,
+      "perimeterDefense": 60,
+      "interiorDefense": 36,
+      "block": 40,
+      "steal": 40,
+      "passAccuracy": 84,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j9782bw288e1xxsv7jff4n3er17vj5px",
+    "name": "Neemias Queta",
+    "overall": 80,
+    "positions": [
+      "C"
+    ],
+    "team": "Boston Celtics",
+    "archetype": "Rugged Rim Protector",
+    "height": "7'0\"",
+    "weight": "270 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Neemias-Queta-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 7,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 50,
+      "midRangeShot": 76,
+      "drivingDunk": 70,
+      "perimeterDefense": 68,
+      "interiorDefense": 89,
+      "block": 91,
+      "steal": 31,
+      "passAccuracy": 52,
+      "speed": 59
+    }
+  },
+  {
+    "id": "j9784cfzpxx4gvxq7faqt2ptf97vj91v",
+    "name": "Moussa Diabate",
+    "overall": 80,
+    "positions": [
+      "C"
+    ],
+    "team": "Charlotte Hornets",
+    "archetype": "Board-Crashing Cutter",
+    "height": "6'10\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Moussa-Diabate-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Charlotte-Hornets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 7,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 67,
+      "midRangeShot": 72,
+      "drivingDunk": 80,
+      "perimeterDefense": 41,
+      "interiorDefense": 65,
+      "block": 78,
+      "steal": 66,
+      "passAccuracy": 42,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j97358a28sabg4b222n79agkq57vjsgx",
+    "name": "Jalen Smith",
+    "overall": 80,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "Stretch Riser",
+    "height": "6'9\"",
+    "weight": "244 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jalen-Smith-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 4,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 9
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 67,
+      "drivingDunk": 80,
+      "perimeterDefense": 48,
+      "interiorDefense": 70,
+      "block": 75,
+      "steal": 40,
+      "passAccuracy": 29,
+      "speed": 69
+    }
+  },
+  {
+    "id": "j97fbbbfhkrrest6yqbe2q5pjd7vkys4",
+    "name": "P.J. Washington",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "Rim-Rocking Lock",
+    "height": "6'6\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/PJ-Washington-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 7,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 77,
+      "midRangeShot": 73,
+      "drivingDunk": 80,
+      "perimeterDefense": 79,
+      "interiorDefense": 78,
+      "block": 67,
+      "steal": 36,
+      "passAccuracy": 55,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j9700d1wxctb7bx5td9rf3412n7vjkep",
+    "name": "Aaron Gordon",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Denver Nuggets",
+    "archetype": "2-Way Rim Wrecker",
+    "height": "6'8\"",
+    "weight": "235 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Aaron-Gordon-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Denver-Nuggets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 5,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 76,
+      "midRangeShot": 74,
+      "drivingDunk": 90,
+      "perimeterDefense": 84,
+      "interiorDefense": 80,
+      "block": 56,
+      "steal": 46,
+      "passAccuracy": 65,
+      "speed": 71
+    }
+  },
+  {
+    "id": "j976hc81n0fmq94g7qq37px5rd7vkt93",
+    "name": "Daniss Jenkins",
+    "overall": 80,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "Perimeter Shot Hunter",
+    "height": "6'4\"",
+    "weight": "165 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Daniss-Jenkins-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 7,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 12
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 89,
+      "drivingDunk": 60,
+      "perimeterDefense": 69,
+      "interiorDefense": 32,
+      "block": 32,
+      "steal": 49,
+      "passAccuracy": 80,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j97f036ra69fc4ye5r2ak42z697vjwhm",
+    "name": "Andrew Nembhard",
+    "overall": 80,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "3 & D Two Guard",
+    "height": "6'4\"",
+    "weight": "191 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Andrew-Nembhard-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 10,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 74,
+      "drivingDunk": 60,
+      "perimeterDefense": 86,
+      "interiorDefense": 68,
+      "block": 37,
+      "steal": 33,
+      "passAccuracy": 74,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j97bama9z5mqrmkyfrw9a4fq8n7vjzak",
+    "name": "Zach Edey",
+    "overall": 80,
+    "positions": [
+      "C"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "Glass Guardian",
+    "height": "7'4\"",
+    "weight": "305 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Zach-Edey-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 8,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 78,
+      "drivingDunk": 70,
+      "perimeterDefense": 37,
+      "interiorDefense": 79,
+      "block": 87,
+      "steal": 27,
+      "passAccuracy": 58,
+      "speed": 46
+    }
+  },
+  {
+    "id": "j97exp2zz6rjbsfadkk19xhjv17vj4bq",
+    "name": "Cam Spencer",
+    "overall": 80,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "Sharpshooter",
+    "height": "6'3\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cam-Spencer-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 6,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 12
+    },
+    "attributes": {
+      "threePointShot": 90,
+      "midRangeShot": 86,
+      "drivingDunk": 55,
+      "perimeterDefense": 59,
+      "interiorDefense": 44,
+      "block": 32,
+      "steal": 53,
+      "passAccuracy": 84,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j978gr48mmes5bn8ytspqhcxpn7vjbck",
+    "name": "Jeremiah Fears",
+    "overall": 80,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "New Orleans Pelicans",
+    "archetype": "Open-Lane Burner",
+    "height": "6'3\"",
+    "weight": "188 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jeremiah-Fears-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-Orleans-Pelicans-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 9,
+      "silver": 2,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 75,
+      "drivingDunk": 70,
+      "perimeterDefense": 62,
+      "interiorDefense": 38,
+      "block": 56,
+      "steal": 46,
+      "passAccuracy": 78,
+      "speed": 93
+    }
+  },
+  {
+    "id": "j972e2rzrtgrv1p9vajj0khrps7vjns1",
+    "name": "Saddiq Bey",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "New Orleans Pelicans",
+    "archetype": "Inside-Out Creator",
+    "height": "6'8\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Saddiq-Bey-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-Orleans-Pelicans-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 6,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 69,
+      "drivingDunk": 75,
+      "perimeterDefense": 69,
+      "interiorDefense": 64,
+      "block": 47,
+      "steal": 41,
+      "passAccuracy": 64,
+      "speed": 63
+    }
+  },
+  {
+    "id": "j97ex71z26szc4g3ahv02d6y497vjzx3",
+    "name": "Derik Queen",
+    "overall": 80,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "New Orleans Pelicans",
+    "archetype": "Crafty Stretch Dimer",
+    "height": "6'11\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Derik-Queen-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-Orleans-Pelicans-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 8,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 71,
+      "drivingDunk": 70,
+      "perimeterDefense": 52,
+      "interiorDefense": 69,
+      "block": 81,
+      "steal": 59,
+      "passAccuracy": 79,
+      "speed": 54
+    }
+  },
+  {
+    "id": "j977qytr18tth38baebxd9hbm17vjsn0",
+    "name": "Josh Hart",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "New York Knicks",
+    "archetype": "2-Way Break Leader",
+    "height": "6'5\"",
+    "weight": "215 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Josh-Hart-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/New-York-Knicks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 12,
+      "gold": 6,
+      "hallOfFame": 1,
+      "total": 29
+    },
+    "attributes": {
+      "threePointShot": 76,
+      "midRangeShot": 72,
+      "drivingDunk": 70,
+      "perimeterDefense": 86,
+      "interiorDefense": 85,
+      "block": 42,
+      "steal": 90,
+      "passAccuracy": 73,
+      "speed": 81
+    }
+  },
+  {
+    "id": "j979rn91rymx9c30y5a6gbfa5x7vjg8f",
+    "name": "Anthony Black",
+    "overall": 80,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Orlando Magic",
+    "archetype": "Pesky Playmaking Creator",
+    "height": "6'7\"",
+    "weight": "212 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Anthony-Black-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Orlando-Magic-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 7,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 75,
+      "drivingDunk": 75,
+      "perimeterDefense": 84,
+      "interiorDefense": 63,
+      "block": 65,
+      "steal": 80,
+      "passAccuracy": 80,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j9721xzsevst42f9vefb2qm6k97vk7ef",
+    "name": "Toumani Camara",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Portland Trail Blazers",
+    "archetype": "2-Way Silky Stretch",
+    "height": "6'7\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Toumani-Camara-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Portland-Trail-Blazers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 4,
+      "gold": 11,
+      "hallOfFame": 0,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 60,
+      "drivingDunk": 75,
+      "perimeterDefense": 91,
+      "interiorDefense": 87,
+      "block": 55,
+      "steal": 68,
+      "passAccuracy": 68,
+      "speed": 63
+    }
+  },
+  {
+    "id": "j97f6fv26e7r9q66951f7823597vkvzx",
+    "name": "De’Aaron Fox",
+    "overall": 80,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "2-Way Mid-Paint Creator",
+    "height": "6'3\"",
+    "weight": "185 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/DeAaron-Fox-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 15,
+      "silver": 1,
+      "gold": 7,
+      "hallOfFame": 1,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 70,
+      "midRangeShot": 90,
+      "drivingDunk": 65,
+      "perimeterDefense": 84,
+      "interiorDefense": 34,
+      "block": 53,
+      "steal": 66,
+      "passAccuracy": 79,
+      "speed": 95
+    }
+  },
+  {
+    "id": "j97ddq0etyhbgh7vf82py5ggps7vkrgm",
+    "name": "Julian Champagnie",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "San Antonio Spurs",
+    "archetype": "2-Way Stretch",
+    "height": "6'7\"",
+    "weight": "217 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Julian-Champagnie-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/San-Antonio-Spurs-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 5,
+      "silver": 2,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 10
+    },
+    "attributes": {
+      "threePointShot": 87,
+      "midRangeShot": 78,
+      "drivingDunk": 60,
+      "perimeterDefense": 75,
+      "interiorDefense": 45,
+      "block": 58,
+      "steal": 46,
+      "passAccuracy": 66,
+      "speed": 69
+    }
+  },
+  {
+    "id": "j974xaezta893b9gzxfkkk7p897vjaat",
+    "name": "Jakob Poeltl",
+    "overall": 80,
+    "positions": [
+      "C"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "Post-Scoring Cleaner",
+    "height": "7'0\"",
+    "weight": "253 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jakob-Poeltl-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 12,
+      "silver": 6,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 45,
+      "midRangeShot": 79,
+      "drivingDunk": 60,
+      "perimeterDefense": 45,
+      "interiorDefense": 81,
+      "block": 73,
+      "steal": 49,
+      "passAccuracy": 69,
+      "speed": 51
+    }
+  },
+  {
+    "id": "j972dnq5ssgtvmkyv8aab7txm17vj97n",
+    "name": "Collin Murray-Boyles",
+    "overall": 80,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Toronto Raptors",
+    "archetype": "Athletic Laymaker",
+    "height": "6'7\"",
+    "weight": "245 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Collin-Murray-Boyles-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Toronto-Raptors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 11,
+      "silver": 7,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 20
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 70,
+      "drivingDunk": 75,
+      "perimeterDefense": 74,
+      "interiorDefense": 72,
+      "block": 82,
+      "steal": 66,
+      "passAccuracy": 67,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97dkwb0qvsmd5s36cwsebmqah7vkqym",
+    "name": "Jusuf Nurkic",
+    "overall": 80,
+    "positions": [
+      "C"
+    ],
+    "team": "Utah Jazz",
+    "archetype": "Ball-Snatching Popper",
+    "height": "7'0\"",
+    "weight": "290 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jusuf-Nurkic-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Utah-Jazz-2K-Roster-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 4,
+      "gold": 9,
+      "hallOfFame": 0,
+      "total": 19
+    },
+    "attributes": {
+      "threePointShot": 82,
+      "midRangeShot": 88,
+      "drivingDunk": 65,
+      "perimeterDefense": 45,
+      "interiorDefense": 71,
+      "block": 56,
+      "steal": 73,
+      "passAccuracy": 70,
+      "speed": 51
+    }
+  },
+  {
+    "id": "j976x8xy5qw6cdkpfz7vcxb9ss7vk7k3",
+    "name": "Alexandre Sarr",
+    "overall": 80,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Washington Wizards",
+    "archetype": "Rim-Wrecking Slasher",
+    "height": "7'0\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Alexandre-Sarr-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Washington-Wizards-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 5,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 13
+    },
+    "attributes": {
+      "threePointShot": 72,
+      "midRangeShot": 70,
+      "drivingDunk": 85,
+      "perimeterDefense": 72,
+      "interiorDefense": 78,
+      "block": 80,
+      "steal": 46,
+      "passAccuracy": 65,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j972c43ce48z5fbfj3esx5hczn871b66",
+    "name": "Coby White",
+    "overall": 80,
+    "positions": [
+      "PG",
+      "SG"
+    ],
+    "team": "Charlotte Hornets",
+    "archetype": "Crafty Laymaker",
+    "height": "6'5\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Coby-White-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Charlotte-Hornets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 6,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 76,
+      "midRangeShot": 74,
+      "drivingDunk": 65,
+      "perimeterDefense": 64,
+      "interiorDefense": 49,
+      "block": 47,
+      "steal": 25,
+      "passAccuracy": 79,
+      "speed": 85
+    }
+  },
+  {
+    "id": "j97989chwxy0ps9wdd7hy6gwq189ktbb",
+    "name": "Jaime Jaquez Jr.",
+    "overall": 80,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Milwaukee Bucks",
+    "archetype": "Inside-Out Bully",
+    "height": "6'7\"",
+    "weight": "225 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jaime-Jaquez-Jr-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Milwaukee-Bucks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 1,
+      "silver": 8,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 11
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 70,
+      "drivingDunk": 88,
+      "perimeterDefense": 72,
+      "interiorDefense": 68,
+      "block": 30,
+      "steal": 40,
+      "passAccuracy": 70,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j976cv3gcdwvsh8r1rdyebhp0x8a81j5",
+    "name": "John Collins",
+    "overall": 80,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "Stretch Paint Master",
+    "height": "6'9\"",
+    "weight": "226 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/John-Collins-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 2,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 12
+    },
+    "attributes": {
+      "threePointShot": 85,
+      "midRangeShot": 74,
+      "drivingDunk": 90,
+      "perimeterDefense": 49,
+      "interiorDefense": 70,
+      "block": 72,
+      "steal": 36,
+      "passAccuracy": 58,
+      "speed": 71
+    }
+  },
+  {
+    "id": "j976fmgkr3gqwa1r1hwfdhbrd58c3q1s",
+    "name": "Darryn Peterson",
+    "overall": 80,
+    "positions": [
+      "SG",
+      "PG"
+    ],
+    "team": "Utah Jazz",
+    "archetype": "Versatile Slasher",
+    "height": "6'6\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Darryn-Peterson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Utah-Jazz-2K-Roster-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 4,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 12
+    },
+    "attributes": {
+      "threePointShot": 79,
+      "midRangeShot": 78,
+      "drivingDunk": 85,
+      "perimeterDefense": 73,
+      "interiorDefense": 49,
+      "block": 58,
+      "steal": 53,
+      "passAccuracy": 69,
+      "speed": 84
+    }
+  },
+  {
+    "id": "j978xjacrfkw95jrf22dfzyapn8cykvk",
+    "name": "Klay Thompson",
+    "overall": 80,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Miami Heat",
+    "archetype": "3 & D Two Guard",
+    "height": "6'5\"",
+    "weight": "200 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Klay-Thompson-Vice-City-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Miami-Heat-Vice-City-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 1,
+      "gold": 4,
+      "hallOfFame": 1,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 95,
+      "midRangeShot": 79,
+      "drivingDunk": 65,
+      "perimeterDefense": 75,
+      "interiorDefense": 60,
+      "block": 71,
+      "steal": 28,
+      "passAccuracy": 57,
+      "speed": 71
+    }
+  },
+  {
+    "id": "j973mkghx9xe87gse62gebkdxx7vk1rr",
+    "name": "Day’Ron Sharpe",
+    "overall": 79,
+    "positions": [
+      "C"
+    ],
+    "team": "Brooklyn Nets",
+    "archetype": "Tip-In Shot Eraser",
+    "height": "6'10\"",
+    "weight": "265 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/DayRon-Sharpe-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Brooklyn-Nets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 7,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 14
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 74,
+      "drivingDunk": 70,
+      "perimeterDefense": 60,
+      "interiorDefense": 69,
+      "block": 86,
+      "steal": 63,
+      "passAccuracy": 70,
+      "speed": 61
+    }
+  },
+  {
+    "id": "j975jgdrp5af082v0mjty6c3g57vk81s",
+    "name": "Tre Jones",
+    "overall": 79,
+    "positions": [
+      "PG"
+    ],
+    "team": "Chicago Bulls",
+    "archetype": "Mid-Paint Ball Hawk",
+    "height": "6'1\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tre-Jones-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Chicago-Bulls-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 4,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 9
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 87,
+      "drivingDunk": 35,
+      "perimeterDefense": 73,
+      "interiorDefense": 34,
+      "block": 52,
+      "steal": 86,
+      "passAccuracy": 83,
+      "speed": 80
+    }
+  },
+  {
+    "id": "j972dc6d46tagq43z5t9gpkm0h7vkfjs",
+    "name": "Daniel Gafford",
+    "overall": 79,
+    "positions": [
+      "C"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "Rim Tyrant",
+    "height": "6'10\"",
+    "weight": "265 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Daniel-Gafford-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 4,
+      "gold": 6,
+      "hallOfFame": 0,
+      "total": 16
+    },
+    "attributes": {
+      "threePointShot": 29,
+      "midRangeShot": 65,
+      "drivingDunk": 75,
+      "perimeterDefense": 57,
+      "interiorDefense": 84,
+      "block": 95,
+      "steal": 41,
+      "passAccuracy": 37,
+      "speed": 75
+    }
+  },
+  {
+    "id": "j978fefzxrkmb4j893gs8excz57vky60",
+    "name": "Dereck Lively II",
+    "overall": 79,
+    "positions": [
+      "C"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "Rim-Protecting Finisher",
+    "height": "7'1\"",
+    "weight": "230 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Dereck-Lively-II-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 6,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 18
+    },
+    "attributes": {
+      "threePointShot": 52,
+      "midRangeShot": 60,
+      "drivingDunk": 83,
+      "perimeterDefense": 57,
+      "interiorDefense": 83,
+      "block": 90,
+      "steal": 38,
+      "passAccuracy": 69,
+      "speed": 50
+    }
+  },
+  {
+    "id": "j97cvc0z3ehwn2k1bz70qewfmh7vj7e4",
+    "name": "Naji Marshall",
+    "overall": 79,
+    "positions": [
+      "SF",
+      "PG"
+    ],
+    "team": "Dallas Mavericks",
+    "archetype": "Below-the-Rim Bruiser",
+    "height": "6'6\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Naji-Marshall-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Dallas-Mavericks-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 2,
+      "silver": 3,
+      "gold": 4,
+      "hallOfFame": 0,
+      "total": 9
+    },
+    "attributes": {
+      "threePointShot": 74,
+      "midRangeShot": 70,
+      "drivingDunk": 70,
+      "perimeterDefense": 60,
+      "interiorDefense": 52,
+      "block": 42,
+      "steal": 76,
+      "passAccuracy": 75,
+      "speed": 62
+    }
+  },
+  {
+    "id": "j97b588srsrzk37zz6eaekmvpx7vktsz",
+    "name": "Cameron Johnson",
+    "overall": 79,
+    "positions": [
+      "SF",
+      "PF"
+    ],
+    "team": "Denver Nuggets",
+    "archetype": "2-Way Crafty Sniper",
+    "height": "6'8\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Cameron-Johnson-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Denver-Nuggets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 4,
+      "silver": 2,
+      "gold": 2,
+      "hallOfFame": 0,
+      "total": 8
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 71,
+      "drivingDunk": 60,
+      "perimeterDefense": 69,
+      "interiorDefense": 65,
+      "block": 25,
+      "steal": 56,
+      "passAccuracy": 59,
+      "speed": 70
+    }
+  },
+  {
+    "id": "j97dg7ekwq4ttjtmsryknpq26d7vkqny",
+    "name": "Christian Braun",
+    "overall": 79,
+    "positions": [
+      "SG",
+      "SF"
+    ],
+    "team": "Denver Nuggets",
+    "archetype": "2-Way Off-Ball Cutter",
+    "height": "6'6\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Christian-Braun-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Denver-Nuggets-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 11,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 79,
+      "drivingDunk": 85,
+      "perimeterDefense": 79,
+      "interiorDefense": 40,
+      "block": 47,
+      "steal": 90,
+      "passAccuracy": 69,
+      "speed": 83
+    }
+  },
+  {
+    "id": "j97bnwm1z2hqbkps9wnnqyxbf57vkg2t",
+    "name": "Paul Reed",
+    "overall": 79,
+    "positions": [
+      "C",
+      "PF"
+    ],
+    "team": "Detroit Pistons",
+    "archetype": "Board-Crashing 3PT Bully",
+    "height": "6'9\"",
+    "weight": "210 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Paul-Reed-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Detroit-Pistons-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 8,
+      "gold": 0,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 80,
+      "midRangeShot": 79,
+      "drivingDunk": 75,
+      "perimeterDefense": 43,
+      "interiorDefense": 69,
+      "block": 80,
+      "steal": 53,
+      "passAccuracy": 48,
+      "speed": 49
+    }
+  },
+  {
+    "id": "j979gedxajwnw6kj4ce5rbdfdh7vjm6v",
+    "name": "Draymond Green",
+    "overall": 79,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Golden State Warriors",
+    "archetype": "Defensive Playmaker",
+    "height": "6'6\"",
+    "weight": "240 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Draymond-Green-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Golden-State-Warriors-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 1,
+      "gold": 15,
+      "hallOfFame": 0,
+      "total": 22
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 75,
+      "drivingDunk": 65,
+      "perimeterDefense": 88,
+      "interiorDefense": 93,
+      "block": 71,
+      "steal": 57,
+      "passAccuracy": 80,
+      "speed": 73
+    }
+  },
+  {
+    "id": "j9725w2zys0v8d7dbybyfrhgt57vj9fe",
+    "name": "Tari Eason",
+    "overall": 79,
+    "positions": [
+      "PF",
+      "SF"
+    ],
+    "team": "Houston Rockets",
+    "archetype": "Perimeter Lock",
+    "height": "6'8\"",
+    "weight": "229 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Tari-Eason-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Houston-Rockets-Current-Logo.svg",
+    "badges": {
+      "bronze": 7,
+      "silver": 12,
+      "gold": 5,
+      "hallOfFame": 0,
+      "total": 24
+    },
+    "attributes": {
+      "threePointShot": 76,
+      "midRangeShot": 54,
+      "drivingDunk": 80,
+      "perimeterDefense": 85,
+      "interiorDefense": 78,
+      "block": 76,
+      "steal": 56,
+      "passAccuracy": 50,
+      "speed": 80
+    }
+  },
+  {
+    "id": "j9765md5pd2k88eb6e0dvby84d7vj0k4",
+    "name": "T.J. McConnell",
+    "overall": 79,
+    "positions": [
+      "PG"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "2-Way Mid-Paint Maestro",
+    "height": "6'1\"",
+    "weight": "190 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/TJ-McConnell-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 8,
+      "silver": 4,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 13
+    },
+    "attributes": {
+      "threePointShot": 75,
+      "midRangeShot": 89,
+      "drivingDunk": 25,
+      "perimeterDefense": 82,
+      "interiorDefense": 49,
+      "block": 47,
+      "steal": 86,
+      "passAccuracy": 92,
+      "speed": 76
+    }
+  },
+  {
+    "id": "j970pyqxzxrgsty1gqw2qwha257vjsxp",
+    "name": "Obi Toppin",
+    "overall": 79,
+    "positions": [
+      "PF",
+      "C"
+    ],
+    "team": "Indiana Pacers",
+    "archetype": "Dynamic Finisher",
+    "height": "6'9\"",
+    "weight": "220 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Obi-Toppin-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Indiana-Pacers-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 6,
+      "silver": 6,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 15
+    },
+    "attributes": {
+      "threePointShot": 78,
+      "midRangeShot": 73,
+      "drivingDunk": 90,
+      "perimeterDefense": 48,
+      "interiorDefense": 66,
+      "block": 47,
+      "steal": 30,
+      "passAccuracy": 55,
+      "speed": 70
+    }
+  },
+  {
+    "id": "j97c83zfr380aap81nva008adx7vkkhv",
+    "name": "Brook Lopez",
+    "overall": 79,
+    "positions": [
+      "C"
+    ],
+    "team": "Los Angeles Clippers",
+    "archetype": "Post Bully Popper",
+    "height": "7'1\"",
+    "weight": "282 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Brook-Lopez-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Los-Angeles-Clippers-Primary-Logo.svg",
+    "badges": {
+      "bronze": 10,
+      "silver": 2,
+      "gold": 1,
+      "hallOfFame": 0,
+      "total": 13
+    },
+    "attributes": {
+      "threePointShot": 83,
+      "midRangeShot": 82,
+      "drivingDunk": 65,
+      "perimeterDefense": 45,
+      "interiorDefense": 80,
+      "block": 74,
+      "steal": 37,
+      "passAccuracy": 35,
+      "speed": 25
+    }
+  },
+  {
+    "id": "j971y24pxkzrgd8w3cnx172x3d7vk4zh",
+    "name": "Jaylen Wells",
+    "overall": 79,
+    "positions": [
+      "SF",
+      "SG"
+    ],
+    "team": "Memphis Grizzlies",
+    "archetype": "2-Way Sharpshooter",
+    "height": "6'7\"",
+    "weight": "205 lbs",
+    "playerImage": "https://www.2kratings.com/wp-content/uploads/Jaylen-Wells-2K-Photo-1280x720.jpg",
+    "teamImg": "https://www.2kratings.com/wp-content/uploads/Memphis-Grizzlies-Secondary-Logo.svg",
+    "badges": {
+      "bronze": 3,
+      "silver": 2,
+      "gold": 3,
+      "hallOfFame": 0,
+      "total": 8
+    },
+    "attributes": {
+      "threePointShot": 84,
+      "midRangeShot": 90,
+      "drivingDunk": 70,
+      "perimeterDefense": 80,
+      "interiorDefense": 51,
+      "block": 30,
+      "steal": 49,
+      "passAccuracy": 62,
+      "speed": 86
+    }
+  }
+]

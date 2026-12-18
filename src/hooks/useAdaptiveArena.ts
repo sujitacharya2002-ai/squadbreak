@@ -1,0 +1,286 @@
+import { useEffect, useMemo, useState, type RefObject } from 'react';
+
+export type ArenaLayoutMode =
+  | 'desktop'
+  | 'compact'
+  | 'mobile-landscape'
+  | 'mobile-portrait';
+
+export interface AdaptiveArenaState {
+  mode: ArenaLayoutMode;
+  width: number;
+  height: number;
+  aspectRatio: number;
+  isPortrait: boolean;
+  isLandscape: boolean;
+  isMobilePortrait: boolean;
+  isMobileLandscape: boolean;
+  isCompact: boolean;
+  isDesktop: boolean;
+  isLargeScreen: boolean;
+  isUltrawide: boolean;
+  isCoarsePointer: boolean;
+}
+
+function readViewportMetrics() {
+  if (typeof window === 'undefined') {
+    return {
+      width: 1440,
+      height: 900,
+      isCoarsePointer: false,
+    };
+  }
+
+  // Prefer visualViewport when available so mobile browser address bars & zoom reflect immediately
+  const vv = window.visualViewport;
+  const width = Math.round(vv?.width || window.innerWidth);
+  const height = Math.round(vv?.height || window.innerHeight);
+  const isCoarsePointer =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+
+  return { width, height, isCoarsePointer };
+}
+
+export function classifyArenaLayout(width: number, height: number): ArenaLayoutMode {
+  const isLandscape = width > height;
+
+  // Dedicated Mobile Landscape (e.g. 667x375, 844x390, 932x430, very short landscape windows)
+  if (isLandscape && height < 480) {
+    return 'mobile-landscape';
+  }
+
+  // Dedicated Portrait Phone Arena (320px..719px wide, e.g. 320x568..430x932 & narrow split panes)
+  if (width < 720) {
+    return 'mobile-portrait';
+  }
+
+  // Compact 3-Column Split Arena (tablets 768x1024+, AI Studio preview panes, smaller laptops)
+  if (width < 1180 || height < 660) {
+    return 'compact';
+  }
+
+  // Full Desktop & Large Monitor 3-Column Split Arena (1280x720+, 1366x768, 1440x900, 1920..3840)
+  return 'desktop';
+}
+
+function buildArenaState(): AdaptiveArenaState {
+  const { width, height, isCoarsePointer } = readViewportMetrics();
+  const mode = classifyArenaLayout(width, height);
+  const aspectRatio = height > 0 ? width / height : 1.6;
+  const isLandscape = width > height;
+
+  return {
+    mode,
+    width,
+    height,
+    aspectRatio,
+    isPortrait: !isLandscape,
+    isLandscape,
+    isMobilePortrait: mode === 'mobile-portrait',
+    isMobileLandscape: mode === 'mobile-landscape',
+    isCompact: mode === 'compact',
+    isDesktop: mode === 'desktop',
+    isLargeScreen: width >= 1920,
+    isUltrawide: aspectRatio >= 2.05 && width >= 1920,
+    isCoarsePointer,
+  };
+}
+
+/**
+ * Permanent viewport-aware layout classifier for all SquadBreak arenas & views.
+ * Reacts to window resizes, mobile browser chrome height changes (visualViewport),
+ * browser zoom levels, and device orientation changes.
+ */
+export function useAdaptiveArena(): AdaptiveArenaState {
+  const [state, setState] = useState<AdaptiveArenaState>(() => buildArenaState());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let rafId: number | null = null;
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const next = buildArenaState();
+        setState((prev) =>
+          prev.width === next.width &&
+          prev.height === next.height &&
+          prev.mode === next.mode &&
+          prev.isCoarsePointer === next.isCoarsePointer
+            ? prev
+            : next
+        );
+      });
+    };
+
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('orientationchange', scheduleUpdate, { passive: true });
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener('resize', scheduleUpdate, { passive: true });
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('orientationchange', scheduleUpdate);
+      if (vv) {
+        vv.removeEventListener('resize', scheduleUpdate);
+      }
+    };
+  }, []);
+
+  return state;
+}
+
+export interface FormationSizingConfig {
+  /** Number of cards in each visual row (e.g. [3, 3, 4, 1] for 4-3-3, [3, 2] for NBA) */
+  rowCounts: number[];
+  /** Card width / height ratio (default 5/7 = 0.7143) */
+  cardAspectRatio?: number;
+  /** Left horizontal inset reserved for floating overlays inside the pitch */
+  reservedLeft?: number;
+  /** Right horizontal inset reserved for floating overlays inside the pitch */
+  reservedRight?: number;
+  /** Top vertical inset reserved for floating micro-HUD or padding */
+  reservedTop?: number;
+  /** Bottom vertical inset reserved for goal line padding */
+  reservedBottom?: number;
+  /** Height of optional per-row position label (e.g. ATTACKERS / MIDFIELDERS) */
+  rowHeaderHeight?: number;
+  /** Minimum card width floor in px */
+  minCardWidth?: number;
+  /** Maximum card width cap in px (scales up dynamically on large monitors) */
+  maxCardWidth?: number;
+}
+
+export interface ComputedFormationSize {
+  cardWidth: number;
+  cardHeight: number;
+  colGap: number;
+  rowGap: number;
+  showRowLabels: boolean;
+  isTight: boolean;
+  containerWidth: number;
+  containerHeight: number;
+}
+
+/**
+ * Formation-aware dynamic player card sizing hook powered by ResizeObserver.
+ * Guarantees all cards in any formation (4-row, 5-row, 3-wide, 5-wide, NBA 2-row, or future sports)
+ * fit cleanly inside the measured pitch/court container with crisp 5:7 proportions and zero clipping.
+ */
+export function useFormationCardSize(
+  containerRef: RefObject<HTMLElement | null>,
+  config: FormationSizingConfig
+): ComputedFormationSize {
+  const {
+    rowCounts,
+    cardAspectRatio = 5 / 7,
+    reservedLeft = 0,
+    reservedRight = 0,
+    reservedTop = 0,
+    reservedBottom = 0,
+    rowHeaderHeight = 12,
+    minCardWidth = 38,
+    maxCardWidth = 140,
+  } = config;
+
+  const [box, setBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = Math.floor(el.clientWidth);
+      const h = Math.floor(el.clientHeight);
+      setBox((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+
+    measure();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = Math.floor(entry.contentRect.width);
+          const h = Math.floor(entry.contentRect.height);
+          setBox((prev) =>
+            prev.width === w && prev.height === h ? prev : { width: w, height: h }
+          );
+        }
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+
+    window.addEventListener('resize', measure, { passive: true });
+    return () => window.removeEventListener('resize', measure);
+  }, [containerRef]);
+
+  const rowSignature = rowCounts.join(',');
+
+  return useMemo(() => {
+    const rows = Math.max(1, rowCounts.length);
+    const maxInRow = Math.max(1, ...rowCounts);
+
+    // Fallback before first measurement
+    const cw = box.width > 0 ? box.width : 640;
+    const ch = box.height > 0 ? box.height : 520;
+
+    const availW = Math.max(160, cw - reservedLeft - reservedRight);
+    const availH = Math.max(180, ch - reservedTop - reservedBottom);
+
+    const isTight = availH < 340 || availW < 340;
+    const showRowLabels = rowHeaderHeight > 0 && availH >= 320;
+    const effectiveLabelH = showRowLabels ? rowHeaderHeight : 0;
+
+    // Fluid gaps proportional to available stage space (reserves clean separation without shrinking cards)
+    const colGap = availW >= 1200 ? 12 : availW >= 720 ? 9 : availW >= 420 ? 6 : 4;
+    const rowGap = availH >= 960 ? 9 : availH >= 640 ? 6 : availH >= 480 ? 5 : availH >= 380 ? 4 : 3;
+
+    const maxWByWidth = (availW - (maxInRow - 1) * colGap) / maxInRow;
+    const maxHByHeight =
+      (availH - rows * effectiveLabelH - (rows - 1) * rowGap) / rows;
+    const maxWByHeight = maxHByHeight * cardAspectRatio;
+
+    // Allow larger card ceilings automatically on full arena canvases & large/4K monitors
+    const dynamicMaxCap =
+      cw >= 2000
+        ? Math.max(maxCardWidth, 240)
+        : cw >= 1400
+        ? Math.max(maxCardWidth, 204)
+        : cw >= 1000
+        ? Math.max(maxCardWidth, 174)
+        : maxCardWidth;
+
+    const rawWidth = Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
+    const cardWidth = Math.max(minCardWidth, Math.floor(rawWidth));
+    const cardHeight = Math.round(cardWidth / cardAspectRatio);
+
+    return {
+      cardWidth,
+      cardHeight,
+      colGap,
+      rowGap,
+      showRowLabels,
+      isTight,
+      containerWidth: cw,
+      containerHeight: ch,
+    };
+  }, [
+    box.width,
+    box.height,
+    rowSignature,
+    cardAspectRatio,
+    reservedLeft,
+    reservedRight,
+    reservedTop,
+    reservedBottom,
+    rowHeaderHeight,
+    minCardWidth,
+    maxCardWidth,
+  ]);
+}

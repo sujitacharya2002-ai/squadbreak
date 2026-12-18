@@ -1,0 +1,1768 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ============================================================================
+ * SQUADBREAK CENTRALIZED RESPONSIVE & ADAPTIVE DESIGN SYSTEM
+ * Covers 320px -> 3840px, Portrait & Landscape, Mobile Safe Areas, Zoom
+ * ============================================================================ */
+:root {
+  /* Safe-area insets (mobile notches, home indicators, dynamic browser bars) */
+  --sb-safe-top: env(safe-area-inset-top, 0px);
+  --sb-safe-right: env(safe-area-inset-right, 0px);
+  --sb-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sb-safe-left: env(safe-area-inset-left, 0px);
+
+  /* Full-Screen Edge-to-Edge Viewport Shells (no boxed outer gaps on any screen size) */
+  --sb-shell-max: 100%;
+  --sb-arena-max: 100%;
+  --sb-lobby-max: 100%;
+
+  /* Fluid Spacing Tokens */
+  --sb-space-xs: clamp(0.25rem, 0.35vw, 0.5rem);
+  --sb-space-sm: clamp(0.45rem, 0.65vw, 0.85rem);
+  --sb-space-md: clamp(0.65rem, 1vw, 1.25rem);
+  --sb-space-lg: clamp(0.9rem, 1.4vw, 1.75rem);
+  --sb-page-px: clamp(0.5rem, 1.4vw, 1.75rem);
+  --sb-page-py: clamp(0.4rem, 1vh, 1.15rem);
+
+  /* Fluid Typography Scale */
+  --sb-text-2xs: clamp(0.5625rem, 0.52rem + 0.14vw, 0.72rem);
+  --sb-text-xs: clamp(0.6875rem, 0.64rem + 0.18vw, 0.875rem);
+  --sb-text-sm: clamp(0.75rem, 0.7rem + 0.22vw, 0.975rem);
+  --sb-text-base: clamp(0.875rem, 0.8rem + 0.28vw, 1.125rem);
+  --sb-text-lg: clamp(1rem, 0.9rem + 0.42vw, 1.4rem);
+  --sb-text-xl: clamp(1.15rem, 0.98rem + 0.65vw, 1.85rem);
+  --sb-text-2xl: clamp(1.35rem, 1.1rem + 0.95vw, 2.35rem);
+  --sb-text-hero: clamp(1.75rem, 1.3rem + 1.8vw, 3.25rem);
+
+  /* Adaptive Card & HUD Sizing Tokens */
+  --sb-hud-rail-w: clamp(144px, 11.5vw, 215px);
+  --sb-pitch-card-max: 112px;
+  --sb-special-card-max: 96px;
+  --sb-deck-card-max: 96px;
+  --sb-drawn-card-max: 118px;
+  --sb-nba-card-max: 114px;
+  --sb-hub-grid-max-h: clamp(380px, 78dvh, 780px);
+
+  /* Interactive Control Height Floor */
+  --sb-control-h: 36px;
+}
+
+/* Large Desktop (1920px+) */
+@media (min-width: 1920px) {
+  :root {
+    --sb-shell-max: 100%;
+    --sb-arena-max: 100%;
+    --sb-lobby-max: 100%;
+    --sb-hud-rail-w: clamp(172px, 10.6vw, 226px);
+    --sb-pitch-card-max: 140px;
+    --sb-special-card-max: 116px;
+    --sb-deck-card-max: 118px;
+    --sb-drawn-card-max: 146px;
+    --sb-nba-card-max: 142px;
+    --sb-hub-grid-max-h: clamp(460px, 80dvh, 900px);
+  }
+}
+
+/* QHD (2560px+) */
+@media (min-width: 2560px) {
+  html {
+    font-size: 17.5px;
+  }
+
+  :root {
+    --sb-shell-max: 100%;
+    --sb-arena-max: 100%;
+    --sb-lobby-max: 100%;
+    --sb-hud-rail-w: clamp(196px, 9.6vw, 260px);
+    --sb-pitch-card-max: 168px;
+    --sb-special-card-max: 136px;
+    --sb-deck-card-max: 142px;
+    --sb-drawn-card-max: 174px;
+    --sb-nba-card-max: 168px;
+    --sb-hub-grid-max-h: clamp(540px, 82dvh, 1060px);
+  }
+}
+
+/* Ultrawide 21:9 (3200px+ e.g. 3440x1440) */
+@media (min-width: 3200px) {
+  :root {
+    --sb-shell-max: 100%;
+    --sb-arena-max: 100%;
+    --sb-lobby-max: 100%;
+    --sb-hud-rail-w: clamp(220px, 8.2vw, 285px);
+    --sb-pitch-card-max: 184px;
+    --sb-special-card-max: 150px;
+    --sb-deck-card-max: 158px;
+    --sb-drawn-card-max: 192px;
+    --sb-nba-card-max: 182px;
+    --sb-hub-grid-max-h: clamp(580px, 82dvh, 1140px);
+  }
+}
+
+/* 4K UHD (3840px+) */
+@media (min-width: 3840px) {
+  html {
+    font-size: 21px;
+  }
+
+  :root {
+    --sb-shell-max: 100%;
+    --sb-arena-max: 100%;
+    --sb-lobby-max: 100%;
+    --sb-hud-rail-w: clamp(248px, 8.6vw, 330px);
+    --sb-pitch-card-max: 230px;
+    --sb-special-card-max: 184px;
+    --sb-deck-card-max: 192px;
+    --sb-drawn-card-max: 230px;
+    --sb-nba-card-max: 224px;
+    --sb-hub-grid-max-h: clamp(680px, 82dvh, 1400px);
+  }
+}
+
+/* Coarse touch pointers (phones & tablets): comfortable tap floor */
+@media (pointer: coarse) {
+  :root {
+    --sb-control-h: 42px;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    width: 100%;
+    height: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  body {
+    width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    overflow-x: clip;
+    overscroll-behavior: none;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * REUSABLE LAYOUT CONTAINERS & CONTAINER QUERY ZONES
+ * ============================================================================ */
+
+/* Root app frame: full-screen edge-to-edge 100dvw x 100dvh, protects iPhone Dynamic Island & safe-areas */
+.sb-app-root {
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 100dvw;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  padding-top: var(--sb-safe-top);
+  padding-right: var(--sb-safe-right);
+  padding-bottom: var(--sb-safe-bottom);
+  padding-left: var(--sb-safe-left);
+}
+
+@media (min-width: 1024px) and (min-height: 640px) {
+  .sb-app-root {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* Viewport-locked interactive arena / selection hub root (prevents unintended scroll on ALL devices) */
+.sb-app-root--arena {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+/* Lock hub selection screens (Home, Sport Hub, Single Player Menu) in landscape so 4/5 cards fit cleanly without scroll */
+@media (orientation: landscape) and (min-width: 560px) {
+  .sb-app-root--hub {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* Lock 4-card hub screens (Home, Sport Hub) in portrait too for balanced 2x2 zero-scroll fit on phones & tablets */
+@media (orientation: portrait) and (min-height: 540px) {
+  .sb-app-root--hub-4 {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* In-app Fullscreen Overlay Shell (safe-area aware, zero horizontal overflow) */
+.sb-fullscreen-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--sb-safe-top);
+  padding-right: var(--sb-safe-right);
+  padding-bottom: var(--sb-safe-bottom);
+  padding-left: var(--sb-safe-left);
+}
+
+.sb-safe-inset-pad {
+  padding-top: max(0.75rem, var(--sb-safe-top));
+  padding-right: max(1.25rem, var(--sb-safe-right));
+  padding-bottom: max(0.75rem, var(--sb-safe-bottom));
+  padding-left: max(1.25rem, var(--sb-safe-left));
+}
+
+/* Full-bleed page shell (Home, Sport Hub) */
+.sb-page-shell {
+  width: 100%;
+  max-width: var(--sb-shell-max);
+  margin-inline: auto;
+  padding-inline: var(--sb-page-px);
+  padding-block: var(--sb-page-py);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-x: clip;
+}
+
+.sb-lobby-shell {
+  width: 100%;
+  max-width: var(--sb-lobby-max);
+  margin-inline: auto;
+  padding-inline: var(--sb-page-px);
+  padding-block: var(--sb-page-py);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-x: clip;
+}
+
+.sb-arena-shell {
+  width: 100%;
+  max-width: var(--sb-arena-max);
+  margin-inline: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Adaptive scrollable vs single-viewport lock:
+ * - Mobile/tablet (<1024px) OR short landscape (<640px height): controlled vertical scroll so NOTHING clips.
+ * - Desktop/laptop/ultrawide (>=1024px & >=640px height): locked single-screen tabletop fit.
+ */
+.sb-adaptive-scroll {
+  overflow-y: auto;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1024px) and (min-height: 640px) {
+  .sb-adaptive-scroll {
+    overflow: hidden;
+  }
+}
+
+/* Permanent 4-Mode Adaptive Arena Split Grids (Pitch Left + Command Dock Right) */
+.sb-arena-grid {
+  display: grid;
+  align-items: stretch;
+}
+
+.sb-arena-grid--desktop {
+  grid-template-columns: minmax(0, 1.92fr) minmax(320px, 1fr);
+}
+
+@media (min-width: 1920px) {
+  .sb-arena-grid--desktop {
+    grid-template-columns: minmax(0, 2.05fr) minmax(390px, 0.98fr);
+  }
+}
+
+@media (min-width: 2560px) {
+  .sb-arena-grid--desktop {
+    grid-template-columns: minmax(0, 2.15fr) minmax(460px, 0.95fr);
+  }
+}
+
+@media (min-width: 3200px) {
+  .sb-arena-grid--desktop {
+    grid-template-columns: minmax(0, 2.25fr) minmax(540px, 0.92fr);
+  }
+}
+
+/* 3-Column Soccer Broadcast Arena (External 16% Left Intel + 54% Framed Pitch + 30% Right 4-Box Dock) */
+.sb-arena-grid-3col {
+  display: grid;
+  align-items: stretch;
+  gap: clamp(0.5rem, 0.7vw, 0.75rem);
+  padding: clamp(0.5rem, 0.7vw, 0.75rem);
+}
+
+.sb-arena-grid-3col--desktop {
+  grid-template-columns: minmax(194px, 16fr) minmax(0, 54fr) minmax(292px, 30fr);
+}
+
+.sb-arena-grid-3col--compact {
+  grid-template-columns: clamp(148px, 17vw, 194px) minmax(0, 1fr) clamp(230px, 29vw, 316px);
+}
+
+@media (min-width: 1920px) {
+  .sb-arena-grid-3col--desktop {
+    grid-template-columns: minmax(248px, 16fr) minmax(0, 54fr) minmax(420px, 30fr);
+  }
+}
+
+@media (min-width: 2560px) {
+  .sb-arena-grid-3col--desktop {
+    grid-template-columns: minmax(310px, 16fr) minmax(0, 54fr) minmax(540px, 30fr);
+  }
+}
+
+@media (min-width: 3200px) {
+  .sb-arena-grid-3col--desktop {
+    grid-template-columns: minmax(360px, 16fr) minmax(0, 54fr) minmax(660px, 30fr);
+  }
+}
+
+.sb-arena-grid--compact {
+  grid-template-columns: minmax(0, 1.72fr) minmax(268px, 1fr);
+}
+
+.sb-arena-grid--mobile-landscape {
+  grid-template-columns: minmax(0, 1.72fr) minmax(215px, 0.95fr);
+}
+
+/* NBA & Legacy Arena Split Workspace (viewport-locked side-by-side on desktop AND mobile/tablet landscape) */
+.sb-arena-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile & Tablet Landscape (e.g. 844x390, 932x430, 1024x768): side-by-side locked arena */
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 1023px) {
+  .sb-arena-workspace {
+    grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr);
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .sb-arena-workspace > * {
+    min-height: 0 !important;
+    height: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sb-arena-workspace {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 640px) {
+  .sb-adaptive-scroll,
+  .sb-arena-workspace {
+    overflow: hidden;
+  }
+}
+
+/* Portrait phone & short landscape hub pages that should not scroll */
+.sb-page-shell--locked {
+  overflow: hidden;
+}
+
+/* Container-queried Pitch Board & Cards (guarantees 5-card rows fit cleanly from 320px -> 3840px) */
+.sb-pitch-stage {
+  container-type: inline-size;
+  container-name: pitch;
+}
+
+.sb-pitch-formation-wrap {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .sb-pitch-formation-wrap {
+    padding-left: calc(var(--sb-hud-rail-w) + 10px);
+    padding-right: clamp(8px, 1.5cqw, 22px);
+  }
+}
+
+@media (min-width: 1440px) {
+  .sb-pitch-formation-wrap {
+    padding-inline: calc(var(--sb-hud-rail-w) + 8px);
+  }
+}
+
+.sb-pitch-card {
+  width: clamp(50px, min(17.4cqw, 13.4dvh), var(--sb-pitch-card-max));
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .sb-pitch-card {
+    width: clamp(
+      54px,
+      min(calc((100cqw - var(--sb-hud-rail-w) - 44px) / 5.45), 12.6dvh),
+      var(--sb-pitch-card-max)
+    );
+  }
+}
+
+@media (min-width: 1440px) {
+  .sb-pitch-card {
+    width: clamp(
+      64px,
+      min(calc((100cqw - (var(--sb-hud-rail-w) * 2) - 48px) / 5.35), 12.8dvh),
+      var(--sb-pitch-card-max)
+    );
+  }
+}
+
+.sb-special-card {
+  width: clamp(54px, min(10.8cqw, 11.4dvh), var(--sb-special-card-max));
+  flex-shrink: 0;
+}
+
+.sb-special-hero {
+  container-type: inline-size;
+}
+
+/* Container-queried Command Dock Cards */
+.sb-dock-stage {
+  container-type: inline-size;
+  container-name: dock;
+}
+
+.sb-deck-card {
+  width: 100%;
+  max-width: clamp(44px, min(23cqw, 12.2dvh), var(--sb-deck-card-max));
+  margin-inline: auto;
+}
+
+.sb-drawn-card {
+  width: 100%;
+  max-width: clamp(72px, min(38cqw, 14.8dvh), var(--sb-drawn-card-max));
+  margin-inline: auto;
+}
+
+/* Height+Width aware centered showcase slot for Box 2 Pick Card / Drawn Card */
+.sb-featured-card-slot {
+  container-type: size;
+  width: 100%;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sb-featured-card-fit {
+  width: clamp(72px, min(86cqw, calc(97cqh * 5 / 7)), 176px);
+  flex-shrink: 0;
+}
+
+@media (min-width: 1920px) {
+  .sb-featured-card-fit {
+    width: clamp(104px, min(86cqw, calc(97cqh * 5 / 7)), 228px);
+  }
+}
+
+@media (min-width: 2560px) {
+  .sb-featured-card-fit {
+    width: clamp(120px, min(86cqw, calc(97cqh * 5 / 7)), 260px);
+  }
+}
+
+.sb-featured-card {
+  width: clamp(84px, min(36cqw, 18dvh), 160px);
+  flex-shrink: 0;
+}
+
+@media (min-width: 1920px) {
+  .sb-featured-card {
+    width: clamp(110px, min(38cqw, 20dvh), 188px);
+  }
+}
+
+@media (min-width: 2560px) {
+  .sb-featured-card {
+    width: clamp(126px, min(38cqw, 21dvh), 216px);
+  }
+}
+
+/* Container-queried Basketball Half-Court Stage & Cards */
+.sb-nba-court-stage {
+  container-type: inline-size;
+  container-name: nbacourt;
+  min-height: clamp(320px, 54dvh, 460px);
+}
+
+.sb-nba-court-grid {
+  min-height: clamp(270px, 44dvh, 380px);
+}
+
+@media (orientation: landscape) and (min-width: 600px), (min-width: 1024px) {
+  .sb-nba-court-stage {
+    min-height: 0;
+    height: 100%;
+    border-bottom-width: 0;
+    border-right-width: 1px;
+  }
+
+  .sb-nba-court-grid {
+    min-height: 0;
+  }
+}
+
+.sb-nba-card {
+  width: clamp(64px, min(22cqw, 16dvh), var(--sb-nba-card-max));
+  margin-inline: auto;
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
+  .sb-nba-card {
+    width: clamp(48px, min(14.5cqw, 15.8dvh), 76px);
+  }
+
+  .sb-nba-hud-hide-short {
+    display: none !important;
+  }
+
+  .sb-arena-workspace > .sb-dock-stage {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sb-nba-card {
+    width: clamp(78px, min(16.2cqw, 17.4dvh), var(--sb-nba-card-max));
+  }
+}
+
+/* Fluid Modal System */
+.sb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(0.5rem, var(--sb-safe-top)) max(0.5rem, var(--sb-safe-right)) max(0.5rem, var(--sb-safe-bottom)) max(0.5rem, var(--sb-safe-left));
+}
+
+@layer components {
+  .sb-modal-panel {
+    width: 100%;
+    max-height: calc(100dvh - 1.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sb-modal-panel-75 {
+    width: 86vw;
+    max-width: 86vw;
+    height: 87dvh;
+    max-height: 87dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sb-modal-panel-85 {
+    width: 92vw;
+    max-width: 92vw;
+    height: 92dvh;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sb-modal-panel-90 {
+    width: 95vw;
+    max-width: 95vw;
+    height: 95dvh;
+    max-height: 95dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  @media (max-width: 767px) {
+    .sb-modal-panel-75 {
+      width: 94vw;
+      max-width: 94vw;
+      height: 88dvh;
+      max-height: calc(100dvh - 1rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+    }
+
+    .sb-modal-panel-85 {
+      width: 95vw;
+      max-width: 95vw;
+      height: 92dvh;
+      max-height: calc(100dvh - 0.75rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+    }
+
+    .sb-modal-panel-90 {
+      width: 96vw;
+      max-width: 96vw;
+      height: 95dvh;
+      max-height: calc(100dvh - 0.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+    }
+  }
+}
+
+/* Contained Horizontal Scrollbar Strip (Player Seats, Tabs, Game Modes, Power Cards) */
+.sb-scroll-strip,
+.sb-horiz-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(52, 211, 153, 0.35) rgba(0, 0, 0, 0.25);
+  -webkit-overflow-scrolling: touch;
+}
+
+.sb-horiz-scroll::-webkit-scrollbar {
+  height: 7px;
+}
+
+.sb-horiz-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 9999px;
+}
+
+.sb-horiz-scroll::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.35);
+  border-radius: 9999px;
+}
+
+.sb-horiz-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(250, 204, 21, 0.55);
+}
+
+/* Fluid Typography Utility Classes */
+.sb-title-hero {
+  font-size: var(--sb-text-hero);
+  line-height: 1.08;
+}
+
+.sb-title-xl {
+  font-size: var(--sb-text-xl);
+  line-height: 1.18;
+}
+
+.sb-title-lg {
+  font-size: var(--sb-text-lg);
+  line-height: 1.22;
+}
+
+.sb-hub-grid {
+  max-height: var(--sb-hub-grid-max-h);
+}
+
+/* ============================================================================
+ * VIEWPORT- & ORIENTATION-AWARE HUB SELECTION GRIDS
+ * - Desktop / Laptop / Tablet Landscape / Mobile Landscape: 1 horizontal row (4 or 5 cards)
+ * - Mobile & Tablet Portrait: Balanced 2x2 grid (4 cards) or 2-col grid (5 cards)
+ * ============================================================================ */
+.sb-hub-grid-3,
+.sb-hub-grid-4,
+.sb-hub-grid-5 {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+}
+
+.sb-hub-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(0.5rem, 1.4dvw, 1.125rem);
+  height: 100%;
+  max-height: var(--sb-hub-grid-max-h);
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .sb-hub-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    height: 100%;
+    max-height: min(85dvh, 720px);
+  }
+}
+
+/* Default / Portrait: balanced 2x2 for 4 cards, 2-column for 5 cards */
+.sb-hub-grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.8dvw, 1rem);
+  height: 100%;
+  max-height: min(84dvh, 760px);
+}
+
+.sb-hub-grid-5 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.6dvw, 0.875rem);
+}
+
+/* Narrow very small portrait (<340px) */
+@media (max-width: 339px) and (orientation: portrait) {
+  .sb-hub-grid-4,
+  .sb-hub-grid-5 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    max-height: none;
+  }
+}
+
+/* Portrait 5-card last item spans full row for clean symmetry */
+@media (orientation: portrait) and (min-width: 340px) {
+  .sb-hub-grid-5 > :last-child {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* Landscape (Mobile Landscape 844x390 / 932x430, Tablet Landscape 1024x768, Laptop, Desktop):
+ * ALL 4 or 5 cards in ONE horizontal row filling the available viewport height cleanly */
+@media (orientation: landscape) and (min-width: 560px) {
+  .sb-hub-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(0.45rem, 1.15dvw, 1rem);
+    height: 100%;
+    max-height: var(--sb-hub-grid-max-h);
+  }
+
+  .sb-hub-grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(0.4rem, 0.95dvw, 0.875rem);
+    height: 100%;
+    max-height: var(--sb-hub-grid-max-h);
+  }
+}
+
+/* Desktop (1024px+): preserve exact 14-inch laptop proportions */
+@media (min-width: 1024px) {
+  .sb-hub-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    height: 100%;
+    max-height: var(--sb-hub-grid-max-h);
+  }
+
+  .sb-hub-grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.875rem;
+    height: 100%;
+    max-height: var(--sb-hub-grid-max-h);
+  }
+}
+
+/* Hub card internals: zero fixed min-heights that break short viewports */
+.sb-hub-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.sb-hub-card-media {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.sb-hub-card-footer {
+  flex-shrink: 0;
+  width: 100%;
+  padding: clamp(0.5rem, 1.3dvh, 1rem) clamp(0.6rem, 1.1dvw, 1rem);
+  padding-top: clamp(0.35rem, 0.9dvh, 0.6rem);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.375rem;
+}
+
+.sb-hub-card-kicker {
+  font-size: clamp(0.5625rem, 0.5rem + 0.25dvw, 0.72rem);
+  line-height: 1.25;
+}
+
+.sb-hub-card-title {
+  font-size: clamp(0.95rem, 0.72rem + 0.95dvw, 1.65rem);
+  line-height: 1.14;
+}
+
+/* Mode & League grids inside Setup wizards (Soccer & NBA) */
+.sb-mode-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.45rem, 1dvw, 0.75rem);
+}
+
+.sb-mode-card-media {
+  min-height: clamp(88px, 14dvh, 132px);
+}
+
+@media (orientation: landscape) and (min-width: 600px), (min-width: 1024px) {
+  .sb-mode-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .sb-mode-card-media {
+    min-height: 108px;
+  }
+}
+
+.sb-league-grid-7 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+@media (min-width: 480px) {
+  .sb-league-grid-7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (orientation: landscape) and (min-width: 720px), (min-width: 1024px) {
+  .sb-league-grid-7 {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+ * MOBILE LANDSCAPE PROPORTIONAL COMPACTNESS (iPhone 844x390, 932x430, SE 667x375)
+ * Dynamically compacts header, card typography, footers, and safe-area gutters
+ * so all 4/5 cards remain 100% visible with zero scrolling & zero Dynamic Island clip
+ * ============================================================================ */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --sb-page-px: max(0.65rem, 1.4dvw);
+    --sb-page-py: clamp(0.25rem, 0.85dvh, 0.45rem);
+    --sb-hub-grid-max-h: 100%;
+    --sb-control-h: 34px;
+  }
+
+  .sb-hub-header {
+    padding-block: 0.1rem;
+    gap: 0.35rem;
+  }
+
+  .sb-hub-logo {
+    width: auto;
+    height: 2.25rem;
+    border-radius: 0;
+  }
+
+  .sb-hub-brand {
+    font-size: clamp(0.95rem, 2.2dvh, 1.2rem);
+  }
+
+  .sb-hub-nav-btn {
+    height: 1.9rem;
+    min-width: 1.9rem;
+    padding-inline: 0.45rem;
+    border-radius: 0.55rem;
+  }
+
+  .sb-hub-nav-label {
+    display: none;
+  }
+
+  .sb-hub-card {
+    border-radius: 0.85rem;
+  }
+
+  .sb-hub-card-footer {
+    padding: 0.4rem 0.55rem;
+    padding-top: 0.25rem;
+  }
+
+  .sb-hub-card-kicker {
+    font-size: clamp(0.54rem, 1.45dvh, 0.65rem);
+  }
+
+  .sb-hub-card-title {
+    font-size: clamp(0.82rem, 3.4dvh, 1.12rem);
+  }
+
+  .sb-hub-card-arrow {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .sb-hub-card-scrim {
+    height: 2.25rem;
+  }
+
+  .sb-mode-card-media {
+    min-height: clamp(68px, 24dvh, 96px);
+  }
+}
+
+/* Portrait phone compact nav labels: icons only on narrow screens (<640px) */
+@media (max-width: 639px) {
+  .sb-hub-nav-label {
+    display: none;
+  }
+}
+
+/* Portrait 5-card menu needs a modest min-height per card so images stay crisp */
+@media (orientation: portrait) {
+  .sb-hub-grid-5 .sb-hub-card {
+    min-height: clamp(136px, 22dvh, 195px);
+  }
+}
+
+/* Short-Height Landscape Protection for modal panels (non-canvas pages) */
+@media (max-height: 540px) {
+  .sb-modal-backdrop {
+    padding: max(0.35rem, var(--sb-safe-top)) max(0.5rem, var(--sb-safe-right)) max(0.35rem, var(--sb-safe-bottom)) max(0.5rem, var(--sb-safe-left));
+  }
+
+  .sb-modal-panel {
+    max-height: calc(100dvh - 0.7rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+  }
+}
+
+/* ============================================================================
+ * NATIVE 1920x1080 (16:9) VIRTUAL GAME CANVAS SYSTEM
+ * Locks the entire game arena to the desktop 1920x1080 reference layout and
+ * scales proportionally with Math.min(availableWidth / 1920, availableHeight / 1080).
+ * Overrides all physical-viewport media queries & dvh/vw sizing inside the canvas.
+ * ============================================================================ */
+.sb-game-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sb-game-viewport-stage {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding-top: var(--sb-safe-top);
+  padding-right: var(--sb-safe-right);
+  padding-bottom: var(--sb-safe-bottom);
+  padding-left: var(--sb-safe-left);
+}
+
+.sb-game-canvas-frame {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.75);
+}
+
+.sb-game-canvas {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+}
+
+.sb-game-canvas svg {
+  shape-rendering: geometricPrecision;
+}
+
+.sb-game-canvas-portals {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.sb-game-canvas-portals > * {
+  pointer-events: auto;
+}
+
+.sb-rotate-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1.25rem, var(--sb-safe-top)) max(1.25rem, var(--sb-safe-right)) max(1.25rem, var(--sb-safe-bottom)) max(1.25rem, var(--sb-safe-left));
+  background: radial-gradient(ellipse at center, rgba(4, 24, 16, 0.72) 0%, rgba(2, 10, 7, 0.94) 100%);
+  backdrop-filter: blur(8px);
+}
+
+/* Lock all internal arena layouts, card dimensions & overlays to 1920x1080 reference pixels */
+.sb-game-canvas .sb-fullscreen-shell {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  padding: 0;
+  z-index: 1;
+}
+
+.sb-game-canvas .sb-arena-grid-3col,
+.sb-game-canvas .sb-arena-grid-3col--desktop,
+.sb-game-canvas .sb-arena-grid-3col--compact {
+  display: grid;
+  grid-template-columns: 338px minmax(0, 1fr) 456px !important;
+  gap: 12px !important;
+  padding: 10px 14px 8px 14px !important;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.sb-game-canvas .sb-arena-workspace {
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  overflow: hidden !important;
+}
+
+.sb-game-canvas .sb-nba-court-stage {
+  grid-column: span 8 / span 8 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  border-bottom-width: 0 !important;
+  border-right-width: 1px !important;
+}
+
+.sb-game-canvas .sb-nba-court-grid {
+  min-height: 0 !important;
+}
+
+.sb-game-canvas .sb-arena-workspace > .sb-dock-stage {
+  grid-column: span 4 / span 4 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.sb-game-canvas .sb-nba-hud-hide-short {
+  display: block !important;
+}
+
+.sb-game-canvas .sb-nba-hud-strip-flex {
+  display: flex !important;
+}
+
+.sb-game-canvas .sb-deck-card {
+  width: 100%;
+  max-width: 120px !important;
+  margin-inline: auto;
+}
+
+.sb-game-canvas .sb-drawn-card {
+  width: 100%;
+  max-width: 210px !important;
+  margin-inline: auto;
+}
+
+.sb-game-canvas .sb-featured-card-fit {
+  width: clamp(160px, min(88cqw, calc(97cqh * 5 / 7)), 320px) !important;
+}
+
+.sb-game-canvas .sb-featured-card {
+  width: 196px !important;
+}
+
+.sb-game-canvas .sb-special-card {
+  width: 136px !important;
+}
+
+.sb-game-canvas .sb-nba-card {
+  width: 182px !important;
+  margin-inline: auto;
+}
+
+/* Overlays & modals rendered inside the 1920x1080 virtual canvas */
+.sb-game-canvas .sb-modal-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  padding: 16px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sb-game-canvas .sb-modal-panel {
+  max-height: 990px !important;
+}
+
+.sb-game-canvas .sb-modal-panel-75 {
+  width: 1664px !important;
+  max-width: 1664px !important;
+  height: 936px !important;
+  max-height: 936px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.sb-game-canvas .sb-modal-panel-85 {
+  width: 1768px !important;
+  max-width: 1768px !important;
+  height: 996px !important;
+  max-height: 996px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.sb-game-canvas .sb-modal-panel-90 {
+  width: 1824px !important;
+  max-width: 1824px !important;
+  height: 1020px !important;
+  max-height: 1020px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.sb-game-canvas .sb-adaptive-scroll {
+  overflow-y: auto;
+}
+
+/* ============================================================================
+ * KEYFRAME ANIMATIONS (Compositor-Only transform & opacity)
+ * ============================================================================ */
+@keyframes overlayPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes formationFlipPick {
+  0% {
+    opacity: 0.45;
+    transform: perspective(900px) rotateY(165deg) scale(0.86);
+  }
+  58% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-10deg) scale(1.1);
+  }
+  82% {
+    transform: perspective(900px) rotateY(4deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1.05);
+  }
+}
+
+@keyframes formationFlipReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(115deg) scale(0.92);
+  }
+  100% {
+    opacity: 0.62;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes deckFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes deckRiffleLeft {
+  0% {
+    transform: translateX(0) rotate(-6deg);
+  }
+  45% {
+    transform: translateX(-34px) rotate(-14deg) scale(1.02);
+  }
+  100% {
+    transform: translateX(0) rotate(-6deg);
+  }
+}
+
+@keyframes deckRiffleRight {
+  0% {
+    transform: translateX(0) rotate(6deg);
+  }
+  45% {
+    transform: translateX(34px) rotate(14deg) scale(1.02);
+  }
+  100% {
+    transform: translateX(0) rotate(6deg);
+  }
+}
+
+@keyframes formationHeroReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) translateY(24px) rotateY(165deg) scale(0.76);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(-6px) rotateY(-8deg) scale(1.04);
+  }
+  80% {
+    transform: perspective(1000px) translateY(2px) rotateY(3deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pitchDotPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-overlay-pop {
+  animation: overlayPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-slide {
+  animation: toastSlide 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-formation-pick {
+  animation: formationFlipPick 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-formation-reveal {
+  animation: formationFlipReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-deck-float {
+  animation: deckFloat 3.2s ease-in-out infinite;
+}
+
+.animate-deck-riffle-left {
+  animation: deckRiffleLeft 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-deck-riffle-right {
+  animation: deckRiffleRight 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-formation-hero {
+  animation: formationHeroReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pitch-dot {
+  animation: pitchDotPop 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes challengePanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes challengeCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rewardCardFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+@keyframes stadiumBeamDrift {
+  0%, 100% {
+    transform: translate3d(-3%, 0, 0) rotate(-14deg);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(4%, 0, 0) rotate(-10deg);
+    opacity: 0.36;
+  }
+}
+
+@keyframes stadiumBeamDriftRight {
+  0%, 100% {
+    transform: translate3d(3%, 0, 0) rotate(14deg);
+    opacity: 0.18;
+  }
+  50% {
+    transform: translate3d(-4%, 0, 0) rotate(10deg);
+    opacity: 0.32;
+  }
+}
+
+@keyframes stadiumMoteFloat {
+  0% {
+    transform: translate3d(0, 18px, 0) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(10px, -46px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes metallicSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  45%, 100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+.sb-challenge-panel-enter {
+  animation: challengePanelEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-challenge-card-enter {
+  animation: challengeCardEnter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-reward-float {
+  animation: rewardCardFloat 3.6s ease-in-out infinite;
+}
+
+.sb-stadium-beam-left {
+  animation: stadiumBeamDrift 9s ease-in-out infinite;
+}
+
+.sb-stadium-beam-right {
+  animation: stadiumBeamDriftRight 11s ease-in-out infinite;
+}
+
+.sb-stadium-mote {
+  animation: stadiumMoteFloat 7.5s ease-in-out infinite;
+}
+
+.sb-sheen-sweep {
+  animation: metallicSheenSweep 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes fireAuraPulse {
+  0%, 100% {
+    opacity: 0.82;
+    transform: scale(1) translateY(0px);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.035) translateY(-2px);
+  }
+}
+
+@keyframes fireFlicker {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.99);
+  }
+  33% {
+    opacity: 0.96;
+    transform: scale(1.02);
+  }
+  66% {
+    opacity: 0.8;
+    transform: scale(1.005);
+  }
+}
+
+.sb-hot-fire-glow {
+  animation: fireAuraPulse 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sb-hot-fire-ring {
+  animation: fireFlicker 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* ============================================================================
+   AUCTION MODE — GENUINE RESPONSIVE LANDSCAPE ARENA LAYOUT
+   Strictly scoped to Auction Mode (.sb-auction-*) so other modes remain untouched.
+   Uses CSS Grid, Flexbox, clamp(), minmax(), container queries, and viewport units.
+   ============================================================================ */
+
+.sb-auction-arena {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.sb-auction-topbar-wrap {
+  padding: clamp(3px, 0.55dvh, 8px) clamp(4px, 0.7vw, 14px) clamp(2px, 0.35dvh, 4px);
+}
+
+.sb-auction-topbar {
+  height: clamp(26px, 3.9dvh, 40px);
+  padding: 0 clamp(6px, 0.8vw, 14px);
+  gap: clamp(6px, 0.8vw, 14px);
+}
+
+.sb-auction-participants-wrap {
+  padding: 0 clamp(4px, 0.7vw, 14px) clamp(3px, 0.45dvh, 6px);
+}
+
+.sb-auction-participants-bar {
+  display: grid;
+  gap: clamp(4px, 0.55vw, 8px);
+  width: 100%;
+}
+
+.sb-auction-participant-tab {
+  height: clamp(21px, 3.05dvh, 30px);
+  padding: 0 clamp(6px, 0.65vw, 12px);
+  font-size: clamp(10px, 0.78vw, 13px);
+}
+
+/* Primary 3-Column Arena: 20% Left | 53% Center | 27% Right */
+.sb-auction-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 20fr) minmax(0, 53fr) minmax(0, 27fr);
+  gap: clamp(4px, 0.65vw, 12px);
+  padding: 0 clamp(4px, 0.7vw, 14px) clamp(4px, 0.65dvh, 10px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+/* Left Column: Squad Points, Auction Objectives, Hot Player, Hot Teammates */
+.sb-auction-left {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: clamp(3px, 0.55dvh, 8px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Center Column: 85% Playing XI | 15% Power Cards */
+.sb-auction-center {
+  display: grid;
+  grid-template-rows: minmax(0, 85fr) minmax(0, 15fr);
+  gap: clamp(3px, 0.55dvh, 8px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Right Column: 30% Player's Deck | 58% Live Bidding | 12% Final Whistle */
+.sb-auction-right {
+  display: grid;
+  grid-template-rows: minmax(0, 30fr) minmax(0, 58fr) minmax(0, 12fr);
+  gap: clamp(3px, 0.55dvh, 8px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Live Bidding Upper Split: 43% Auction Card | 57% Bidding Controls */
+.sb-auction-bidding-split {
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  gap: clamp(4px, 0.55vw, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Aspect-Ratio-Safe Container Query Card Stages (5:7 portrait cards) */
+.sb-auction-card-stage {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.sb-auction-card-fit-hot {
+  width: min(88cqw, calc(96cqh * 5 / 7));
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.sb-auction-card-fit-pick {
+  width: min(74cqw, calc(94cqh * 5 / 7));
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.sb-auction-card-fit-lot {
+  width: min(92cqw, calc(94cqh * 5 / 7));
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+/* Power Cards Horizontal Strip (Uniform Cards + Internal Scroll When Needed) */
+.sb-auction-power-scroll {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(4px, 0.48vw, 8px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59, 130, 246, 0.45) transparent;
+}
+
+.sb-auction-power-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.sb-auction-power-scroll::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.45);
+  border-radius: 9999px;
+}
+
+.sb-auction-power-slot {
+  flex: 1 0 clamp(76px, 6.8vw, 128px);
+  min-width: clamp(76px, 6.8vw, 128px);
+  height: 100%;
+}
+
+/* Subtle Thin Scrollbar for Hot Teammates & Bidder Status Overflow */
+.sb-auction-thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59, 130, 246, 0.45) transparent;
+}
+
+.sb-auction-thin-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sb-auction-thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.45);
+  border-radius: 9999px;
+}
+
+/* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
+@media (max-height: 540px) {
+  .sb-auction-panel-hdr {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+
+  .sb-auction-panel-hdr-title {
+    font-size: 9px !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  .sb-auction-panel-hdr-meta {
+    font-size: 8.5px !important;
+  }
+
+  .sb-auction-compact-hide-xs {
+    display: none !important;
+  }
+
+  .sb-auction-power-slot {
+    flex: 1 0 72px;
+    min-width: 72px;
+  }
+
+  .sb-auction-bidder-box {
+    max-height: 36% !important;
+  }
+}
+
+@media (max-height: 450px) {
+  .sb-auction-topbar {
+    height: 24px;
+  }
+
+  .sb-auction-participant-tab {
+    height: 19px;
+    font-size: 9.5px;
+  }
+
+  .sb-auction-power-slot {
+    flex: 1 0 64px;
+    min-width: 64px;
+  }
+
+  .sb-auction-bid-readout {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  .sb-auction-bid-stepper {
+    height: 18px !important;
+  }
+
+  .sb-auction-bid-chip {
+    height: 15px !important;
+    font-size: 7.5px !important;
+  }
+
+  .sb-auction-bid-cta {
+    height: 20px !important;
+    font-size: 8.5px !important;
+  }
+
+  .sb-auction-bidder-box {
+    max-height: 33% !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-overlay-pop,
+  .animate-toast-slide,
+  .animate-formation-pick,
+  .animate-formation-reveal,
+  .animate-deck-float,
+  .animate-deck-riffle-left,
+  .animate-deck-riffle-right,
+  .animate-formation-hero,
+  .animate-pitch-dot,
+  .sb-challenge-panel-enter,
+  .sb-challenge-card-enter,
+  .sb-reward-float,
+  .sb-stadium-beam-left,
+  .sb-stadium-beam-right,
+  .sb-stadium-mote,
+  .sb-sheen-sweep,
+  .sb-hot-fire-glow,
+  .sb-hot-fire-ring {
+    animation: none !important;
+  }
+}

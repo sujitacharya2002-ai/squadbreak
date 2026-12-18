@@ -1,0 +1,130 @@
+name: Build Mobile Apps (Android APK & iOS Project)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+      CAPACITOR_TELEMETRY: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java 21 (for Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build production web bundle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
+
+      - name: Add Capacitor Android project
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/android@^9.2.0
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply SquadBreak launcher icon
+        run: |
+          for density in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            dir="android/app/src/main/res/$density"
+            if [ -d "$dir" ]; then
+              cp public/pwa-512x512.png "$dir/ic_launcher.png"
+              cp public/pwa-maskable-512x512.png "$dir/ic_launcher_round.png"
+              cp public/pwa-maskable-512x512.png "$dir/ic_launcher_foreground.png"
+            fi
+          done
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload SquadBreak Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SquadBreak-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+  build-ios-app:
+    name: Build iOS IPA & Xcode Project
+    runs-on: macos-15
+    env:
+      CI: true
+      CAPACITOR_TELEMETRY: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build production web bundle
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
+
+      - name: Generate Capacitor iOS Xcode project
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/ios@^9.2.0
+          npx cap add ios --packagemanager SPM
+          npx cap sync ios
+          if [ -d ios/App/App/Assets.xcassets/AppIcon.appiconset ]; then
+            cp public/pwa-512x512.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png || true
+          fi
+
+      - name: Build unsigned iOS IPA (for AltStore / Sideloadly)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p ios/ipa-out/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios/ipa-out/Payload/
+          (cd ios/ipa-out && zip -r -y SquadBreak-iOS-Unsigned.ipa Payload)
+
+      - name: Upload SquadBreak iOS Unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SquadBreak-iOS-IPA
+          path: ios/ipa-out/SquadBreak-iOS-Unsigned.ipa
+          retention-days: 30
+
+      - name: Upload Ready-to-Sign iOS Xcode Project
+        uses: actions/upload-artifact@v4
+        with:
+          name: SquadBreak-iOS-Xcode-Project
+          path: ios/App/
+          retention-days: 14

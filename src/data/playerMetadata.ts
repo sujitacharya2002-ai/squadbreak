@@ -1,0 +1,797 @@
+import type { LeagueName, PlayerCard, Position } from './gddData';
+
+/**
+ * Verified Football Player Metadata Registry (Zero Fabrication)
+ *
+ * Only verified dates of birth, verified tournament winner lists,
+ * verified historical clubs for teammate detection, normalized clubs/nations,
+ * and genuine retired Legend icons are stored here.
+ * Players without verified data retain `null` / `false` (reported honestly).
+ */
+
+export type ContinentKey = 'EUROPE' | 'AMERICAS' | 'AFRICA' | 'ASIA' | 'OCEANIA' | 'UNKNOWN';
+export type CardRarityKey = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
+
+export const REFERENCE_DATE_ISO = '2026-12-15';
+
+export function normalizeClubName(club: string | undefined | null): string {
+  if (!club) return '';
+  return club
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+const NATIONALITY_ALIAS_MAP: Record<string, string> = {
+  holland: 'Netherlands',
+  'korea republic': 'South Korea',
+  'china pr': 'China',
+  czechia: 'Czech Republic',
+  'republic of ireland': 'Ireland',
+  'cape verde islands': 'Cape Verde',
+  'bosnia herzegovina': 'Bosnia and Herzegovina',
+  car: 'Central African Republic',
+  'fyr macedonia': 'North Macedonia',
+  'guinea bissau': 'Guinea-Bissau',
+  luxemburg: 'Luxembourg',
+  'palestinian authority': 'Palestine',
+  'st kitts nevis': 'St. Kitts and Nevis',
+  'st lucia': 'Saint Lucia',
+  'trinidad & tobago': 'Trinidad and Tobago',
+  'netherlands antilles': 'Curaçao',
+};
+
+export function normalizeNationalityName(nationality: string | undefined | null): string {
+  if (!nationality) return '';
+  const trimmed = nationality.trim();
+  const lower = trimmed.toLowerCase();
+  return NATIONALITY_ALIAS_MAP[lower] ?? trimmed;
+}
+
+export function normalizeNationalityKey(nationality: string | undefined | null): string {
+  return normalizeNationalityName(nationality).toLowerCase();
+}
+
+const EUROPE_NATIONS = new Set<string>([
+  'albania', 'andorra', 'armenia', 'austria', 'azerbaijan', 'belarus', 'belgium',
+  'bosnia and herzegovina', 'bosnia herzegovina', 'bulgaria', 'croatia', 'cyprus', 'czech republic', 'czechia',
+  'denmark', 'england', 'estonia', 'faroe islands', 'finland', 'france', 'fyr macedonia', 'georgia',
+  'germany', 'greece', 'holland', 'netherlands', 'hungary', 'iceland', 'ireland',
+  'republic of ireland', 'israel', 'italy', 'kazakhstan', 'kosovo', 'latvia',
+  'liechtenstein', 'lithuania', 'luxembourg', 'luxemburg', 'malta', 'moldova', 'montenegro',
+  'north macedonia', 'northern ireland', 'norway', 'poland', 'portugal', 'romania',
+  'russia', 'scotland', 'serbia', 'slovakia', 'slovenia', 'spain', 'sweden',
+  'switzerland', 'turkey', 'türkiye', 'ukraine', 'wales',
+]);
+
+// Includes North America, Central America, Caribbean & South America per specification
+const AMERICAS_NATIONS = new Set<string>([
+  'argentina', 'bolivia', 'brazil', 'canada', 'chile', 'colombia', 'costa rica',
+  'cuba', 'curaçao', 'curacao', 'dominican republic', 'ecuador', 'el salvador',
+  'grenada', 'guatemala', 'guyana', 'haiti', 'honduras', 'jamaica', 'mexico',
+  'netherlands antilles', 'nicaragua', 'panama', 'paraguay', 'peru', 'puerto rico', 'st. kitts and nevis',
+  'st kitts nevis', 'st. lucia', 'st lucia', 'saint lucia', 'suriname', 'trinidad and tobago', 'trinidad & tobago', 'united states',
+  'usa', 'uruguay', 'venezuela', 'antigua and barbuda', 'barbados', 'bermuda',
+]);
+
+const AFRICA_NATIONS = new Set<string>([
+  'algeria', 'angola', 'benin', 'botswana', 'burkina faso', 'burundi', 'cameroon',
+  'cape verde', 'cape verde islands', 'car', 'central african republic', 'chad', 'comoros',
+  'congo', 'congo dr', 'dr congo', "côte d'ivoire", "cote d'ivoire", 'ivory coast',
+  'egypt', 'equatorial guinea', 'eritrea', 'eswatini', 'ethiopia', 'gabon', 'gambia',
+  'ghana', 'guinea', 'guinea bissau', 'guinea-bissau', 'kenya', 'lesotho', 'liberia', 'libya',
+  'madagascar', 'malawi', 'mali', 'mauritania', 'mauritius', 'morocco', 'mozambique',
+  'namibia', 'niger', 'nigeria', 'rwanda', 'senegal', 'sierra leone', 'somalia',
+  'south africa', 'south sudan', 'sudan', 'tanzania', 'togo', 'tunisia', 'uganda',
+  'zambia', 'zimbabwe',
+]);
+
+// AFC / Asia (+ Australia competes in AFC football confederation and matches existing codebase)
+const ASIA_NATIONS = new Set<string>([
+  'afghanistan', 'australia', 'bahrain', 'bangladesh', 'china', 'china pr',
+  'chinese taipei', 'hong kong', 'india', 'indonesia', 'iran', 'iraq', 'japan',
+  'jordan', 'korea dpr', 'korea republic', 'south korea', 'kuwait', 'kyrgyzstan',
+  'lebanon', 'malaysia', 'north korea', 'oman', 'pakistan', 'palestine', 'palestinian authority',
+  'philippines', 'qatar', 'saudi arabia', 'singapore', 'syria', 'tajikistan',
+  'thailand', 'turkmenistan', 'united arab emirates', 'uzbekistan', 'vietnam', 'yemen',
+]);
+
+const OCEANIA_NATIONS = new Set<string>([
+  'new zealand', 'fiji', 'papua new guinea', 'solomon islands', 'tahiti', 'new caledonia',
+]);
+
+export function getPlayerContinent(nationality: string | undefined | null): ContinentKey {
+  const key = normalizeNationalityKey(nationality);
+  if (!key) return 'UNKNOWN';
+  if (EUROPE_NATIONS.has(key)) return 'EUROPE';
+  if (AMERICAS_NATIONS.has(key)) return 'AMERICAS';
+  if (AFRICA_NATIONS.has(key)) return 'AFRICA';
+  if (ASIA_NATIONS.has(key)) return 'ASIA';
+  if (OCEANIA_NATIONS.has(key)) return 'OCEANIA';
+  return 'UNKNOWN';
+}
+
+export function calculateAgeFromDob(dobIso: string, refIso: string = REFERENCE_DATE_ISO): number | null {
+  const mDob = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dobIso);
+  const mRef = /^(\d{4})-(\d{2})-(\d{2})$/.exec(refIso);
+  if (!mDob || !mRef) return null;
+  const by = Number(mDob[1]);
+  const bm = Number(mDob[2]);
+  const bd = Number(mDob[3]);
+  const ry = Number(mRef[1]);
+  const rm = Number(mRef[2]);
+  const rd = Number(mRef[3]);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  return age;
+}
+
+/**
+ * Verified Under-23 & Notable Dates of Birth (ea-<id> or ath-leg-<id>)
+ * Reference evaluation date: 2026-12-15 (so DOB > 2003-12-15 => age < 23).
+ * Retired Legends are explicitly mapped to retired icon age >= 35 (never U23).
+ */
+export const VERIFIED_PLAYER_DOB: Record<string, string> = {
+  // Active verified young players (born 2004-2008 => age < 23 on 2026-12-15)
+  'ea-277643': '2007-07-13', // Lamine Yamal (19)
+  'ea-278046': '2007-01-22', // Pau Cubarsí (19)
+  'ea-264240': '2004-08-05', // Gavi (22)
+  'ea-271421': '2005-06-03', // Désiré Doué (21)
+  'ea-272834': '2004-09-27', // João Neves (22)
+  'ea-270673': '2006-03-08', // Warren Zaïre-Emery (20)
+  'ea-264309': '2005-02-25', // Arda Güler (21)
+  'ea-277954': '2005-05-04', // Kenan Yıldız (21)
+  'ea-269136': '2005-04-19', // Kobbie Mainoo (21)
+  'ea-269087': '2005-11-13', // Leny Yoro (21)
+  'ea-278349': '2005-04-14', // Dean Huijsen (21)
+  'ea-76687': '2007-04-24',  // Estêvão (19)
+  'ea-272505': '2006-07-21', // Endrick (20)
+  'ea-277846': '2004-09-08', // Nico Paz (22)
+  'ea-272926': '2006-02-02', // Lucas Bergvall (20)
+  'ea-278773': '2006-09-26', // Myles Lewis-Skelly (20)
+  'ea-271807': '2007-03-21', // Ethan Nwaneri (19)
+  'ea-268438': '2004-07-01', // Alejandro Garnacho (22)
+  'ea-270208': '2006-03-12', // Archie Gray (20)
+  'ea-270964': '2005-09-23', // Jobe Bellingham (21)
+  'ea-279044': '2007-04-30', // Geovany Quenda (19)
+  'ea-276528': '2006-01-02', // Claudio Echeverri (20)
+  'ea-272500': '2004-01-03', // Carlos Baleba (22)
+  'ea-275298': '2004-05-03', // Aleksandar Pavlović (22)
+  'ea-277031': '2004-02-29', // Abdukodir Khusanov (22)
+  'ea-277427': '2005-03-21', // Nico O'Reilly (21)
+  'ea-270465': '2004-12-08', // Badredine Bouanani (22)
+  'ea-276602': '2006-05-09', // Assan Ouédraogo (20)
+  'ea-76624': '2006-01-12',  // Vitor Reis (20)
+  'ea-80376': '2008-08-29',  // Rio Ngumoha (18)
+  'ea-259608': '2004-10-19', // Evan Ferguson (22)
+  'ea-278172': '2006-12-29', // Ethan Mbappé (19)
+  'ea-278813': '2006-01-04', // Marc Guiu (20)
+  'ea-279202': '2008-03-10', // Francesco Camarda (18)
+  'ea-278523': '2005-08-15', // Rodri Mendoza (21)
+  'ea-277561': '2006-05-01', // Samuel Amo-Ameyaw (20)
+  'ea-74485': '2006-11-11',  // Jeff Ekhator (20)
+  'ea-72179': '2005-01-31',  // Lorenzo Torriani (21)
+  'ea-277252': '2005-03-04', // Samuel Dahl (21)
+  'ea-74566': '2004-01-16',  // Samuel Mbangula (22)
+  'ea-83748': '2008-04-02',  // Samuele Inácio (18)
+  'ea-272317': '2006-02-07', // David Martínez (20)
+  'ea-268837': '2005-09-12', // Rodrigo Ribeiro (21)
+  'ea-275208': '2002-10-17', // Guéla Doué (24 — NOT U23)
+  'ea-277179': '2003-05-11', // Fermín (23 — NOT U23)
+  'ea-255981': '2002-08-21', // Zion Suzuki (24 — NOT U23)
+  'ea-252371': '2003-06-29', // Jude Bellingham (23 — NOT U23)
+  'ea-256630': '2003-05-03', // Florian Wirtz (23 — NOT U23)
+  'ea-256790': '2003-02-26', // Jamal Musiala (23 — NOT U23)
+  'ea-231747': '1998-12-20', // Kylian Mbappé
+  'ea-239085': '2000-07-21', // Erling Haaland
+  'ea-158023': '1987-06-24', // Lionel Messi
+};
+
+/**
+ * Verified FIFA World Cup Winners (strictly senior squad World Cup champions)
+ */
+export const VERIFIED_WORLD_CUP_WINNERS = new Set<string>([
+  // Active Argentina 2022
+  'ea-158023', // Lionel Messi
+  'ea-246191', // Julián Alvarez
+  'ea-247090', // Enzo Fernández
+  'ea-202811', // Emiliano Martínez
+  'ea-239837', // Alexis Mac Allister
+  'ea-212616', // Rodrigo De Paul
+  'ea-232488', // Cristian Romero
+  'ea-239301', // Lisandro Martínez
+  'ea-231478', // Lautaro Martínez
+  'ea-211110', // Paulo Dybala
+  'ea-211256', // Nicolás Tagliafico
+  'ea-215316', // Gerónimo Rulli
+  // Active France 2018
+  'ea-231747', // Kylian Mbappé
+  'ea-231443', // Ousmane Dembélé
+  'ea-194765', // Antoine Griezmann
+  'ea-226851', // Benjamin Pavard
+  'ea-219683', // Corentin Tolisso
+  'ea-204970', // Florian Thauvin
+  'ea-178509', // Olivier Giroud
+  'ea-167948', // Hugo Lloris
+  // Active Germany 2014
+  'ea-167495', // Manuel Neuer
+  'ea-189596', // Thomas Müller
+  'ea-207862', // Matthias Ginter
+  'ea-192318', // Mario Götze
+  // Retired Legends (World Cup Champions)
+  'ath-leg-sa-maradona',   // Diego Maradona (1986)
+  'ath-leg-beckenbauer',   // Franz Beckenbauer (1974)
+  'ath-leg-beckenbauer-ucl',
+  'ath-leg-gmuller',       // Gerd Müller (1974)
+  'ath-leg-maier',         // Sepp Maier (1974)
+  'ath-leg-matthaus',      // Lothar Matthäus (1990)
+  'ath-leg-lahm',          // Philipp Lahm (2014)
+  'ath-leg-schweinsteiger',// Bastian Schweinsteiger (2014)
+  'ath-leg-klose',         // Miroslav Klose (2014)
+  'ath-leg-zidane',        // Zinedine Zidane (1998)
+  'ath-leg-henry',         // Thierry Henry (1998)
+  'ath-leg-henry-ucl',
+  'ath-leg-vieira',        // Patrick Vieira (1998)
+  'ath-leg-barthez',       // Fabien Barthez (1998)
+  'ath-leg-thuram',        // Lilian Thuram (1998)
+  'ath-leg-desailly',      // Marcel Desailly (1998)
+  'ath-leg-blanc',         // Laurent Blanc (1998)
+  'ath-leg-sa-buffon',     // Gianluigi Buffon (2006)
+  'ath-leg-buffon',
+  'ath-leg-sa-cannavaro',  // Fabio Cannavaro (2006)
+  'ath-leg-sa-nesta',      // Alessandro Nesta (2006)
+  'ath-leg-nesta',
+  'ath-leg-sa-pirlo',      // Andrea Pirlo (2006)
+  'ath-leg-sa-totti',      // Francesco Totti (2006)
+  'ath-leg-sa-delpiero',   // Alessandro Del Piero (2006)
+  'ath-leg-delpiero',
+  'ath-leg-casillas',      // Iker Casillas (2010)
+  'ath-leg-casillas-ucl',
+  'ath-leg-puyol',         // Carles Puyol (2010)
+  'ath-leg-xavi',          // Xavi Hernández (2010)
+  'ath-leg-xavi-ucl',
+  'ath-leg-iniesta',       // Andrés Iniesta (2010)
+  'ath-leg-dsilva',        // David Silva (2010)
+  'ath-leg-villa',         // David Villa (2010)
+  'ath-leg-ftorres',       // Fernando Torres (2010)
+  'ath-leg-sa-r9',         // Ronaldo Nazário (1994, 2002)
+  'ath-leg-ronaldinho',    // Ronaldinho (2002)
+  'ath-leg-ronaldinho-psg',
+  'ath-leg-ronaldinho-ucl',
+  'ath-leg-rcarlos',       // Roberto Carlos (2002)
+  'ath-leg-rcarlos-ucl',
+  'ath-leg-cafu',          // Cafu (1994, 2002)
+  'ath-leg-sa-kaka',       // Kaká (2002)
+  'ath-leg-dida',          // Dida (2002)
+  'ath-leg-pele',          // Pelé (1958, 1962, 1970)
+  'ath-leg-romario',       // Romário (1994)
+]);
+
+/**
+ * Verified UEFA Euro Championship Winners (Euro trophy winners ONLY — NOT UCL!)
+ */
+export const VERIFIED_EURO_WINNERS = new Set<string>([
+  // Spain 2024
+  'ea-231866', // Rodri
+  'ea-251854', // Pedri
+  'ea-277643', // Lamine Yamal
+  'ea-226271', // Fabián Ruiz
+  'ea-239231', // Cucurella
+  'ea-220901', // David Raya
+  'ea-210035', // Grimaldo
+  'ea-230869', // Unai Simón
+  'ea-212218', // Aymeric Laporte
+  'ea-244260', // Dani Olmo
+  'ea-230142', // Oyarzabal
+  'ea-241461', // Ferran Torres
+  'ea-248148', // Zubimendi
+  'ea-256516', // Nico Williams
+  'ea-225193', // Mikel Merino
+  'ea-257279', // Álex Baena
+  'ea-201153', // Morata
+  'ea-248550', // Dani Vivian
+  // Italy 2020
+  'ea-230621', // Gianluigi Donnarumma
+  'ea-224232', // Nicolò Barella
+  'ea-237383', // Alessandro Bastoni
+  'ea-222077', // Manuel Locatelli
+  'ea-210935', // Domenico Berardi
+  'ea-217870', // Giovanni Di Lorenzo
+  'ea-225116', // Alex Meret
+  'ea-202884', // Leonardo Spinazzola
+  'ea-235805', // Federico Chiesa
+  'ea-192387', // Ciro Immobile
+  'ea-208596', // Andrea Belotti
+  'ea-210736', // Emerson Palmieri
+  // Retired Euro Champions
+  'ath-leg-schmeichel',    // Peter Schmeichel (1992)
+  'ath-leg-kahn',          // Oliver Kahn (1996)
+  'ath-leg-zidane',        // Zinedine Zidane (2000)
+  'ath-leg-henry',         // Thierry Henry (2000)
+  'ath-leg-henry-ucl',
+  'ath-leg-vieira',        // Patrick Vieira (2000)
+  'ath-leg-barthez',       // Fabien Barthez (2000)
+  'ath-leg-thuram',        // Lilian Thuram (2000)
+  'ath-leg-desailly',      // Marcel Desailly (2000)
+  'ath-leg-blanc',         // Laurent Blanc (2000)
+  'ath-leg-vanbasten',     // Marco van Basten (1988)
+  'ath-leg-gullit',        // Ruud Gullit (1988)
+  'ath-leg-matthaus',      // Lothar Matthäus (1980)
+  'ath-leg-rummenigge',    // Karl-Heinz Rummenigge (1980)
+  'ath-leg-casillas',      // Iker Casillas (2008, 2012)
+  'ath-leg-casillas-ucl',
+  'ath-leg-puyol',         // Carles Puyol (2008)
+  'ath-leg-xavi',          // Xavi (2008, 2012)
+  'ath-leg-xavi-ucl',
+  'ath-leg-iniesta',       // Iniesta (2008, 2012)
+  'ath-leg-dsilva',        // David Silva (2008, 2012)
+  'ath-leg-villa',         // David Villa (2008)
+  'ath-leg-ftorres',       // Fernando Torres (2008, 2012)
+]);
+
+/**
+ * Verified UEFA Champions League / European Cup Winners (actual trophy winners ONLY)
+ */
+export const VERIFIED_UCL_WINNERS = new Set<string>([
+  // PSG 2025
+  'ea-231443', // Ousmane Dembélé
+  'ea-255253', // Vitinha
+  'ea-252145', // Nuno Mendes
+  'ea-272834', // João Neves
+  'ea-207865', // Marquinhos
+  'ea-230621', // Gianluigi Donnarumma
+  'ea-226271', // Fabián Ruiz
+  'ea-235212', // Achraf Hakimi
+  'ea-256196', // Willian Pacho
+  'ea-247635', // Khvicha Kvaratskhelia
+  'ea-271421', // Désiré Doué
+  'ea-264652', // Bradley Barcola
+  'ea-270673', // Warren Zaïre-Emery
+  // Real Madrid 2022 / 2024 & earlier
+  'ea-192119', // Thibaut Courtois
+  'ea-238794', // Vini Jr.
+  'ea-252371', // Jude Bellingham
+  'ea-239053', // Federico Valverde
+  'ea-240130', // Éder Militão
+  'ea-241637', // Aurélien Tchouaméni
+  'ea-243812', // Rodrygo
+  'ea-205452', // Antonio Rüdiger
+  'ea-248243', // Eduardo Camavinga
+  'ea-228618', // Ferland Mendy
+  'ea-264309', // Arda Güler
+  'ea-177003', // Luka Modrić
+  'ea-200145', // Casemiro
+  'ea-197781', // Isco
+  'ea-208618', // Lucas Vázquez
+  // Man City 2023
+  'ea-239085', // Erling Haaland
+  'ea-231866', // Rodri
+  'ea-192985', // Kevin De Bruyne
+  'ea-239818', // Rúben Dias
+  'ea-218667', // Bernardo Silva
+  'ea-237692', // Phil Foden
+  'ea-203574', // John Stones
+  'ea-229237', // Manuel Akanji
+  'ea-206517', // Jack Grealish
+  'ea-246191', // Julián Alvarez
+  'ea-257534', // Cole Palmer
+  // Bayern 2020
+  'ea-212622', // Joshua Kimmich
+  'ea-206113', // Serge Gnabry
+  'ea-167495', // Manuel Neuer
+  'ea-189596', // Thomas Müller
+  'ea-234396', // Alphonso Davies
+  'ea-226851', // Benjamin Pavard
+  'ea-219683', // Corentin Tolisso
+  // Liverpool 2019
+  'ea-203376', // Virgil van Dijk
+  'ea-212831', // Alisson
+  'ea-216267', // Andrew Robertson
+  'ea-225100', // Joe Gomez
+  'ea-183711', // Jordan Henderson
+  'ea-231281', // Trent Alexander-Arnold
+  'ea-240913', // Caoimhín Kelleher
+  // Chelsea 2021
+  'ea-238074', // Reece James
+  'ea-235790', // Kai Havertz
+  'ea-212188', // Timo Werner
+  'ea-206585', // Kepa
+  // Barcelona 2015
+  'ea-158023', // Lionel Messi
+  'ea-192448', // Marc-André ter Stegen
+  // Retired UCL / European Cup Legends
+  'ath-leg-cech', 'ath-leg-schmeichel', 'ath-leg-vandersar',
+  'ath-leg-ferdinand', 'ath-leg-terry', 'ath-leg-acole', 'ath-leg-vidic', 'ath-leg-gneville', 'ath-leg-carragher',
+  'ath-leg-gerrard', 'ath-leg-gerrard-ucl', 'ath-leg-lampard', 'ath-leg-scholes', 'ath-leg-keane', 'ath-leg-makelele-epl', 'ath-leg-makalele',
+  'ath-leg-henry', 'ath-leg-henry-ucl', 'ath-leg-rooney', 'ath-leg-drogba', 'ath-leg-bale', 'ath-leg-dalglish',
+  'ath-leg-casillas', 'ath-leg-casillas-ucl', 'ath-leg-valdes', 'ath-leg-puyol', 'ath-leg-hierro', 'ath-leg-rcarlos', 'ath-leg-rcarlos-ucl',
+  'ath-leg-xavi', 'ath-leg-xavi-ucl', 'ath-leg-iniesta', 'ath-leg-figo', 'ath-leg-ronaldinho', 'ath-leg-ronaldinho-ucl', 'ath-leg-ronaldinho-psg',
+  'ath-leg-raul', 'ath-leg-ftorres', 'ath-leg-desailly',
+  'ath-leg-kahn', 'ath-leg-maier', 'ath-leg-beckenbauer', 'ath-leg-beckenbauer-ucl', 'ath-leg-lahm', 'ath-leg-schweinsteiger',
+  'ath-leg-ribery', 'ath-leg-gmuller', 'ath-leg-rummenigge', 'ath-leg-robben',
+  'ath-leg-sa-juliocesar', 'ath-leg-sa-maldini', 'ath-leg-maldini', 'ath-leg-sa-nesta', 'ath-leg-nesta', 'ath-leg-sa-zanetti',
+  'ath-leg-sa-pirlo', 'ath-leg-sa-kaka', 'ath-leg-sa-delpiero', 'ath-leg-delpiero',
+  'ath-leg-dida', 'ath-leg-cafu', 'ath-leg-zidane', 'ath-leg-seedorf', 'ath-leg-vanbasten', 'ath-leg-cruyff', 'ath-leg-eusebio', 'ath-leg-gullit',
+  'ath-leg-park', 'ath-leg-kewell', 'ath-leg-etoo', 'ath-leg-essien', 'ath-leg-kanu', 'ath-leg-marquez', 'ath-leg-cordoba',
+]);
+
+/**
+ * Verified historical clubs per athlete for "Special Player Teammate" check.
+ * Exact overlapping career club intervals / confirmed shared senior club history
+ * (current `card.club` is always checked first; historical clubs supplement cross-club legends/stars).
+ */
+export const VERIFIED_HISTORICAL_CLUBS: Record<string, string[]> = {
+  'ea-158023': ['FC Barcelona', 'Paris SG', 'Inter Miami CF'], // Messi
+  'ea-231747': ['AS Monaco', 'Paris SG', 'Real Madrid'],      // Mbappé
+  'ea-231443': ['Borussia Dortmund', 'FC Barcelona', 'Paris SG'], // Dembélé
+  'ea-239085': ['Borussia Dortmund', 'Manchester City'],        // Haaland
+  'ea-252371': ['Borussia Dortmund', 'Real Madrid'],            // Bellingham
+  'ea-202126': ['Spurs', 'FC Bayern München'],                  // Kane
+  'ea-231866': ['Villarreal CF', 'Atlético de Madrid', 'Manchester City', 'FC Barcelona'],
+  'ea-192985': ['Chelsea', 'VfL Wolfsburg', 'Manchester City', 'SSC Napoli'],
+  'ea-230621': ['Milano FC', 'Paris SG', 'Manchester City'],    // Donnarumma
+  'ea-212831': ['AS Roma', 'Liverpool'],
+  'ea-203376': ['Southampton', 'Liverpool'],
+  'ea-177003': ['Spurs', 'Real Madrid', 'Milano FC'],           // Modrić
+  'ea-194765': ['Real Sociedad', 'Atlético de Madrid', 'FC Barcelona', 'Orlando City'],
+  'ea-200145': ['Real Madrid', 'Man Utd', 'Inter Miami CF'],
+  'ea-231281': ['Liverpool', 'Real Madrid'],
+  'ea-246191': ['Manchester City', 'Atlético de Madrid'],
+  'ea-218667': ['AS Monaco', 'SL Benfica', 'Manchester City', 'Real Madrid'],
+  'ea-210514': ['Valencia CF', 'Lombardia FC', 'Juventus', 'Manchester City', 'FC Bayern München', 'FC Barcelona'],
+  'ea-248243': ['Stade Rennais FC', 'Real Madrid'],
+  'ea-235212': ['Real Madrid', 'Borussia Dortmund', 'Lombardia FC', 'Paris SG'],
+  'ea-241651': ['Coventry City', 'Sporting CP', 'Arsenal'],
+  'ea-233731': ['Real Sociedad', 'Newcastle Utd', 'Liverpool'],
+  'ea-256630': ['Leverkusen', 'Liverpool'],
+  'ea-257534': ['Manchester City', 'Chelsea'],
+  'ath-leg-henry': ['AS Monaco', 'Juventus', 'Arsenal', 'FC Barcelona', 'Red Bulls'],
+  'ath-leg-zidane': ['Juventus', 'Real Madrid'],
+  'ath-leg-ronaldinho': ['Paris SG', 'FC Barcelona', 'Milano FC'],
+  'ath-leg-sa-r9': ['PSV', 'FC Barcelona', 'Lombardia FC', 'Real Madrid', 'Milano FC'],
+  'ath-leg-sa-pirlo': ['Lombardia FC', 'Milano FC', 'Juventus', 'New York City FC'],
+  'ath-leg-sa-kaka': ['Milano FC', 'Real Madrid', 'Orlando City'],
+  'ath-leg-ibra': ['Ajax', 'Juventus', 'Lombardia FC', 'FC Barcelona', 'Milano FC', 'Paris SG', 'Man Utd', 'LA Galaxy'],
+  'ath-leg-makelele-epl': ['Real Madrid', 'Chelsea', 'Paris SG'],
+  'ath-leg-makalele': ['Real Madrid', 'Chelsea', 'Paris SG'],
+  'ath-leg-park': ['PSV', 'Man Utd'],
+  'ath-leg-etoo': ['Real Madrid', 'FC Barcelona', 'Lombardia FC', 'Chelsea'],
+};
+
+function makeExtendedLegend(
+  variantId: string,
+  athleteId: string,
+  name: string,
+  nationality: string,
+  club: string,
+  position: Position,
+  fc27Position: string,
+  fifaRating: number,
+  playstyles: string[],
+  stats: [number, number, number, number, number, number]
+): PlayerCard {
+  return {
+    variantId,
+    athleteId,
+    name,
+    nationality,
+    league: 'World League',
+    domesticLeague: 'World League',
+    club,
+    position,
+    fc27Position,
+    fifaRating,
+    tier: 'LEGEND',
+    points: 10,
+    preferredFoot: 'Right',
+    skillMoves: position === 'GK' ? 1 : 4,
+    weakFoot: 4,
+    playstyles,
+    stats,
+    isChampionsLeague: true,
+    isLeagueWinnerClub: false,
+    era: 'League Legend',
+    statTag: playstyles[0] ?? 'League Legend',
+  };
+}
+
+/**
+ * Genuine retired Legends expanding continental coverage (Asia, Africa, Americas)
+ * without fabricating active players as Legends.
+ */
+export const EXTENDED_WORLD_LEGENDS: PlayerCard[] = [
+  // Asian Retired Icons (AFC)
+  makeExtendedLegend('leg-ext-park', 'ath-leg-park', 'Park Ji-sung', 'Korea Republic', 'Man Utd', 'MID', 'CM', 90, ['Relentless+'], [86, 80, 86, 86, 82, 92]),
+  makeExtendedLegend('leg-ext-cha', 'ath-leg-cha', 'Cha Bum-kun', 'Korea Republic', 'Frankfurt', 'ATK', 'ST', 91, ['Rapid+'], [93, 91, 80, 88, 45, 86]),
+  makeExtendedLegend('leg-ext-nakata', 'ath-leg-nakata', 'Hidetoshi Nakata', 'Japan', 'AS Roma', 'MID', 'CAM', 90, ['Incisive Pass+'], [83, 84, 92, 90, 62, 78]),
+  makeExtendedLegend('leg-ext-kagawa', 'ath-leg-kagawa', 'Shinji Kagawa', 'Japan', 'Borussia Dortmund', 'MID', 'CAM', 89, ['Technical+'], [84, 81, 88, 92, 48, 66]),
+  makeExtendedLegend('leg-ext-nakamura', 'ath-leg-nakamura', 'Shunsuke Nakamura', 'Japan', 'RCD Espanyol', 'MID', 'CAM', 88, ['Dead Ball+'], [78, 86, 94, 88, 46, 65]),
+  makeExtendedLegend('leg-ext-cahill', 'ath-leg-cahill', 'Tim Cahill', 'Australia', 'Everton', 'MID', 'CAM', 89, ['Power Header+'], [79, 88, 81, 83, 66, 89]),
+  makeExtendedLegend('leg-ext-kewell', 'ath-leg-kewell', 'Harry Kewell', 'Australia', 'Liverpool', 'ATK', 'LW', 89, ['Whipped Pass+'], [89, 86, 85, 89, 44, 74]),
+  // African Retired Icons (CAF)
+  makeExtendedLegend('leg-ext-etoo', 'ath-leg-etoo', "Samuel Eto'o", 'Cameroon', 'FC Barcelona', 'ATK', 'ST', 94, ['Quick Step+'], [95, 93, 81, 91, 42, 81]),
+  makeExtendedLegend('leg-ext-weah', 'ath-leg-weah', 'George Weah', 'Liberia', 'Milano FC', 'ATK', 'ST', 94, ['Rapid+'], [94, 92, 82, 92, 46, 89]),
+  makeExtendedLegend('leg-ext-essien', 'ath-leg-essien', 'Michael Essien', 'Ghana', 'Chelsea', 'MID', 'CDM', 92, ['Bruiser+'], [84, 82, 86, 84, 91, 94]),
+  makeExtendedLegend('leg-ext-okocha', 'ath-leg-okocha', 'Jay-Jay Okocha', 'Nigeria', 'Paris SG', 'MID', 'CAM', 91, ['Trickster+'], [88, 84, 89, 96, 40, 72]),
+  makeExtendedLegend('leg-ext-kanu', 'ath-leg-kanu', 'Nwankwo Kanu', 'Nigeria', 'Arsenal', 'ATK', 'ST', 90, ['First Touch+'], [81, 88, 83, 91, 41, 82]),
+  makeExtendedLegend('leg-ext-ktoure', 'ath-leg-ktoure', 'Kolo Touré', "Côte d'Ivoire", 'Arsenal', 'DEF', 'CB', 90, ['Anticipate+'], [85, 58, 76, 75, 91, 90]),
+  // American Retired Icons
+  makeExtendedLegend('leg-ext-donovan', 'ath-leg-donovan', 'Landon Donovan', 'United States', 'LA Galaxy', 'ATK', 'RM', 90, ['Quick Step+'], [91, 87, 86, 89, 46, 76]),
+  makeExtendedLegend('leg-ext-dempsey', 'ath-leg-dempsey', 'Clint Dempsey', 'United States', 'Fulham', 'ATK', 'CAM', 90, ['Power Header+'], [82, 89, 83, 86, 52, 85]),
+  makeExtendedLegend('leg-ext-marquez', 'ath-leg-marquez', 'Rafael Márquez', 'Mexico', 'FC Barcelona', 'DEF', 'CB', 91, ['Long Ball Pass+'], [78, 74, 86, 80, 92, 88]),
+  makeExtendedLegend('leg-ext-cordoba', 'ath-leg-cordoba', 'Iván Córdoba', 'Colombia', 'Lombardia FC', 'DEF', 'CB', 91, ['Aerial Fortress+'], [88, 56, 74, 76, 93, 89]),
+  makeExtendedLegend('leg-ext-batistuta', 'ath-leg-batistuta', 'Gabriel Batistuta', 'Argentina', 'Fiorentina', 'ATK', 'ST', 94, ['Power Shot+'], [86, 96, 79, 86, 42, 91]),
+  makeExtendedLegend('leg-ext-riquelme', 'ath-leg-riquelme', 'Juan Román Riquelme', 'Argentina', 'Villarreal CF', 'MID', 'CAM', 93, ['Incisive Pass+'], [72, 87, 96, 95, 38, 69]),
+  makeExtendedLegend('leg-ext-forlan', 'ath-leg-forlan', 'Diego Forlán', 'Uruguay', 'Atlético de Madrid', 'ATK', 'ST', 93, ['Power Shot+'], [87, 94, 85, 89, 44, 82]),
+  makeExtendedLegend('leg-ext-pele', 'ath-leg-pele', 'Pelé', 'Brazil', 'World League', 'ATK', 'CF', 98, ['Trickster+'], [95, 96, 93, 97, 56, 84]),
+  makeExtendedLegend('leg-ext-romario', 'ath-leg-romario', 'Romário', 'Brazil', 'FC Barcelona', 'ATK', 'ST', 95, ['Low Driven Shot+'], [92, 96, 82, 95, 36, 72]),
+];
+
+export function isLegendCard(card: PlayerCard): boolean {
+  return card.tier === 'LEGEND' || card.points === 10 || card.era === 'League Legend';
+}
+
+export function getCardRarityKey(card: PlayerCard): CardRarityKey {
+  if (isLegendCard(card)) return 'LEGEND';
+  if (card.points === 7 || card.fifaRating >= 87) return 'ELITE';
+  if (card.points === 5 || card.tier === 'GOLDEN') return 'GOLD';
+  if (card.points === 3 || card.tier === 'SILVER') return 'SILVER';
+  return 'BRONZE';
+}
+
+/**
+ * Single Player exact point scoring:
+ * Bronze = 1 pt, Silver = 3 pts, Gold = 5 pts, Elite = 7 pts, Legend = 10 pts.
+ * The designated Special Player has no 30-point value and serves strictly as a teammate anchor.
+ */
+export function getSinglePlayerCardBasePoints(
+  card: PlayerCard,
+  _specialAthleteId?: string
+): number {
+  const rarity = getCardRarityKey(card);
+  switch (rarity) {
+    case 'LEGEND':
+      return 10;
+    case 'ELITE':
+      return 7;
+    case 'GOLD':
+      return 5;
+    case 'SILVER':
+      return 3;
+    case 'BRONZE':
+    default:
+      return 1;
+  }
+}
+
+export function getPlayerAge(card: PlayerCard): number | null {
+  if (isLegendCard(card)) {
+    // Retired icons are guaranteed >= 35 (card-era retired legend)
+    return 40;
+  }
+  const dob = VERIFIED_PLAYER_DOB[card.athleteId];
+  if (!dob) return null;
+  return calculateAgeFromDob(dob, REFERENCE_DATE_ISO);
+}
+
+export function isPlayerUnder23(card: PlayerCard): boolean {
+  if (isLegendCard(card)) return false;
+  const age = getPlayerAge(card);
+  return age !== null && age < 23;
+}
+
+const VERIFIED_WC_LEGEND_NAMES = new Set<string>([
+  'pelé', 'diego maradona', 'garrincha', 'jairzinho', 'rivellino', 'carlos alberto', 'ronaldo', 'ronaldo nazário',
+  'ronaldinho', 'roberto carlos', 'cafu', 'kaká', 'rivaldo', 'romário', 'dida', 'lúcio', 'gilberto silva',
+  'franz beckenbauer', 'gerd müller', 'sepp maier', 'lothar matthäus', 'philipp lahm', 'bastian schweinsteiger',
+  'miroslav klose', 'jürgen kohler', 'andreas brehme', 'rudi völler', 'uli hoeneß', 'toni kroos',
+  'zinedine zidane', 'thierry henry', 'patrick vieira', 'fabien barthez', 'lilian thuram', 'marcel desailly',
+  'laurent blanc', 'bixente lizarazu', 'emmanuel petit', 'robert pirès', 'david trezeguet',
+  'gianluigi buffon', 'fabio cannavaro', 'alessandro nesta', 'andrea pirlo', 'francesco totti', 'alessandro del piero',
+  'gennaro gattuso', 'gianluca zambrotta', 'andrea barzagli', 'filippo inzaghi', 'dino zoff', 'franco baresi',
+  'iker casillas', 'casillas', 'carles puyol', 'xavi', 'xavi hernández', 'iniesta', 'andrés iniesta',
+  'david silva', 'david villa', 'fernando torres', 'xabi alonso', 'cesc fàbregas', 'capdevila',
+  'bobby charlton', 'bobby moore', 'geoff hurst', 'mario kempes',
+  'mia hamm', 'alex morgan', 'julie foudy', 'tobin heath', 'birgit prinz', 'nadine angerer', 'steffi jones',
+  'simone laudehr', 'homare sawa', 'aya miyama', 'yuki nagasato', 'hege riise',
+]);
+
+const VERIFIED_EURO_LEGEND_NAMES = new Set<string>([
+  'peter schmeichel', 'oliver kahn', 'zinedine zidane', 'thierry henry', 'patrick vieira', 'fabien barthez',
+  'lilian thuram', 'marcel desailly', 'laurent blanc', 'bixente lizarazu', 'robert pirès', 'david trezeguet',
+  'michel platini', 'marco van basten', 'ruud gullit', 'frank rijkaard', 'ronald koeman',
+  'lothar matthäus', 'karl-heinz rummenigge', 'franz beckenbauer', 'gerd müller', 'sepp maier', 'matthias sammer',
+  'jürgen kohler', 'oliver bierhoff', 'uli hoeneß',
+  'iker casillas', 'casillas', 'carles puyol', 'xavi', 'xavi hernández', 'iniesta', 'andrés iniesta',
+  'david silva', 'david villa', 'fernando torres', 'xabi alonso', 'cesc fàbregas', 'capdevila',
+  'giorgio chiellini', 'dino zoff', 'ellen white', 'jill scott', 'birgit prinz', 'nadine angerer',
+  'celia šašić', 'nadine keßler', 'simone laudehr', 'steffi jones', 'hege riise',
+]);
+
+const VERIFIED_UCL_LEGEND_NAMES = new Set<string>([
+  'petr čech', 'peter schmeichel', 'edwin van der sar', 'rio ferdinand', 'john terry', 'ashley cole',
+  'nemanja vidić', 'gary neville', 'jamie carragher', 'steven gerrard', 'frank lampard', 'paul scholes',
+  'roy keane', 'claude makélélé', 'david beckham', 'ryan giggs', 'thierry henry', 'wayne rooney',
+  'didier drogba', 'gareth bale', 'kenny dalglish', 'ian rush', 'carlos tévez', 'park ji sung', 'park ji-sung',
+  'ole gunnar solskjær', 'jerzy dudek', 'john arne riise', 'harry kewell', 'steve mcmanaman', 'xabi alonso',
+  'michaël essien', 'michael essien', 'ramires', 'ricardo carvalho', 'paulo futre',
+  'iker casillas', 'casillas', 'víctor valdés', 'carles puyol', 'fernando hierro', 'roberto carlos',
+  'ronald koeman', 'xavi', 'xavi hernández', 'iniesta', 'andrés iniesta', 'luís figo', 'zinedine zidane',
+  'ronaldinho', 'raúl', 'raúl gonzález', 'david villa', 'fernando torres', 'samuel eto\'o', 'samuel eto’o',
+  'míchel salgado', 'javier mascherano', 'rafael márquez', 'patrick kluivert', 'davor šuker', 'toni kroos',
+  'marcelo', 'marcel desailly', 'oliver kahn', 'sepp maier', 'franz beckenbauer', 'philipp lahm',
+  'jürgen kohler', 'lúcio', 'bastian schweinsteiger', 'franck ribéry', 'gerd müller', 'karl-heinz rummenigge',
+  'arjen robben', 'uli hoeneß', 'claudio pizarro', 'mario mandžukić', 'matthias sammer',
+  'júlio césar', 'paolo maldini', 'alessandro nesta', 'javier zanetti', 'andrea pirlo', 'kaká',
+  'alessandro del piero', 'dida', 'cafu', 'clarence seedorf', 'marco van basten', 'johan cruyff',
+  'eusébio', 'ruud gullit', 'franco baresi', 'frank rijkaard', 'gennaro gattuso', 'filippo inzaghi',
+  'andriy shevchenko', 'esteban cambiasso', 'iván córdoba', 'wesley sneijder', 'diego milito', 'maicon',
+  'gianluca vialli', 'jari litmanen', 'henrik larsson', 'ferenc puskás', 'bobby charlton', 'george best',
+  'alex scott', 'camille abily', 'laura georges', 'louisa necib', 'lotta schelin', 'sonia bompastor',
+  'birgit prinz', 'nadine angerer', 'nadine keßler', 'celia šašić', 'simone laudehr', 'steffi jones',
+]);
+
+function normalizeLegendMetaName(name: string): string {
+  return name.trim().toLowerCase().replace(/[’‘`´]/g, "'");
+}
+
+export function isVerifiedWorldCupWinner(card: PlayerCard): boolean {
+  if (VERIFIED_WORLD_CUP_WINNERS.has(card.athleteId)) return true;
+  if (isLegendCard(card)) {
+    return VERIFIED_WC_LEGEND_NAMES.has(normalizeLegendMetaName(card.name));
+  }
+  return false;
+}
+
+export function isVerifiedEuroWinner(card: PlayerCard): boolean {
+  if (VERIFIED_EURO_WINNERS.has(card.athleteId)) return true;
+  if (isLegendCard(card)) {
+    return VERIFIED_EURO_LEGEND_NAMES.has(normalizeLegendMetaName(card.name));
+  }
+  return false;
+}
+
+export function isVerifiedUclWinner(card: PlayerCard): boolean {
+  if (VERIFIED_UCL_WINNERS.has(card.athleteId)) return true;
+  if (isLegendCard(card)) {
+    return VERIFIED_UCL_LEGEND_NAMES.has(normalizeLegendMetaName(card.name));
+  }
+  return false;
+}
+
+export function getPlayerAllClubsNormalized(card: PlayerCard): Set<string> {
+  const clubs = new Set<string>();
+  const current = normalizeClubName(card.club);
+  if (current) clubs.add(current);
+  const hist = VERIFIED_HISTORICAL_CLUBS[card.athleteId];
+  if (hist) {
+    for (const h of hist) {
+      const n = normalizeClubName(h);
+      if (n) clubs.add(n);
+    }
+  }
+  return clubs;
+}
+
+/**
+ * Hot Player Teammate Definition:
+ * Assigned club matches the designated Hot Player's club.
+ * Legendary players also count as teammates if their assigned club matches.
+ * The Hot Player themselves is never a playable card or teammate.
+ */
+export function isHotPlayerTeammate(
+  card: PlayerCard,
+  hotCard: PlayerCard | undefined | null
+): boolean {
+  if (!hotCard) return false;
+  if (card.athleteId === hotCard.athleteId) return false;
+  if (card.name.trim().toLowerCase() === hotCard.name.trim().toLowerCase()) return false;
+  const hotClub = normalizeClubName(hotCard.club);
+  if (!hotClub) return false;
+  return normalizeClubName(card.club) === hotClub;
+}
+
+export const isSpecialPlayerTeammate = isHotPlayerTeammate;
+
+export interface PlayerMetadataAuditReport {
+  totalCatalogPlayers: number;
+  totalLegends: number;
+  missingAgeCount: number;
+  verifiedU23Count: number;
+  verifiedWorldCupWinnerCount: number;
+  verifiedEuroWinnerCount: number;
+  verifiedUclWinnerCount: number;
+  continentCounts: Record<ContinentKey, number>;
+  clubsWithoutLegendsCount: number;
+  clubsWithoutLegendsSample: string[];
+}
+
+export function getPlayerMetadataReport(
+  catalog: PlayerCard[],
+  legends: PlayerCard[]
+): PlayerMetadataAuditReport {
+  let missingAgeCount = 0;
+  let verifiedU23Count = 0;
+  let verifiedWorldCupWinnerCount = 0;
+  let verifiedEuroWinnerCount = 0;
+  let verifiedUclWinnerCount = 0;
+  const continentCounts: Record<ContinentKey, number> = {
+    EUROPE: 0,
+    AMERICAS: 0,
+    AFRICA: 0,
+    ASIA: 0,
+    OCEANIA: 0,
+    UNKNOWN: 0,
+  };
+
+  const legendClubs = new Set(legends.map((l) => normalizeClubName(l.club)).filter(Boolean));
+  const allClubs = new Set<string>();
+
+  for (const p of catalog) {
+    const c = normalizeClubName(p.club);
+    if (c) allClubs.add(c);
+    const cont = getPlayerContinent(p.nationality);
+    continentCounts[cont] += 1;
+    const age = getPlayerAge(p);
+    if (age === null) missingAgeCount += 1;
+    else if (age < 23) verifiedU23Count += 1;
+    if (isVerifiedWorldCupWinner(p)) verifiedWorldCupWinnerCount += 1;
+    if (isVerifiedEuroWinner(p)) verifiedEuroWinnerCount += 1;
+    if (isVerifiedUclWinner(p)) verifiedUclWinnerCount += 1;
+  }
+
+  const clubsWithoutLegends = Array.from(allClubs).filter((c) => !legendClubs.has(c));
+
+  return {
+    totalCatalogPlayers: catalog.length,
+    totalLegends: legends.length,
+    missingAgeCount,
+    verifiedU23Count,
+    verifiedWorldCupWinnerCount,
+    verifiedEuroWinnerCount,
+    verifiedUclWinnerCount,
+    continentCounts,
+    clubsWithoutLegendsCount: clubsWithoutLegends.length,
+    clubsWithoutLegendsSample: clubsWithoutLegends.slice(0, 20),
+  };
+}
+
+function normalizeLegendDedupName(name: string): string {
+  return name.trim().toLowerCase().replace(/[’‘`´]/g, "'");
+}
+
+export function getAllAvailableLegendsWithExtended(baseLegends: PlayerCard[]): PlayerCard[] {
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const merged: PlayerCard[] = [];
+
+  for (const base of baseLegends) {
+    const normName = normalizeLegendDedupName(base.name);
+    if (seenIds.has(base.athleteId) || seenNames.has(normName)) continue;
+    seenIds.add(base.athleteId);
+    seenNames.add(normName);
+    merged.push(base);
+  }
+
+  for (const ext of EXTENDED_WORLD_LEGENDS) {
+    const normName = normalizeLegendDedupName(ext.name);
+    if (seenIds.has(ext.athleteId) || seenNames.has(normName)) continue;
+    seenIds.add(ext.athleteId);
+    seenNames.add(normName);
+    merged.push(ext);
+  }
+
+  return merged;
+}
+
+export function filterLeagueLegendsWithExtended(
+  league: LeagueName,
+  baseLegends: PlayerCard[]
+): PlayerCard[] {
+  if (league === 'World League' || league === 'Champions League') {
+    return getAllAvailableLegendsWithExtended(baseLegends);
+  }
+  return baseLegends;
+}

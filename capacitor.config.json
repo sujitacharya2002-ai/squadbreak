@@ -1,0 +1,19 @@
+{
+  "appId": "com.squadbreak.game",
+  "appName": "SquadBreak",
+  "webDir": "dist",
+  "backgroundColor": "#07111A",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#07111A"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#07111A",
+    "preferredContentMode": "mobile"
+  }
+}

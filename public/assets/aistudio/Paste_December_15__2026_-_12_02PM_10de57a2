@@ -1,0 +1,1703 @@
+# squadBreak — Complete Game Modes, Power Cards, Rules and Progression Implementation
+
+Act as an expert football strategy game developer, game mechanics designer, UI/UX designer, and software architect.
+
+Upgrade the existing squadBreak football card game by implementing 11 unique game modes and 11 power cards with fully functional gameplay, squad-building objectives, trading mechanics, scoring conditions, and mastery-based progression.
+
+Do not rebuild the application from scratch. Inspect the existing codebase and integrate this specification into the current game.
+
+## 1. General instructions
+
+- Preserve the existing squadBreak branding, gameplay interface, football cards, player database, animations, navigation, and collection system.
+- Preserve the existing landscape gameplay layout across all screen sizes.
+- Use one centralized game engine for every game mode.
+- Create reusable, configuration-driven game modes and power cards.
+- Implement functional gameplay rather than static mockups.
+- Preserve existing functionality unless explicitly changed in this specification.
+- Do not introduce Journey Mode.
+- Do not introduce artificial bot difficulty settings.
+- Difficulty must increase naturally through squad-building restrictions, player availability, scoring requirements, and strategic power card usage.
+
+### Current testing phase
+
+Unlock all 11 game modes immediately.
+
+Every mode must be independently playable without completing previous modes, earning XP, or completing mastery challenges.
+
+However, each mode must only receive its designated power cards.
+
+Unlocking every game mode for testing must not permanently unlock every power card or mark any mode as mastered.
+
+Keep normal progression logic implemented but temporarily bypass its access restrictions.
+
+## 2. Universal gameplay rules
+
+Apply these rules to every game mode:
+
+1. Each match starts with 11 randomly shuffled, distinct football player cards.
+2. Preserve the existing random card drawing and replacement mechanics.
+3. Players must maintain a legal playing XI.
+4. Football players must occupy eligible positions.
+5. Duplicate football players are not allowed, including different rarity versions of the same player.
+6. Each match must have one designated special player.
+7. Special-player teammates include verified current or historical club teammates.
+8. The special player does not count as their own teammate.
+9. A football player may satisfy multiple squad objectives simultaneously.
+10. Legendary trades must only occur through eligible power cards.
+11. Power cards must be manually activated.
+12. Human players and bots must follow identical rules.
+13. Recalculate squad points, chemistry, objectives, and power card eligibility after every completed action.
+14. Do not manipulate random card draws according to difficulty or player performance.
+15. Preserve existing teammate bonuses, Rule Break, 100 KO, and Final Whistle mechanics according to the conditions below.
+
+### Player card scoring
+
+| Card rarity | Base points |
+|---|---:|
+| Bronze | 1 |
+| Silver | 3 |
+| Gold | 5 |
+| Elite | 7 |
+| Legendary | 10 |
+
+Total squad points = Base player points + valid teammate bonuses + activated power card bonuses.
+
+Do not count the same bonus twice.
+
+## 3. Game mode progression
+
+Implement the following game modes in this exact order.
+
+| Level | Game mode | Target difficulty | Available power cards |
+|---|---|---:|---:|
+| 1 | Balanced | 3/10 | 1 |
+| 2 | Diverse | 4/10 | 2 |
+| 3 | Country | 5/10 | 3 |
+| 4 | Eliteman | 6/10 | 4 |
+| 5 | Wonderkids | 6.5/10 | 5 |
+| 6 | European Era | 7/10 | 6 |
+| 7 | American Giants | 7.5/10 | 7 |
+| 8 | African Masters | 8/10 | 8 |
+| 9 | Asian Supremacy | 8.5/10 | 9 |
+| 10 | WorldCup Glory | 9/10 | 10 |
+| 11 | Champions League Aura | 9.5/10 | 11 |
+
+Difficulty ratings are provisional design targets. They must not change shuffle probabilities or bot intelligence.
+
+## 4. Complete game mode rules
+
+### LEVEL 1 — BALANCED MODE
+
+**Description:** Build a perfectly balanced playing XI using different card rarities.
+
+**Winning conditions:**
+
+- Exactly 5 Gold players.
+- Exactly 4 Silver players.
+- Exactly 2 Elite players.
+- All 11 players must occupy legal positions.
+
+Legendary cards do not count as Elite cards for this exact rarity requirement.
+
+**Available power cards:**
+
+- Legend Trade.
+
+**Maximum power card activations:** 1.
+
+**Maximum direct power card bonus:** 0 points.
+
+**100 KO condition:** Reach at least 100 points with a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 5 completed matches.
+- Complete 2 successful Legend Trades.
+
+**Mastery rewards:**
+
+- Diverse Mode.
+- Goldman Power Card.
+
+**Visual theme:** Emerald green, silver, and a balance-scale emblem.
+
+---
+
+### LEVEL 2 — DIVERSE MODE
+
+**Description:** Build a diverse squad while maintaining special-player chemistry.
+
+**Winning conditions:**
+
+- At least 7 different football clubs represented in the playing XI.
+- At least 3 teammates of the special player.
+- Maintain a legal playing XI.
+
+Count unique club identifiers.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+
+**Maximum power card activations:** 2.
+
+**Maximum direct power card bonus:** 20 points.
+
+**100 KO condition:** Reach at least 100 points with a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 5 completed matches.
+- Activate Goldman 3 times.
+
+**Mastery rewards:**
+
+- Country Mode.
+- Chemistry Power Card.
+
+**Visual theme:** Multicolor, cyan, and interconnected club symbols.
+
+---
+
+### LEVEL 3 — COUNTRY MODE
+
+**Description:** Build a national squad supported by special-player chemistry.
+
+**Winning conditions:**
+
+- At least 8 players representing the same country.
+- At least 3 teammates of the special player.
+- Maintain a legal playing XI.
+
+The qualifying country can be any country represented in the squad.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+
+**Maximum power card activations:** 2.
+
+**Maximum direct power card bonus:** 20 points.
+
+**100 KO condition:** Reach at least 100 points with a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 7 completed matches.
+- Activate Chemistry 4 times.
+
+**Mastery rewards:**
+
+- Eliteman Mode.
+- Countrymen Power Card.
+
+**Visual theme:** Royal blue, national flags, and a globe emblem.
+
+---
+
+### LEVEL 4 — ELITEMAN MODE
+
+**Description:** Build a high-quality squad using Elite and Legendary players.
+
+**Winning conditions:**
+
+- At least 6 Elite or Legendary players combined.
+- At least 3 teammates of the special player.
+- Maintain a legal playing XI.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+
+**Maximum power card activations:** 3.
+
+**Maximum direct power card bonus:** 30 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 6 Elite or Legendary players.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 7 completed matches.
+- Complete 5 Countrymen trades.
+
+**Mastery rewards:**
+
+- Wonderkids Mode.
+- EliteSquad Power Card.
+
+**Visual theme:** Purple, platinum, and an Elite diamond emblem.
+
+---
+
+### LEVEL 5 — WONDERKIDS MODE
+
+**Description:** Build a competitive squad around young football talent.
+
+**Winning conditions:**
+
+- At least 5 players under 23 years old.
+- At least 65 total squad points.
+- Maintain a legal playing XI.
+
+Players aged exactly 23 do not qualify.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+
+**Maximum power card activations:** 3.
+
+**Maximum direct power card bonus:** 30 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 5 players under 23.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 10 completed matches.
+- Complete 5 EliteSquad trades.
+
+**Mastery rewards:**
+
+- European Era Mode.
+- 10+ Power Card.
+
+**Visual theme:** Electric cyan, lightning, and a rising-star emblem.
+
+---
+
+### LEVEL 6 — EUROPEAN ERA MODE
+
+**Description:** Build a complete European squad combining chemistry and high-quality players.
+
+**Winning conditions:**
+
+- All 11 players must represent European countries.
+- At least 3 teammates of the special player.
+- At least 3 Elite or Legendary players.
+- At least 70 total squad points.
+- Maintain a legal playing XI.
+
+European eligibility is determined by player nationality, not football club location.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+
+**Maximum power card activations:** 3.
+
+**Maximum direct power card bonus:** 30 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- All 11 players must represent European countries.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 10 completed matches.
+- Activate the 10+ Card 5 times.
+
+**Mastery rewards:**
+
+- American Giants Mode.
+- EuroGlory Power Card.
+
+**Visual theme:** Midnight blue, gold, European stars, and a European continent emblem.
+
+---
+
+### LEVEL 7 — AMERICAN GIANTS MODE
+
+**Description:** Build a powerful squad featuring North and South American football talent.
+
+**Winning conditions:**
+
+- At least 5 players from North America or South America combined.
+- At least 4 Elite or Legendary players.
+- More than 80 total squad points, meaning at least 81 points.
+- Maintain a legal playing XI.
+
+Central American and Caribbean players qualify as North American players.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+- EuroGlory.
+
+**Maximum power card activations:** 4.
+
+**Maximum direct power card bonus:** 40 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 5 qualifying American players.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 12 completed matches.
+- Activate EuroGlory 5 times.
+
+**Mastery rewards:**
+
+- African Masters Mode.
+- AmericanCaptain Power Card.
+
+**Visual theme:** Navy blue, crimson, gold, and the outline of the Americas.
+
+---
+
+### LEVEL 8 — AFRICAN MASTERS MODE
+
+**Description:** Build a high-quality squad featuring African football talent.
+
+**Winning conditions:**
+
+- At least 5 African players.
+- At least 4 Elite or Legendary players.
+- At least 81 total squad points.
+- Maintain a legal playing XI.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+- EuroGlory.
+- AmericanCaptain.
+
+**Maximum power card activations:** 4.
+
+**Maximum direct power card bonus:** 40 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 5 African players.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 12 completed matches.
+- Complete 5 AmericanCaptain trades.
+
+**Mastery rewards:**
+
+- Asian Supremacy Mode.
+- Savannah Power Card.
+
+**Visual theme:** Amber, emerald, gold, African continent, and lion emblem.
+
+---
+
+### LEVEL 9 — ASIAN SUPREMACY MODE
+
+**Description:** Build an advanced squad around Asian football talent.
+
+**Winning conditions:**
+
+- At least 3 Asian players.
+- At least 4 Elite or Legendary players.
+- At least 81 total squad points.
+- Maintain a legal playing XI.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+- EuroGlory.
+- AmericanCaptain.
+- Savannah.
+
+**Maximum power card activations:** 4.
+
+**Maximum direct power card bonus:** 40 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 3 Asian players.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 15 completed matches.
+- Complete 5 Savannah trades.
+
+**Mastery rewards:**
+
+- WorldCup Glory Mode.
+- Rising Sun Power Card.
+
+**Visual theme:** Crimson, white, gold, and a rising-sun emblem.
+
+---
+
+### LEVEL 10 — WORLDCUP GLORY MODE
+
+**Description:** Build a squad featuring football's greatest international champions.
+
+**Winning conditions:**
+
+- At least 5 FIFA World Cup-winning players.
+- At least 4 Elite or Legendary players.
+- At least 85 total squad points.
+- Maintain a legal playing XI.
+
+Only verified members of an official FIFA World Cup-winning squad qualify.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+- EuroGlory.
+- AmericanCaptain.
+- Savannah.
+- Rising Sun.
+
+**Maximum power card activations:** 5.
+
+**Maximum direct power card bonus:** 50 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 5 World Cup winners.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 15 completed matches.
+- Complete 5 Rising Sun trades.
+
+**Mastery rewards:**
+
+- Champions League Aura Mode.
+- World Champions Power Card.
+
+**Visual theme:** Black, metallic gold, championship stars, and an international trophy-inspired emblem.
+
+---
+
+### LEVEL 11 — CHAMPIONS LEAGUE AURA MODE
+
+**Description:** Build the ultimate squad featuring Europe's greatest club football champions.
+
+**Winning conditions:**
+
+- At least 5 UEFA Champions League-winning players.
+- At least 4 Elite or Legendary players.
+- At least 3 teammates of the special player.
+- At least 90 total squad points.
+- Maintain a legal playing XI.
+
+Only verified UEFA Champions League-winning players qualify.
+
+**Available power cards:**
+
+- Legend Trade.
+- Goldman.
+- Chemistry.
+- Countrymen.
+- EliteSquad.
+- 10+ Card.
+- EuroGlory.
+- AmericanCaptain.
+- Savannah.
+- Rising Sun.
+- World Champions.
+
+**Maximum power card activations:** 5.
+
+**Maximum direct power card bonus:** 50 points.
+
+**100 KO condition:**
+
+- Reach at least 100 points.
+- Have at least 5 Champions League winners.
+- Maintain a legal playing XI.
+
+**Mastery requirements:**
+
+- Win 20 completed matches.
+- Activate World Champions 10 times.
+
+**Mastery rewards:**
+
+- Champions League Aura Mastery achievement.
+- Completion of the initial game mode progression.
+
+**Visual theme:** Midnight blue, platinum, silver, and championship stars.
+
+## 5. Complete power card definitions
+
+Create the following 11 power cards with unique artwork, activation logic, reward logic, usage restrictions, and animations.
+
+Separate them into two categories:
+
+- Legendary Trade Cards.
+- Point Bonus Cards.
+
+### POWER CARD 01 — LEGEND TRADE
+
+**Type:** Legendary Trade.
+
+**Available from:** Balanced Mode.
+
+**Activation condition:**
+
+Have at least 3 players belonging to the same football club.
+
+**Reward:**
+
+Allow the player to select one of the three qualifying players and exchange that player for an eligible Legendary player associated with the same club.
+
+**Conditions:**
+
+- The other two qualifying players remain in the playing XI.
+- The Legendary replacement must occupy a legal position.
+- Duplicate players are not permitted.
+- Squad size must remain 11.
+- Only one successful activation per match.
+
+**Design:** Dark purple and metallic gold, crown, and exchange arrows.
+
+**Card description:** Three teammates. One legendary upgrade.
+
+---
+
+### POWER CARD 02 — GOLDMAN
+
+**Type:** Point Bonus.
+
+**Available from:** Diverse Mode.
+
+**Activation condition:**
+
+Have at least 5 Gold players in the playing XI.
+
+**Reward:** +20 points.
+
+**Conditions:**
+
+- Legendary and Elite players do not count as Gold.
+- Award the bonus only after manual activation.
+- Maximum one successful activation per match.
+
+**Design:** Metallic gold, five stars, and a prominent +20 symbol.
+
+**Card description:** Five Gold players. Twenty bonus points.
+
+---
+
+### POWER CARD 03 — CHEMISTRY
+
+**Type:** Point Bonus.
+
+**Available from:** Country Mode.
+
+**Activation condition:**
+
+Have at least 4 players belonging to the same football club.
+
+**Reward:** +15 points.
+
+**Conditions:**
+
+- All four players must represent the same club.
+- Maximum one successful activation per match.
+- Keep the reward value configurable.
+
+**Design:** Emerald green, interconnected football players, and glowing chemistry links.
+
+**Card description:** Strong club chemistry delivers a powerful advantage.
+
+---
+
+### POWER CARD 04 — COUNTRYMEN
+
+**Type:** Legendary Trade.
+
+**Available from:** Eliteman Mode.
+
+**Activation condition:**
+
+Have at least 3 players representing the same country.
+
+**Reward:**
+
+Exchange one qualifying player for an eligible Legendary player representing the same country.
+
+**Conditions:**
+
+- Legendary players may also be selected as trade inputs.
+- The other qualifying players remain in the squad.
+- Maintain legal positions.
+- Prevent duplicate players.
+- Maximum one activation per country per match.
+- Subject to the selected mode's overall activation limit.
+
+**Design:** Royal blue, silver, globe, national flags, and exchange arrows.
+
+**Card description:** Three countrymen summon a national legend.
+
+---
+
+### POWER CARD 05 — ELITESQUAD
+
+**Type:** Legendary Trade.
+
+**Available from:** Wonderkids Mode.
+
+**Activation condition:**
+
+Have at least 2 Elite players in the playing XI.
+
+**Reward:**
+
+Exchange one qualifying Elite player for an eligible Legendary player.
+
+**Conditions:**
+
+- The other Elite player remains in the squad.
+- Legendary cards do not count toward the two-Elite activation requirement.
+- Maintain legal positions.
+- Prevent duplicate players.
+- Maximum one successful activation per match.
+
+**Design:** Purple and platinum, two Elite diamonds transforming into a golden crown.
+
+**Card description:** Elite talent transforms into legendary greatness.
+
+---
+
+### POWER CARD 06 — 10+
+
+**Type:** Point Bonus.
+
+**Available from:** European Era Mode.
+
+**Activation condition:**
+
+Have at least 3 players under 23 years old.
+
+**Reward:** +10 points.
+
+**Conditions:**
+
+- Players aged exactly 23 do not qualify.
+- Maximum one successful activation per match.
+
+**Design:** Electric cyan, lightning, rising stars, and a large +10 symbol.
+
+**Card description:** Young talent. Instant impact.
+
+---
+
+### POWER CARD 07 — EUROGLORY
+
+**Type:** Point Bonus.
+
+**Available from:** American Giants Mode.
+
+**Activation condition:**
+
+Have at least 3 UEFA European Championship-winning players.
+
+**Reward:** +20 points.
+
+**Conditions:**
+
+- Only winners of the international UEFA European Championship qualify.
+- Champions League winners do not automatically qualify.
+- Maximum one successful activation per match.
+
+**Design:** Royal blue, metallic gold, European stars, and a trophy-inspired emblem.
+
+**Card description:** Three European champions deliver twenty bonus points.
+
+---
+
+### POWER CARD 08 — AMERICANCAPTAIN
+
+**Type:** Legendary Trade.
+
+**Available from:** African Masters Mode.
+
+**Activation condition:**
+
+Have at least 3 players from North America or South America combined.
+
+**Reward:**
+
+Exchange one qualifying player for an eligible Legendary player from North or South America.
+
+**Conditions:**
+
+- Retain the other qualifying players.
+- Maintain legal positions.
+- Prevent duplicate players.
+- Maximum one successful activation per match.
+
+**Design:** Navy blue, crimson, gold, Americas map, and captain's armband.
+
+**Card description:** Three American stars summon a continental legend.
+
+---
+
+### POWER CARD 09 — SAVANNAH
+
+**Type:** Legendary Trade.
+
+**Available from:** Asian Supremacy Mode.
+
+**Activation condition:**
+
+Have at least 3 African players.
+
+**Reward:**
+
+Exchange one qualifying African player for an eligible African Legendary player.
+
+**Conditions:**
+
+- Retain the other qualifying players.
+- Maintain legal positions.
+- Prevent duplicate players.
+- Maximum one successful activation per match.
+
+**Design:** Amber, emerald, metallic gold, African continent, and lion emblem.
+
+**Card description:** Unite African talent to unleash a legendary champion.
+
+---
+
+### POWER CARD 10 — RISING SUN
+
+**Type:** Legendary Trade.
+
+**Available from:** WorldCup Glory Mode.
+
+**Activation condition:**
+
+Have at least 2 Asian players.
+
+**Reward:**
+
+Exchange one qualifying Asian player for an eligible Asian Legendary player.
+
+**Conditions:**
+
+- Retain the other qualifying player.
+- Maintain legal positions.
+- Prevent duplicate players.
+- Maximum one successful activation per match.
+
+**Design:** Crimson, white, metallic gold, and rising-sun emblem.
+
+**Card description:** Two Asian stars rise to legendary status.
+
+---
+
+### POWER CARD 11 — WORLD CHAMPIONS
+
+**Type:** Point Bonus.
+
+**Available from:** Champions League Aura Mode.
+
+**Activation condition:**
+
+Have at least 1 FIFA World Cup-winning player.
+
+**Reward:**
+
+Award +10 points for every qualifying World Cup-winning player, capped at 30 points.
+
+Examples:
+
+- 1 World Cup winner = +10 points.
+- 2 World Cup winners = +20 points.
+- 3 or more World Cup winners = +30 points.
+
+**Conditions:**
+
+- Count qualifying players at the moment of activation.
+- Maximum one successful activation per match.
+- Do not award additional points automatically when more winners enter the squad.
+- Keep the reward amount and cap configurable.
+
+**Design:** Black, metallic gold, globe, championship stars, and trophy-inspired artwork.
+
+**Card description:** World champions bring legendary scoring power.
+
+## 6. Power card distribution
+
+Power card availability must be cumulative but strictly restricted by the selected mode.
+
+| Power Card | First Available Level |
+|---|---:|
+| Legend Trade | 1 |
+| Goldman | 2 |
+| Chemistry | 3 |
+| Countrymen | 4 |
+| EliteSquad | 5 |
+| 10+ | 6 |
+| EuroGlory | 7 |
+| AmericanCaptain | 8 |
+| Savannah | 9 |
+| Rising Sun | 10 |
+| World Champions | 11 |
+
+A power card is available in its first designated level and every subsequent level.
+
+For example:
+
+- Level 1 receives Power Card 01 only.
+- Level 2 receives Power Cards 01–02.
+- Level 3 receives Power Cards 01–03.
+- Level 6 receives Power Cards 01–06.
+- Level 11 receives Power Cards 01–11.
+
+Even if a player permanently owns every power card, earlier game modes must retain their original power card restrictions.
+
+Multiplayer and other existing game types should retain their existing power card availability rules unless explicitly changed.
+
+## 7. Power card balancing configuration
+
+| Level | Available Cards | Maximum Activations | Maximum Direct Bonus Points |
+|---|---:|---:|---:|
+| 1 | 1 | 1 | 0 |
+| 2 | 2 | 2 | 20 |
+| 3 | 3 | 2 | 20 |
+| 4 | 4 | 3 | 30 |
+| 5 | 5 | 3 | 30 |
+| 6 | 6 | 3 | 30 |
+| 7 | 7 | 4 | 40 |
+| 8 | 8 | 4 | 40 |
+| 9 | 9 | 4 | 40 |
+| 10 | 10 | 5 | 50 |
+| 11 | 11 | 5 | 50 |
+
+The direct bonus cap does not apply to base player points, teammate bonuses, or increases in base points resulting from Legendary trades.
+
+### Universal power card restrictions
+
+- Every successful activation consumes one activation allowance.
+- Failed or cancelled activations consume nothing.
+- Power cards cannot be automatically activated.
+- The same qualifying group cannot repeatedly generate Legendary trades.
+- Point bonuses remain recorded for the current match after successful activation.
+- Removing and reinserting qualifying players must not generate additional bonuses.
+- If a bonus exceeds the remaining bonus cap, display the reduced award before confirmation.
+- If the remaining bonus allowance is zero, disable point-based activations.
+- If no legal Legendary replacement exists, do not consume the power card.
+- Reset all activation counters and temporary bonuses after every match.
+- Bots must follow the same restrictions.
+
+## 8. Legendary trade engine
+
+Implement one reusable trading engine for all Legendary Trade power cards.
+
+The trading process must follow this sequence:
+
+1. Check whether the power card is available in the selected mode.
+2. Check the remaining activation allowance.
+3. Identify valid qualifying players.
+4. Highlight eligible players.
+5. Allow the player to select the qualifying group.
+6. Allow the player to select one qualifying player to replace.
+7. Display eligible Legendary replacements from the existing database.
+8. Apply the required club, country, continent, or rarity filters.
+9. Filter replacements by legal position.
+10. Exclude duplicate football players.
+11. Display the expected points difference.
+12. Display how the trade will affect current mode objectives.
+13. Allow confirmation or cancellation.
+14. Revalidate the trade before committing it.
+15. Replace only the selected player.
+16. Retain all other players.
+17. Record the successful activation.
+18. Recalculate squad points and objective progress.
+19. Check victory conditions.
+
+The playing XI must always remain at 11 players.
+
+Do not fabricate Legendary cards or create unrestricted Legendary versions of ordinary players.
+
+Do not automatically add traded Legendary cards to the permanent player collection unless the existing collection rules explicitly permit it.
+
+## 9. Match victory conditions
+
+Support three victory types.
+
+### Squad Victory
+
+A player wins immediately when every mode-specific winning condition is simultaneously satisfied.
+
+All objectives and legal formation requirements must be validated.
+
+### 100 KO Victory
+
+Apply the following knockout conditions:
+
+| Game Mode | Required Conditions |
+|---|---|
+| Balanced | 100 points |
+| Diverse | 100 points |
+| Country | 100 points |
+| Eliteman | 100 points + 6 Elite or Legendary players |
+| Wonderkids | 100 points + 5 under-23 players |
+| European Era | 100 points + all 11 European players |
+| American Giants | 100 points + 5 American players |
+| African Masters | 100 points + 5 African players |
+| Asian Supremacy | 100 points + 3 Asian players |
+| WorldCup Glory | 100 points + 5 World Cup winners |
+| Champions League Aura | 100 points + 5 Champions League winners |
+
+A legal playing XI is mandatory for every knockout victory.
+
+Make knockout conditions configurable for each mode.
+
+### Final Whistle
+
+Preserve the existing Final Whistle mechanics.
+
+If neither player completes a Squad Victory or 100 KO Victory before the match ends, determine the result using the existing Final Whistle scoring rules.
+
+Preserve the existing double-points mechanic without introducing an unrelated replacement.
+
+### Rule Break
+
+Preserve the existing Rule Break system.
+
+Rule Break must only bypass objectives that are explicitly permitted by the existing Rule Break configuration.
+
+It must not bypass legal formation, duplicate-player restrictions, power card availability, or mastery requirements.
+
+If Rule Break conflicts with a mode's objectives, report the conflict and make its allowed exceptions configurable.
+
+### Victory processing order
+
+After every completed gameplay action:
+
+1. Validate the playing XI.
+2. Recalculate squad points.
+3. Recalculate mode objectives.
+4. Check Squad Victory.
+5. Check 100 KO Victory.
+6. Check Final Whistle if the match has reached its ending condition.
+7. Record one final match result.
+
+If multiple victory conditions occur simultaneously, prioritize Squad Victory over 100 KO.
+
+Stop gameplay immediately after a valid match-ending event.
+
+## 10. Mode Mastery progression
+
+Winning one match must never automatically unlock the next game mode or power card.
+
+Players must complete cumulative Mode Mastery Challenges.
+
+### Mastery requirements
+
+| Mode | Required Wins | Additional Mastery Challenge |
+|---|---:|---|
+| Balanced | 5 | 2 Legend Trades |
+| Diverse | 5 | 3 Goldman activations |
+| Country | 7 | 4 Chemistry activations |
+| Eliteman | 7 | 5 Countrymen trades |
+| Wonderkids | 10 | 5 EliteSquad trades |
+| European Era | 10 | 5 activations of 10+ |
+| American Giants | 12 | 5 EuroGlory activations |
+| African Masters | 12 | 5 AmericanCaptain trades |
+| Asian Supremacy | 15 | 5 Savannah trades |
+| WorldCup Glory | 15 | 5 Rising Sun trades |
+| Champions League Aura | 20 | 10 World Champions activations |
+
+Total required wins across all 11 modes: 118.
+
+### Mastery conditions
+
+- Both mastery objectives must be completed.
+- Wins are cumulative, not consecutive.
+- Losing a match does not reset progression.
+- Only completed matches count.
+- Abandoned, cancelled, and restarted matches do not count.
+- Successful power card activations may count in completed wins or losses.
+- Failed or cancelled power card activations do not count.
+- Practice matches do not contribute to mastery.
+- Each game mode has independent mastery statistics.
+- Persist mastery progress across sessions.
+- Prevent duplicate progress updates and duplicate rewards.
+- All mastery requirements must be configurable.
+
+### Mastery percentage
+
+Calculate mastery percentage using the average of:
+
+- Required wins completion percentage.
+- Additional power card challenge completion percentage.
+
+Cap each individual objective at 100%.
+
+Example:
+
+Balanced Mode:
+
+- Wins: 3/5 = 60%.
+- Legend Trades: 1/2 = 50%.
+- Overall mastery: 55%.
+
+Only mark a mode as mastered when both objectives reach 100%.
+
+### Normal progression rewards
+
+| Mastered Mode | Unlocks Next Mode | Unlocks Power Card |
+|---|---|---|
+| Balanced | Diverse | Goldman |
+| Diverse | Country | Chemistry |
+| Country | Eliteman | Countrymen |
+| Eliteman | Wonderkids | EliteSquad |
+| Wonderkids | European Era | 10+ |
+| European Era | American Giants | EuroGlory |
+| American Giants | African Masters | AmericanCaptain |
+| African Masters | Asian Supremacy | Savannah |
+| Asian Supremacy | WorldCup Glory | Rising Sun |
+| WorldCup Glory | Champions League Aura | World Champions |
+| Champions League Aura | Initial progression completed | Mastery achievement |
+
+When normal progression is enabled, Balanced and Legend Trade are available initially.
+
+## 11. Testing mode behavior
+
+Implement a centralized testing configuration.
+
+Set these initial values:
+
+- Testing mode = true.
+- Unlock all game modes = true.
+- Bypass mastery access requirements = true.
+- Track mastery progress = true.
+- Temporary mode-specific power card access = true.
+- Enforce power card activation conditions = true.
+- Enforce activation limits = true.
+- Enforce point bonus caps = true.
+- Enforce winning conditions = true.
+- Random card shuffle = true.
+- Enforce bot rules = true.
+
+Testing access must remain separate from permanent progression.
+
+A player can test Champions League Aura without completing Balanced, but this does not automatically grant permanent ownership of all previous power cards.
+
+Track legitimate mastery progress independently.
+
+When testing mode is disabled:
+
+- Restore sequential game mode access.
+- Restore permanent power card ownership restrictions.
+- Preserve accumulated mastery progress.
+- Evaluate sequential mastery prerequisites.
+- Do not delete player collections or saved profile information.
+
+## 12. XP and collection rewards
+
+Preserve the existing XP and player profile system.
+
+Use the following configurable XP rewards if mode-specific rewards do not already exist.
+
+| Mode | XP Per Win |
+|---|---:|
+| Balanced | 100 |
+| Diverse | 150 |
+| Country | 200 |
+| Eliteman | 250 |
+| Wonderkids | 300 |
+| European Era | 350 |
+| American Giants | 400 |
+| African Masters | 450 |
+| Asian Supremacy | 500 |
+| WorldCup Glory | 600 |
+| Champions League Aura | 750 |
+
+Winning a match should add its special player to the player's collection according to the existing collection mechanics.
+
+XP, player profile level, game mode mastery, game mode access, and permanent power card ownership must remain separate systems.
+
+## 13. Game Mode Collection design
+
+Update the existing Game Mode Collection page.
+
+Organize the 11 game modes into four categories.
+
+### Foundation
+
+- Balanced.
+- Diverse.
+- Country.
+
+### Squad Building
+
+- Eliteman.
+- Wonderkids.
+- European Era.
+
+### Continental Domination
+
+- American Giants.
+- African Masters.
+- Asian Supremacy.
+
+### Football Heritage
+
+- WorldCup Glory.
+- Champions League Aura.
+
+Each game mode card must display:
+
+- Unique mode artwork.
+- Mode name.
+- Level number.
+- Target difficulty.
+- Short description.
+- Winning conditions.
+- Available power card count.
+- Matches won.
+- Mastery progress.
+- Additional mastery challenge.
+- Next unlock reward.
+- Play button.
+- Details button.
+
+Use consistent premium football game styling.
+
+Keep all Play buttons enabled during testing.
+
+Do not display a mode as mastered merely because it is playable.
+
+Use separate statuses for access and mastery.
+
+Access statuses:
+
+- Available.
+- Locked.
+- Testing Access.
+
+Mastery statuses:
+
+- Not Started.
+- In Progress.
+- Mastered.
+
+## 14. Power card visual design
+
+Create consistent premium collectible card designs for all 11 power cards.
+
+Each card must contain:
+
+- Unique card artwork.
+- Power card name.
+- Card category.
+- Activation requirement.
+- Reward or effect.
+- Unlock level.
+- Usage status.
+- Distinct visual theme.
+
+Legendary Trade Cards should feature exchange symbols and Legendary crown elements.
+
+Point Bonus Cards should prominently display their bonus value.
+
+Use original artwork and avoid relying on official football organization logos unless appropriate assets are already available.
+
+Maintain consistent card dimensions and readable text on mobile landscape screens.
+
+Do not create oversized power cards that obstruct the playing XI.
+
+## 15. Pre-match information screen
+
+Before starting a match, display:
+
+- Selected game mode.
+- Winning requirements.
+- Available power cards.
+- Power card activation conditions.
+- Maximum activations.
+- Maximum bonus points.
+- 100 KO requirements.
+- Mastery challenge progress.
+- Start Match button.
+- Back button.
+
+Keep the default view compact.
+
+Allow detailed rules and power card information to expand when selected.
+
+## 16. In-game objective tracker
+
+Create a compact real-time objective tracker.
+
+Example for African Masters:
+
+- African players: 3/5.
+- Elite or Legendary players: 2/4.
+- Squad points: 64/81.
+- Legal playing XI: Complete.
+- Power card activations: 2/4.
+
+Example for Diverse:
+
+- Different clubs: 6/7.
+- Special-player teammates: 2/3.
+- Legal playing XI: Complete.
+
+Example for Balanced:
+
+- Gold players: 5/5.
+- Silver players: 3/4.
+- Elite players: 2/2.
+
+Update every objective immediately after a completed action.
+
+For exact requirements, exceeding the target must not count as completion.
+
+For minimum requirements, exceeding the target is valid.
+
+Display completed objectives in green, incomplete objectives in neutral colors, and invalid exact counts with warning indicators.
+
+The tracker must not obstruct player cards or gameplay controls.
+
+## 17. In-game power card interface
+
+Display only power cards available in the selected game mode.
+
+Each power card must support the following states:
+
+- Unavailable: Activation condition is incomplete.
+- Ready: All activation conditions are satisfied.
+- Selecting: Player is choosing qualifying cards or a trade target.
+- Used: Successful activation has already occurred.
+- Restricted: Activation or bonus limit has been reached.
+- No Eligible Trade: Qualifying players exist, but no valid Legendary replacement is available.
+
+Display real-time progress.
+
+Examples:
+
+- Legend Trade: 2/3 same-club players.
+- Goldman: 4/5 Gold players.
+- Chemistry: 3/4 same-club players.
+- Countrymen: 2/3 same-country players.
+- EliteSquad: 1/2 Elite players.
+- 10+: 2/3 under-23 players.
+- EuroGlory: 2/3 European Championship winners.
+- AmericanCaptain: 2/3 American players.
+- Savannah: 3/3 African players — Ready.
+- Rising Sun: 1/2 Asian players.
+- World Champions: 2 World Cup winners — +20 points available.
+
+Use a subtle glow animation when a card becomes ready.
+
+Do not automatically activate it.
+
+Allow players to inspect the reward before confirming.
+
+## 18. Power Card Collection
+
+Update the existing collection interface to include all 11 power cards.
+
+Each card should display:
+
+- Artwork.
+- Name.
+- Activation condition.
+- Reward.
+- Unlocking mode.
+- Permanent ownership status.
+- Temporary testing access.
+- Total successful activations.
+- Usage statistics.
+
+Allow players to inspect locked and unlocked cards.
+
+Temporary testing access must not be displayed as permanent ownership.
+
+## 19. Challenges page
+
+Integrate Mode Mastery Challenges into the existing Level Challenge section.
+
+Preserve the existing Weekly Challenge and Daily Quest systems.
+
+Display:
+
+- Game mode name.
+- Required wins.
+- Current wins.
+- Additional power card challenge.
+- Challenge progress.
+- Overall mastery percentage.
+- Next mode reward.
+- Next power card reward.
+
+Allow all 11 mastery challenges to be inspected during testing.
+
+When both mastery objectives are completed, display a Mode Mastered celebration.
+
+Do not display a mode unlock celebration after an ordinary match victory.
+
+## 20. Match results screen
+
+After every completed match, display:
+
+- Victory or defeat.
+- Selected game mode.
+- Victory type.
+- Final squad points.
+- Opponent points.
+- Completed mode objectives.
+- Power cards activated.
+- Legendary trades completed.
+- XP earned.
+- Special-player collection reward.
+- Updated mastery progress.
+- Remaining mastery requirements.
+- Newly unlocked rewards, when applicable.
+
+Provide:
+
+- Play Again.
+- Select Game Mode.
+- Return Home.
+
+Playing Again must reset temporary match state without resetting permanent progression.
+
+## 21. Player database requirements
+
+Inspect the existing football player database.
+
+Ensure player records support:
+
+- Unique football player ID.
+- Unique card ID.
+- Player name.
+- Date of birth.
+- Card-specific age.
+- Nationality.
+- Continent.
+- Card-specific club.
+- Historical clubs.
+- Historical teammate relationships.
+- Eligible positions.
+- Card rarity.
+- Base points.
+- FIFA World Cup-winning status.
+- UEFA European Championship-winning status.
+- UEFA Champions League-winning status.
+- Eligible Legendary variants.
+
+Use normalized identifiers rather than inconsistent display names.
+
+Do not fabricate missing player achievements, ages, nationalities, or teammate relationships.
+
+For historical player cards, use an explicitly defined card-era age.
+
+Flag missing metadata for correction.
+
+Verify that each game mode has enough eligible players and legal position combinations to be achievable.
+
+## 22. Bot gameplay
+
+Bots must follow the same gameplay rules as human players.
+
+Bots must:
+
+- Receive randomly shuffled cards.
+- Maintain legal positions.
+- Follow mode-specific objectives.
+- Use only eligible power cards.
+- Respect activation limits.
+- Respect bonus point caps.
+- Perform only legal Legendary trades.
+- Preserve players who satisfy mode objectives.
+- Evaluate whether a trade improves or damages their winning conditions.
+- Follow identical victory conditions.
+
+Do not give bots hidden bonuses, additional power cards, manipulated draws, or artificial advantages.
+
+Use the same bot decision-making framework across all game modes.
+
+## 23. Difficulty progression and balancing
+
+Difficulty must increase through the complexity of the mode objectives rather than artificial bot difficulty.
+
+Levels 1–3 introduce fundamental squad management.
+
+Levels 4–6 combine rarity, age, nationality, chemistry, and scoring.
+
+Levels 7–9 require continental representation, high-quality cards, and strategic bonus management.
+
+Levels 10–11 require rare historical football achievements combined with advanced squad requirements.
+
+More unlocked power cards should create additional strategic choices rather than unlimited scoring.
+
+Track these statistics separately for every mode:
+
+- Matches played.
+- Wins and losses.
+- Human win rate against bots.
+- Average match duration.
+- Average final squad points.
+- Average power card activations.
+- Legendary trade frequency.
+- Squad Victory frequency.
+- 100 KO frequency.
+- Final Whistle frequency.
+- Most frequently incomplete objectives.
+- Frequency of unavailable Legendary trades.
+
+Do not assume the proposed difficulty ratings are accurate until playtesting is completed.
+
+If a mode is practically impossible using the existing random player pool, report the problem.
+
+Do not silently manipulate card distribution or reduce requirements.
+
+## 24. Software architecture
+
+Implement centralized configuration and reusable validation logic.
+
+### Game Mode Registry
+
+Store:
+
+- Mode ID.
+- Mode name.
+- Progression level.
+- Category.
+- Difficulty.
+- Description.
+- Winning conditions.
+- Available power cards.
+- Activation limit.
+- Bonus point cap.
+- Knockout conditions.
+- Mastery requirements.
+- Mastery rewards.
+- Testing access.
+
+### Power Card Registry
+
+Store:
+
+- Power card ID.
+- Name.
+- Category.
+- Activation condition.
+- Reward type.
+- Reward value.
+- Trade filters.
+- Usage limit.
+- First available level.
+- Visual theme.
+
+### Objective Validation Engine
+
+Create reusable validators for:
+
+- Exact rarity counts.
+- Minimum rarity counts.
+- Distinct clubs.
+- Same-club groups.
+- Same-country groups.
+- Continental representation.
+- Special-player teammates.
+- Player age.
+- World Cup achievements.
+- European Championship achievements.
+- Champions League achievements.
+- Minimum squad points.
+- Legal positions.
+- Complete playing XI.
+
+### Power Card Engine
+
+Handle:
+
+- Mode-specific availability.
+- Activation eligibility.
+- Qualifying player groups.
+- Legendary trade options.
+- Bonus point calculations.
+- Activation counters.
+- Duplicate activation prevention.
+- Successful effect application.
+
+### Mastery Engine
+
+Handle:
+
+- Completed match records.
+- Mode-specific win counts.
+- Power card challenge progress.
+- Mastery percentage.
+- Mastery completion.
+- Sequential unlocks.
+- Permanent rewards.
+
+### Match State Engine
+
+Handle:
+
+- Current game mode.
+- Human playing XI.
+- Opponent playing XI.
+- Special player.
+- Current squad points.
+- Activated power cards.
+- Temporary bonuses.
+- Objective progress.
+- Victory validation.
+- Match results.
+- Match state reset.
+
+Adapt these systems to the existing application architecture.
+
+Do not unnecessarily replace the existing framework, database, or state management system.
+
+## 25. Developer testing panel
+
+Create an optional developer testing panel accessible only while testing mode is enabled.
+
+Include:
+
+- Game mode selector.
+- Restart match.
+- Deterministic shuffle seed.
+- Player metadata inspector.
+- Objective validation inspector.
+- Power card eligibility inspector.
+- Legendary trade inspector.
+- Score breakdown.
+- Activation counter inspector.
+- Victory condition inspector.
+- Temporary objective adjustments.
+- Temporary power card limit adjustments.
+- Reset balancing configuration.
+- Reset test statistics.
+
+Keep debugging controls separate from normal gameplay.
+
+Do not enable unrestricted manual player injection in ordinary matches.
+
+## 26. Acceptance criteria
+
+Before completing implementation, verify that:
+
+- All 11 game modes are available for independent testing.
+- All modes appear in the correct order.
+- All 11 power cards have functional effects and unique designs.
+- Every mode receives the correct cumulative power card collection.
+- Earlier modes cannot activate later power cards.
+- Every mode enforces its own winning conditions.
+- Legendary trades preserve legal positions and squad size.
+- Duplicate football players are prevented.
+- Power card eligibility updates dynamically.
+- Activation limits and bonus caps cannot be bypassed.
+- Cancelled activations do not consume allowances.
+- Invalid trades do not modify match state.
+- Objective trackers update accurately.
+- Squad Victory, 100 KO, Rule Break, and Final Whistle behave correctly.
+- Bots follow the same rules.
+- Match results are recorded only once.
+- Winning one match does not automatically unlock the next mode.
+- Mastery requires completion of both objectives.
+- Mastery progress persists across sessions.
+- Temporary testing access does not grant permanent rewards.
+- Restarting a match resets temporary state.
+- Existing player collections and saved data remain intact.
+- Existing Weekly Challenges and Daily Quests remain functional.
+- Landscape gameplay remains responsive across devices.
+- Missing player metadata is handled safely.
+- No random card distribution is secretly manipulated.
+- Future game modes and power cards can be added through centralized configuration.
+
+## 27. Final implementation instructions
+
+Implement the complete specification in the existing squadBreak project.
+
+Follow this development order:
+
+Phase 1: Inspect existing code, player database, and gameplay architecture.
+
+Phase 2: Implement centralized game mode and power card configuration.
+
+Phase 3: Implement objective validation, scoring, Legendary trades, and victory conditions.
+
+Phase 4: Implement all game mode cards, power card designs, objective trackers, and match interfaces.
+
+Phase 5: Implement mastery progression, persistent statistics, and future sequential unlocking.
+
+Phase 6: Enable all modes for testing and verify every game mode and power card individually.
+
+Do not stop after creating visual mockups.
+
+Do not introduce additional game modes or power cards beyond the 11 defined in this specification.
+
+Do not remove existing unrelated functionality.
+
+After implementation, provide a development report containing:
+
+- Files created.
+- Files modified.
+- Game modes implemented.
+- Power cards implemented.
+- Existing mechanics preserved.
+- Tests completed.
+- Missing player metadata.
+- Unresolved bugs.
+- Gameplay balancing concerns.
+- Any deviations from this specification.
+
+The final result must be a functional, polished, responsive football strategy game with meaningful squad-building challenges, strategic power card usage, fair random gameplay, and long-term mastery progression.
+
+Keep every game mode unlocked for individual testing until explicitly instructed to enable normal progression.

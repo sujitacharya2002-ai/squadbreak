@@ -1,0 +1,6 @@
+{
+  "name": "SquadBreak — Tactical Soccer Card Game",
+  "description": "SquadBreak is a tactical soccer card web app featuring EA Sports FC 27 database cards, personal formations, club teammate synergies, and real-time turn play.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
