@@ -1714,7 +1714,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
         <button
           type="button"
           onClick={onClick}
-          className="w-full h-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-xl"
+          className="w-full h-full min-w-0 overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-xl"
         >
           {wideContent}
         </button>

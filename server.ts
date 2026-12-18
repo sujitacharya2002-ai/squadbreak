@@ -9,10 +9,13 @@ import type { ClientWsMessage, ServerWsMessage } from './src/types/multiplayer.t
 interface SocketBinding {
   ws: WebSocket;
   code: string;
-  seatIndex: number;
+  playerId: string;
+  isAlive: boolean;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
+const WS_HEARTBEAT_INTERVAL_MS = 25_000;
+
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
@@ -23,7 +26,11 @@ const socketBindings = new Map<WebSocket, SocketBinding>();
 
 function sendWs(ws: WebSocket, payload: ServerWsMessage) {
   if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(payload));
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {
+      // Ignore send errors on closing sockets
+    }
   }
 }
 
@@ -31,19 +38,23 @@ const roomManager = new MultiplayerRoomManager(
   (code) => {
     for (const binding of socketBindings.values()) {
       if (binding.code === code) {
-        const snapshot = roomManager.getSnapshotForSeat(code, binding.seatIndex);
+        const snapshot = roomManager.getSnapshotForPlayer(code, binding.playerId);
         if (snapshot) {
           sendWs(binding.ws, { type: 'ROOM_STATE', room: snapshot });
         }
       }
     }
   },
-  (code, seatIndex, reason) => {
+  (code, playerId, reason) => {
     for (const [ws, binding] of socketBindings.entries()) {
-      if (binding.code === code && binding.seatIndex === seatIndex) {
+      if (binding.code === code && binding.playerId === playerId) {
         sendWs(ws, { type: 'KICKED', reason });
         socketBindings.delete(ws);
-        ws.close(1000, 'Removed from room');
+        try {
+          ws.close(1000, 'Removed from room');
+        } catch {
+          // Ignore close errors
+        }
       }
     }
   }
@@ -54,85 +65,197 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.post('/api/rooms', (req, res) => {
-  const body = (req.body || {}) as {
-    displayName?: string;
-    roomName?: string;
-    sport?: 'soccer' | 'nba';
-    league?: string;
-    soccerMode?: string;
-    nbaMode?: string;
-    auctionBudget?: number;
-    auctionPriceOverrides?: Record<string, number>;
-  };
-  const created = roomManager.createRoom({
-    displayName: body.displayName,
-    roomName: body.roomName,
-    sport: body.sport,
-    league: body.league as any,
-    soccerMode: body.soccerMode,
-    nbaMode: body.nbaMode as any,
-    auctionBudget: body.auctionBudget,
-    auctionPriceOverrides: body.auctionPriceOverrides as any,
-  });
-  res.status(201).json(created);
+  try {
+    const body = (req.body || {}) as {
+      displayName?: string;
+      roomName?: string;
+      sport?: 'soccer' | 'nba';
+      league?: string;
+      soccerMode?: string;
+      nbaMode?: string;
+      auctionBudget?: number;
+      auctionPriceOverrides?: Record<string, number>;
+    };
+    const created = roomManager.createRoom({
+      displayName: body.displayName,
+      roomName: body.roomName,
+      sport: body.sport,
+      league: body.league as any,
+      soccerMode: body.soccerMode,
+      nbaMode: body.nbaMode as any,
+      auctionBudget: body.auctionBudget,
+      auctionPriceOverrides: body.auctionPriceOverrides as any,
+    });
+    res.status(201).json(created);
+  } catch (err) {
+    console.error('Error creating room:', err);
+    res.status(500).json({ error: 'Unable to create multiplayer room right now.' });
+  }
 });
 
 app.get('/api/rooms/:code', (req, res) => {
-  const preview = roomManager.getRoomPreview(req.params.code);
-  if (!preview) {
-    res.status(404).json({ error: 'Room not found or expired.' });
-    return;
+  try {
+    const preview = roomManager.getRoomPreview(req.params.code);
+    if (!preview) {
+      res.status(404).json({ error: 'Room not found or expired.' });
+      return;
+    }
+    res.json({ preview });
+  } catch (err) {
+    console.error('Error loading room preview:', err);
+    res.status(500).json({ error: 'Unable to inspect room.' });
   }
-  res.json({ preview });
 });
 
 app.get('/api/rooms/:code/telemetry', (req, res) => {
-  const telemetry = roomManager.getRoomTelemetry(req.params.code);
-  if (!telemetry) {
-    res.status(404).json({ error: 'Telemetry unavailable for this room.' });
-    return;
+  try {
+    const telemetry = roomManager.getRoomTelemetry(req.params.code);
+    if (!telemetry) {
+      res.status(404).json({ error: 'Telemetry unavailable for this room.' });
+      return;
+    }
+    res.json(telemetry);
+  } catch (err) {
+    console.error('Error loading room telemetry:', err);
+    res.status(500).json({ error: 'Unable to load telemetry.' });
   }
-  res.json(telemetry);
 });
 
 app.post('/api/rooms/:code/join', (req, res) => {
-  const body = (req.body || {}) as { displayName?: string; playerToken?: string };
-  const result = roomManager.joinRoom(req.params.code, {
-    displayName: body.displayName,
-    playerToken: body.playerToken,
-  });
-  if ('error' in result) {
-    res.status(result.status ?? 400).json({ error: result.error });
-    return;
+  try {
+    const body = (req.body || {}) as { displayName?: string; playerToken?: string };
+    const result = roomManager.joinRoom(req.params.code, {
+      displayName: body.displayName,
+      playerToken: body.playerToken,
+    });
+    if ('error' in result) {
+      res.status(result.status ?? 400).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    console.error('Error joining room:', err);
+    res.status(500).json({ error: 'Unable to join multiplayer room right now.' });
   }
-  res.json(result);
+});
+
+const heartbeatTimer = setInterval(() => {
+  for (const [ws, binding] of socketBindings.entries()) {
+    if (!binding.isAlive) {
+      socketBindings.delete(ws);
+      const hasOtherOpenSocket = Array.from(socketBindings.values()).some(
+        (b) => b.code === binding.code && b.playerId === binding.playerId
+      );
+      if (!hasOtherOpenSocket) {
+        roomManager.markDisconnectedByPlayerId(binding.code, binding.playerId);
+      }
+      try {
+        ws.terminate();
+      } catch {
+        // Ignore terminate errors
+      }
+      continue;
+    }
+    binding.isAlive = false;
+    try {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.ping();
+      }
+    } catch {
+      // Ignore ping failures; next sweep or close handles cleanup
+    }
+  }
+}, WS_HEARTBEAT_INTERVAL_MS);
+
+wss.on('error', (err) => {
+  console.error('WebSocket server error:', err);
+});
+
+wss.on('close', () => {
+  clearInterval(heartbeatTimer);
 });
 
 wss.on('connection', (ws) => {
+  ws.on('error', (err) => {
+    console.warn('WebSocket client error:', err?.message ?? err);
+  });
+
+  ws.on('pong', () => {
+    const binding = socketBindings.get(ws);
+    if (binding) {
+      binding.isAlive = true;
+    }
+  });
+
   ws.on('message', (raw) => {
+    const existing = socketBindings.get(ws);
+    if (existing) {
+      existing.isAlive = true;
+    }
+
     let parsed: ClientWsMessage;
     try {
-      parsed = JSON.parse(String(raw)) as ClientWsMessage;
+      const candidate = JSON.parse(String(raw));
+      if (!candidate || typeof candidate !== 'object' || typeof candidate.type !== 'string') {
+        sendWs(ws, { type: 'ERROR', message: 'Invalid WebSocket message format.' });
+        return;
+      }
+      parsed = candidate as ClientWsMessage;
     } catch {
       sendWs(ws, { type: 'ERROR', message: 'Invalid WebSocket message format.' });
+      return;
+    }
+
+    if (parsed.type === 'PING') {
+      sendWs(ws, { type: 'PONG', serverNow: Date.now() });
       return;
     }
 
     if (parsed.type === 'AUTH') {
       const auth = roomManager.authenticateSocket(parsed.code, parsed.playerToken);
       if (!auth) {
-        sendWs(ws, { type: 'ERROR', message: 'Room authentication failed.' });
+        const roomExists = roomManager.hasRoom(parsed.code);
+        sendWs(ws, {
+          type: 'AUTH_ERROR',
+          message: roomExists
+            ? 'Room authentication failed — your seat is no longer active.'
+            : 'Room not found or has expired.',
+          roomNotFound: !roomExists,
+        });
         return;
       }
-      socketBindings.set(ws, { ws, code: auth.room.code, seatIndex: auth.seatIndex });
-      const snapshot = roomManager.getSnapshotForSeat(auth.room.code, auth.seatIndex);
+
+      // Cleanly supersede any older socket for the same player before binding the new one
+      for (const [otherWs, otherBinding] of socketBindings.entries()) {
+        if (
+          otherWs !== ws &&
+          otherBinding.code === auth.room.code &&
+          otherBinding.playerId === auth.playerId
+        ) {
+          socketBindings.delete(otherWs);
+          try {
+            otherWs.close(1000, 'Superseded by newer connection');
+          } catch {
+            // Ignore close errors
+          }
+        }
+      }
+
+      socketBindings.set(ws, {
+        ws,
+        code: auth.room.code,
+        playerId: auth.playerId,
+        isAlive: true,
+      });
+
+      const snapshot = roomManager.getSnapshotForPlayer(auth.room.code, auth.playerId);
       if (snapshot) {
         sendWs(ws, { type: 'ROOM_STATE', room: snapshot });
       }
       // Notify other seats that this player is now connected
       for (const binding of socketBindings.values()) {
-        if (binding.code === auth.room.code && binding.seatIndex !== auth.seatIndex) {
-          const otherSnap = roomManager.getSnapshotForSeat(auth.room.code, binding.seatIndex);
+        if (binding.code === auth.room.code && binding.playerId !== auth.playerId) {
+          const otherSnap = roomManager.getSnapshotForPlayer(auth.room.code, binding.playerId);
           if (otherSnap) sendWs(binding.ws, { type: 'ROOM_STATE', room: otherSnap });
         }
       }
@@ -145,9 +268,25 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    const err = roomManager.handleWsMessage(binding.code, binding.seatIndex, parsed);
-    if (err) {
-      sendWs(ws, { type: 'ERROR', message: err });
+    if (parsed.type === 'LEAVE_ROOM') {
+      socketBindings.delete(ws);
+      roomManager.leaveRoomByPlayerId(binding.code, binding.playerId);
+      try {
+        ws.close(1000, 'Left room');
+      } catch {
+        // Ignore close errors
+      }
+      return;
+    }
+
+    try {
+      const err = roomManager.handleWsMessageForPlayer(binding.code, binding.playerId, parsed);
+      if (err) {
+        sendWs(ws, { type: 'ERROR', message: err });
+      }
+    } catch (err) {
+      console.error('Error processing multiplayer WS message:', err);
+      sendWs(ws, { type: 'ERROR', message: 'Action failed on the room server.' });
     }
   });
 
@@ -155,17 +294,54 @@ wss.on('connection', (ws) => {
     const binding = socketBindings.get(ws);
     if (binding) {
       socketBindings.delete(ws);
-      roomManager.markDisconnected(binding.code, binding.seatIndex);
+      const hasOtherOpenSocket = Array.from(socketBindings.values()).some(
+        (b) => b.code === binding.code && b.playerId === binding.playerId
+      );
+      if (!hasOtherOpenSocket) {
+        roomManager.markDisconnectedByPlayerId(binding.code, binding.playerId);
+      }
     }
   });
 });
 
+// Return JSON 404 for unknown API routes rather than falling through to SPA HTML
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+app.use(
+  (
+    err: unknown,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction
+  ) => {
+    console.error('Express error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Unexpected multiplayer server error.' });
+    }
+  }
+);
+
 const isProd = process.env.NODE_ENV === 'production';
 const disableHmr = process.env.DISABLE_HMR === 'true';
 
+server.on('error', (err) => {
+  console.error('HTTP server error:', err);
+});
+
 server.on('upgrade', (request, socket, head) => {
-  const url = request.url || '';
-  if (url.startsWith('/ws')) {
+  socket.on('error', () => {
+    // Prevent abrupt client reset from crashing the process
+  });
+  let pathname = '';
+  try {
+    pathname = new URL(request.url || '/', 'http://localhost').pathname;
+  } catch {
+    pathname = '';
+  }
+
+  if (pathname === '/ws') {
     wss.handleUpgrade(request, socket, head, (ws) => {
       wss.emit('connection', ws, request);
     });

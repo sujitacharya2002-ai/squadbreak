@@ -339,6 +339,8 @@ export interface CreateOrJoinRoomResponse {
 
 export type ClientWsMessage =
   | { type: 'AUTH'; code: string; playerToken: string }
+  | { type: 'PING' }
+  | { type: 'LEAVE_ROOM' }
   | { type: 'UPDATE_CONFIG'; patch: Partial<MultiplayerRoomConfig> }
   | { type: 'SET_READY'; ready: boolean }
   | { type: 'SET_FORMATION'; formationId: string }
@@ -403,5 +405,7 @@ export type ClientWsMessage =
 
 export type ServerWsMessage =
   | { type: 'ROOM_STATE'; room: MultiplayerRoomSnapshot }
+  | { type: 'PONG'; serverNow: number }
   | { type: 'ERROR'; message: string }
+  | { type: 'AUTH_ERROR'; message: string; roomNotFound?: boolean }
   | { type: 'KICKED'; reason: string };

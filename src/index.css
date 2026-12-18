@@ -1538,10 +1538,10 @@
   font-size: clamp(10px, 0.78vw, 13px);
 }
 
-/* Primary 3-Column Arena: 20% Left | 53% Center | 27% Right */
+/* Primary 3-Column Arena: 15% Left (75% of prior 20%) | 58% Center | 27% Right */
 .sb-auction-grid {
   display: grid;
-  grid-template-columns: minmax(0, 20fr) minmax(0, 53fr) minmax(0, 27fr);
+  grid-template-columns: minmax(0, 15fr) minmax(0, 58fr) minmax(0, 27fr);
   gap: clamp(4px, 0.65vw, 12px);
   padding: 0 clamp(4px, 0.7vw, 14px) clamp(4px, 0.65dvh, 10px);
   min-width: 0;
@@ -1551,10 +1551,10 @@
   overflow: hidden;
 }
 
-/* Left Column: Squad Points, Auction Objectives, Hot Player, Hot Teammates */
+/* Left Column: Larger Squad Points, Auction Objectives, Compact Hot Player, Hot Teammates */
 .sb-auction-left {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1.32fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 0.82fr) auto minmax(0, 0.86fr) minmax(0, 0.96fr);
   gap: clamp(3px, 0.55dvh, 8px);
   min-width: 0;
   min-height: 0;
@@ -1562,10 +1562,10 @@
   overflow: hidden;
 }
 
-/* Center Column: 85% Playing XI | 15% Power Cards */
+/* Center Column: 78% Playing XI | 22% Power Cards */
 .sb-auction-center {
   display: grid;
-  grid-template-rows: minmax(0, 85fr) minmax(0, 15fr);
+  grid-template-rows: minmax(0, 78fr) minmax(0, 22fr);
   gap: clamp(3px, 0.55dvh, 8px);
   min-width: 0;
   min-height: 0;
@@ -1609,7 +1609,7 @@
 }
 
 .sb-auction-card-fit-hot {
-  width: min(88cqw, calc(96cqh * 5 / 7));
+  width: min(64cqw, calc(74cqh * 5 / 7));
   max-width: 100%;
   flex-shrink: 0;
 }
@@ -1626,29 +1626,19 @@
   flex-shrink: 0;
 }
 
-/* Power Cards Horizontal Strip (Uniform Cards + Internal Scroll When Needed) */
+/* Power Cards Horizontal Strip (Fit All Cards Evenly With Zero Clipping) */
 .sb-auction-power-scroll {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
-  gap: clamp(4px, 0.48vw, 8px);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(59, 130, 246, 0.45) transparent;
-}
-
-.sb-auction-power-scroll::-webkit-scrollbar {
-  height: 4px;
-}
-
-.sb-auction-power-scroll::-webkit-scrollbar-thumb {
-  background: rgba(59, 130, 246, 0.45);
-  border-radius: 9999px;
+  gap: clamp(4px, 0.45vw, 8px);
+  overflow: hidden;
 }
 
 .sb-auction-power-slot {
-  flex: 1 0 clamp(76px, 6.8vw, 128px);
-  min-width: clamp(76px, 6.8vw, 128px);
+  min-width: 0;
+  width: 100%;
   height: 100%;
 }
 
@@ -1665,6 +1655,34 @@
 .sb-auction-thin-scroll::-webkit-scrollbar-thumb {
   background: rgba(59, 130, 246, 0.45);
   border-radius: 9999px;
+}
+
+/* Smooth, High-Visibility Scrollbar for Player Market Grid */
+.sb-market-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(96, 165, 250, 0.55) rgba(2, 10, 34, 0.75);
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sb-market-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sb-market-scroll::-webkit-scrollbar-track {
+  background: rgba(2, 10, 34, 0.75);
+  border-radius: 9999px;
+  margin-block: 6px;
+}
+
+.sb-market-scroll::-webkit-scrollbar-thumb {
+  background: rgba(96, 165, 250, 0.5);
+  border-radius: 9999px;
+  border: 2px solid rgba(2, 10, 34, 0.75);
+}
+
+.sb-market-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(250, 204, 21, 0.7);
 }
 
 /* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
@@ -1689,11 +1707,6 @@
     display: none !important;
   }
 
-  .sb-auction-power-slot {
-    flex: 1 0 72px;
-    min-width: 72px;
-  }
-
   .sb-auction-bidder-box {
     max-height: 36% !important;
   }
@@ -1707,11 +1720,6 @@
   .sb-auction-participant-tab {
     height: 19px;
     font-size: 9.5px;
-  }
-
-  .sb-auction-power-slot {
-    flex: 1 0 64px;
-    min-width: 64px;
   }
 
   .sb-auction-bid-readout {

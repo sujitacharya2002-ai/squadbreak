@@ -1212,78 +1212,80 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {/* ROW 3: PRIMARY THREE-COLUMN RESPONSIVE ARENA (20% LEFT | 53% CENTER | 27% RIGHT) */}
         <div className="sb-auction-grid relative z-10">
           {/* ==============================================================
-              LEFT COLUMN (20%): SQUAD POINTS, OBJECTIVES, HOT PLAYER, HOT TEAMMATES
+              LEFT COLUMN (15%): SQUAD POINTS, OBJECTIVES, HOT PLAYER, HOT TEAMMATES
               ============================================================== */}
           <aside className="sb-auction-left">
-            {/* A. SQUAD POINTS */}
-            <div className="min-w-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-[clamp(6px,0.7vw,14px)] py-[clamp(4px,0.7dvh,10px)] flex items-center justify-between gap-2 relative overflow-hidden">
+            {/* A. SQUAD POINTS (Enlarged Point Box) */}
+            <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-[clamp(7px,0.7vw,12px)] py-[clamp(8px,1.4dvh,16px)] flex items-center justify-between gap-1.5 relative overflow-hidden">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-4 -left-4 w-24 h-16 bg-[#E11D38]/30 blur-xl"
               />
-              <div className="relative z-10 min-w-0 flex flex-col justify-center gap-0.5 text-center flex-1">
+              <div className="relative z-10 min-w-0 flex flex-col justify-center gap-1 text-center flex-1">
                 {inspectedRevealed && (
-                  <div className="font-mono text-[clamp(8px,0.58vw,10px)] font-bold uppercase tracking-wider text-sky-200 truncate">
+                  <div className="font-mono text-[clamp(7.5px,0.55vw,9.5px)] font-bold uppercase tracking-wider text-sky-200 truncate">
                     {inspectedSeatInfo?.displayName ?? 'Opponent'} · {displayedFormation.code}
                   </div>
                 )}
 
-                <div className="font-display text-[clamp(14px,1.9vw,32px)] font-extrabold text-white tabular-nums leading-none tracking-tight truncate">
+                <div className="font-display text-[clamp(14px,1.68vw,30px)] font-extrabold text-white tabular-nums leading-none tracking-tight truncate">
                   {displayedTotalPoints} POINTS
                 </div>
 
-                <div className="font-mono text-[clamp(8.5px,0.65vw,11px)] text-sky-100/90 tabular-nums truncate">
-                  <span>
-                    {mySquadPoints} / {targetPoints} TARGET
+                <div className="font-mono text-[clamp(8px,0.6vw,10.5px)] text-sky-100/90 tabular-nums flex flex-wrap items-center justify-center gap-x-1 leading-tight">
+                  <span className="whitespace-nowrap">
+                    {mySquadPoints}/{targetPoints} TARGET
                   </span>
-                  <span className="sb-auction-compact-hide-xs">
-                    {' '}· XI {displayedScore.baseSquadPoints}P
-                    {displayedScore.teammateBonusPoints > 0 && (
-                      <span className="text-sky-300 font-bold"> · +10P TM</span>
-                    )}
-                    {displayedScore.directBonusPoints > 0 && (
-                      <span className="text-amber-300 font-bold">
-                        {' '}· +{displayedScore.directBonusPoints}P PWR
-                      </span>
-                    )}
+                  <span className="sb-auction-compact-hide-xs whitespace-nowrap">
+                    · XI {displayedScore.baseSquadPoints}P
                   </span>
+                  {displayedScore.teammateBonusPoints > 0 && (
+                    <span className="sb-auction-compact-hide-xs text-sky-300 font-bold whitespace-nowrap">
+                      · +10P TM
+                    </span>
+                  )}
+                  {displayedScore.directBonusPoints > 0 && (
+                    <span className="sb-auction-compact-hide-xs text-amber-300 font-bold whitespace-nowrap">
+                      · +{displayedScore.directBonusPoints}P PWR
+                    </span>
+                  )}
                 </div>
 
                 {inspectedRevealed && (
                   <button
                     type="button"
                     onClick={() => setInspectedSeatIndex(sm.mySeatIndex)}
-                    className="font-mono text-[9.5px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
+                    className="font-mono text-[9px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
                   >
                     Back to My XI
                   </button>
                 )}
               </div>
 
-              <div className="sb-auction-compact-hide-xs relative z-10 shrink-0 w-[clamp(26px,2.4vw,40px)] h-[clamp(26px,2.4vw,40px)] rounded-full bg-white/10 border border-white/20 flex items-center justify-center">
-                <Shield className="w-[clamp(13px,1.2vw,18px)] h-[clamp(13px,1.2vw,18px)] text-white" />
+              <div className="sb-auction-compact-hide-xs relative z-10 shrink-0 w-[clamp(22px,1.9vw,34px)] h-[clamp(22px,1.9vw,34px)] rounded-full bg-white/10 border border-white/20 flex items-center justify-center">
+                <Shield className="w-[clamp(11px,1vw,16px)] h-[clamp(11px,1vw,16px)] text-white" />
               </div>
             </div>
 
             {/* B. AUCTION OBJECTIVES */}
             <div className="min-w-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.7vw,12px)] py-[clamp(2px,0.4dvh,5px)] flex items-center justify-between gap-1.5">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(9.5px,0.72vw,12px)] font-extrabold tracking-wider uppercase text-white truncate">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.65vw,10px)] py-[clamp(2px,0.38dvh,5px)] flex items-center justify-between gap-1">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(8.5px,0.64vw,11.5px)] font-extrabold tracking-wider uppercase text-white truncate">
                   AUCTION OBJECTIVES
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(9px,0.68vw,11.5px)] font-extrabold text-white tabular-nums shrink-0">
+                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(8.5px,0.62vw,11px)] font-extrabold text-white tabular-nums shrink-0">
                   {myLiveScore.objectiveEval.objectives.filter((o) => o.passed).length}/2
                 </span>
               </div>
 
-              <div className="px-[clamp(6px,0.7vw,12px)] py-[clamp(3px,0.5dvh,7px)] space-y-[clamp(3px,0.45dvh,6px)]">
-                <div className="space-y-0.5 border-b border-white/10 pb-[clamp(2px,0.35dvh,5px)]">
-                  <div className="flex items-center justify-between gap-1.5 text-[clamp(9px,0.68vw,11.5px)] leading-tight">
+              <div className="px-[clamp(6px,0.65vw,10px)] py-[clamp(3px,0.45dvh,6px)] space-y-[clamp(2px,0.4dvh,5px)]">
+                <div className="space-y-0.5 border-b border-white/10 pb-[clamp(2px,0.35dvh,4px)]">
+                  <div className="flex items-center justify-between gap-1 text-[clamp(8.5px,0.6vw,11px)] leading-tight">
                     <span className="font-medium text-white truncate">
                       {targetPoints}+ Squad Points
                     </span>
                     <span
-                      className={`font-mono text-[clamp(8.5px,0.62vw,11px)] font-bold shrink-0 tabular-nums ${
+                      className={`font-mono text-[clamp(8px,0.56vw,10.5px)] font-bold shrink-0 tabular-nums ${
                         mySquadPoints >= targetPoints ? 'text-sky-300' : 'text-white'
                       }`}
                     >
@@ -1303,12 +1305,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
 
                 <div className="space-y-0.5">
-                  <div className="flex items-center justify-between gap-1.5 text-[clamp(9px,0.68vw,11.5px)] leading-tight">
+                  <div className="flex items-center justify-between gap-1 text-[clamp(8.5px,0.6vw,11px)] leading-tight">
                     <span className="font-medium text-white truncate">
                       3+ Hot Teammates
                     </span>
                     <span
-                      className={`font-mono text-[clamp(8.5px,0.62vw,11px)] font-bold shrink-0 tabular-nums ${
+                      className={`font-mono text-[clamp(8px,0.56vw,10.5px)] font-bold shrink-0 tabular-nums ${
                         myLiveScore.metrics.specialTeammatesCount >= 3
                           ? 'text-sky-300'
                           : 'text-white'
@@ -1331,7 +1333,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </div>
                 </div>
 
-                <div className="sb-auction-compact-hide-xs flex items-center justify-between gap-1 pt-0.5 border-t border-white/10 text-[clamp(8.5px,0.62vw,10.5px)]">
+                <div className="sb-auction-compact-hide-xs flex items-center justify-between gap-1 pt-0.5 border-t border-white/10 text-[clamp(8px,0.56vw,10px)]">
                   <span className="text-sky-100/85 font-medium truncate">
                     Bonus: 4+ Teammates
                   </span>
@@ -1350,17 +1352,17 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* C. HOT PLAYER (Centered Original Card Only, Zero Duplicate Text) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.7vw,12px)] py-[clamp(2px,0.4dvh,5px)] flex items-center justify-between gap-1.5">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(9.5px,0.72vw,12px)] font-extrabold uppercase tracking-wider text-white truncate">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.65vw,10px)] py-[clamp(2px,0.38dvh,5px)] flex items-center justify-between gap-1">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(8.5px,0.64vw,11.5px)] font-extrabold uppercase tracking-wider text-white truncate">
                   HOT PLAYER
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(8.5px,0.6vw,10.5px)] font-extrabold text-sky-200 inline-flex items-center gap-1 shrink-0">
-                  <Unlock className="w-[clamp(9px,1.1dvh,12px)] h-[clamp(9px,1.1dvh,12px)]" />
+                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(8px,0.54vw,10px)] font-extrabold text-sky-200 inline-flex items-center gap-1 shrink-0">
+                  <Unlock className="w-[clamp(9px,1dvh,11px)] h-[clamp(9px,1dvh,11px)]" />
                   <span className="sb-auction-compact-hide-xs">REVEALED</span>
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 p-[clamp(3px,0.55dvh,8px)] bg-[radial-gradient(circle_at_50%_50%,rgba(234,88,12,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden">
+              <div className="flex-1 min-h-0 p-[clamp(2px,0.45dvh,6px)] bg-[radial-gradient(circle_at_50%_50%,rgba(234,88,12,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden">
                 <div className="sb-auction-card-stage">
                   {sm.specialCard ? (
                     <div className="sb-auction-card-fit-hot hover:scale-[1.03] transition-transform duration-150">
@@ -1381,12 +1383,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* D. HOT TEAMMATES (Compact Header + Names Only List, Up To 5 Visible, Internal Scroll) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.7vw,12px)] py-[clamp(2px,0.4dvh,5px)] flex items-center justify-between gap-1.5">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(9.5px,0.72vw,12px)] font-extrabold tracking-wider uppercase text-white truncate">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-[clamp(6px,0.65vw,10px)] py-[clamp(2px,0.38dvh,5px)] flex items-center justify-between gap-1">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(8.5px,0.64vw,11.5px)] font-extrabold tracking-wider uppercase text-white truncate">
                   HOT TEAMMATES
                 </span>
                 <span
-                  className={`sb-auction-panel-hdr-meta font-mono text-[clamp(9px,0.68vw,12px)] font-extrabold tabular-nums shrink-0 ${
+                  className={`sb-auction-panel-hdr-meta font-mono text-[clamp(8.5px,0.62vw,11px)] font-extrabold tabular-nums shrink-0 ${
                     displayedScore.metrics.specialTeammatesCount >= 3
                       ? 'text-sky-200'
                       : 'text-white'
@@ -1396,17 +1398,17 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 px-[clamp(6px,0.65vw,11px)] py-[clamp(3px,0.45dvh,6px)] flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 px-[clamp(6px,0.6vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex flex-col overflow-hidden">
                 {displayedHotTeammates.length > 0 ? (
                   <div className="sb-auction-thin-scroll flex-1 min-h-0 divide-y divide-white/10 overflow-y-auto pr-0.5">
                     {displayedHotTeammates.map(([key, card]) => (
                       <div
                         key={key}
-                        className="flex items-center justify-between gap-1.5 py-[clamp(2px,0.38dvh,5px)] text-[clamp(9.5px,0.72vw,12px)] leading-tight text-white"
+                        className="flex items-center justify-between gap-1.5 py-[clamp(2px,0.38dvh,5px)] text-[clamp(9px,0.66vw,11.5px)] leading-tight text-white"
                         title={card.name}
                       >
                         <span className="truncate font-medium">{card.name}</span>
-                        <Check className="w-[clamp(10px,1.2dvh,13px)] h-[clamp(10px,1.2dvh,13px)] text-sky-300 shrink-0" />
+                        <Check className="w-[clamp(10px,1.15dvh,12px)] h-[clamp(10px,1.15dvh,12px)] text-sky-300 shrink-0" />
                       </div>
                     ))}
                   </div>
@@ -1616,87 +1618,92 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               </div>
             </div>
 
-            {/* B. POWER CARDS (15% of Center Column Height, Single Horizontal Row + Internal Scroll) */}
-            <div className="h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(5px,0.6vw,12px)] py-[clamp(3px,0.45dvh,6px)] flex items-center gap-[clamp(5px,0.6vw,10px)] overflow-hidden">
-              <div className="shrink-0 flex flex-col justify-center items-start w-[clamp(62px,7vw,120px)] gap-0.5">
-                <span className="rounded-lg bg-gradient-to-r from-[#DC2626] to-[#E11D38] text-white px-[clamp(5px,0.55vw,10px)] py-[clamp(2px,0.3dvh,4px)] font-display text-[clamp(8.5px,0.68vw,11px)] font-extrabold uppercase tracking-wider shadow-sm inline-flex items-center gap-1 leading-none">
-                  <Zap className="w-[clamp(10px,1.2dvh,14px)] h-[clamp(10px,1.2dvh,14px)] text-amber-300 shrink-0" />
-                  <span className="truncate">POWER</span>
-                </span>
-                <span className="font-mono text-[clamp(8px,0.58vw,10px)] font-bold text-white/95 tabular-nums pl-0.5 truncate max-w-full">
-                  {myPowerState.activationHistory.length} USED · +{myLiveScore.directBonusPoints}P
-                </span>
-                <span
-                  className={`sb-auction-compact-hide-xs inline-flex items-center gap-1 font-mono text-[clamp(7.5px,0.54vw,9px)] font-bold pl-0.5 truncate max-w-full ${
-                    canUsePowerCards ? 'text-amber-300' : 'text-sky-200/80'
-                  }`}
-                >
-                  {!canUsePowerCards && <Lock className="w-2.5 h-2.5 shrink-0" />}
-                  <span className="truncate">
-                    {canUsePowerCards ? 'YOUR TURN · READY' : 'PICK TURN ONLY'}
+            {/* B. POWER CARDS (22% of Center Column Height, Full-Width Header + All 7 Cards Fitted Evenly) */}
+            <div className="h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#081C4F] via-[#071844] to-[#170928] shadow-[0_8px_24px_rgba(2,10,36,0.65)] overflow-hidden flex flex-col">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#991B1B] px-[clamp(6px,0.7vw,12px)] py-[clamp(2px,0.35dvh,4px)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="sb-auction-panel-hdr-title font-display text-[clamp(9px,0.72vw,12px)] font-extrabold uppercase tracking-wider text-white inline-flex items-center gap-1 shrink-0">
+                    <Zap className="w-[clamp(10px,1.1dvh,13px)] h-[clamp(10px,1.1dvh,13px)] text-amber-300 shrink-0" />
+                    <span>POWER CARDS</span>
                   </span>
-                </span>
-                <span
-                  className={`sb-auction-compact-hide-xs font-mono text-[clamp(7.5px,0.54vw,9px)] font-bold pl-0.5 truncate max-w-full ${
-                    legendsFinished ? 'text-rose-300' : 'text-amber-200/85'
-                  }`}
-                >
-                  {legendsFinished
-                    ? 'Legends: 0 Left'
-                    : `Legends: ${remainingExchangeLegendsCount} Left`}
-                </span>
+                  <span className="font-mono text-[clamp(8px,0.58vw,10.5px)] font-bold text-white/95 tabular-nums whitespace-nowrap">
+                    {myPowerState.activationHistory.length} USED · +{myLiveScore.directBonusPoints}P
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span
+                    className={`sb-auction-compact-hide-xs font-mono text-[clamp(8px,0.58vw,10.5px)] font-bold whitespace-nowrap ${
+                      legendsFinished ? 'text-rose-200' : 'text-amber-200'
+                    }`}
+                  >
+                    {legendsFinished
+                      ? 'Legends: 0 Left'
+                      : `Legends: ${remainingExchangeLegendsCount} Left`}
+                  </span>
+                  <span
+                    className={`sb-auction-panel-hdr-meta inline-flex items-center gap-1 font-mono text-[clamp(8px,0.6vw,10.5px)] font-extrabold whitespace-nowrap ${
+                      canUsePowerCards ? 'text-amber-200' : 'text-white/90'
+                    }`}
+                  >
+                    {!canUsePowerCards && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                    <span>{canUsePowerCards ? 'YOUR TURN · READY' : 'PICK TURN ONLY'}</span>
+                  </span>
+                </div>
               </div>
 
-              <div className="sb-auction-power-scroll flex-1 min-w-0 h-full py-0.5">
-                {MYSTERY_POWER_CARDS.map((pid) => {
-                  const ev = myLiveScore.powerEvals[pid];
-                  const isTradeCard = POWER_CARD_BY_ID[pid].category === 'TRADE';
-                  const rawStatus = ev?.status ?? 'UNAVAILABLE';
-                  const effectiveStatus =
-                    !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
-                      ? 'RESTRICTED'
-                      : rawStatus;
-                  const effectiveTooltip = !canUsePowerCards
-                    ? 'Power Cards can only be used on your turn when choosing a player to bid.'
-                    : legendsFinished && isTradeCard
-                    ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend cards for exchange are finished!`
-                    : ev?.disabledReason;
+              <div className="flex-1 min-h-0 px-[clamp(5px,0.55vw,10px)] py-[clamp(4px,0.55dvh,8px)] overflow-hidden">
+                <div className="sb-auction-power-scroll w-full h-full">
+                  {MYSTERY_POWER_CARDS.map((pid) => {
+                    const ev = myLiveScore.powerEvals[pid];
+                    const isTradeCard = POWER_CARD_BY_ID[pid].category === 'TRADE';
+                    const rawStatus = ev?.status ?? 'UNAVAILABLE';
+                    const effectiveStatus =
+                      !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
+                        ? 'RESTRICTED'
+                        : rawStatus;
+                    const effectiveTooltip = !canUsePowerCards
+                      ? 'Power Cards can only be used on your turn when choosing a player to bid.'
+                      : legendsFinished && isTradeCard
+                      ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend cards for exchange are finished!`
+                      : ev?.disabledReason;
 
-                  return (
-                    <div
-                      key={pid}
-                      className={`sb-auction-power-slot transition-transform duration-150 ${
-                        canUsePowerCards
-                          ? 'hover:scale-[1.03] hover:z-20'
-                          : 'opacity-80'
-                      }`}
-                    >
-                      <SpecPowerTradingCard
-                        powerId={pid}
-                        runtimeStatus={effectiveStatus}
-                        progressText={ev?.progressText}
-                        tooltip={effectiveTooltip}
-                        backgroundImage={AUCTION_POWER_CARD_ART[pid]}
-                        auctionWide
-                        onClick={() => {
-                          if (legendsFinished && isTradeCard) {
-                            const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
-                            setLegendsFinishedNotice(
-                              `All ${scopeLabel} Legend cards for exchange are finished! No Legends remain in the trade pool.`
-                            );
-                          }
-                          if (!canUsePowerCards) {
-                            setTurnPowerToast(
-                              'Power Cards can only be used on your turn when choosing a player to bid.'
-                            );
-                            return;
-                          }
-                          setSelectingPowerId(pid);
-                        }}
-                      />
-                    </div>
-                  );
-                })}
+                    return (
+                      <div
+                        key={pid}
+                        className={`sb-auction-power-slot transition-transform duration-150 ${
+                          canUsePowerCards
+                            ? 'hover:scale-[1.03] hover:z-20'
+                            : 'opacity-85'
+                        }`}
+                      >
+                        <SpecPowerTradingCard
+                          powerId={pid}
+                          runtimeStatus={effectiveStatus}
+                          progressText={ev?.progressText}
+                          tooltip={effectiveTooltip}
+                          backgroundImage={AUCTION_POWER_CARD_ART[pid]}
+                          auctionWide
+                          onClick={() => {
+                            if (legendsFinished && isTradeCard) {
+                              const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
+                              setLegendsFinishedNotice(
+                                `All ${scopeLabel} Legend cards for exchange are finished! No Legends remain in the trade pool.`
+                              );
+                            }
+                            if (!canUsePowerCards) {
+                              setTurnPowerToast(
+                                'Power Cards can only be used on your turn when choosing a player to bid.'
+                              );
+                              return;
+                            }
+                            setSelectingPowerId(pid);
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>

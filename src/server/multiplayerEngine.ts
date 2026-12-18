@@ -371,12 +371,12 @@ const TELEMETRY_LOG_PATH = path.resolve(process.cwd(), '.data', 'mystery-telemet
 export class MultiplayerRoomManager {
   private rooms = new Map<string, InternalRoom>();
   private onRoomChanged: (code: string) => void;
-  private onKickSeat: (code: string, seatIndex: number, reason: string) => void;
+  private onKickSeat: (code: string, playerId: string, reason: string) => void;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     onRoomChanged: (code: string) => void,
-    onKickSeat: (code: string, seatIndex: number, reason: string) => void
+    onKickSeat: (code: string, playerId: string, reason: string) => void
   ) {
     this.onRoomChanged = onRoomChanged;
     this.onKickSeat = onKickSeat;
@@ -457,6 +457,9 @@ export class MultiplayerRoomManager {
           if (!Array.isArray(room.match.telemetryEvents)) {
             room.match.telemetryEvents = [];
           }
+        }
+        if ((room.status === 'PLAYING' || room.status === 'ENDED') && !room.match) {
+          room.status = 'LOBBY';
         }
         this.rooms.set(room.code, room);
       }
@@ -768,6 +771,12 @@ export class MultiplayerRoomManager {
     };
   }
 
+  public hasRoom(codeRaw: string): boolean {
+    const code = this.normalizeCode(codeRaw);
+    if (!code) return false;
+    return this.rooms.has(code);
+  }
+
   public authenticateSocket(codeRaw: string, playerToken: string) {
     const code = this.normalizeCode(codeRaw);
     if (!code) return null;
@@ -781,7 +790,7 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
     }
-    return { room, seatIndex: seat.seatIndex };
+    return { room, seatIndex: seat.seatIndex, playerId: seat.playerId };
   }
 
   public getRoomTelemetry(codeRaw: string) {
@@ -811,16 +820,85 @@ export class MultiplayerRoomManager {
     this.onRoomChanged(code);
   }
 
+  public markDisconnectedByPlayerId(code: string, playerId: string) {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
+    if (!seat || !seat.connected) return;
+    seat.connected = false;
+    room.updatedAt = Date.now();
+    this.onRoomChanged(code);
+  }
+
+  public leaveRoomByPlayerId(code: string, playerId: string) {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
+    if (!seat) return;
+
+    if (room.status !== 'LOBBY') {
+      seat.connected = false;
+      room.updatedAt = Date.now();
+      this.onRoomChanged(code);
+      return;
+    }
+
+    const wasHost = seat.isHost;
+    room.seats = room.seats.filter((s) => s.playerId !== playerId);
+    const remainingHumans = room.seats.filter((s) => !s.isBot);
+    if (remainingHumans.length === 0) {
+      this.clearRoomTimers(room);
+      this.rooms.delete(code);
+      this.schedulePersistRooms(true);
+      return;
+    }
+
+    if (wasHost && !remainingHumans.some((s) => s.isHost)) {
+      const nextHost = remainingHumans.find((s) => s.connected) ?? remainingHumans[0];
+      if (nextHost) {
+        nextHost.isHost = true;
+        nextHost.ready = true;
+      }
+    }
+
+    room.seats.forEach((s, idx) => {
+      s.seatIndex = idx;
+    });
+    room.updatedAt = Date.now();
+    this.schedulePersistRooms(true);
+    this.onRoomChanged(code);
+  }
+
   public getSnapshotForSeat(code: string, seatIndex: number): MultiplayerRoomSnapshot | null {
     const room = this.rooms.get(code);
     if (!room) return null;
     return this.serializeForSeat(room, seatIndex);
   }
 
+  public getSnapshotForPlayer(code: string, playerId: string): MultiplayerRoomSnapshot | null {
+    const room = this.rooms.get(code);
+    if (!room) return null;
+    const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
+    if (!seat) return null;
+    return this.serializeForSeat(room, seat.seatIndex);
+  }
+
   public getRoomHumanSeatIndices(code: string): number[] {
     const room = this.rooms.get(code);
     if (!room) return [];
     return room.seats.filter((s) => !s.isBot).map((s) => s.seatIndex);
+  }
+
+  public handleWsMessageForPlayer(
+    code: string,
+    playerId: string,
+    msg: ClientWsMessage
+  ): string | null {
+    const room = this.rooms.get(code);
+    if (!room) return 'Room not found.';
+    const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
+    if (!seat) return 'Seat not authorized.';
+    return this.handleWsMessage(code, seat.seatIndex, msg);
   }
 
   public handleWsMessage(code: string, seatIndex: number, msg: ClientWsMessage): string | null {
@@ -925,12 +1003,12 @@ export class MultiplayerRoomManager {
       if (room.status !== 'LOBBY') return 'Cannot remove players during a match.';
       const target = room.seats.find((s) => s.seatIndex === msg.seatIndex && !s.isBot && !s.isHost);
       if (!target) return 'Player seat cannot be removed.';
-      room.seats = room.seats.filter((s) => s.seatIndex !== target.seatIndex);
+      room.seats = room.seats.filter((s) => s.playerId !== target.playerId);
       room.seats.forEach((s, idx) => {
         s.seatIndex = idx;
       });
       this.schedulePersistRooms(true);
-      this.onKickSeat(code, target.seatIndex, 'You were removed from the room by the host.');
+      this.onKickSeat(code, target.playerId, 'You were removed from the room by the host.');
       this.onRoomChanged(code);
       return null;
     }
@@ -1016,6 +1094,7 @@ export class MultiplayerRoomManager {
     if (room.match.kind === 'soccer') {
       const err = this.handleSoccerAction(room, room.match, seatIndex, msg);
       if (err) return err;
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(code);
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -1023,6 +1102,7 @@ export class MultiplayerRoomManager {
     } else {
       const err = this.handleNbaAction(room, room.match, seatIndex, msg);
       if (err) return err;
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(code);
       this.scheduleBotIfNeeded(room);
       return null;
@@ -1611,6 +1691,7 @@ export class MultiplayerRoomManager {
       );
       room.match.logs = room.match.logs.slice(0, 14);
       this.resolveActiveAuctionLotIfReady(room, room.match, expectedBidder);
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(room.code);
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -2916,6 +2997,13 @@ export class MultiplayerRoomManager {
           return `No affordable cards left in the ${msg.position === 'ATK' ? 'ATT' : msg.position} deck. Pick another position deck.`;
         }
 
+        // Lock next sequential regular turn before bidding & any chained discard bids resolve
+        auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
+          room,
+          auc,
+          seatIndex
+        );
+
         const basePrice = getPlayerMarketPrice(nextCard, auc.config);
         const autoPassed = activeSeatIndices.filter(
           (idx) => (match.seatMatches[idx]?.coins ?? 0) < basePrice
@@ -3168,6 +3256,7 @@ export class MultiplayerRoomManager {
 
     if (msg.type === 'SOCCER_SWAP_SLOT') {
       if (match.phase !== 'SWAP_OR_THROW' || !sm.drawnCard) return 'Draw a card first.';
+      if (!(msg.slotKey in sm.pitchSlots)) return 'Invalid squad slot.';
       const [slotPos] = msg.slotKey.split('-');
       if (slotPos !== sm.drawnCard.position) {
         return `${sm.drawnCard.name} (${sm.drawnCard.position}) cannot go into ${slotPos}.`;
@@ -3386,6 +3475,9 @@ export class MultiplayerRoomManager {
       if (match.activeSeatIndex !== seatIndex || match.phase !== 'DRAW') {
         return 'Rearrange your Starting 5 during your Draw step.';
       }
+      if (!NBA_POSITIONS.includes(msg.fromPos) || !NBA_POSITIONS.includes(msg.toPos)) {
+        return 'Invalid court position.';
+      }
       if (msg.fromPos === msg.toPos) return null;
       const tmp = sm.slots[msg.fromPos];
       sm.slots[msg.fromPos] = sm.slots[msg.toPos];
@@ -3443,6 +3535,7 @@ export class MultiplayerRoomManager {
 
     if (msg.type === 'NBA_LEGEND_TRADE') {
       if (match.activeSeatIndex !== seatIndex) return 'Sign NBA Legends on your turn.';
+      if (!NBA_POSITIONS.includes(msg.position)) return 'Invalid court position.';
       const evalRes = evaluateNbaSeatScore(sm.slots, match.mode, match.featuredPlayer, sm, false, false);
       if (evalRes.unusedLegendTeams.length === 0) return 'Need 3+ players from a new NBA team first.';
       const legPool = getModeLegendsPool(match.mode);
@@ -3495,6 +3588,7 @@ export class MultiplayerRoomManager {
 
     if (msg.type === 'NBA_SWAP_SLOT') {
       if (match.phase !== 'SWAP_OR_THROW' || !sm.drawnCard) return 'Draw a card first.';
+      if (!NBA_POSITIONS.includes(msg.position)) return 'Invalid court position.';
       const dup = NBA_POSITIONS.some(
         (p) => p !== msg.position && sm.slots[p]?.name.trim().toLowerCase() === sm.drawnCard!.name.trim().toLowerCase()
       );
@@ -3577,6 +3671,7 @@ export class MultiplayerRoomManager {
           room.botTimer = null;
           if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
           this.executeSoccerBotTurn(room, room.match, nominatorSeat.seatIndex);
+          if (room.status === 'PLAYING') this.schedulePersistRooms();
           this.onRoomChanged(room.code);
           this.scheduleBotIfNeeded(room);
           this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -3622,6 +3717,7 @@ export class MultiplayerRoomManager {
             room.match.auctionData.activeLot = null;
             this.openNextAuctionLot(room, room.match, true);
           }
+          if (room.status === 'PLAYING') this.schedulePersistRooms();
           this.onRoomChanged(room.code);
           this.scheduleBotIfNeeded(room);
           this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -3642,6 +3738,7 @@ export class MultiplayerRoomManager {
         room.botTimer = null;
         if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
         this.executeSoccerBotTurn(room, room.match, activeBotSeat.seatIndex);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
         this.onRoomChanged(room.code);
         this.scheduleBotIfNeeded(room);
         this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -3661,6 +3758,7 @@ export class MultiplayerRoomManager {
       } else {
         this.executeNbaBotTurn(room, room.match, activeSeat.seatIndex);
       }
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(room.code);
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
@@ -4122,6 +4220,7 @@ export class MultiplayerRoomManager {
 
   private serializeForSeat(room: InternalRoom, mySeatIndex: number): MultiplayerRoomSnapshot {
     const mySeat = room.seats.find((s) => s.seatIndex === mySeatIndex) ?? room.seats[0];
+    const resolvedSeatIndex = mySeat?.seatIndex ?? mySeatIndex;
     const seats: RoomSeatInfo[] = room.seats.map((s) => ({
       seatIndex: s.seatIndex,
       playerId: s.playerId,
@@ -4134,10 +4233,10 @@ export class MultiplayerRoomManager {
     }));
 
     let serializedMatch: SoccerMatchSnapshot | NbaMatchSnapshot | null = null;
-    if (room.match && room.match.kind === 'soccer') {
+    if (room.match && room.match.kind === 'soccer' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
       const modeDef = getSoccerModeDef(m.ruleIds);
-      const mySm = m.seatMatches[mySeatIndex];
+      const mySm = m.seatMatches[resolvedSeatIndex];
       const myPowerState = this.ensureSeatPowerState(mySm);
       const isEnded = room.status === 'ENDED';
       const finishType = isEnded ? mapSoccerPhaseToVictoryType(m.phase) : null;
@@ -4145,60 +4244,62 @@ export class MultiplayerRoomManager {
       const canSeeHotPlayer = !isMystery || Boolean(mySm.hotPlayerRevealed) || isEnded;
 
       const seatScoreMap = new Map<number, SinglePlayerSquadScore>();
-      const seatSummaries: MultiplayerSeatSummary[] = room.seats.map((s) => {
-        const sm = m.seatMatches[s.seatIndex];
-        const pState = this.ensureSeatPowerState(sm);
-        const frm = resolveFormation(sm.formationId);
-        const sc = scoreSinglePlayerSquad({
-          pitchSlots: sm.pitchSlots,
-          formation: frm,
-          mode: modeDef,
-          league: m.league,
-          specialCard: m.specialCard,
-          powerState: pState,
-          isCaller: m.callerSeat === s.seatIndex,
-          finishType,
-          skipPowerEvals: false,
-          hotPlayerUnlocked: sm.hotPlayerRevealed,
+      const seatSummaries: MultiplayerSeatSummary[] = room.seats
+        .filter((s) => Boolean(m.seatMatches[s.seatIndex]))
+        .map((s) => {
+          const sm = m.seatMatches[s.seatIndex];
+          const pState = this.ensureSeatPowerState(sm);
+          const frm = resolveFormation(sm.formationId);
+          const sc = scoreSinglePlayerSquad({
+            pitchSlots: sm.pitchSlots,
+            formation: frm,
+            mode: modeDef,
+            league: m.league,
+            specialCard: m.specialCard,
+            powerState: pState,
+            isCaller: m.callerSeat === s.seatIndex,
+            finishType,
+            skipPowerEvals: false,
+            hotPlayerUnlocked: sm.hotPlayerRevealed,
+          });
+          seatScoreMap.set(s.seatIndex, sc);
+          const usedLegendCount = (pState.usedTradeKeysByCard.LEGEND_TRADE ?? []).length;
+          const completedObj = sc.objectiveEval.objectives.filter((o) => o.passed).length;
+          return {
+            seatIndex: s.seatIndex,
+            displayName: s.displayName,
+            isBot: s.isBot,
+            isHost: s.isHost,
+            formationCode: frm.code,
+            cardCount: sc.metrics.playerCount,
+            liveScore: sc.totalMatchPoints,
+            powerBonusPts: sc.directBonusPoints,
+            teammateBonusPts: sc.teammateBonusPoints,
+            ruleBreakActive: sc.ruleBreakActive,
+            usedLegendCount,
+            powerCount: pState.activationsUsed,
+            xpEligible: sc.objectiveEval.allPassed || sc.ko100Eligible || sc.ruleBreakEligible,
+            objectivesPassed: sc.objectiveEval.allPassed,
+            objectivesCompletedCount: completedObj,
+            objectivesTotalCount: sc.objectiveEval.objectives.length,
+            goldOrHigherCount: sc.metrics.goldOrHigherCount,
+            hotPlayerRevealed: Boolean(sm.hotPlayerRevealed),
+            hotPlayerRevealedTurn: sm.hotPlayerRevealedTurn ?? null,
+            teammatesCount:
+              sm.hotPlayerRevealed || isEnded ? sc.metrics.specialTeammatesCount : 0,
+            coins: modeDef.id === 'mode-auction' ? sm.coins ?? 0 : undefined,
+            matchPoints: sc.totalMatchPoints,
+            eliminated:
+              modeDef.id === 'mode-auction'
+                ? Boolean(m.auctionData?.eliminatedSeats?.includes(s.seatIndex))
+                : false,
+          };
         });
-        seatScoreMap.set(s.seatIndex, sc);
-        const usedLegendCount = (pState.usedTradeKeysByCard.LEGEND_TRADE ?? []).length;
-        const completedObj = sc.objectiveEval.objectives.filter((o) => o.passed).length;
-        return {
-          seatIndex: s.seatIndex,
-          displayName: s.displayName,
-          isBot: s.isBot,
-          isHost: s.isHost,
-          formationCode: frm.code,
-          cardCount: sc.metrics.playerCount,
-          liveScore: sc.totalMatchPoints,
-          powerBonusPts: sc.directBonusPoints,
-          teammateBonusPts: sc.teammateBonusPoints,
-          ruleBreakActive: sc.ruleBreakActive,
-          usedLegendCount,
-          powerCount: pState.activationsUsed,
-          xpEligible: sc.objectiveEval.allPassed || sc.ko100Eligible || sc.ruleBreakEligible,
-          objectivesPassed: sc.objectiveEval.allPassed,
-          objectivesCompletedCount: completedObj,
-          objectivesTotalCount: sc.objectiveEval.objectives.length,
-          goldOrHigherCount: sc.metrics.goldOrHigherCount,
-          hotPlayerRevealed: Boolean(sm.hotPlayerRevealed),
-          hotPlayerRevealedTurn: sm.hotPlayerRevealedTurn ?? null,
-          teammatesCount:
-            sm.hotPlayerRevealed || isEnded ? sc.metrics.specialTeammatesCount : 0,
-          coins: modeDef.id === 'mode-auction' ? sm.coins ?? 0 : undefined,
-          matchPoints: sc.totalMatchPoints,
-          eliminated:
-            modeDef.id === 'mode-auction'
-              ? Boolean(m.auctionData?.eliminatedSeats?.includes(s.seatIndex))
-              : false,
-        };
-      });
 
       const myTradePool = this.buildSoccerUnavailablePool(
         room,
         m,
-        mySeatIndex,
+        resolvedSeatIndex,
         true,
         canSeeHotPlayer
       );
@@ -4210,7 +4311,7 @@ export class MultiplayerRoomManager {
         league: m.league,
         specialCard: canSeeHotPlayer ? m.specialCard : null,
         powerState: myPowerState,
-        isCaller: m.callerSeat === mySeatIndex,
+        isCaller: m.callerSeat === resolvedSeatIndex,
         finishType,
         unavailablePool: myTradePool,
         hotPlayerUnlocked: mySm.hotPlayerRevealed,
@@ -4218,21 +4319,23 @@ export class MultiplayerRoomManager {
 
       const revealedSquads: SoccerMatchSnapshot['revealedSquads'] = isEnded
         ? Object.fromEntries(
-            room.seats.map((s) => {
-              const sm = m.seatMatches[s.seatIndex];
-              const sc = seatScoreMap.get(s.seatIndex)!;
-              return [
-                s.seatIndex,
-                {
-                  formationId: sm.formationId,
-                  pitchSlots: sm.pitchSlots,
-                  powerState: this.ensureSeatPowerState(sm),
-                  finalScore: sc.totalMatchPoints,
-                  scoreBreakdown: toSoccerScoreBreakdown(sc),
-                  objectivesPassed: sc.objectiveEval.allPassed,
-                },
-              ];
-            })
+            room.seats
+              .filter((s) => Boolean(m.seatMatches[s.seatIndex]) && seatScoreMap.has(s.seatIndex))
+              .map((s) => {
+                const sm = m.seatMatches[s.seatIndex];
+                const sc = seatScoreMap.get(s.seatIndex)!;
+                return [
+                  s.seatIndex,
+                  {
+                    formationId: sm.formationId,
+                    pitchSlots: sm.pitchSlots,
+                    powerState: this.ensureSeatPowerState(sm),
+                    finalScore: sc.totalMatchPoints,
+                    scoreBreakdown: toSoccerScoreBreakdown(sc),
+                    objectivesPassed: sc.objectiveEval.allPassed,
+                  },
+                ];
+              })
           )
         : null;
 
@@ -4265,7 +4368,7 @@ export class MultiplayerRoomManager {
         },
         topDiscard: m.discardPile.length > 0 ? m.discardPile[m.discardPile.length - 1] : null,
         discardCount: m.discardPile.length,
-        mySeatIndex,
+        mySeatIndex: resolvedSeatIndex,
         myFormationId: mySm.formationId,
         myPitchSlots: mySm.pitchSlots,
         myDrawnCard: mySm.drawnCard,
@@ -4336,54 +4439,58 @@ export class MultiplayerRoomManager {
             : null,
         logs: m.logs,
       };
-    } else if (room.match && room.match.kind === 'nba') {
+    } else if (room.match && room.match.kind === 'nba' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
-      const mySm = m.seatMatches[mySeatIndex];
+      const mySm = m.seatMatches[resolvedSeatIndex];
       const isEnded = room.status === 'ENDED';
-      const seatSummaries: MultiplayerSeatSummary[] = room.seats.map((s) => {
-        const sm = m.seatMatches[s.seatIndex];
-        const cards = NBA_POSITIONS.map((p) => sm.slots[p]).filter((c): c is NbaPlayerCard => c !== null);
-        const sc = evaluateNbaSeatScore(
-          sm.slots,
-          m.mode,
-          m.featuredPlayer,
-          sm,
-          m.callerSeat === s.seatIndex,
-          m.phase === 'ENDED_BUZZER_BEATER'
-        );
-        return {
-          seatIndex: s.seatIndex,
-          displayName: s.displayName,
-          isBot: s.isBot,
-          isHost: s.isHost,
-          formationCode: '5-MAN',
-          cardCount: cards.length,
-          liveScore: sc.totalScore,
-          powerBonusPts: sm.powerBonusPts,
-          ruleBreakActive: sm.usedEliteMaxPower,
-          usedTeammatePower: sm.usedTeammatePower,
-          usedChemistryPower: sm.usedChemistryPower,
-          usedConferencePower: sm.usedConferencePower,
-          usedEliteMaxPower: sm.usedEliteMaxPower,
-          usedAllStarPower: sm.usedAllStarPower,
-          usedLegendCount: sm.usedLegendTeams.length,
-          xpEligible: sc.canFinishGame,
-        };
-      });
+      const seatSummaries: MultiplayerSeatSummary[] = room.seats
+        .filter((s) => Boolean(m.seatMatches[s.seatIndex]))
+        .map((s) => {
+          const sm = m.seatMatches[s.seatIndex];
+          const cards = NBA_POSITIONS.map((p) => sm.slots[p]).filter((c): c is NbaPlayerCard => c !== null);
+          const sc = evaluateNbaSeatScore(
+            sm.slots,
+            m.mode,
+            m.featuredPlayer,
+            sm,
+            m.callerSeat === s.seatIndex,
+            m.phase === 'ENDED_BUZZER_BEATER'
+          );
+          return {
+            seatIndex: s.seatIndex,
+            displayName: s.displayName,
+            isBot: s.isBot,
+            isHost: s.isHost,
+            formationCode: '5-MAN',
+            cardCount: cards.length,
+            liveScore: sc.totalScore,
+            powerBonusPts: sm.powerBonusPts,
+            ruleBreakActive: sm.usedEliteMaxPower,
+            usedTeammatePower: sm.usedTeammatePower,
+            usedChemistryPower: sm.usedChemistryPower,
+            usedConferencePower: sm.usedConferencePower,
+            usedEliteMaxPower: sm.usedEliteMaxPower,
+            usedAllStarPower: sm.usedAllStarPower,
+            usedLegendCount: sm.usedLegendTeams.length,
+            xpEligible: sc.canFinishGame,
+          };
+        });
 
       const revealedLineups: NbaMatchSnapshot['revealedLineups'] = isEnded
         ? Object.fromEntries(
-            room.seats.map((s) => {
-              const sm = m.seatMatches[s.seatIndex];
-              const sum = seatSummaries.find((x) => x.seatIndex === s.seatIndex)!;
-              return [
-                s.seatIndex,
-                {
-                  slots: sm.slots,
-                  finalScore: sum.liveScore,
-                },
-              ];
-            })
+            room.seats
+              .filter((s) => Boolean(m.seatMatches[s.seatIndex]))
+              .map((s) => {
+                const sm = m.seatMatches[s.seatIndex];
+                const sum = seatSummaries.find((x) => x.seatIndex === s.seatIndex);
+                return [
+                  s.seatIndex,
+                  {
+                    slots: sm.slots,
+                    finalScore: sum?.liveScore ?? 0,
+                  },
+                ];
+              })
           )
         : null;
 
@@ -4397,7 +4504,7 @@ export class MultiplayerRoomManager {
         deckCount: m.deck.length,
         topDiscard: m.discardPile.length > 0 ? m.discardPile[m.discardPile.length - 1] : null,
         discardCount: m.discardPile.length,
-        mySeatIndex,
+        mySeatIndex: resolvedSeatIndex,
         mySlots: mySm.slots,
         myDrawnCard: mySm.drawnCard,
         pickedFromDiscardId: mySm.pickedFromDiscardId,
@@ -4424,7 +4531,7 @@ export class MultiplayerRoomManager {
       rosterLocked: room.rosterLocked,
       rematchVotes: room.rematchVotes,
       leaderboard: room.leaderboard,
-      mySeatIndex: mySeat?.seatIndex ?? 0,
+      mySeatIndex: resolvedSeatIndex,
       myPlayerId: mySeat?.playerId ?? '',
       isHost: Boolean(mySeat?.isHost),
       config: room.config,
