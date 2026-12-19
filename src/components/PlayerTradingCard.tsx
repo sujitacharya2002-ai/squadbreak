@@ -661,6 +661,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   }, []);
 
   const displayPoints = pointsOverride ?? (isSpecialMatch ? 30 : card.points);
+  const liteChrome = pitchSize || compact;
   const spec = getShieldTierSpec(card.points, card.tier);
   const artKey = resolveActionArtKey(card, card.points, artOverride);
   const roleLabel = resolveRoleLabel(card, artKey);
@@ -932,7 +933,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             <rect x="10" y="56" width="200" height="122" fill={`url(#bust-fade-grad-${uid})`} />
           </mask>
 
-          {!pitchSize && (
+          {!liteChrome && (
             <>
               {/* Crisp Drop Shadow for Bust Jersey */}
               <filter id={`jshadow-${uid}`} x="-14%" y="-10%" width="128%" height="128%">
@@ -994,7 +995,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             facetColor={spec.facetHighlightColor}
             lowerWingStops={spec.lowerWingStops}
             borderAccent={spec.innerBorderStroke}
-            showSparkles={spec.showSparkles}
+            showSparkles={compact ? false : spec.showSparkles}
             sparkleColor={spec.sparkleColor}
           />
         </g>
@@ -1035,7 +1036,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         )}
 
         {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
-        <g mask={`url(#bust-fade-mask-${uid})`} filter={pitchSize ? undefined : `url(#jshadow-${uid})`}>
+        <g mask={`url(#bust-fade-mask-${uid})`} filter={liteChrome ? undefined : `url(#jshadow-${uid})`}>
           {/* Dark Inner Collar Opening */}
           <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
 
@@ -1152,7 +1153,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
         {/* Top-Right Clean Bold Position + Points */}
-        <g filter={pitchSize ? undefined : `url(#tshadow-${uid})`}>
+        <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
           <text
             x="201"
             y="40"
@@ -1186,7 +1187,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         </g>
 
         {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
-        <g filter={pitchSize ? undefined : `url(#tshadow-${uid})`}>
+        <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
           {nameFirstLine ? (
             <>
               <text
@@ -1251,7 +1252,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           y="273"
           textAnchor="middle"
           fill={spec.clubColor}
-          filter={pitchSize ? undefined : `url(#tshadow-${uid})`}
+          filter={liteChrome ? undefined : `url(#tshadow-${uid})`}
           textLength={clubTextLength}
           lengthAdjust={clubTextLength ? 'spacingAndGlyphs' : undefined}
           style={{

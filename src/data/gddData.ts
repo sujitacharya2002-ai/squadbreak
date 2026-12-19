@@ -870,7 +870,51 @@ export function getLeagueLegends(league: LeagueName): PlayerCard[] {
   return merged;
 }
 
+let catalogEpoch = 0;
+const leagueCatalogCache = new Map<string, PlayerCard[]>();
+const leagueCatalogIndexCache = new Map<string, LeagueCatalogEntry[]>();
+
+function catalogCacheKey(league: LeagueName, includeLegends: boolean): string {
+  return `${catalogEpoch}|${league}|${includeLegends ? 1 : 0}`;
+}
+
+/** Drop mapped catalogs after a custom CSV replace/merge. Source JSON is bundled, not fetched. */
+function invalidateLeagueCatalogCache(): void {
+  catalogEpoch += 1;
+  leagueCatalogCache.clear();
+  leagueCatalogIndexCache.clear();
+}
+
+function catalogRarity(card: PlayerCard): 'LEGEND' | 'ELITE' | 'GOLD' | 'SILVER' | 'BRONZE' {
+  if (card.tier === 'LEGEND' || card.points === 10) return 'LEGEND';
+  if (card.points === 7 || card.fifaRating >= 87) return 'ELITE';
+  if (card.points === 5 || card.tier === 'GOLDEN') return 'GOLD';
+  if (card.points === 3 || card.tier === 'SILVER') return 'SILVER';
+  return 'BRONZE';
+}
+
+function catalogSearchBlob(card: PlayerCard, rarity: string): string {
+  const pos = card.position === 'ATK' ? 'att atk' : card.position.toLowerCase();
+  return `${card.name} ${card.club} ${card.nationality} ${pos} ${rarity}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export interface LeagueCatalogEntry {
+  card: PlayerCard;
+  rarity: 'LEGEND' | 'ELITE' | 'GOLD' | 'SILVER' | 'BRONZE';
+  searchBlob: string;
+  position: Position;
+  club: string;
+  nationality: string;
+}
+
 export function getLeagueCatalog(league: LeagueName, includeLegends = false): PlayerCard[] {
+  const key = catalogCacheKey(league, includeLegends);
+  const cached = leagueCatalogCache.get(key);
+  if (cached) return cached;
+
   const rawList = activeRawRecords;
   const baseCards =
     league === 'World League'
@@ -881,8 +925,42 @@ export function getLeagueCatalog(league: LeagueName, includeLegends = false): Pl
       ? rawList.filter((r) => r.l === 'Serie A Enilive').map((r) => recordToCard(r, 'Serie A'))
       : rawList.filter((r) => r.l === league).map((r) => recordToCard(r, league));
 
-  if (!includeLegends) return baseCards;
-  return [...getLeagueLegends(league), ...baseCards];
+  const result = includeLegends ? [...getLeagueLegends(league), ...baseCards] : baseCards;
+  leagueCatalogCache.set(key, result);
+  return result;
+}
+
+/** Precomputed rarity and search text for a league. Built once per catalog generation. */
+export function getLeagueCatalogIndex(
+  league: LeagueName,
+  includeLegends = false
+): LeagueCatalogEntry[] {
+  const key = catalogCacheKey(league, includeLegends);
+  const cached = leagueCatalogIndexCache.get(key);
+  if (cached) return cached;
+  const index = getLeagueCatalog(league, includeLegends).map((card) => {
+    const rarity = catalogRarity(card);
+    return {
+      card,
+      rarity,
+      searchBlob: catalogSearchBlob(card, rarity),
+      position: card.position,
+      club: card.club,
+      nationality: card.nationality,
+    };
+  });
+  leagueCatalogIndexCache.set(key, index);
+  return index;
+}
+
+/** Warm the in-memory catalog before kickoff / rematch so the pool is not rebuilt on open. */
+export function warmLeagueCatalog(league: string): void {
+  if (!(league in LEAGUE_LEGENDS)) return;
+  const name = league as LeagueName;
+  getLeagueCatalog(name, false);
+  getLeagueCatalog(name, true);
+  getLeagueCatalogIndex(name, false);
+  getLeagueCatalogIndex(name, true);
 }
 
 export interface LeagueStatsSummary {
@@ -1025,6 +1103,7 @@ export function applyCustomCsvDatabase(payload: {
   activeCustomDb = nextCustom;
   activeRawRecords = nextRecords;
   activeTierPromotions = computeTierPromotions(activeRawRecords);
+  invalidateLeagueCatalogCache();
   syncExportedSummaries();
 
   let persisted = false;
@@ -1043,6 +1122,7 @@ export function resetCustomCsvDatabase(): void {
   activeCustomDb = null;
   activeRawRecords = DEFAULT_RAW_RECORDS;
   activeTierPromotions = computeTierPromotions(activeRawRecords);
+  invalidateLeagueCatalogCache();
   syncExportedSummaries();
   if (typeof window !== 'undefined') {
     try {

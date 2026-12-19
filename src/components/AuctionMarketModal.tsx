@@ -11,10 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import type { PlayerCard, Position } from '../data/gddData';
+import { isSpecialPlayerTeammate } from '../data/playerMetadata';
 import {
-  getCardRarityKey,
-  isSpecialPlayerTeammate,
-} from '../data/playerMetadata';
+  indexAuctionListings,
+  normalizeSearchText,
+  type IndexedAuctionEntry,
+} from '../utils/auctionMarketIndex';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
@@ -88,15 +90,7 @@ const RARITY_BUTTONS: Array<{ key: RarityFilter; label: string }> = [
   { key: 'ELITE', label: 'Elite' },
 ];
 
-const INITIAL_RENDER_BATCH = 48;
-const RENDER_BATCH_STEP = 48;
-
-const normalizeSearchText = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+const GRID_GAP = 10;
 
 export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   open,
@@ -126,12 +120,12 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const [sortOrder, setSortOrder] = useState<SortOrder>('PRICE_ASC');
 
   const [selectedListing, setSelectedListing] = useState<SelectedListingState | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_RENDER_BATCH);
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Sync initial tab / position filter / preselected athlete whenever modal opens
   useEffect(() => {
@@ -145,7 +139,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     setTeammatesOnly(false);
     setAffordableOnly(false);
     setSearchQuery('');
-    setVisibleLimit(INITIAL_RENDER_BATCH);
+    setScrollTop(0);
     setShowBackToTop(false);
     if (initialSelectedAthleteId) {
       if (initialTab === 'DISCARD') {
@@ -257,29 +251,13 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   };
 
   const currentItems = useMemo(() => {
-    const raw =
-      activeTab === 'MARKET'
-        ? marketPlayers.map((m) => ({
-            source: 'MARKET' as const,
-            player: m.player,
-            price: m.price,
-          }))
-        : discardMarket.map((d) => ({
-            source: 'DISCARD' as const,
-            player: d.player,
-            price: d.minPrice,
-          }));
-
-    return raw.map((item) => {
-      const posLabel = item.player.position === 'ATK' ? 'att atk' : item.player.position.toLowerCase();
-      const tier = getCardRarityKey(item.player).toLowerCase();
-      return {
-        ...item,
-        searchBlob: normalizeSearchText(
-          `${item.player.name} ${item.player.club} ${item.player.nationality} ${posLabel} ${tier}`
-        ),
-      };
-    });
+    if (activeTab === 'MARKET') {
+      return indexAuctionListings('MARKET', marketPlayers);
+    }
+    return indexAuctionListings(
+      'DISCARD',
+      discardMarket.map((item) => ({ player: item.player, price: item.minPrice }))
+    );
   }, [activeTab, marketPlayers, discardMarket]);
 
   const availableClubs = useMemo(() => {
@@ -299,9 +277,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     const searchTokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
 
     return currentItems
-      .filter(({ player, price, searchBlob }) => {
+      .filter(({ player, price, searchBlob, rarity }) => {
         if (posFilter !== 'ALL' && player.position !== posFilter) return false;
-        if (rarityFilter !== 'ALL' && getCardRarityKey(player) !== rarityFilter) return false;
+        if (rarityFilter !== 'ALL' && rarity !== rarityFilter) return false;
         if (clubFilter !== 'ALL' && player.club !== clubFilter) return false;
         if (nationFilter !== 'ALL' && player.nationality !== nationFilter) return false;
         if (priceFilter === 'UP_TO_50' && price > 50) return false;
@@ -351,10 +329,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     sortOrder,
   ]);
 
-  // Reset visible batch & scroll back to top whenever filter criteria, tab, or sort order changes
   useEffect(() => {
-    setVisibleLimit(INITIAL_RENDER_BATCH);
     setShowBackToTop(false);
+    setScrollTop(0);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -371,37 +348,33 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     sortOrder,
   ]);
 
-  // Smooth incremental loading as the user scrolls toward the bottom of the grid
   useEffect(() => {
     if (!open) return;
     const root = scrollContainerRef.current;
-    const sentinel = loadMoreSentinelRef.current;
-    if (!root || !sentinel) return;
-    if (visibleLimit >= filteredItems.length) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleLimit((prev) => Math.min(filteredItems.length, prev + RENDER_BATCH_STEP));
-        }
-      },
-      {
-        root,
-        rootMargin: '280px 0px',
-        threshold: 0.01,
-      }
-    );
-
-    observer.observe(sentinel);
+    if (!root) return;
+    const measure = () => {
+      setViewport({ width: root.clientWidth, height: root.clientHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
     return () => observer.disconnect();
-  }, [open, visibleLimit, filteredItems.length]);
+  }, [open, filteredItems.length]);
 
-  const renderedItems = useMemo(
-    () => filteredItems.slice(0, visibleLimit),
-    [filteredItems, visibleLimit]
-  );
-
-  const hasMoreItems = visibleLimit < filteredItems.length;
+  const columnCount = viewport.width >= 1536 ? 10 : viewport.width >= 1280 ? 9 : viewport.width >= 1024 ? 8 : viewport.width >= 768 ? 6 : viewport.width >= 640 ? 5 : 3;
+  const columnWidth = Math.max(72, (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount);
+  const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
+  const rowCount = Math.max(1, Math.ceil(filteredItems.length / columnCount));
+  const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - 2);
+  const endRow = Math.min(rowCount, Math.ceil((scrollTop + Math.max(viewport.height, rowHeight)) / rowHeight) + 2);
+  const virtualItems: Array<{ item: IndexedAuctionEntry; index: number }> = [];
+  for (let row = startRow; row < endRow; row++) {
+    for (let col = 0; col < columnCount; col++) {
+      const index = row * columnCount + col;
+      if (index >= filteredItems.length) break;
+      virtualItems.push({ item: filteredItems[index], index });
+    }
+  }
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -731,6 +704,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               ref={scrollContainerRef}
               onScroll={(e) => {
                 const top = e.currentTarget.scrollTop;
+                setScrollTop((prev) =>
+                  Math.floor(prev / rowHeight) === Math.floor(top / rowHeight) ? prev : top
+                );
                 const shouldShow = top > 220;
                 if (shouldShow !== showBackToTop) {
                   setShowBackToTop(shouldShow);
@@ -757,95 +733,82 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   )}
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-9 2xl:grid-cols-10 gap-2 sm:gap-2.5">
-                    {renderedItems.map(({ source, player, price }) => {
-                      const affordable = myCoins >= price;
-                      const isHotTm = isSpecialPlayerTeammate(player, specialCard);
-                      const isDup = isPlayerDuplicate(source, player);
-                      const isSelected =
-                        selectedListing?.player.athleteId === player.athleteId &&
-                        selectedListing?.source === source;
-                      const disabled = !affordable || isDup;
-                      return (
-                        <button
-                          key={`${source}-${player.athleteId}`}
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => {
-                            if (isSelected && isMyTurn && !disabled) {
-                              onNominatePlayer(source, player.athleteId);
-                              return;
-                            }
-                            setSelectedListing({ source, player, price });
-                          }}
-                          title={
-                            !affordable
-                              ? `Insufficient coins (Min ${price}C needed, you have ${myCoins}C)`
-                              : isDup
-                              ? 'Already active in match'
-                              : isMyTurn
-                              ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
-                              : `${player.name} — Min Bid ${price}C`
+                <div className="relative w-full" style={{ height: rowCount * rowHeight }}>
+                  {virtualItems.map(({ item, index }) => {
+                    const { source, player, price } = item;
+                    const row = Math.floor(index / columnCount);
+                    const col = index % columnCount;
+                    const affordable = myCoins >= price;
+                    const isHotTm = isSpecialPlayerTeammate(player, specialCard);
+                    const isDup = isPlayerDuplicate(source, player);
+                    const isSelected =
+                      selectedListing?.player.athleteId === player.athleteId &&
+                      selectedListing?.source === source;
+                    const disabled = !affordable || isDup;
+                    return (
+                      <button
+                        key={`${source}-${player.athleteId}`}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          if (isSelected && isMyTurn && !disabled) {
+                            onNominatePlayer(source, player.athleteId);
+                            return;
                           }
-                          className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
-                            disabled
-                              ? 'border-white/10 bg-[#04102E]/60 opacity-50 cursor-not-allowed'
-                              : isSelected
-                              ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 -translate-y-0.5 shadow-[0_0_18px_rgba(250,204,21,0.35)] cursor-pointer'
-                              : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:-translate-y-0.5 hover:bg-[#0A2464] cursor-pointer'
+                          setSelectedListing({ source, player, price });
+                        }}
+                        title={
+                          !affordable
+                            ? `Insufficient coins (Min ${price}C needed, you have ${myCoins}C)`
+                            : isDup
+                            ? 'Already active in match'
+                            : isMyTurn
+                            ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
+                            : `${player.name} — Min Bid ${price}C`
+                        }
+                        style={{
+                          position: 'absolute',
+                          top: row * rowHeight,
+                          left: col * (columnWidth + GRID_GAP),
+                          width: columnWidth,
+                          height: rowHeight - 8,
+                        }}
+                        className={`flex flex-col items-center gap-1 rounded-xl p-1.5 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                          disabled
+                            ? 'border-white/10 bg-[#04102E]/60 opacity-50 cursor-not-allowed'
+                            : isSelected
+                            ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)] cursor-pointer'
+                            : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464] cursor-pointer'
+                        }`}
+                      >
+                        <div className="w-full min-h-0 flex-1">
+                          <PlayerTradingCard
+                            card={player}
+                            compact
+                            hidePointsBadge
+                            isTeammate={isHotTm}
+                            disableInspect
+                          />
+                        </div>
+                        <div
+                          className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
+                            isSelected
+                              ? 'border-amber-300 bg-amber-400/20'
+                              : 'border-amber-400/55 bg-[#030C24]'
                           }`}
                         >
-                          <div className="w-full">
-                            <PlayerTradingCard
-                              card={player}
-                              hidePointsBadge
-                              isTeammate={isHotTm}
-                              disableInspect
-                            />
-                          </div>
-
-                          {/* Compact Minimum Bid Coin Tag */}
-                          <div
-                            className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
-                              isSelected
-                                ? 'border-amber-300 bg-amber-400/20'
-                                : 'border-amber-400/55 bg-[#030C24]'
-                            }`}
-                          >
-                            <GoldenCoinIcon className="w-3 h-3" />
-                            <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
-                              {price}
-                            </span>
-                            <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
-                              {isDup ? 'OWNED' : affordable ? 'MIN' : 'LOW'}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Progressive Batch Sentinel + Manual Load Fallback */}
-                  {hasMoreItems && (
-                    <div
-                      ref={loadMoreSentinelRef}
-                      className="pt-3 pb-1 flex items-center justify-center gap-3"
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setVisibleLimit((prev) =>
-                            Math.min(filteredItems.length, prev + RENDER_BATCH_STEP)
-                          )
-                        }
-                        className="px-4 py-1.5 rounded-xl border border-[#3B82F6]/55 bg-[#061844] hover:bg-[#0D2E78] font-mono text-xs font-bold text-sky-200 cursor-pointer transition-colors"
-                      >
-                        Load more players ({filteredItems.length - renderedItems.length} remaining)
+                          <GoldenCoinIcon className="w-3 h-3" />
+                          <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
+                            {price}
+                          </span>
+                          <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
+                            {isDup ? 'OWNED' : affordable ? 'MIN' : 'LOW'}
+                          </span>
+                        </div>
                       </button>
-                    </div>
-                  )}
-                </>
+                    );
+                  })}
+                </div>
               )}
             </div>
 

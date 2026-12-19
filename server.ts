@@ -11,6 +11,7 @@ interface SocketBinding {
   code: string;
   playerId: string;
   isAlive: boolean;
+  marketVersion?: number;
 }
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -34,14 +35,26 @@ function sendWs(ws: WebSocket, payload: ServerWsMessage) {
   }
 }
 
+function sendRoomState(binding: SocketBinding, forceMarket = false) {
+  const version = roomManager.getAuctionMarketVersion(binding.code);
+  const includeMarket = forceMarket || version === null || binding.marketVersion !== version;
+  const snapshot = roomManager.getSnapshotForPlayer(binding.code, binding.playerId, {
+    includeMarket,
+  });
+  if (!snapshot) return;
+  const auction =
+    snapshot.match && snapshot.match.kind === 'soccer' ? snapshot.match.auctionState : null;
+  if (auction && typeof auction.marketVersion === 'number') {
+    binding.marketVersion = auction.marketVersion;
+  }
+  sendWs(binding.ws, { type: 'ROOM_STATE', room: snapshot });
+}
+
 const roomManager = new MultiplayerRoomManager(
   (code) => {
     for (const binding of socketBindings.values()) {
       if (binding.code === code) {
-        const snapshot = roomManager.getSnapshotForPlayer(code, binding.playerId);
-        if (snapshot) {
-          sendWs(binding.ws, { type: 'ROOM_STATE', room: snapshot });
-        }
+        sendRoomState(binding, false);
       }
     }
   },
@@ -241,22 +254,18 @@ wss.on('connection', (ws) => {
         }
       }
 
-      socketBindings.set(ws, {
+      const binding: SocketBinding = {
         ws,
         code: auth.room.code,
         playerId: auth.playerId,
         isAlive: true,
-      });
-
-      const snapshot = roomManager.getSnapshotForPlayer(auth.room.code, auth.playerId);
-      if (snapshot) {
-        sendWs(ws, { type: 'ROOM_STATE', room: snapshot });
-      }
+      };
+      socketBindings.set(ws, binding);
+      sendRoomState(binding, true);
       // Notify other seats that this player is now connected
-      for (const binding of socketBindings.values()) {
-        if (binding.code === auth.room.code && binding.playerId !== auth.playerId) {
-          const otherSnap = roomManager.getSnapshotForPlayer(auth.room.code, binding.playerId);
-          if (otherSnap) sendWs(binding.ws, { type: 'ROOM_STATE', room: otherSnap });
+      for (const other of socketBindings.values()) {
+        if (other.code === auth.room.code && other.playerId !== auth.playerId) {
+          sendRoomState(other, false);
         }
       }
       return;

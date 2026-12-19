@@ -61,7 +61,8 @@ import {
   isLegendCard,
   isSpecialPlayerTeammate,
 } from '../data/playerMetadata';
-import { scoreSinglePlayerSquad } from '../engine/matchEngine';
+import { scoreSinglePlayerSquad, signedModePenalty } from '../engine/matchEngine';
+import { formatManagerLabel } from '../utils/managerLabel';
 import {
   createInitialMatchPowerState,
   type MatchUnavailablePool,
@@ -1323,9 +1324,10 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               (o) => o.passed
             ).length;
             const seatTotalCount = scored.objectiveEval.objectives.length;
-            const seatRuleLabel = s.seatIndex === sm.mySeatIndex
-              ? `${s.displayName} (You)`
-              : s.displayName;
+            const seatRuleLabel = formatManagerLabel(
+              s.displayName,
+              s.seatIndex === sm.mySeatIndex
+            );
             const authorNetScore = s.liveScore;
             return {
               seatIndex: s.seatIndex,
@@ -1352,11 +1354,15 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               rulePassed: s.objectivesPassed ?? scored.objectiveEval.allPassed,
               passedRulesCount: s.objectivesCompletedCount ?? seatPassedCount,
               totalRulesCount: s.objectivesTotalCount ?? seatTotalCount,
-              ruleAdjustment:
-                revealed?.scoreBreakdown?.ruleAdjustment ??
-                scored.defeatPenaltyPoints +
-                  scored.incompleteObjectivesPenaltyPoints +
-                  scored.modePenaltyPoints,
+              ruleAdjustment: (() => {
+                const breakdown = revealed?.scoreBreakdown;
+                if (!breakdown) return signedModePenalty(scored.modePenaltyPoints);
+                if (breakdown.ruleAdjustment < 0) return breakdown.ruleAdjustment;
+                const penalty =
+                  (breakdown.defeatPenaltyPoints ?? 0) +
+                  (breakdown.incompleteObjectivesPenaltyPoints ?? 0);
+                return penalty > 0 ? -penalty : breakdown.ruleAdjustment;
+              })(),
               ruleResults: [
                 {
                   rule: activeRuleForIntro,
@@ -1364,11 +1370,12 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   progress: `${s.objectivesCompletedCount ?? seatPassedCount}/${
                     s.objectivesTotalCount ?? seatTotalCount
                   } Objectives`,
-                  adjustment:
-                    revealed?.scoreBreakdown?.ruleAdjustment ??
-                    scored.defeatPenaltyPoints +
-                      scored.incompleteObjectivesPenaltyPoints +
-                      scored.modePenaltyPoints,
+                  adjustment: revealed?.scoreBreakdown
+                    ? revealed.scoreBreakdown.ruleAdjustment < 0
+                      ? revealed.scoreBreakdown.ruleAdjustment
+                      : -((revealed.scoreBreakdown.defeatPenaltyPoints ?? 0) +
+                          (revealed.scoreBreakdown.incompleteObjectivesPenaltyPoints ?? 0))
+                    : signedModePenalty(scored.modePenaltyPoints),
                 },
               ],
               ruleBreakActive: scored.ruleBreakEligible,
@@ -1936,7 +1943,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       <div className="font-display text-xs font-bold text-white truncate flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-hidden="true" />
                         {s.isHost && <Crown className="w-3 h-3 text-amber-300 shrink-0" />}
-                        <span className="truncate">{isMe ? `${s.displayName} (You)` : s.displayName}</span>
+                        <span className="truncate">{formatManagerLabel(s.displayName, isMe)}</span>
                       </div>
                       <div className="font-mono text-[10px] text-slate-300 tabular-nums">
                         {isEnded
@@ -2558,7 +2565,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               >
                 <span className="text-[11px] font-bold text-white whitespace-nowrap flex items-center gap-1.5">
                   <User className="w-3 h-3 text-blue-300 shrink-0" aria-hidden="true" />
-                  {isMe ? `${s.displayName} (You)` : s.displayName}
+                  {formatManagerLabel(s.displayName, isMe)}
                 </span>
                 {(isMe || isEnded) && (
                   <span className="font-mono text-[10px] font-bold text-amber-200 tabular-nums shrink-0">
@@ -3457,7 +3464,7 @@ function renderMenuAndResultsModals(params: {
                           </span>
                           <div className="min-w-0">
                             <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                              <span>{isMe ? `${s.displayName} (You)` : s.displayName}</span>
+                              <span>{formatManagerLabel(s.displayName, isMe)}</span>
                               {s.isBot && <Bot className="w-3.5 h-3.5 text-sky-300" />}
                               {isWinner && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                             </div>
@@ -3537,7 +3544,7 @@ function renderMenuAndResultsModals(params: {
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
                             {entry.isHost && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
-                            <span>{isMe ? `${entry.displayName} (You)` : entry.displayName}</span>
+                            <span>{formatManagerLabel(entry.displayName, isMe)}</span>
                             {entry.isBot && <Bot className="w-3.5 h-3.5 text-sky-300 shrink-0" />}
                           </div>
                           <div className="font-mono text-[10.5px] text-slate-300 tabular-nums">

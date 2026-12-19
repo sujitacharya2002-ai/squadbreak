@@ -132,7 +132,12 @@ export interface AuctionMatchSnapshotState {
   nominatorSeatIndex: number;
   remainingDeckCount: number;
   retiredCount: number;
+  /** Full pool. Empty when `marketUnchanged` is set; clients reuse the cached list. */
   marketPlayers: AuctionMarketListing[];
+  /** Stable hash of the current market. Unchanged bids omit `marketPlayers`. */
+  marketVersion?: number;
+  /** True when this snapshot intentionally omits the market pool. */
+  marketUnchanged?: boolean;
   discardMarket: AuctionDiscardListing[];
   myCoins: number;
   seatCoins: Record<number, number>;

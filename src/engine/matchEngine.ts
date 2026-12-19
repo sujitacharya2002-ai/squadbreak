@@ -37,6 +37,7 @@ import {
   type PowerCardEvaluation,
 } from './powerCardEngine.ts';
 import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/testingConfig.ts';
+import { MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig.ts';
 
 export type VictoryType = 'SQUAD_VICTORY' | 'KO_100' | 'FINAL_WHISTLE' | 'EMPTY_DECK';
 
@@ -102,7 +103,11 @@ export function isRuleBreakActiveForSquad(
   if (!mode.ruleBreakSupported) return false;
   const overrides = getTemporaryMatchOverrides();
   if (overrides.forceRuleBreakOverride) return true;
-  return metrics.specialTeammatesCount >= 5;
+  return metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.ruleBreakThreshold;
+}
+
+export function signedModePenalty(modePenaltyPoints: number): number {
+  return modePenaltyPoints > 0 ? -modePenaltyPoints : 0;
 }
 
 export function scoreSinglePlayerSquad(params: {
@@ -207,6 +212,11 @@ export function scoreSinglePlayerSquad(params: {
   let totalMatchPoints = rawMatchTotal;
 
   if (isBalancedMode || isMysteryMode || isAuctionMode) {
+    const manualRules = isBalancedMode
+      ? MODE_SCORING_RULES.BALANCED
+      : isMysteryMode
+      ? MODE_SCORING_RULES.MYSTERY
+      : MODE_SCORING_RULES.AUCTION;
     if (isShowdownEnded) {
       if (
         isCaller &&
@@ -214,15 +224,13 @@ export function scoreSinglePlayerSquad(params: {
           finishType === 'KO_100' ||
           finishType === 'SQUAD_VICTORY')
       ) {
-        // Balanced, Mystery & Auction Mode Winner / Caller Bonus: +20 points
-        callerBonusPoints = 20;
+        callerBonusPoints = manualRules.callerBonus;
       } else {
-        // Defeated Participant Penalties:
-        // Balanced: -20 defeat + (-20 incomplete objectives if missed)
-        // Mystery / Auction: -20 deduction on KO or Final Whistle
-        defeatPenaltyPoints = finishType === 'EMPTY_DECK' ? 0 : 20;
+        defeatPenaltyPoints = finishType === 'EMPTY_DECK' ? 0 : manualRules.defeatPenalty;
         incompleteObjectivesPenaltyPoints =
-          isBalancedMode && !objectiveEval.allPassed ? 20 : 0;
+          isBalancedMode && !objectiveEval.allPassed
+            ? MODE_SCORING_RULES.BALANCED.incompleteObjectivesPenalty
+            : manualRules.incompleteObjectivesPenalty;
         modePenaltyPoints = defeatPenaltyPoints + incompleteObjectivesPenaltyPoints;
       }
       totalMatchPoints = rawMatchTotal + callerBonusPoints - modePenaltyPoints;
@@ -235,11 +243,12 @@ export function scoreSinglePlayerSquad(params: {
       (finishType === 'SQUAD_VICTORY' ||
         finishType === 'KO_100' ||
         finishType === 'FINAL_WHISTLE')
-        ? 15
+        ? MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus
         : 0;
 
     const modeWaived = objectiveEval.allPassed || ruleBreakEligible || ko100Eligible;
-    modePenaltyPoints = isShowdownEnded && !modeWaived ? 50 : 0;
+    modePenaltyPoints =
+      isShowdownEnded && !modeWaived ? MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty : 0;
     incompleteObjectivesPenaltyPoints = modePenaltyPoints;
     totalMatchPoints = Math.max(0, rawMatchTotal + callerBonusPoints - modePenaltyPoints);
   }
@@ -667,12 +676,16 @@ export function evaluateBotSquadState(params: {
     // 2. Legend Joker & Point Power
     value += metrics.legendCount * w.legendValue;
 
-    // 3. Special Player Teammates (3 mandatory + 4th unlocks +10P + 5th unlocks +20P!)
-    const mandatoryTm = Math.min(3, metrics.specialTeammatesCount);
+    const mandatoryTm = Math.min(
+      TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
+      metrics.specialTeammatesCount
+    );
     value += mandatoryTm * w.mandatoryTeammateValue;
-    if (metrics.specialTeammatesCount >= 5) {
-      value += w.fourthTeammateBonusValue * 2 + (metrics.specialTeammatesCount - 5) * 14;
-    } else if (metrics.specialTeammatesCount >= 4) {
+    if (metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.tier2BonusThreshold) {
+      value +=
+        w.fourthTeammateBonusValue * 2 +
+        (metrics.specialTeammatesCount - TEAMMATE_SYNERGY_RULES.tier2BonusThreshold) * 14;
+    } else if (metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.bonusThreshold) {
       value += w.fourthTeammateBonusValue;
     }
 
@@ -698,24 +711,28 @@ export function evaluateBotSquadState(params: {
     // Mystery Mode fair bot heuristic:
     // Before reveal: strictly focus on collecting 5+ Gold/Elite/Legend + Legends + Euro winners (zero Hot Player peeking)
     // After reveal: keep 5+ Gold+ AND collect 3+/4+ Hot Player teammates + Legend Trades
-    const goldPlusCapped = Math.min(5, metrics.goldOrHigherCount);
+    const goldReveal = MODE_SCORING_RULES.MYSTERY.goldPlusToReveal;
+    const goldPlusCapped = Math.min(goldReveal, metrics.goldOrHigherCount);
     value += goldPlusCapped * 210;
-    if (metrics.goldOrHigherCount > 5) {
-      value += (metrics.goldOrHigherCount - 5) * 45;
+    if (metrics.goldOrHigherCount > goldReveal) {
+      value += (metrics.goldOrHigherCount - goldReveal) * 45;
     }
     value -= metrics.bronzeCount * 95;
     value += metrics.legendCount * 90;
 
     if (mysteryRevealed) {
-      const tmCapped = Math.min(3, metrics.specialTeammatesCount);
+      const tmCapped = Math.min(
+        TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
+        metrics.specialTeammatesCount
+      );
       value += tmCapped * w.mandatoryTeammateValue;
-      if (metrics.specialTeammatesCount >= 5) {
+      if (metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.tier2BonusThreshold) {
         value += w.fourthTeammateBonusValue * 2;
-      } else if (metrics.specialTeammatesCount >= 4) {
+      } else if (metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.bonusThreshold) {
         value += w.fourthTeammateBonusValue;
       }
-      if (metrics.goldOrHigherCount < 5) {
-        value -= (5 - metrics.goldOrHigherCount) * 190;
+      if (metrics.goldOrHigherCount < goldReveal) {
+        value -= (goldReveal - metrics.goldOrHigherCount) * 190;
       }
     }
 

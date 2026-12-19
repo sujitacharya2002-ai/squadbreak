@@ -32,6 +32,7 @@ import {
   GAME_MODE_LEAGUES,
   LeagueName,
 } from '../data/gddData';
+import { applyMarketSnapshot } from '../utils/marketSnapshotCache';
 import {
   MULTIPLAYER_GAME_MODES,
   getMultiplayerSoccerModeDef,
@@ -253,6 +254,19 @@ function buildShareLink(code: string): string {
   return url.toString();
 }
 
+function resolveMultiplayerWsUrl(): string {
+  const configured = import.meta.env.VITE_WS_URL?.trim();
+  const pageProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (!configured) {
+    return `${pageProto}//${window.location.host}/ws`;
+  }
+  const withProto = configured.startsWith('ws://') || configured.startsWith('wss://')
+    ? configured
+    : `${pageProto}//${configured.replace(/^\/\//, '')}`;
+  const trimmed = withProto.replace(/\/$/, '');
+  return trimmed.endsWith('/ws') ? trimmed : `${trimmed}/ws`;
+}
+
 function syncBrowserRoomQuery(code: string | null) {
   if (typeof window === 'undefined') return;
   try {
@@ -461,8 +475,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         }
       }
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+      const socket = new WebSocket(resolveMultiplayerWsUrl());
       wsRef.current = socket;
 
       socket.onopen = () => {
@@ -488,7 +501,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
             return;
           }
           if (msg.type === 'ROOM_STATE') {
-            setRoom(msg.room);
+            setRoom(applyMarketSnapshot(msg.room));
             setErrorBanner(null);
             const mySeat = msg.room.seats.find((s) => s.seatIndex === msg.room.mySeatIndex);
             if (mySeat) {

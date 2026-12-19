@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import type { FormationSpec, Position } from '../data/gddData';
 import { getFormationVisualRows } from '../hooks/useAdaptiveArena';
 import { DeckCardBack } from './DeckCardBack';
+import { warmLeagueCatalog } from '../data/gddData';
+import { preloadArenaAssets } from '../utils/arenaAssetPreload';
 
 interface FormationRevealStageProps {
   league: string;
@@ -47,6 +49,11 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   onBack,
   asOverlay = false,
 }) => {
+  useEffect(() => {
+    preloadArenaAssets();
+    warmLeagueCatalog(league);
+  }, [league]);
+
   const visualRows = getFormationVisualRows(formation);
   const maxRowCount = Math.max(1, ...visualRows.map((r) => r.indices.length));
 
