@@ -1017,7 +1017,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-45" />
 
       {/* Outer Red-to-Blue Neon Border Frame Matching Reference */}
-      <div className="sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,95vw)] h-[min(860px,92dvh)] max-h-[calc(100dvh-1rem)] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
+      <div className="sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,95%)] h-[min(860px,92%)] max-h-[96%] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
         <div className="relative w-full h-full rounded-[22px] bg-[#040919] text-white flex flex-col md:flex-row overflow-hidden">
           <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
 

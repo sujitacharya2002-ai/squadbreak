@@ -408,7 +408,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white truncate leading-tight">
+              <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight">
                 Pick a Player to Start Bidding
               </h2>
               <p className="hidden sm:block font-mono text-[11px] text-sky-200/80 truncate leading-tight">

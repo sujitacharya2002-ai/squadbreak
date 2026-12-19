@@ -1944,6 +1944,51 @@
     padding-bottom: 0.35rem !important;
   }
 
+  .sb-rulebook-tabs button {
+    height: 2rem !important;
+    padding-inline: 0.65rem !important;
+    font-size: 0.78rem !important;
+  }
+
+  .sb-rules-header .w-14 {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+
+  .sb-rules-header h2 {
+    font-size: 1.15rem !important;
+  }
+
+  .sb-rules-stats {
+    gap: 0.4rem !important;
+  }
+
+  .sb-rules-stats > div {
+    padding: 0.4rem 0.55rem !important;
+  }
+
+  .sb-rules-stats .font-display {
+    font-size: 1.15rem !important;
+  }
+
+  .sb-rules-header .w-12 {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+
+  .sb-rules-footer button {
+    height: 2.25rem !important;
+    min-width: 0 !important;
+  }
+
+  .sb-picker-footer-hint {
+    display: none;
+  }
+
+  .sb-picker-header h2 {
+    font-size: 0.95rem !important;
+  }
+
   .sb-rulebook-header h2 {
     font-size: 1.15rem !important;
   }
@@ -1954,8 +1999,15 @@
   }
 
   .sb-results-overlay {
-    height: calc(100dvh - 0.7rem) !important;
-    max-height: calc(100dvh - 0.7rem) !important;
+    width: min(1560px, 96%) !important;
+    height: 94% !important;
+    max-height: 94% !important;
+  }
+
+  .sb-game-canvas .sb-results-overlay {
+    width: min(1560px, 96%) !important;
+    height: 94% !important;
+    max-height: 94% !important;
   }
 
   .sb-results-sidebar {
@@ -1970,6 +2022,14 @@
   .sb-results-sidebar nav button {
     padding: 0.45rem 0.7rem !important;
     font-size: 0.82rem !important;
+  }
+
+  .sb-results-body h2 {
+    font-size: clamp(1.6rem, 8dvh, 2.6rem) !important;
+  }
+
+  .sb-game-canvas .sb-results-body h2 {
+    font-size: 56px !important;
   }
 
   .sb-auction-grid {
@@ -1999,6 +2059,18 @@
   .sb-rulebook-header h2,
   .sb-rules-header h2 {
     font-size: 1.2rem;
+  }
+
+  .sb-rulebook-tabs button {
+    height: 2.15rem;
+    padding-inline: 0.7rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .sb-rules-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

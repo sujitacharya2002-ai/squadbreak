@@ -21,8 +21,8 @@ export function fitVirtualCardColumnWidth(
     72,
     (Math.max(containerWidth, 320) - 24 - gap * (columnCount - 1)) / columnCount
   );
-  if (containerHeight > 0 && containerHeight < 220) {
-    const maxByHeight = Math.max(64, Math.floor(((containerHeight - 10) * 5) / 7));
+  if (containerHeight > 0 && containerHeight < 340) {
+    const maxByHeight = Math.max(64, Math.floor(((containerHeight - 12) * 5) / 7));
     return Math.min(raw, maxByHeight);
   }
   return raw;

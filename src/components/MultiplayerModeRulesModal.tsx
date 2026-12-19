@@ -138,7 +138,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
         className="sb-rules-modal relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border-2 border-[#2B6EFF]/80 bg-gradient-to-b from-[#061848]/95 via-[#041236]/95 to-[#020A22]/98 text-white shadow-[0_24px_80px_rgba(0,0,0,0.88),0_0_36px_rgba(37,99,235,0.3)]"
       >
         {/* Top Modal Header */}
-        <header className="sb-rules-header shrink-0 px-4 sm:px-9 py-3 sm:py-4 border-b border-blue-400/25 bg-[#041134] flex items-center justify-between gap-3 sm:gap-4">
+        <header className="sb-rules-header shrink-0 px-4 lg:px-9 py-3 lg:py-4 border-b border-blue-400/25 bg-[#041134] flex items-center justify-between gap-3 lg:gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div
               className={`w-14 h-14 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -153,7 +153,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               <div className="font-mono text-sm sm:text-base font-semibold text-amber-300 truncate">
                 {league} · {playerCount} Players · {stage === 'PRE_MATCH' ? 'Step 1 of 2 · Match Rules' : 'Mode Rules'}
               </div>
-              <h2 className="font-display text-xl sm:text-4xl font-extrabold text-white tracking-tight truncate">
+              <h2 className="font-display text-xl lg:text-4xl font-extrabold text-white tracking-tight truncate">
                 {isAuction ? 'Auction Mode · Official Rules' : 'Mystery Mode · Official Rules'}
               </h2>
             </div>
@@ -172,11 +172,11 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
         </header>
 
         {/* Scrollable Rules Body (Strict Single-Mode Content Only) */}
-        <div className="sb-rules-body flex-1 min-h-0 overflow-y-auto p-3 sm:p-8 space-y-4 sm:space-y-6 flex flex-col justify-between">
+        <div className="sb-rules-body flex-1 min-h-0 overflow-y-auto p-3 lg:p-8 space-y-4 lg:space-y-6 flex flex-col justify-between">
           {/* Top Key Numbers Bar — Tailored Strictly to Selected Mode */}
           {isAuction ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-amber-400/45 bg-[#030F2E] px-5 py-4">
+            <div className="sb-rules-stats grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="rounded-2xl border border-amber-400/45 bg-[#030F2E] px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-amber-300">
                   <Coins className="w-4 h-4 shrink-0" />
                   <span>Starting Budget</span>
@@ -189,7 +189,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-5 py-4">
+              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-sky-300">
                   <Coins className="w-4 h-4 shrink-0" />
                   <span>Player Base Prices</span>
@@ -202,7 +202,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-5 py-4">
+              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-blue-300">
                   <Trophy className="w-4 h-4 shrink-0" />
                   <span>Final Whistle Target</span>
@@ -215,7 +215,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-red-400/40 bg-[#C8102E]/15 px-5 py-4">
+              <div className="rounded-2xl border border-red-400/40 bg-[#C8102E]/15 px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-rose-300">
                   <Flame className="w-4 h-4 shrink-0" />
                   <span>Bonuses &amp; Penalty</span>
@@ -229,8 +229,8 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-fuchsia-400/45 bg-fuchsia-950/25 px-5 py-4">
+            <div className="sb-rules-stats grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="rounded-2xl border border-fuchsia-400/45 bg-fuchsia-950/25 px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-fuchsia-300">
                   <Lock className="w-4 h-4 shrink-0" />
                   <span>Hot Player Unlock</span>
@@ -245,7 +245,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-5 py-4">
+              <div className="rounded-2xl border border-blue-400/35 bg-[#030F2E] px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-sky-300">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>Hot Club Teammates</span>
@@ -258,7 +258,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-400/40 bg-[#030F2E] px-5 py-4">
+              <div className="rounded-2xl border border-amber-400/40 bg-[#030F2E] px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-amber-300">
                   <Trophy className="w-4 h-4 shrink-0" />
                   <span>Card Tier Points</span>
@@ -271,7 +271,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-red-400/40 bg-[#C8102E]/15 px-5 py-4">
+              <div className="rounded-2xl border border-red-400/40 bg-[#C8102E]/15 px-3 sm:px-5 py-3 sm:py-4 min-w-0">
                 <div className="flex items-center gap-2 font-mono text-sm font-semibold text-rose-300">
                   <Flag className="w-4 h-4 shrink-0" />
                   <span>Win / Knockout</span>
@@ -363,7 +363,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
         </div>
 
         {/* Sticky Footer CTA */}
-        <footer className="sb-rules-footer shrink-0 px-4 sm:px-9 py-2.5 sm:py-4 border-t border-blue-400/25 bg-[#041134] flex items-center justify-between gap-3 sm:gap-4">
+        <footer className="sb-rules-footer shrink-0 px-4 lg:px-9 py-2.5 lg:py-4 border-t border-blue-400/25 bg-[#041134] flex items-center justify-between gap-3 lg:gap-4">
           <div className="hidden sm:block text-base text-slate-200">
             {stage === 'PRE_MATCH'
               ? isAuction
@@ -375,7 +375,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
           <button
             type="button"
             onClick={onContinue}
-            className="w-full sm:w-auto sm:min-w-[300px] ml-auto h-11 sm:h-14 px-5 sm:px-9 rounded-xl bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] border border-blue-200/75 text-white font-display text-base sm:text-lg font-extrabold flex items-center justify-center gap-2.5 hover:brightness-110 transition-all cursor-pointer shadow-[0_0_24px_rgba(37,99,235,0.5)] whitespace-nowrap"
+            className="w-full sm:w-auto sm:min-w-[240px] lg:min-w-[300px] ml-auto h-11 lg:h-14 px-5 lg:px-9 rounded-xl bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] border border-blue-200/75 text-white font-display text-base lg:text-lg font-extrabold flex items-center justify-center gap-2.5 hover:brightness-110 transition-all cursor-pointer shadow-[0_0_24px_rgba(37,99,235,0.5)] whitespace-nowrap"
           >
             <span>
               {stage === 'PRE_MATCH' ? 'Continue to Formation' : 'Back to Match'}

@@ -168,7 +168,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="sb-rulebook-tabs shrink-0 px-3 sm:px-9 py-2 sm:py-3.5 border-b border-blue-400/20 bg-[#020B24] flex items-center gap-2 sm:gap-3 sb-scroll-strip">
+        <div className="sb-rulebook-tabs shrink-0 px-3 sm:px-9 py-2 sm:py-3.5 border-b border-blue-400/20 bg-[#020B24] flex flex-wrap items-center gap-2 sm:gap-3">
           {[
             { id: 'HOW_TO_PLAY' as RulebookTab, label: 'How to Play & Scoring', icon: ShieldCheck },
             { id: 'FINISH_WAYS' as RulebookTab, label: 'Ways to Finish', icon: Flag },

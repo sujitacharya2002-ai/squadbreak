@@ -430,7 +430,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="font-display text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white truncate leading-tight">
+                <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight">
                   {def.title} — Pick a Legend to Trade
                 </h2>
                 <p className="hidden sm:block font-mono text-[11px] text-sky-200/80 truncate leading-tight">
@@ -1010,7 +1010,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     <div className="w-8 h-8 rounded-lg bg-[#0A2563] border border-[#3B82F6]/60 flex items-center justify-center text-amber-300 shrink-0">
                       <ArrowLeftRight className="w-4 h-4" />
                     </div>
-                    <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
+                    <span className="sb-picker-footer-hint font-mono text-xs sm:text-sm text-sky-200/90">
                       Click any Legend above, then confirm which eligible squad player to trade.
                     </span>
                   </div>
@@ -1019,7 +1019,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
               {/* Right Controls: Outgoing Player Select + Confirm / Close */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 ml-auto">
-                <div className="relative min-w-[min(230px,100%)] sm:min-w-[290px] flex-1 sm:flex-none">
+                <div className="relative min-w-[min(180px,100%)] sm:min-w-[230px] lg:min-w-[290px] flex-1 sm:flex-none">
                   <User className="w-4 h-4 text-sky-300/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
                     aria-label="Select Player to Trade"
