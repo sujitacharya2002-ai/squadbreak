@@ -110,7 +110,11 @@ import { SpecPowerTradingCard } from './PowerTradingCard';
 import { DeckCardBack } from './DeckCardBack';
 import { GameModeCollectionModal } from './GameModeCollectionModal';
 import { PreMatchBriefingModal } from './PreMatchBriefingModal';
-import { SpecPowerActivationModal } from './SpecPowerActivationModal';
+import {
+  LazySpecPowerActivationModal,
+  PickerModalFallback,
+  prefetchSpecPowerActivationModal,
+} from './lazyArenaModals';
 import { DeveloperTestingPanel } from './DeveloperTestingPanel';
 const SinglePlayerAuctionSession = lazy(() =>
   import('./SinglePlayerAuctionSession').then((m) => ({ default: m.SinglePlayerAuctionSession }))
@@ -3213,7 +3217,12 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                         {displayedAllowedPowerIds.map((pid) => {
                           const ev = youScore.powerEvals[pid];
                           return (
-                            <div key={pid} className="w-[74px] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20">
+                            <div
+                              key={pid}
+                              onMouseEnter={prefetchSpecPowerActivationModal}
+                              onFocusCapture={prefetchSpecPowerActivationModal}
+                              className="w-[74px] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
+                            >
                               <SpecPowerTradingCard
                                 powerId={pid}
                                 runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
@@ -4278,6 +4287,8 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                   return (
                     <div
                       key={pDef.id}
+                      onMouseEnter={prefetchSpecPowerActivationModal}
+                      onFocusCapture={prefetchSpecPowerActivationModal}
                       className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
                     >
                       <div className="w-[74px]">
@@ -4332,21 +4343,25 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       )}
 
       {selectingPowerId && youScore.powerEvals[selectingPowerId] && (
-        <SpecPowerActivationModal
-          powerId={selectingPowerId}
-          evaluation={youScore.powerEvals[selectingPowerId]}
-          mode={activeModeDef}
-          league={selectedLeague}
-          pitchSlots={pitchSlots}
-          formation={playerFormation}
-          specialCard={effectiveSpecialCard}
-          powerState={playerPowerState}
-          pitchCards={filledPitchCards}
-          unavailablePool={matchUnavailablePool}
-          onConfirmBonus={handleConfirmBonusPower}
-          onConfirmTrade={handleConfirmTradePower}
-          onCancel={() => setSelectingPowerId(null)}
-        />
+        <Suspense
+          fallback={<PickerModalFallback label="Opening power card" zClass="z-[90]" />}
+        >
+          <LazySpecPowerActivationModal
+            powerId={selectingPowerId}
+            evaluation={youScore.powerEvals[selectingPowerId]}
+            mode={activeModeDef}
+            league={selectedLeague}
+            pitchSlots={pitchSlots}
+            formation={playerFormation}
+            specialCard={effectiveSpecialCard}
+            powerState={playerPowerState}
+            pitchCards={filledPitchCards}
+            unavailablePool={matchUnavailablePool}
+            onConfirmBonus={handleConfirmBonusPower}
+            onConfirmTrade={handleConfirmTradePower}
+            onCancel={() => setSelectingPowerId(null)}
+          />
+        </Suspense>
       )}
 
       {showDevTestingPanel && testingCfg.testingMode && isDevUiEnabled() && (
