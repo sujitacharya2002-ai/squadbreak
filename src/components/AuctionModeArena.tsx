@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
 import {
   AlertTriangle,
@@ -92,8 +92,14 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { AUCTION_POWER_CARD_ART, SpecPowerTradingCard } from './PowerTradingCard';
-import { SpecPowerActivationModal } from './SpecPowerActivationModal';
-import { AuctionMarketModal, GoldenCoinIcon } from './AuctionMarketModal';
+import { GoldenCoinIcon } from './GoldenCoinIcon';
+import {
+  LazyAuctionMarketModal,
+  LazySpecPowerActivationModal,
+  PickerModalFallback,
+  prefetchAuctionMarketModal,
+  prefetchSpecPowerActivationModal,
+} from './lazyArenaModals';
 import { DeckCardBack } from './DeckCardBack';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
 import { RulebookModal } from './RulebookModal';
@@ -1930,6 +1936,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   return (
                     <div
                       key={pid}
+                      onMouseEnter={prefetchSpecPowerActivationModal}
+                      onFocusCapture={prefetchSpecPowerActivationModal}
                       className={`sb-auction-power-slot transition-transform duration-150 ${
                         !inspectingOther && canUsePowerCards
                           ? 'hover:scale-[1.04] hover:z-20'
@@ -2006,7 +2014,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             isPickAllowed ? 'opacity-100 animate-pulse' : 'opacity-45'
                           }`}
                         />
-                        <div className="relative z-10 w-full">
+                        <div
+                          className="relative z-10 w-full"
+                          onMouseEnter={prefetchAuctionMarketModal}
+                          onFocusCapture={prefetchAuctionMarketModal}
+                        >
                           <DeckCardBack
                             variant="PICK"
                             count={totalMarketDeckCount}
@@ -2340,6 +2352,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                     (canUsePositionDecks &&
                                       auctionState.myCoins < firstDiscard.minPrice)
                                   }
+                                  onMouseEnter={prefetchAuctionMarketModal}
+                                  onFocus={prefetchAuctionMarketModal}
                                   onClick={() =>
                                     canUsePositionDecks
                                       ? handleNominatePlayer('DISCARD', firstDiscard.player.athleteId)
@@ -2573,22 +2587,26 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         </div>
 
         {/* POSITION POOL & OPEN DISCARD NOMINATION MODAL */}
-        <AuctionMarketModal
-          open={marketModalOpen && !activeLot && !isEnded}
-          initialTab={marketInitialTab}
-          initialPositionFilter={marketInitialPosition}
-          initialSelectedAthleteId={marketPreselectAthleteId}
-          marketPlayers={auctionState.marketPlayers}
-          discardMarket={auctionState.discardMarket}
-          myCoins={auctionState.myCoins}
-          myPitchSlots={sm.myPitchSlots}
-          specialCard={sm.specialCard}
-          isMyTurn={canUsePositionDecks}
-          unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
-          unavailableNames={sm.unavailableNames ?? []}
-          onNominatePlayer={handleNominatePlayer}
-          onClose={() => setMarketModalOpen(false)}
-        />
+        {marketModalOpen && !activeLot && !isEnded && (
+          <Suspense fallback={<PickerModalFallback label="Opening player pool" />}>
+            <LazyAuctionMarketModal
+              open
+              initialTab={marketInitialTab}
+              initialPositionFilter={marketInitialPosition}
+              initialSelectedAthleteId={marketPreselectAthleteId}
+              marketPlayers={auctionState.marketPlayers}
+              discardMarket={auctionState.discardMarket}
+              myCoins={auctionState.myCoins}
+              myPitchSlots={sm.myPitchSlots}
+              specialCard={sm.specialCard}
+              isMyTurn={canUsePositionDecks}
+              unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
+              unavailableNames={sm.unavailableNames ?? []}
+              onNominatePlayer={handleNominatePlayer}
+              onClose={() => setMarketModalOpen(false)}
+            />
+          </Suspense>
+        )}
 
         {/* POWER CARD ACTIVATION MODAL */}
         {selectingPowerId && myLiveScore.powerEvals[selectingPowerId] && (() => {
@@ -2611,7 +2629,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 }
               : rawEval;
           return (
-            <SpecPowerActivationModal
+            <Suspense
+              fallback={
+                <PickerModalFallback label="Opening power card" zClass="z-[90]" />
+              }
+            >
+            <LazySpecPowerActivationModal
               powerId={selectingPowerId}
               evaluation={effectiveEval}
               mode={AUCTION_MODE_DEF}
@@ -2626,6 +2649,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               onConfirmTrade={handleConfirmTradePower}
               onCancel={() => setSelectingPowerId(null)}
             />
+            </Suspense>
           );
         })()}
 

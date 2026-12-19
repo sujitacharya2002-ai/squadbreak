@@ -5,6 +5,8 @@ interface CountryFlagProps {
   nationality: string;
   size?: 'xs' | 'sm' | 'md';
   className?: string;
+  loading?: 'eager' | 'lazy';
+  decoding?: 'async' | 'sync' | 'auto';
 }
 
 type FlagSpec =
@@ -145,6 +147,8 @@ export const CountryFlag: React.FC<CountryFlagProps> = ({
   nationality,
   size = 'md',
   className = '',
+  loading = 'lazy',
+  decoding = 'async',
 }) => {
   const flagUrl = getCountryFlagUrl(nationality);
   const [imgFailed, setImgFailed] = useState(false);
@@ -502,8 +506,8 @@ export const CountryFlag: React.FC<CountryFlagProps> = ({
           src={flagUrl}
           alt={`${nationality} flag`}
           referrerPolicy="no-referrer"
-          loading="lazy"
-          decoding="async"
+          loading={loading}
+          decoding={decoding}
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover block"
         />

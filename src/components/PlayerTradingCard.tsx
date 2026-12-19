@@ -622,6 +622,8 @@ interface PlayerTradingCardProps {
   inspectActionLabel?: string;
   onInspectAction?: () => void;
   cardInnerStyle?: React.CSSProperties;
+  /** Off-screen picker cells should not decode flag/portrait bytes on the critical path. */
+  deferImages?: boolean;
 }
 
 const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
@@ -645,6 +647,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   inspectActionLabel,
   onInspectAction,
   cardInnerStyle,
+  deferImages = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const [showInfo, setShowInfo] = useState(false);
@@ -1313,6 +1316,8 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           nationality={card.nationality}
           size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
           className="!w-full !h-full"
+          loading={compact || deferImages ? 'lazy' : undefined}
+          decoding={compact || deferImages ? 'async' : undefined}
         />
       </div>
     </div>

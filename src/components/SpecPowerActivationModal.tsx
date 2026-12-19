@@ -30,6 +30,11 @@ import {
   getSinglePlayerCardBasePoints,
   isSpecialPlayerTeammate,
 } from '../data/playerMetadata';
+import { normalizeSearchText } from '../utils/auctionMarketIndex';
+import {
+  emptyLegendCatalog,
+  getIndexedEligibleLegendCatalog,
+} from '../utils/legendTradeIndex';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import {
   AUCTION_POWER_CARD_ART,
@@ -78,17 +83,9 @@ const POSITION_BUTTONS: Array<{ key: PositionFilter; label: string }> = [
   { key: 'ATK', label: 'ATT' },
 ];
 
-const INITIAL_RENDER_BATCH = 48;
-const RENDER_BATCH_STEP = 48;
+const GRID_GAP = 10;
 
 const formatPosLabel = (pos: Position) => (pos === 'ATK' ? 'ATT' : pos);
-
-const normalizeSearchText = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 
 export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> = ({
   powerId,
@@ -148,33 +145,24 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return set;
   }, [allEligibleOutgoingEntries]);
 
-  // All available Legends matching at least one eligible outgoing player's position
+  // Catalog + search blobs are cached by league / restriction / exclusion pool.
+  const legendCatalog = useMemo(
+    () =>
+      isTrade
+        ? getIndexedEligibleLegendCatalog({
+            league,
+            restrictToSelectedLeague,
+            pitchCards,
+            unavailablePool,
+          })
+        : emptyLegendCatalog(),
+    [isTrade, league, restrictToSelectedLeague, pitchCards, unavailablePool]
+  );
+
   const allTradableLegends = useMemo(() => {
-    if (!isTrade || allEligibleOutgoingEntries.length === 0) return [];
-    const pool = getAllEligibleLegendsForPool(league, pitchCards, [], {
-      restrictToSelectedLeague,
-      unavailablePool,
-    });
-    return pool
-      .filter((leg) => eligiblePositionsSet.has(leg.position))
-      .map((leg) => {
-        const posLabel = leg.position === 'ATK' ? 'att atk' : leg.position.toLowerCase();
-        return {
-          leg,
-          searchBlob: normalizeSearchText(
-            `${leg.name} ${leg.club} ${leg.nationality} ${posLabel} legend`
-          ),
-        };
-      });
-  }, [
-    isTrade,
-    allEligibleOutgoingEntries.length,
-    league,
-    pitchCards,
-    restrictToSelectedLeague,
-    unavailablePool,
-    eligiblePositionsSet,
-  ]);
+    if (!isTrade || eligiblePositionsSet.size === 0) return emptyLegendCatalog();
+    return legendCatalog.filter((entry) => eligiblePositionsSet.has(entry.position));
+  }, [isTrade, legendCatalog, eligiblePositionsSet]);
 
   const positionCounts = useMemo(() => {
     const counts: Record<PositionFilter, number> = {
@@ -210,12 +198,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [sortOrder, setSortOrder] = useState<LegendSortOrder>('RATING_DESC');
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>('');
-  const [visibleLimit, setVisibleLimit] = useState<number>(INITIAL_RENDER_BATCH);
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Keyboard ergonomics: `/` focuses search, `Escape` clears search or closes modal
   useEffect(() => {
@@ -287,46 +275,58 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     sortOrder,
   ]);
 
-  // Reset visible batch & scroll back to top whenever filter criteria or sort changes
   useEffect(() => {
-    setVisibleLimit(INITIAL_RENDER_BATCH);
     setShowBackToTop(false);
+    setScrollTop(0);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [posFilter, clubFilter, nationFilter, teammatesOnly, legendSearch, sortOrder]);
 
-  // Incremental loading as user scrolls toward bottom of the Legend grid
   useEffect(() => {
     if (!isTrade) return;
     const root = scrollContainerRef.current;
-    const sentinel = loadMoreSentinelRef.current;
-    if (!root || !sentinel) return;
-    if (visibleLimit >= filteredLegends.length) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleLimit((prev) => Math.min(filteredLegends.length, prev + RENDER_BATCH_STEP));
-        }
-      },
-      {
-        root,
-        rootMargin: '280px 0px',
-        threshold: 0.01,
-      }
-    );
-
-    observer.observe(sentinel);
+    if (!root) return;
+    const measure = () => {
+      setViewport({ width: root.clientWidth, height: root.clientHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
     return () => observer.disconnect();
-  }, [isTrade, visibleLimit, filteredLegends.length]);
+  }, [isTrade, isModalActivatable, allEligibleOutgoingEntries.length, filteredLegends.length]);
 
-  const renderedLegends = useMemo(
-    () => filteredLegends.slice(0, visibleLimit),
-    [filteredLegends, visibleLimit]
+  const columnCount =
+    viewport.width >= 1536
+      ? 10
+      : viewport.width >= 1280
+        ? 9
+        : viewport.width >= 1024
+          ? 8
+          : viewport.width >= 768
+            ? 6
+            : viewport.width >= 640
+              ? 5
+              : 3;
+  const columnWidth = Math.max(
+    72,
+    (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount
   );
-
-  const hasMoreLegends = visibleLimit < filteredLegends.length;
+  const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
+  const rowCount = Math.max(1, Math.ceil(filteredLegends.length / columnCount));
+  const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - 2);
+  const endRow = Math.min(
+    rowCount,
+    Math.ceil((scrollTop + Math.max(viewport.height, rowHeight)) / rowHeight) + 2
+  );
+  const virtualLegends: Array<{ leg: (typeof filteredLegends)[number]; index: number }> = [];
+  for (let row = startRow; row < endRow; row++) {
+    for (let col = 0; col < columnCount; col++) {
+      const index = row * columnCount + col;
+      if (index >= filteredLegends.length) break;
+      virtualLegends.push({ leg: filteredLegends[index], index });
+    }
+  }
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -823,6 +823,9 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 ref={scrollContainerRef}
                 onScroll={(e) => {
                   const top = e.currentTarget.scrollTop;
+                  setScrollTop((prev) =>
+                    Math.floor(prev / rowHeight) === Math.floor(top / rowHeight) ? prev : top
+                  );
                   const shouldShow = top > 220;
                   if (shouldShow !== showBackToTop) {
                     setShowBackToTop(shouldShow);
@@ -847,79 +850,67 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     )}
                   </div>
                 ) : (
-                  <>
-                    <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-9 2xl:grid-cols-10 gap-2 sm:gap-2.5">
-                      {renderedLegends.map((leg) => {
-                        const isSel = selectedLegendId === leg.athleteId;
-                        const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);
-                        const legPts = getSinglePlayerCardBasePoints(leg, specialCard?.athleteId);
-                        return (
-                          <button
-                            key={leg.variantId || leg.athleteId}
-                            type="button"
-                            onClick={() => handleSelectLegend(leg)}
-                            title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P)`}
-                            className={`group relative flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                  <div className="relative w-full" style={{ height: rowCount * rowHeight }}>
+                    {virtualLegends.map(({ leg, index }) => {
+                      const row = Math.floor(index / columnCount);
+                      const col = index % columnCount;
+                      const isSel = selectedLegendId === leg.athleteId;
+                      const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);
+                      const legPts = getSinglePlayerCardBasePoints(leg, specialCard?.athleteId);
+                      return (
+                        <button
+                          key={leg.variantId || leg.athleteId}
+                          type="button"
+                          onClick={() => handleSelectLegend(leg)}
+                          title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P)`}
+                          style={{
+                            position: 'absolute',
+                            top: row * rowHeight,
+                            left: col * (columnWidth + GRID_GAP),
+                            width: columnWidth,
+                            height: rowHeight - 8,
+                          }}
+                          className={`flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                            isSel
+                              ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
+                              : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464]'
+                          }`}
+                        >
+                          {isSel && (
+                            <div className="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.75)]">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </div>
+                          )}
+
+                          <div className="w-full min-h-0 flex-1">
+                            <PlayerTradingCard
+                              card={leg}
+                              compact
+                              deferImages
+                              hidePointsBadge
+                              isTeammate={isSpecialTm}
+                              disableInspect
+                            />
+                          </div>
+
+                          <div
+                            className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
                               isSel
-                                ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 -translate-y-0.5 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
-                                : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:-translate-y-0.5 hover:bg-[#0A2464]'
+                                ? 'border-amber-300 bg-amber-400/20'
+                                : 'border-amber-400/55 bg-[#030C24]'
                             }`}
                           >
-                            {isSel && (
-                              <div className="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.75)]">
-                                <Check className="w-3 h-3 stroke-[3]" />
-                              </div>
-                            )}
-
-                            <div className="w-full">
-                              <PlayerTradingCard
-                                card={leg}
-                                hidePointsBadge
-                                isTeammate={isSpecialTm}
-                                disableInspect
-                              />
-                            </div>
-
-                            {/* Compact Points & Legend Tag */}
-                            <div
-                              className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
-                                isSel
-                                  ? 'border-amber-300 bg-amber-400/20'
-                                  : 'border-amber-400/55 bg-[#030C24]'
-                              }`}
-                            >
-                              <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
-                                {legPts}P
-                              </span>
-                              <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
-                                LEGEND
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Progressive Batch Sentinel + Manual Load Fallback */}
-                    {hasMoreLegends && (
-                      <div
-                        ref={loadMoreSentinelRef}
-                        className="pt-3 pb-1 flex items-center justify-center gap-3"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVisibleLimit((prev) =>
-                              Math.min(filteredLegends.length, prev + RENDER_BATCH_STEP)
-                            )
-                          }
-                          className="px-4 py-1.5 rounded-xl border border-[#3B82F6]/55 bg-[#061844] hover:bg-[#0D2E78] font-mono text-xs font-bold text-sky-200 cursor-pointer transition-colors"
-                        >
-                          Load more Legends ({filteredLegends.length - renderedLegends.length} remaining)
+                            <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
+                              {legPts}P
+                            </span>
+                            <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
+                              LEGEND
+                            </span>
+                          </div>
                         </button>
-                      </div>
-                    )}
-                  </>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
@@ -945,6 +936,26 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {chosenLegend ? (
                   <>
+                    <div
+                      className="flex items-center gap-1.5 shrink-0"
+                      aria-label="Selected trade preview"
+                    >
+                      {selectedOutEntry && (
+                        <div className="w-11 sm:w-14">
+                          <PlayerTradingCard card={selectedOutEntry.card} disableInspect />
+                        </div>
+                      )}
+                      {selectedOutEntry && (
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      )}
+                      <div className="w-11 sm:w-14">
+                        <PlayerTradingCard
+                          card={chosenLegend}
+                          disableInspect
+                          isTeammate={isSpecialPlayerTeammate(chosenLegend, specialCard)}
+                        />
+                      </div>
+                    </div>
                     <span className="px-2.5 py-1 rounded-lg bg-[#0A2563] border border-[#3B82F6]/60 font-mono text-xs font-extrabold text-sky-200 shrink-0">
                       {formatPosLabel(chosenLegend.position)}
                     </span>

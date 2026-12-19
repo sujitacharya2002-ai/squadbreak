@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
 import { isDevUiEnabled } from '../config/testingConfig';
 import {
@@ -103,7 +103,11 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, PositionDeckStack, SpecialHeroCard } from './PlayerTradingCard';
 import { SpecPowerTradingCard } from './PowerTradingCard';
-import { SpecPowerActivationModal } from './SpecPowerActivationModal';
+import {
+  LazySpecPowerActivationModal,
+  PickerModalFallback,
+  prefetchSpecPowerActivationModal,
+} from './lazyArenaModals';
 import { AuctionModeArena } from './AuctionModeArena';
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
@@ -1529,6 +1533,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                     return (
                       <div
                         key={pid}
+                        onMouseEnter={prefetchSpecPowerActivationModal}
+                        onFocusCapture={prefetchSpecPowerActivationModal}
                         className="w-[74px] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
                       >
                         <SpecPowerTradingCard
@@ -2039,6 +2045,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       return (
                         <div
                           key={pDef.id}
+                          onMouseEnter={prefetchSpecPowerActivationModal}
+                          onFocusCapture={prefetchSpecPowerActivationModal}
                           className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
                         >
                           <div className="w-[74px]">
@@ -2077,7 +2085,10 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 }
               : rawEval;
           return (
-            <SpecPowerActivationModal
+            <Suspense
+              fallback={<PickerModalFallback label="Opening power card" zClass="z-[90]" />}
+            >
+            <LazySpecPowerActivationModal
               powerId={selectingPowerId}
               evaluation={effectiveEval}
               mode={activeModeDef}
@@ -2092,6 +2103,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               onConfirmTrade={handleConfirmTradePower}
               onCancel={() => setSelectingPowerId(null)}
             />
+            </Suspense>
           );
         })()}
 
