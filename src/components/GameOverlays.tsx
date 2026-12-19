@@ -1017,7 +1017,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-45" />
 
       {/* Outer Red-to-Blue Neon Border Frame Matching Reference */}
-      <div className="relative z-10 animate-overlay-pop w-[min(1560px,95vw)] h-[min(860px,92dvh)] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
+      <div className="sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,95%)] h-[min(860px,92%)] max-h-[96%] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
         <div className="relative w-full h-full rounded-[22px] bg-[#040919] text-white flex flex-col md:flex-row overflow-hidden">
           <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
 
@@ -1028,7 +1028,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
           />
 
           {/* LEFT NAVIGATION SIDEBAR */}
-          <aside className="relative z-10 w-full md:w-[254px] shrink-0 border-b md:border-b-0 md:border-r border-white/15 bg-[#04081A]/82 backdrop-blur-md p-5 flex flex-col justify-between gap-4">
+          <aside className="sb-results-sidebar relative z-10 w-full md:w-[254px] shrink-0 border-b md:border-b-0 md:border-r border-white/15 bg-[#04081A]/82 backdrop-blur-md p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
             <div className="space-y-6">
               {/* SB squadBreak Brand Lockup */}
               <div className="flex items-center gap-3 pb-3">
@@ -1112,7 +1112,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
           {/* RIGHT MAIN CONTENT PANEL */}
           <div className="relative z-10 flex-1 min-w-0 flex flex-col overflow-hidden">
             {activeTab === 'RESULTS' && (
-              <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col items-center justify-center px-5 sm:px-10 py-4 sm:py-6 text-center">
+              <div className="sb-results-body relative flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 sm:px-10 py-3 sm:py-6 text-center">
                 {/* Red & Blue Starburst Halo Behind Headline */}
                 <div
                   aria-hidden="true"

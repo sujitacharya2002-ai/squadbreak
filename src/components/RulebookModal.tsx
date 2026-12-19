@@ -125,18 +125,18 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
       className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
     >
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div className="relative z-10 sb-modal-panel-90 rounded-3xl border border-blue-400/35 bg-[#041033]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+      <div className="sb-rulebook-modal relative z-10 sb-modal-panel-90 rounded-3xl border border-blue-400/35 bg-[#041033]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
         {/* Header */}
-        <div className="shrink-0 px-7 sm:px-9 py-4 border-b border-blue-400/25 bg-[#051438] flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-xl bg-[#C8102E]/20 border border-red-400/45 flex items-center justify-center text-red-300">
-              <BookOpen className="w-7 h-7" />
+        <div className="sb-rulebook-header shrink-0 px-4 sm:px-9 py-3 sm:py-4 border-b border-blue-400/25 bg-[#051438] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-[#C8102E]/20 border border-red-400/45 flex items-center justify-center text-red-300 shrink-0">
+              <BookOpen className="w-5 h-5 sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
+            <div className="min-w-0">
+              <h2 className="font-display text-xl sm:text-4xl font-extrabold text-white leading-tight">
                 SquadBreak Official Rulebook
               </h2>
-              <p className="text-sm sm:text-base text-slate-200 mt-0.5">
+              <p className="text-xs sm:text-base text-slate-200 mt-0.5">
                 4 Sports · 7 Leagues · Practice (0 XP) · 4 Modes (Legends = 10P) · {POWER_CARDS_REGISTRY.length} Power Cards
               </p>
             </div>
@@ -150,7 +150,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                   onClose();
                   onStartPractice();
                 }}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#C8102E] text-white text-base font-extrabold hover:bg-[#E11D38] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 h-10 sm:h-11 px-3 sm:px-5 rounded-xl bg-[#C8102E] text-white text-sm sm:text-base font-extrabold hover:bg-[#E11D38] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Start Practice (0 XP)</span>
@@ -160,7 +160,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Rulebook"
-              className="w-12 h-12 rounded-xl border border-blue-400/30 bg-[#081F56] text-slate-200 hover:text-white hover:bg-[#C8102E] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-blue-400/30 bg-[#081F56] text-slate-200 hover:text-white hover:bg-[#C8102E] flex items-center justify-center cursor-pointer shrink-0"
             >
               <X className="w-6 h-6" />
             </button>
@@ -168,7 +168,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="shrink-0 px-7 sm:px-9 py-3.5 border-b border-blue-400/20 bg-[#020B24] flex items-center gap-3 sb-scroll-strip">
+        <div className="sb-rulebook-tabs shrink-0 px-3 sm:px-9 py-2 sm:py-3.5 border-b border-blue-400/20 bg-[#020B24] flex flex-wrap items-center gap-2 sm:gap-3">
           {[
             { id: 'HOW_TO_PLAY' as RulebookTab, label: 'How to Play & Scoring', icon: ShieldCheck },
             { id: 'FINISH_WAYS' as RulebookTab, label: 'Ways to Finish', icon: Flag },
@@ -182,7 +182,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-2 h-11 px-5 rounded-xl border text-base font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-xl border text-sm sm:text-base font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'border-blue-400 bg-[#2563EB] text-white'
                     : 'border-white/10 bg-[#051438] text-slate-200 hover:bg-[#081F56]'
@@ -196,7 +196,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 space-y-6">
+        <div className="sb-rulebook-body flex-1 min-h-0 overflow-y-auto p-4 sm:p-8 space-y-4 sm:space-y-6">
           {tab === 'HOW_TO_PLAY' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

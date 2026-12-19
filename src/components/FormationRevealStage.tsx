@@ -99,7 +99,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
       )}
 
       {/* Main Viewport-Fitted Layout */}
-      <div className="relative z-10 w-full h-full flex flex-col items-center justify-between px-[clamp(14px,3.2vw,48px)] pt-[clamp(14px,2.8dvh,34px)] pb-[clamp(16px,3.4dvh,42px)] gap-[clamp(12px,2.4dvh,28px)] overflow-hidden">
+      <div className="sb-formation-stage relative z-10 w-full h-full flex flex-col items-center justify-between px-[clamp(14px,3.2vw,48px)] pt-[clamp(14px,2.8dvh,34px)] pb-[clamp(16px,3.4dvh,42px)] gap-[clamp(12px,2.4dvh,28px)] overflow-hidden">
         {/* Top Centered Broadcast Header */}
         <header className="shrink-0 flex flex-col items-center text-center">
           <div className="flex items-center justify-center gap-[clamp(10px,1.8vw,22px)]">
@@ -116,7 +116,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
             />
           </div>
 
-          <h2 className="mt-[clamp(4px,0.8dvh,10px)] font-display text-[clamp(2rem,min(4.8vw,7.4dvh),4.5rem)] font-black uppercase tracking-[0.04em] text-white leading-[0.94] drop-shadow-[0_6px_24px_rgba(0,0,0,0.5)]">
+          <h2 className="sb-formation-title mt-[clamp(4px,0.8dvh,10px)] font-display text-[clamp(2rem,min(4.8vw,7.4dvh),4.5rem)] font-black uppercase tracking-[0.04em] text-white leading-[0.94] drop-shadow-[0_6px_24px_rgba(0,0,0,0.5)]">
             FORMATION
           </h2>
         </header>
@@ -186,7 +186,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
           ) : (
             <div
               key={revealKey}
-              className="animate-formation-hero w-full max-w-[min(1260px,92vw)] h-full max-h-[min(640px,76dvh)] rounded-[24px] border-[1.5px] border-[#38BDF8]/80 bg-gradient-to-b from-[#041238]/88 via-[#030E2E]/92 to-[#020A24]/96 p-[clamp(16px,min(2.6vw,3.4dvh),38px)] shadow-[0_24px_70px_rgba(0,0,0,0.72),0_0_28px_rgba(56,189,248,0.22),inset_0_0_32px_rgba(37,99,235,0.12)] grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-stretch gap-[clamp(16px,min(2.8vw,3.2dvh),40px)] overflow-hidden"
+              className="sb-formation-card animate-formation-hero w-full max-w-[min(1260px,92vw)] h-full max-h-[min(640px,76dvh)] rounded-[24px] border-[1.5px] border-[#38BDF8]/80 bg-gradient-to-b from-[#041238]/88 via-[#030E2E]/92 to-[#020A24]/96 p-[clamp(16px,min(2.6vw,3.4dvh),38px)] shadow-[0_24px_70px_rgba(0,0,0,0.72),0_0_28px_rgba(56,189,248,0.22),inset_0_0_32px_rgba(37,99,235,0.12)] grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-stretch gap-[clamp(16px,min(2.8vw,3.2dvh),40px)] overflow-hidden"
             >
               {/* LEFT HALF: Formation Code, Name, Position Counts & KICKOFF CTA */}
               <div className="min-h-0 flex flex-col items-center justify-center w-full max-w-[490px] mx-auto gap-[clamp(10px,2.1dvh,22px)] text-center">
@@ -287,7 +287,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
                             <span
                               key={`${row.key}-${slotIdx}`}
                               style={{ animationDelay: `${140 + rowIdx * 65 + i * 35}ms` }}
-                              className={`animate-pitch-dot rounded-full ${tokenClass} ${tokenSizeClass} font-display font-extrabold tracking-[0.03em] flex items-center justify-center shrink-0`}
+                              className={`sb-formation-token animate-pitch-dot rounded-full ${tokenClass} ${tokenSizeClass} font-display font-extrabold tracking-[0.03em] flex items-center justify-center shrink-0`}
                             >
                               {row.label}
                             </span>

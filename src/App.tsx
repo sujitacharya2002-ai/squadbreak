@@ -356,14 +356,15 @@ export default function App() {
   const isSoccerHub = selectedSport === 'soccer';
 
   const rootViewportClass =
-    activeView === 'PLAY' ||
-    activeView === 'NBA' ||
-    (activeView === 'MULTIPLAYER' && isMatchPlaying)
+    ((activeView === 'PLAY' || activeView === 'NBA' || activeView === 'MULTIPLAYER') &&
+      isMatchPlaying)
       ? 'sb-app-root--arena'
       : activeView === 'HOME' || activeView === 'SPORT_MENU'
       ? 'sb-app-root--hub sb-app-root--hub-4'
       : activeView === 'SINGLE_PLAYER_MENU'
       ? 'sb-app-root--hub'
+      : activeView === 'PLAY' || activeView === 'NBA' || activeView === 'MULTIPLAYER'
+      ? 'sb-app-root--setup'
       : '';
 
   return (
@@ -409,7 +410,7 @@ export default function App() {
                 referrerPolicy="no-referrer"
                 className="sb-hub-logo h-11 sm:h-14 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] shrink-0"
               />
-              <h1 className="sb-hub-brand font-display sb-title-xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] truncate">
+              <h1 className="sb-hub-brand font-display sb-title-xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                 <span className="text-white">Squad</span>
                 <span className="text-[#38BDF8] drop-shadow-[0_0_12px_rgba(56,189,248,0.55)]">B</span>
                 <span className="text-[#EF4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">reak</span>

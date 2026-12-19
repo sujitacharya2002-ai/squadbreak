@@ -35,6 +35,7 @@ import {
   emptyLegendCatalog,
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
+import { fitVirtualCardColumnWidth, getVirtualCardColumnCount } from '../utils/marketGridLayout';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import {
   AUCTION_POWER_CARD_ART,
@@ -296,21 +297,16 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return () => observer.disconnect();
   }, [isTrade, isModalActivatable, allEligibleOutgoingEntries.length, filteredLegends.length]);
 
-  const columnCount =
-    viewport.width >= 1536
-      ? 10
-      : viewport.width >= 1280
-        ? 9
-        : viewport.width >= 1024
-          ? 8
-          : viewport.width >= 768
-            ? 6
-            : viewport.width >= 640
-              ? 5
-              : 3;
-  const columnWidth = Math.max(
+  const columnCount = getVirtualCardColumnCount(viewport.width);
+  const slotWidth = Math.max(
     72,
     (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount
+  );
+  const columnWidth = fitVirtualCardColumnWidth(
+    viewport.width,
+    viewport.height,
+    columnCount,
+    GRID_GAP
   );
   const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
   const rowCount = Math.max(1, Math.ceil(filteredLegends.length / columnCount));
@@ -423,18 +419,18 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       <div
         onClick={(e) => e.stopPropagation()}
         className={`relative z-10 animate-overlay-pop rounded-2xl border-2 border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98 text-white shadow-[0_28px_90px_rgba(0,0,0,0.92)] ${
-          isTrade ? 'sb-modal-panel-90' : 'sb-modal-panel max-w-2xl'
+          isTrade ? 'sb-picker-modal sb-modal-panel-90' : 'sb-modal-panel max-w-2xl'
         }`}
       >
         {/* Top Header */}
         {isTrade ? (
-          <header className="shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+          <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
                 <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="font-display text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white truncate leading-tight">
+                <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight">
                   {def.title} — Pick a Legend to Trade
                 </h2>
                 <p className="hidden sm:block font-mono text-[11px] text-sky-200/80 truncate leading-tight">
@@ -667,7 +663,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
             {/* FILTER BAR ROW 1: SEARCH + LIVE COUNT + HOT TEAMMATES + RESET */}
             <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative flex-1 min-w-[min(220px,100%)]">
                 <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={searchInputRef}
@@ -744,7 +740,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             {/* FILTER BAR ROW 2: COMPACT POSITION CHIPS + FLUID SELECTS */}
-            <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-2">
+            <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2">
               <div
                 role="group"
                 aria-label="Filter by Position"
@@ -775,7 +771,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               </div>
 
               {/* Fluid Select Grid: Fills remaining row width cleanly */}
-              <div className="flex-1 min-w-0 grid grid-cols-3 gap-1.5">
+              <div className="sb-picker-selects w-full xl:w-auto xl:flex-1 min-w-0 grid grid-cols-3 gap-1.5">
                 <select
                   aria-label="Filter by Club"
                   value={clubFilter}
@@ -866,7 +862,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           style={{
                             position: 'absolute',
                             top: row * rowHeight,
-                            left: col * (columnWidth + GRID_GAP),
+                            left: col * (slotWidth + GRID_GAP) + Math.max(0, (slotWidth - columnWidth) / 2),
                             width: columnWidth,
                             height: rowHeight - 8,
                           }}
@@ -931,7 +927,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             {/* COMPACT BOTTOM TRADE CONFIRMATION BAR */}
-            <div className="shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+            <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
               {/* Left Legend Info + Live Trade Impact */}
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {chosenLegend ? (
@@ -1014,7 +1010,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     <div className="w-8 h-8 rounded-lg bg-[#0A2563] border border-[#3B82F6]/60 flex items-center justify-center text-amber-300 shrink-0">
                       <ArrowLeftRight className="w-4 h-4" />
                     </div>
-                    <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
+                    <span className="sb-picker-footer-hint font-mono text-xs sm:text-sm text-sky-200/90">
                       Click any Legend above, then confirm which eligible squad player to trade.
                     </span>
                   </div>
@@ -1023,7 +1019,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
               {/* Right Controls: Outgoing Player Select + Confirm / Close */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 ml-auto">
-                <div className="relative min-w-[230px] sm:min-w-[290px]">
+                <div className="relative min-w-[min(180px,100%)] sm:min-w-[230px] lg:min-w-[290px] flex-1 sm:flex-none">
                   <User className="w-4 h-4 text-sky-300/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
                     aria-label="Select Player to Trade"
