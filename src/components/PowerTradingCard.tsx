@@ -1492,20 +1492,6 @@ export const AUCTION_POWER_CARD_ART: Partial<Record<PowerCardId, string>> = {
   EURO_GLORY: '/src/assets/images/power_euro_glory_1797570217603.jpg',
 };
 
-const POWER_CARD_FACE_COPY: Record<PowerCardId, { rule: string; reward: string }> = {
-  LEGEND_TRADE: { rule: '3+ Same Club', reward: 'Trade Legend' },
-  GOLDMAN: { rule: '5+ Gold Cards', reward: '+20 Points' },
-  CHEMISTRY: { rule: '4+ Same Club', reward: '+15 Points' },
-  COUNTRYMEN: { rule: '3+ Same Nation', reward: 'Trade Legend' },
-  ELITE_SQUAD: { rule: '2+ Elite (No Leg)', reward: '+5 Points' },
-  TEN_PLUS: { rule: '3+ U23 Players', reward: '+10 Points' },
-  EURO_GLORY: { rule: '11 European XI', reward: '+10 Points' },
-  AMERICAN_CAPTAIN: { rule: '5+ Americans', reward: '+10 Points' },
-  SAVANNAH: { rule: '4+ Africans', reward: '+10 Points' },
-  RISING_SUN: { rule: '2+ Asians', reward: '+10 Points' },
-  WORLD_CHAMPIONS: { rule: 'WC Winners', reward: '+10P Each' },
-};
-
 export interface SpecPowerTradingCardProps {
   powerId: PowerCardId;
   runtimeStatus: PowerRuntimeStatus;
@@ -1523,7 +1509,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
   powerId,
   runtimeStatus,
   progressText,
-  bonusBadgeOverride,
+  bonusBadgeOverride: _bonusBadgeOverride,
   tooltip,
   compact = false,
   glowMode = 'ready',
@@ -1534,7 +1520,6 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
   const uid = useId().replace(/:/g, '');
   const def = POWER_CARD_BY_ID[powerId];
   const theme = SPEC_POWER_THEMES[powerId];
-  const faceCopy = POWER_CARD_FACE_COPY[powerId];
 
   const isReady = runtimeStatus === 'READY';
   const isSelecting = runtimeStatus === 'SELECTING';
@@ -1545,24 +1530,11 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
 
   const shouldGlow = glowMode === 'activated' ? isUsed : isReady;
 
-  const footerLabel = isSelecting
-    ? 'SELECTING'
-    : isReady
-    ? def.category === 'TRADE'
-      ? 'TRADE'
-      : 'ACTIVATE'
-    : isUsed
-    ? 'USED'
-    : isNoTrade
-    ? 'NO TRADE'
-    : isUnavailable
-    ? `LV.${def.firstAvailableLevel}+`
-    : 'LOCKED';
-
-  const badgeLabel = (bonusBadgeOverride ?? faceCopy.reward).toUpperCase();
   const resolvedTooltip =
     tooltip ??
     `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`;
+
+  const titleText = def.title.toUpperCase();
 
   if (auctionWide) {
     const resolvedArt = backgroundImage ?? AUCTION_POWER_CARD_ART[powerId];
@@ -1575,6 +1547,13 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
       : isReady
       ? '#FDE047'
       : theme.accentStroke;
+
+    const wideTitleFontSize =
+      titleText.length <= 8
+        ? 'clamp(8px, min(14.5cqw, 10.5cqh), 15px)'
+        : titleText.length <= 10
+        ? 'clamp(7px, min(11.6cqw, 8.8cqh), 13.5px)'
+        : 'clamp(6.5px, min(10.8cqw, 8cqh), 12.5px)';
 
     const wideContent = (
       <div
@@ -1622,12 +1601,12 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
               className="pointer-events-none absolute inset-0 w-full h-full transition-transform duration-300 group-hover:scale-105"
             >
               <defs>
-                <radialGradient id={`ac-bg-${uid}`} cx="50%" cy="42%" r="65%">
+                <radialGradient id={`ac-bg-${uid}`} cx="50%" cy="46%" r="62%">
                   <stop offset="0%" stopColor={theme.interiorStops[0]} stopOpacity="0.98" />
                   <stop offset="52%" stopColor={theme.interiorStops[1]} stopOpacity="0.96" />
                   <stop offset="100%" stopColor={theme.interiorStops[2]} stopOpacity="1" />
                 </radialGradient>
-                <radialGradient id={`ac-glow-${uid}`} cx="50%" cy="40%" r="48%">
+                <radialGradient id={`ac-glow-${uid}`} cx="50%" cy="46%" r="48%">
                   <stop offset="0%" stopColor={theme.footerStops[0]} stopOpacity="0.72" />
                   <stop offset="55%" stopColor={theme.accentStroke} stopOpacity="0.25" />
                   <stop offset="100%" stopColor={theme.interiorStops[2]} stopOpacity="0" />
@@ -1641,16 +1620,16 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
               <rect width="240" height="240" fill={`url(#ac-bg-${uid})`} />
               {/* Radiating Stadium Spotlight Beams */}
               <g opacity="0.22" fill={theme.titleColor}>
-                <polygon points="120,96 0,0 44,0" />
-                <polygon points="120,96 240,0 196,0" />
-                <polygon points="120,96 92,0 148,0" />
-                <polygon points="120,96 0,80 0,118" />
-                <polygon points="120,96 240,80 240,118" />
+                <polygon points="120,112 0,0 44,0" />
+                <polygon points="120,112 240,0 196,0" />
+                <polygon points="120,112 92,0 148,0" />
+                <polygon points="120,112 0,94 0,134" />
+                <polygon points="120,112 240,94 240,134" />
               </g>
-              <circle cx="120" cy="96" r="88" fill={`url(#ac-glow-${uid})`} />
+              <circle cx="120" cy="112" r="88" fill={`url(#ac-glow-${uid})`} />
 
               {powerId === 'GOLDMAN' && (
-                <g transform="translate(120, 92)">
+                <g transform="translate(120, 110)">
                   <polygon
                     points="0,-54 46,-26 46,26 0,54 -46,26 -46,-26"
                     fill="#1E0C02"
@@ -1659,20 +1638,11 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
                   />
                   <polygon points="-28,18 -18,-12 18,-12 28,18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
                   <polygon points="-18,-10 -8,-28 8,-28 18,-10" fill="#FDE047" stroke="#FFFBEB" strokeWidth="1.8" />
-                  <text
-                    x="0"
-                    y="12"
-                    textAnchor="middle"
-                    fill="#271102"
-                    style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '18px' }}
-                  >
-                    5×AU
-                  </text>
                 </g>
               )}
 
               {powerId === 'CHEMISTRY' && (
-                <g transform="translate(120, 92)">
+                <g transform="translate(120, 110)">
                   <circle cx="0" cy="0" r="52" fill="#021F1D" stroke={`url(#ac-metal-${uid})`} strokeWidth="3.5" />
                   <line x1="-22" y1="-16" x2="22" y2="-16" stroke="#6EE7B7" strokeWidth="3" />
                   <line x1="-22" y1="-16" x2="-22" y2="20" stroke="#6EE7B7" strokeWidth="3" />
@@ -1688,7 +1658,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
               )}
 
               {powerId === 'TEN_PLUS' && (
-                <g transform="translate(120, 92)">
+                <g transform="translate(120, 110)">
                   <polygon
                     points="0,-54 44,-34 54,12 24,48 -24,48 -54,12 -44,-34"
                     fill="#041F29"
@@ -1701,29 +1671,17 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
                     stroke="#67E8F9"
                     strokeWidth="1.5"
                   />
-                  <text
-                    x="0"
-                    y="10"
-                    textAnchor="middle"
-                    fill="#ECFEFF"
-                    style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '30px' }}
-                  >
-                    10+
-                  </text>
-                  <text
-                    x="0"
-                    y="27"
-                    textAnchor="middle"
+                  <polygon
+                    points="0,-20 6,-5 22,-5 9,5 14,20 0,11 -14,20 -9,5 -22,-5 -6,-5"
                     fill="#67E8F9"
-                    style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '10px', letterSpacing: '0.12em' }}
-                  >
-                    U23 RISE
-                  </text>
+                    stroke="#ECFEFF"
+                    strokeWidth="1.5"
+                  />
                 </g>
               )}
 
               {powerId === 'WORLD_CHAMPIONS' && (
-                <g transform="translate(120, 92)">
+                <g transform="translate(120, 110)">
                   <circle cx="0" cy="0" r="52" fill="#062116" stroke={`url(#ac-metal-${uid})`} strokeWidth="3.8" />
                   <circle cx="0" cy="-2" r="36" fill="none" stroke="#FACC15" strokeWidth="2" strokeOpacity="0.85" />
                   <ellipse cx="0" cy="-2" rx="18" ry="36" fill="none" stroke="#34D399" strokeWidth="1.8" strokeOpacity="0.85" />
@@ -1737,7 +1695,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
                 powerId !== 'CHEMISTRY' &&
                 powerId !== 'TEN_PLUS' &&
                 powerId !== 'WORLD_CHAMPIONS' && (
-                  <g transform="translate(120, 92)">
+                  <g transform="translate(120, 110)">
                     <circle cx="0" cy="0" r="54" fill="#B91C1C" stroke="#FECACA" strokeWidth="2.6" />
                     <circle cx="0" cy="0" r="42" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.8" />
                     <circle cx="0" cy="0" r="30" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1.8" />
@@ -1752,74 +1710,50 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
                 )}
 
               <g fill="#FEF08A" opacity="0.85">
-                <circle cx="38" cy="48" r="2.2" />
-                <circle cx="204" cy="42" r="2.4" />
-                <circle cx="52" cy="142" r="2" />
-                <circle cx="194" cy="138" r="2.2" />
+                <circle cx="38" cy="54" r="2.2" />
+                <circle cx="204" cy="48" r="2.4" />
+                <circle cx="52" cy="164" r="2" />
+                <circle cx="194" cy="160" r="2.2" />
               </g>
             </svg>
           )}
 
-          {/* Measured Contrast Scrim So Upper Art Shines & Lower Power Return Plate Pops */}
+          {/* Subtle Top & Bottom Scrims Keeping Center Artwork Sharp */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,8,24,0.16)_0%,rgba(2,8,24,0.18)_38%,rgba(2,8,24,0.92)_62%,rgba(2,8,24,0.98)_100%)]"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,8,24,0.82)_0%,rgba(2,8,24,0.10)_22%,rgba(2,8,24,0.14)_62%,rgba(2,8,24,0.92)_82%,rgba(2,8,24,0.98)_100%)]"
           />
 
-          {/* Top-Right Compact Proportional Status Micro-Tag */}
-          <div className="relative z-10 flex items-center justify-end p-[clamp(3px,4cqh,6px)]">
+          {/* Top Header Inside Card: POWER CARD */}
+          <div className="relative z-10 w-full px-[clamp(4px,5cqw,8px)] pt-[clamp(3px,3.2cqh,6px)] pb-[clamp(2.5px,2.5cqh,4px)] bg-[#030A1E]/80 border-b border-white/15 flex items-center justify-center">
             <span
-              className={`rounded-md px-[clamp(4px,5cqw,8px)] py-[clamp(1px,1.5cqh,3px)] font-mono font-black uppercase tracking-wider leading-none shadow-sm ${
-                isUsed
-                  ? 'bg-emerald-400 text-emerald-950'
-                  : isReady
-                  ? 'bg-amber-300 text-slate-950'
-                  : isSelecting
-                  ? 'bg-cyan-300 text-slate-950'
-                  : 'bg-slate-900/85 text-slate-200 border border-white/20'
-              }`}
-              style={{ fontSize: 'clamp(6px, min(8.2cqw, 6.2cqh), 9.5px)' }}
+              className="font-mono font-extrabold uppercase tracking-[0.14em] leading-none whitespace-nowrap"
+              style={{
+                color: theme.subColor,
+                fontSize: 'clamp(5.5px, min(7.8cqw, 5.5cqh), 9.5px)',
+              }}
             >
-              {footerLabel}
+              POWER CARD
             </span>
           </div>
 
-          {/* Sculpted Metallic Power Return Plate Embedded Inside Card (Strictly Proportional to Card Size) */}
-          <div className="relative z-10 mx-[clamp(3px,4cqw,6px)] mb-[clamp(3px,3.5cqh,6px)] rounded-lg border border-white/20 bg-[#030A1E]/90 backdrop-blur-[2px] px-[clamp(4px,5cqw,8px)] py-[clamp(3px,3.4cqh,6px)] flex flex-col items-center text-center gap-[clamp(1.5px,1.8cqh,3.5px)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.75)]">
+          {/* Bottom Nameplate Inside Card: Card Name Only (Fits Cleanly Without Ellipsis) */}
+          <div className="relative z-10 mx-[clamp(3px,4cqw,6px)] mb-[clamp(3px,3.5cqh,6px)] rounded-lg border border-white/20 bg-[#030A1E]/90 backdrop-blur-[2px] px-[clamp(4px,4.5cqw,8px)] py-[clamp(4px,4cqh,7px)] flex flex-col items-center justify-center text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.75)]">
             <div
               aria-hidden="true"
-              className="w-2/3 h-[1.5px] rounded-full opacity-80"
+              className="w-2/3 h-[1.5px] rounded-full opacity-80 mb-[clamp(2px,2cqh,4px)]"
               style={{
                 background: `linear-gradient(90deg, transparent, ${theme.accentStroke}, transparent)`,
               }}
             />
             <div
-              className="w-full font-display font-black uppercase tracking-tight leading-[1.05] truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+              className="w-full font-display font-black uppercase tracking-tight leading-[1.06] break-words drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
               style={{
                 color: theme.titleColor,
-                fontSize: 'clamp(8px, min(13.5cqw, 10.2cqh), 15px)',
+                fontSize: wideTitleFontSize,
               }}
             >
               {def.title}
-            </div>
-            <div
-              className="w-full font-sans font-semibold leading-tight truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
-              style={{
-                color: theme.subColor,
-                fontSize: 'clamp(6.5px, min(9.8cqw, 7.6cqh), 11.5px)',
-              }}
-            >
-              {faceCopy.rule}
-            </div>
-            <div
-              className="w-full rounded-md py-[clamp(1.5px,2cqh,4px)] px-[clamp(4px,4.5cqw,7px)] font-display font-black uppercase tracking-wider leading-none truncate shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]"
-              style={{
-                background: `linear-gradient(135deg, ${theme.footerStops[0]} 0%, ${theme.footerStops[1]} 100%)`,
-                color: theme.footerText,
-                fontSize: 'clamp(7px, min(10.8cqw, 8.2cqh), 12px)',
-              }}
-            >
-              {badgeLabel}
             </div>
           </div>
         </div>
@@ -1841,27 +1775,18 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
     return wideContent;
   }
 
-  const titleText = def.title.toUpperCase();
-  const titleFontSize =
-    titleText.length <= 9 ? 24 : titleText.length <= 12 ? 21 : 18.5;
-  const titleEstWidth = titleText.length * titleFontSize * 0.62;
-  const titleTextLength = titleEstWidth > 168 ? 168 : undefined;
-
-  const ruleText = faceCopy.rule.toUpperCase();
-  const ruleFontSize = ruleText.length <= 12 ? 14.5 : ruleText.length <= 16 ? 13 : 11.8;
-  const ruleEstWidth = ruleText.length * ruleFontSize * 0.62;
-  const ruleTextLength = ruleEstWidth > 168 ? 168 : undefined;
+  const isMultiLineTitle = titleText.length > 11 && titleText.includes(' ');
+  const multiLineParts = isMultiLineTitle ? titleText.split(' ') : [];
+  const singleTitleFontSize =
+    titleText.length <= 8 ? 27 : titleText.length <= 10 ? 22.5 : 19.5;
+  const titleEstWidth = titleText.length * singleTitleFontSize * 0.62;
+  const titleTextLength = !isMultiLineTitle && titleEstWidth > 168 ? 168 : undefined;
 
   const footerFill = isUsed
     ? '#10B981'
     : isUnavailable || isRestricted || isNoTrade
     ? '#1E293B'
     : `url(#sp-ftr-${uid})`;
-  const footerTextFill = isUsed
-    ? '#022C22'
-    : isUnavailable || isRestricted || isNoTrade
-    ? '#94A3B8'
-    : theme.footerText;
 
   const innerContent = (
     <div
@@ -1935,8 +1860,32 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           strokeWidth="1.8"
         />
 
-        {/* Upper Center Hexagonal Crest */}
-        <g transform="translate(110, 90) scale(0.84)">
+        {/* Sculpted Header Plaque Inside Top of Card */}
+        <path
+          d="M 32 18 H 188 L 178 40 H 42 Z"
+          fill="#030A18"
+          fillOpacity="0.9"
+          stroke={theme.accentStroke}
+          strokeOpacity="0.7"
+          strokeWidth="1.3"
+        />
+        <text
+          x="110"
+          y="33"
+          textAnchor="middle"
+          fill={theme.subColor}
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontWeight: 800,
+            fontSize: '11px',
+            letterSpacing: '0.16em',
+          }}
+        >
+          POWER CARD
+        </text>
+
+        {/* Center Hexagonal Crest */}
+        <g transform="translate(110, 122) scale(0.95)">
           <polygon
             points="0,-58 54,-29 54,29 0,58 -54,29 -54,-29"
             fill="#071310"
@@ -1995,9 +1944,9 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           )}
         </g>
 
-        {/* Sculpted Beveled Power Return Nameplate */}
+        {/* Sculpted Nameplate Inside Card With Card Name Only */}
         <path
-          d="M 24 156 H 196 L 204 164 V 292 L 196 300 H 24 L 16 292 V 164 Z"
+          d="M 24 202 H 196 L 204 210 V 288 L 196 296 H 24 L 16 288 V 210 Z"
           fill="#030A18"
           fillOpacity="0.94"
           stroke={theme.accentStroke}
@@ -2005,120 +1954,74 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           strokeWidth="1.5"
         />
         <line
-          x1="34"
-          y1="160"
-          x2="186"
-          y2="160"
+          x1="36"
+          y1="208"
+          x2="184"
+          y2="208"
           stroke={theme.titleColor}
           strokeOpacity="0.45"
           strokeWidth="1.2"
         />
 
-        {/* Embedded Card Name */}
-        <text
-          x="110"
-          y="191"
-          textAnchor="middle"
-          fill={theme.titleColor}
-          textLength={titleTextLength}
-          lengthAdjust={titleTextLength ? 'spacingAndGlyphs' : undefined}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 800,
-            fontSize: `${compact ? titleFontSize - 1 : titleFontSize}px`,
-            letterSpacing: '0.01em',
-          }}
-        >
-          {titleText}
-        </text>
+        {isMultiLineTitle && multiLineParts.length >= 2 ? (
+          <>
+            <text
+              x="110"
+              y="244"
+              textAnchor="middle"
+              fill={theme.titleColor}
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: compact ? '20px' : '22px',
+                letterSpacing: '0.02em',
+              }}
+            >
+              {multiLineParts[0]}
+            </text>
+            <text
+              x="110"
+              y="273"
+              textAnchor="middle"
+              fill={theme.titleColor}
+              textLength={multiLineParts.slice(1).join(' ').length > 9 ? 166 : undefined}
+              lengthAdjust={multiLineParts.slice(1).join(' ').length > 9 ? 'spacingAndGlyphs' : undefined}
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: compact ? '20px' : '22px',
+                letterSpacing: '0.02em',
+              }}
+            >
+              {multiLineParts.slice(1).join(' ')}
+            </text>
+          </>
+        ) : (
+          <text
+            x="110"
+            y="258"
+            textAnchor="middle"
+            fill={theme.titleColor}
+            textLength={titleTextLength}
+            lengthAdjust={titleTextLength ? 'spacingAndGlyphs' : undefined}
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 800,
+              fontSize: `${compact ? singleTitleFontSize - 1 : singleTitleFontSize}px`,
+              letterSpacing: '0.02em',
+            }}
+          >
+            {titleText}
+          </text>
+        )}
 
-        {/* Ornamental Divider */}
-        <line x1="30" y1="204" x2="96" y2="204" stroke={theme.accentStroke} strokeOpacity="0.45" strokeWidth="1.2" />
-        <polygon points="110,199 115,204 110,209 105,204" fill={theme.accentStroke} />
-        <line x1="124" y1="204" x2="190" y2="204" stroke={theme.accentStroke} strokeOpacity="0.45" strokeWidth="1.2" />
-
-        {/* Embedded Condition Rule */}
-        <text
-          x="110"
-          y="227"
-          textAnchor="middle"
-          fill={theme.subColor}
-          textLength={ruleTextLength}
-          lengthAdjust={ruleTextLength ? 'spacingAndGlyphs' : undefined}
-          style={{
-            fontFamily: 'var(--font-sans)',
-            fontWeight: 700,
-            fontSize: `${ruleFontSize}px`,
-            letterSpacing: '0.02em',
-          }}
-        >
-          {ruleText}
-        </text>
-
-        {/* Metallic Power Return Capsule */}
-        <rect
-          x="26"
-          y="240"
-          width="168"
-          height="46"
-          rx="8"
-          fill={`url(#sp-ftr-${uid})`}
-          stroke="#FFFFFF"
-          strokeOpacity="0.55"
-          strokeWidth="1.2"
-        />
-        <rect x="29" y="242" width="162" height="17" rx="5" fill="#FFFFFF" fillOpacity="0.22" />
-        <text
-          x="110"
-          y="255"
-          textAnchor="middle"
-          fill={theme.footerText}
-          opacity="0.78"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 800,
-            fontSize: '8.8px',
-            letterSpacing: '0.14em',
-          }}
-        >
-          POWER RETURN
-        </text>
-        <text
-          x="110"
-          y="277"
-          textAnchor="middle"
-          fill={theme.footerText}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 900,
-            fontSize: '17px',
-            letterSpacing: '0.03em',
-          }}
-        >
-          {badgeLabel}
-        </text>
-
-        {/* Bottom Trapezoid Runtime Status Bar */}
+        {/* Clean Metallic Accent Bottom Trapezoid */}
         <path
           d={FOOTER_TRAPEZOID_PATH}
           fill={footerFill}
           stroke={isUsed ? '#6EE7B7' : theme.accentStroke}
           strokeWidth="1.2"
         />
-        <text
-          x="110"
-          y="320.5"
-          textAnchor="middle"
-          fill={footerTextFill}
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 800,
-            fontSize: '9.5px',
-            letterSpacing: '0.12em',
-          }}
-        >
-          {footerLabel}
-        </text>
       </svg>
     </div>
   );

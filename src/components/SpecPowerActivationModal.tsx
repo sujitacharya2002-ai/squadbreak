@@ -506,11 +506,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   <SpecPowerTradingCard
                     powerId={powerId}
                     runtimeStatus={evaluation.status}
-                    bonusBadgeOverride={
-                      evaluation.effectiveBonusPoints > 0
-                        ? `+${evaluation.effectiveBonusPoints} PTS`
-                        : undefined
-                    }
                     backgroundImage={AUCTION_POWER_CARD_ART[powerId]}
                   />
                 </div>

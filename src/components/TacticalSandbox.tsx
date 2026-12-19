@@ -2639,7 +2639,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     className="pointer-events-none absolute -top-4 -left-4 w-28 h-20 bg-[#E11D38]/30 blur-xl"
                   />
                   <div className="relative z-10 min-w-0 flex flex-col justify-center gap-1 text-center flex-1">
-                    {inspectedBot && (
+                    {!isEnded && inspectedBot && (
                       <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-200 truncate">
                         {displayedOwnerName}&apos;s XI · {displayedFormation.code}
                       </div>
@@ -2652,31 +2652,33 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                       </span>
                     </div>
 
-                    <div className="font-mono text-[11.5px] text-sky-100/85 tabular-nums truncate">
-                      {isBalancedMode || isMysteryMode ? (
-                        <>
-                          XI {displayedScore.baseSquadPoints}P
-                          {displayedScore.teammateBonusPoints > 0 && (
-                            <span className="text-sky-300 font-bold">
-                              {' '}· +{displayedScore.teammateBonusPoints}P TM
-                            </span>
-                          )}
-                          {displayedScore.directBonusPoints > 0 && (
-                            <span className="text-amber-300 font-bold">
-                              {' '}· +{displayedScore.directBonusPoints}P PWR
-                            </span>
-                          )}
-                          {' '}· {rawMatchTotal}/{koTargetPoints} KO
-                        </>
-                      ) : (
-                        <>
-                          Base {displayedScore.baseSquadPoints} · Bonus {displayedScore.directBonusPoints}/
-                          {effectiveModeLimits.maxDirectBonus} · {rawMatchTotal}/{koTargetPoints} KO
-                        </>
-                      )}
-                    </div>
+                    {!isEnded && (
+                      <div className="font-mono text-[11.5px] text-sky-100/85 tabular-nums truncate">
+                        {isBalancedMode || isMysteryMode ? (
+                          <>
+                            XI {displayedScore.baseSquadPoints}P
+                            {displayedScore.teammateBonusPoints > 0 && (
+                              <span className="text-sky-300 font-bold">
+                                {' '}· +{displayedScore.teammateBonusPoints}P TM
+                              </span>
+                            )}
+                            {displayedScore.directBonusPoints > 0 && (
+                              <span className="text-amber-300 font-bold">
+                                {' '}· +{displayedScore.directBonusPoints}P PWR
+                              </span>
+                            )}
+                            {' '}· {rawMatchTotal}/{koTargetPoints} KO
+                          </>
+                        ) : (
+                          <>
+                            Base {displayedScore.baseSquadPoints} · Bonus {displayedScore.directBonusPoints}/
+                            {effectiveModeLimits.maxDirectBonus} · {rawMatchTotal}/{koTargetPoints} KO
+                          </>
+                        )}
+                      </div>
+                    )}
 
-                    {inspectedBot && (
+                    {!isEnded && inspectedBot && (
                       <button
                         type="button"
                         onClick={() => {
