@@ -12,7 +12,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { GAME_MODES, POWER_CARD_PLACEHOLDERS } from '../data/gddData';
+import { GAME_MODES } from '../data/gddData';
+import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
 import {
   CARD_TIER_POINTS_LINE,
   CARD_TIER_RULES,
@@ -136,7 +137,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                 SquadBreak Official Rulebook
               </h2>
               <p className="text-sm sm:text-base text-slate-200 mt-0.5">
-                4 Sports · 7 Leagues · Practice (0 XP) · 4 Modes (Legends = 10P) · 10 Auto Power Cards
+                4 Sports · 7 Leagues · Practice (0 XP) · 4 Modes (Legends = 10P) · {POWER_CARDS_REGISTRY.length} Power Cards
               </p>
             </div>
           </div>
@@ -171,7 +172,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
           {[
             { id: 'HOW_TO_PLAY' as RulebookTab, label: 'How to Play & Scoring', icon: ShieldCheck },
             { id: 'FINISH_WAYS' as RulebookTab, label: 'Ways to Finish', icon: Flag },
-            { id: 'POWER_CARDS' as RulebookTab, label: '10 Power Cards', icon: Zap },
+            { id: 'POWER_CARDS' as RulebookTab, label: `${POWER_CARDS_REGISTRY.length} Power Cards`, icon: Zap },
             { id: 'MODES_RANKS' as RulebookTab, label: 'Card Ranks & Modes', icon: Layers },
           ].map((item) => {
             const Icon = item.icon;
@@ -231,7 +232,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                     Legends = 10P · Teammate Synergy
                   </div>
                   <p className="text-base text-slate-200 leading-relaxed">
-                    Legends (10P) act as rarity jokers in Balanced Mode. Collect <span className="text-sky-300 font-bold">3+ Hot Player teammates</span> for the mandatory objective, <span className="text-blue-300 font-bold">4+ teammates = +10 PTS</span>, and <span className="text-amber-300 font-bold">5+ teammates = +20 PTS</span>!
+                    Legends ({CARD_TIER_RULES.LEGEND.points}P) act as rarity jokers in Balanced Mode. Collect <span className="text-sky-300 font-bold">{TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates</span> for the mandatory objective, <span className="text-blue-300 font-bold">{TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS</span>, and <span className="text-amber-300 font-bold">{TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS</span>!
                   </p>
                 </div>
               </div>
@@ -297,7 +298,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
 
           {tab === 'POWER_CARDS' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {POWER_CARD_PLACEHOLDERS.map((pwr) => (
+              {POWER_CARDS_REGISTRY.map((pwr) => (
                 <div
                   key={pwr.id}
                   className="rounded-2xl border border-white/10 bg-slate-900/75 p-5 flex flex-col justify-between gap-2.5"
@@ -305,18 +306,22 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-xs font-mono text-amber-300 uppercase">
-                        {pwr.slotCode} · {pwr.shortRequirement}
+                        {pwr.badgeCode} · {pwr.activationCondition}
                       </div>
                       <h3 className="font-display text-base sm:text-lg font-extrabold text-white mt-0.5">
                         {pwr.title}
                       </h3>
                     </div>
                     <span className="rounded-lg border border-blue-400/40 bg-blue-500/20 px-3 py-1 text-xs sm:text-sm font-mono font-bold text-blue-200 whitespace-nowrap shrink-0">
-                      {pwr.bonusPoints ? `+${pwr.bonusPoints} PTS` : pwr.kind === 'LEGENDARY' ? '10P Legend' : 'Waive Mode'}
+                      {pwr.baseBonusPoints > 0
+                        ? `+${pwr.baseBonusPoints} PTS`
+                        : pwr.category === 'TRADE'
+                        ? 'Legend Trade'
+                        : pwr.badgeCode}
                     </span>
                   </div>
                   <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-                    {pwr.architecturalNote}
+                    {pwr.effectDescription}
                   </p>
                 </div>
               ))}

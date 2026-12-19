@@ -57,7 +57,9 @@ import {
   AUCTION_DEFAULT_CONFIG,
   getPlayerMinDiscardPrice,
 } from '../config/auctionConfig';
-import { scoreSinglePlayerSquad } from '../engine/matchEngine';
+import { scoreSinglePlayerSquad, signedModePenalty } from '../engine/matchEngine';
+import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { formatManagerLabel } from '../utils/managerLabel';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import {
   createInitialMatchPowerState,
@@ -504,7 +506,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     showRulesModal ||
     opponentPreviewSeat !== null ||
     isDrawingFormation ||
-    preMatchStage !== 'NONE';
+    preMatchStage !== 'NONE' ||
+    selectingPowerId !== null;
 
   useEffect(() => {
     onUiPauseChange?.(localOverlayPaused);
@@ -748,6 +751,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     displayedScore.teammateBonusPoints +
     displayedScore.directBonusPoints;
   const displayedTotalPoints = displayedSummary?.liveScore ?? displayedSquadPoints;
+  const inspectingOther = Boolean(inspectedRevealed && inspectedSeatIndex !== sm.mySeatIndex);
+  const panelScore = inspectingOther ? displayedScore : myLiveScore;
+  const panelSquadPoints = inspectingOther ? displayedSquadPoints : mySquadPoints;
+  const panelPowerState = inspectingOther
+    ? inspectedRevealed?.powerState ?? createInitialMatchPowerState()
+    : myPowerState;
 
   const swapPreviewForSlot = useMemo(() => {
     if (!isWaitingForMySlot || !activeLot) return null;
@@ -888,7 +897,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     }),
   };
 
-  const auctionRankingsTable: MatchRankingRow[] = isEnded
+  const auctionRankingsTable: MatchRankingRow[] = useMemo(
+    () =>
+      isEnded
     ? [...sm.seatSummaries]
         .map((s) => {
           const revealed = sm.revealedSquads?.[s.seatIndex];
@@ -899,30 +910,45 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           const seatCards = Object.values(seatSlots).filter(
             (c): c is PlayerCard => c !== null
           );
-          const seatPowerState =
-            revealed?.powerState ??
-            (s.seatIndex === sm.mySeatIndex
-              ? myPowerState
-              : createInitialMatchPowerState());
-          const scored = scoreSinglePlayerSquad({
-            mode: AUCTION_MODE_DEF,
-            league: sm.league,
-            pitchSlots: seatSlots,
-            formation: seatFormation,
-            specialCard: sm.specialCard,
-            powerState: seatPowerState,
-            isCaller: sm.callerSeat === s.seatIndex,
-            finishType: resolvedFinishType,
-            unavailablePool: matchUnavailablePool,
-            hotPlayerUnlocked: true,
-          });
-          const seatPassedCount = scored.objectiveEval.objectives.filter(
-            (o) => o.passed
-          ).length;
-          const seatTotalCount = scored.objectiveEval.objectives.length;
+          const breakdown = revealed?.scoreBreakdown;
+          const scored = breakdown
+            ? null
+            : scoreSinglePlayerSquad({
+                mode: AUCTION_MODE_DEF,
+                league: sm.league,
+                pitchSlots: seatSlots,
+                formation: seatFormation,
+                specialCard: sm.specialCard,
+                powerState:
+                  revealed?.powerState ??
+                  (s.seatIndex === sm.mySeatIndex
+                    ? myPowerState
+                    : createInitialMatchPowerState()),
+                isCaller: sm.callerSeat === s.seatIndex,
+                finishType: resolvedFinishType,
+                unavailablePool: matchUnavailablePool,
+                hotPlayerUnlocked: true,
+              });
+          const seatPassedCount =
+            s.objectivesCompletedCount ??
+            scored?.objectiveEval.objectives.filter((o) => o.passed).length ??
+            0;
+          const seatTotalCount =
+            s.objectivesTotalCount ?? scored?.objectiveEval.objectives.length ?? 0;
           const isSeatEliminated = Boolean(s.eliminated) || eliminatedSeats.includes(s.seatIndex);
-          const baseName =
-            s.seatIndex === sm.mySeatIndex ? `${s.displayName} (You)` : s.displayName;
+          const baseName = formatManagerLabel(s.displayName, s.seatIndex === sm.mySeatIndex);
+          const penaltyPoints =
+            breakdown?.defeatPenaltyPoints ?? Math.abs(scored?.defeatPenaltyPoints ?? 0);
+          const incompletePenalty =
+            breakdown?.incompleteObjectivesPenaltyPoints ??
+            Math.abs(scored?.incompleteObjectivesPenaltyPoints ?? 0);
+          const ruleAdjustment = breakdown
+            ? breakdown.ruleAdjustment < 0
+              ? breakdown.ruleAdjustment
+              : penaltyPoints + incompletePenalty > 0
+              ? -(penaltyPoints + incompletePenalty)
+              : breakdown.ruleAdjustment
+            : signedModePenalty(scored?.modePenaltyPoints ?? 0);
           return {
             seatIndex: s.seatIndex,
             id: `seat-${s.seatIndex}`,
@@ -932,41 +958,32 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             pitchSlots: seatSlots,
             count: seatCards.length,
             pitchCards: seatCards,
-            basePoints: revealed?.scoreBreakdown?.basePoints ?? scored.baseSquadPoints,
-            teammateBonusPoints:
-              revealed?.scoreBreakdown?.teammateBonusPoints ?? scored.teammateBonusPoints,
+            basePoints: breakdown?.basePoints ?? scored?.baseSquadPoints ?? 0,
+            teammateBonusPoints: breakdown?.teammateBonusPoints ?? scored?.teammateBonusPoints ?? 0,
             completionBonus: 0,
-            powerBonusPts: revealed?.scoreBreakdown?.powerBonusPts ?? scored.directBonusPoints,
-            gameUpCallerBonus: revealed?.scoreBreakdown?.finishBonus ?? scored.callerBonusPoints,
+            powerBonusPts: breakdown?.powerBonusPts ?? scored?.directBonusPoints ?? 0,
+            gameUpCallerBonus: breakdown?.finishBonus ?? scored?.callerBonusPoints ?? 0,
             nonGameUpPenalty: 0,
-            defeatPenaltyPoints: Math.abs(scored.defeatPenaltyPoints),
-            incompleteObjectivesPenaltyPoints: Math.abs(
-              scored.incompleteObjectivesPenaltyPoints
-            ),
+            defeatPenaltyPoints: penaltyPoints,
+            incompleteObjectivesPenaltyPoints: incompletePenalty,
             isComplete: seatCards.length === 11,
             incompletePenalty: 0,
-            rulePassed: !isSeatEliminated && (s.objectivesPassed ?? scored.objectiveEval.allPassed),
+            rulePassed:
+              !isSeatEliminated && (s.objectivesPassed ?? scored?.objectiveEval.allPassed ?? false),
             passedRulesCount: s.objectivesCompletedCount ?? seatPassedCount,
             totalRulesCount: s.objectivesTotalCount ?? seatTotalCount,
-            ruleAdjustment:
-              revealed?.scoreBreakdown?.ruleAdjustment ??
-              scored.defeatPenaltyPoints +
-                scored.incompleteObjectivesPenaltyPoints +
-                scored.modePenaltyPoints,
+            ruleAdjustment,
             ruleResults: [
               {
                 rule: activeRuleForIntro,
-                passed: !isSeatEliminated && (s.objectivesPassed ?? scored.objectiveEval.allPassed),
+                passed:
+                  !isSeatEliminated && (s.objectivesPassed ?? scored?.objectiveEval.allPassed ?? false),
                 progress: isSeatEliminated
                   ? 'Eliminated (Out of Coins)'
                   : `${s.objectivesCompletedCount ?? seatPassedCount}/${
                       s.objectivesTotalCount ?? seatTotalCount
                     } Objectives`,
-                adjustment:
-                  revealed?.scoreBreakdown?.ruleAdjustment ??
-                  scored.defeatPenaltyPoints +
-                    scored.incompleteObjectivesPenaltyPoints +
-                    scored.modePenaltyPoints,
+                adjustment: ruleAdjustment,
               },
             ],
             ruleBreakActive: false,
@@ -987,7 +1004,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           if (aElim !== bElim) return aElim - bElim;
           return b.netScore - a.netScore;
         })
-    : [];
+    : [],
+    [isEnded, sm, eliminatedSeats, myPowerState, resolvedFinishType, matchUnavailablePool]
+  );
 
   const handleToggleFullscreen = () => {
     if (isBrowserFullscreenActive()) {
@@ -1096,10 +1115,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     setSelectingPowerId(null);
   };
 
-  const pointsProgressPct = Math.min(100, Math.round((mySquadPoints / targetPoints) * 100));
+  const pointsProgressPct = Math.min(100, Math.round((panelSquadPoints / targetPoints) * 100));
   const teammatesProgressPct = Math.min(
     100,
-    Math.round((myLiveScore.metrics.specialTeammatesCount / 3) * 100)
+    Math.round(
+      (panelScore.metrics.specialTeammatesCount / TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle) *
+        100
+    )
   );
   const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
   const lotWinnerName =
@@ -1401,7 +1423,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
                 <div className="font-mono text-[clamp(8.5px,0.62vw,10.5px)] text-sky-100/90 tabular-nums flex flex-wrap items-center justify-center gap-x-1 leading-tight">
                   <span className="whitespace-nowrap">
-                    {mySquadPoints}/{targetPoints} TARGET
+                    {panelSquadPoints}/{targetPoints} TARGET
                   </span>
                   <span className="sb-auction-compact-hide-xs whitespace-nowrap">
                     · XI {displayedScore.baseSquadPoints}P
@@ -1441,7 +1463,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   OBJECTIVES · REQUIRED
                 </span>
                 <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(8.5px,0.62vw,11px)] font-extrabold text-white tabular-nums shrink-0">
-                  {myLiveScore.objectiveEval.objectives.filter((o) => o.passed).length}/2
+                  {`${panelScore.objectiveEval.objectives.filter((o) => o.passed).length}/${panelScore.objectiveEval.objectives.length || 2}`}
                 </span>
               </div>
 
@@ -1453,16 +1475,16 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     </span>
                     <span
                       className={`font-mono text-[clamp(8.5px,0.58vw,10.5px)] font-bold shrink-0 tabular-nums ${
-                        mySquadPoints >= targetPoints ? 'text-amber-300' : 'text-white'
+                        panelSquadPoints >= targetPoints ? 'text-amber-300' : 'text-white'
                       }`}
                     >
-                      {mySquadPoints >= targetPoints ? 'DONE' : `${mySquadPoints}/${targetPoints}`}
+                      {panelSquadPoints >= targetPoints ? 'DONE' : `${panelSquadPoints}/${targetPoints}`}
                     </span>
                   </div>
                   <div className="h-[clamp(5px,0.65dvh,7px)] rounded-full bg-[#020A22] border border-[#2563EB]/45 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        mySquadPoints >= targetPoints
+                        panelSquadPoints >= targetPoints
                           ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
                           : 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA]'
                       }`}
@@ -1474,24 +1496,27 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-1 text-[clamp(9px,0.64vw,11.5px)] leading-tight">
                     <span className="font-semibold text-white truncate">
-                      3+ Hot Teammates
+                      {TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates
                     </span>
                     <span
                       className={`font-mono text-[clamp(8.5px,0.58vw,10.5px)] font-bold shrink-0 tabular-nums ${
-                        myLiveScore.metrics.specialTeammatesCount >= 3
+                        panelScore.metrics.specialTeammatesCount >=
+                        TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
                           ? 'text-amber-300'
                           : 'text-white'
                       }`}
                     >
-                      {myLiveScore.metrics.specialTeammatesCount >= 3
+                      {panelScore.metrics.specialTeammatesCount >=
+                      TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
                         ? 'DONE'
-                        : `${myLiveScore.metrics.specialTeammatesCount}/3`}
+                        : `${panelScore.metrics.specialTeammatesCount}/${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}`}
                     </span>
                   </div>
                   <div className="h-[clamp(5px,0.65dvh,7px)] rounded-full bg-[#020A22] border border-[#2563EB]/45 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        myLiveScore.metrics.specialTeammatesCount >= 3
+                        panelScore.metrics.specialTeammatesCount >=
+                        TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
                           ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
                           : 'bg-gradient-to-r from-[#E11D38] to-[#FB7185]'
                       }`}
@@ -1502,7 +1527,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
                 <div className="sb-auction-compact-hide-xs rounded-lg border border-sky-400/25 bg-[#041132]/85 px-2 py-1 flex items-center justify-between gap-1 text-[clamp(8.5px,0.58vw,10px)]">
                   <span className="text-sky-200/90 font-semibold truncate">
-                    4+ TM +10P · 5+ +20P
+                    {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ TM +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
                   </span>
                   <span
                     className={`font-mono font-extrabold tabular-nums shrink-0 ${
@@ -1513,7 +1538,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       ? 'ACTIVE +20P'
                       : displayedScore.teammateBonusPoints > 0
                       ? `ACTIVE +${displayedScore.teammateBonusPoints}P (5+ +20P)`
-                      : `${displayedScore.metrics.specialTeammatesCount}/4 (+10P)`}
+                      : `${displayedScore.metrics.specialTeammatesCount}/${TEAMMATE_SYNERGY_RULES.bonusThreshold} (+${TEAMMATE_SYNERGY_RULES.bonusPoints}P)`}
                   </span>
                 </div>
               </div>
@@ -1855,16 +1880,20 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <span className="truncate">POWER</span>
                 </span>
                 <span className="font-mono text-[clamp(8px,0.56vw,10px)] font-bold text-white/95 tabular-nums pl-0.5 truncate max-w-full">
-                  {myPowerState.activationHistory.length} USED · +{myLiveScore.directBonusPoints}P
+                  {panelPowerState.activationHistory.length} USED · +{panelScore.directBonusPoints}P
                 </span>
                 <span
                   className={`sb-auction-compact-hide-xs inline-flex items-center gap-1 font-mono text-[clamp(7.5px,0.52vw,9px)] font-bold pl-0.5 truncate max-w-full ${
-                    canUsePowerCards ? 'text-amber-300' : 'text-sky-200/80'
+                    inspectingOther ? 'text-sky-200/80' : canUsePowerCards ? 'text-amber-300' : 'text-sky-200/80'
                   }`}
                 >
-                  {!canUsePowerCards && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                  {!inspectingOther && !canUsePowerCards && <Lock className="w-2.5 h-2.5 shrink-0" />}
                   <span className="truncate">
-                    {canUsePowerCards ? 'YOUR TURN · READY' : 'PICK TURN ONLY'}
+                    {inspectingOther
+                      ? `${inspectedSeatInfo?.displayName ?? 'Opponent'} XI`
+                      : canUsePowerCards
+                      ? 'YOUR TURN · READY'
+                      : 'PICK TURN ONLY'}
                   </span>
                 </span>
                 <span
@@ -1880,14 +1909,19 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full py-0.5">
                 {MYSTERY_POWER_CARDS.map((pid) => {
-                  const ev = myLiveScore.powerEvals[pid];
+                  const ev = panelScore.powerEvals[pid];
                   const isTradeCard = POWER_CARD_BY_ID[pid].category === 'TRADE';
                   const rawStatus = ev?.status ?? 'UNAVAILABLE';
-                  const effectiveStatus =
-                    !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
-                      ? 'RESTRICTED'
-                      : rawStatus;
-                  const effectiveTooltip = !canUsePowerCards
+                  const effectiveStatus = inspectingOther
+                    ? rawStatus === 'SELECTING'
+                      ? 'READY'
+                      : rawStatus
+                    : !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
+                    ? 'RESTRICTED'
+                    : rawStatus;
+                  const effectiveTooltip = inspectingOther
+                    ? `${inspectedSeatInfo?.displayName ?? 'Opponent'} · ${ev?.progressText ?? POWER_CARD_BY_ID[pid].activationCondition}`
+                    : !canUsePowerCards
                     ? 'Power Cards can only be used on your turn when choosing a player to bid.'
                     : legendsFinished && isTradeCard
                     ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend cards for exchange are finished!`
@@ -1897,7 +1931,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     <div
                       key={pid}
                       className={`sb-auction-power-slot transition-transform duration-150 ${
-                        canUsePowerCards
+                        !inspectingOther && canUsePowerCards
                           ? 'hover:scale-[1.04] hover:z-20'
                           : 'opacity-85'
                       }`}
@@ -1910,6 +1944,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         backgroundImage={AUCTION_POWER_CARD_ART[pid]}
                         auctionWide
                         onClick={() => {
+                          if (inspectingOther) return;
                           if (legendsFinished && isTradeCard) {
                             const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
                             setLegendsFinishedNotice(

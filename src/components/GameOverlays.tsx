@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import {
   LeagueName,
-  POWER_CARD_PLACEHOLDERS,
   PlayerCard,
   Position,
   RuleCardSpec,
@@ -32,6 +31,8 @@ import {
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { PowerCardKind, PowerTradingCard } from './PowerTradingCard';
+import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
+import { formatManagerLabel } from '../utils/managerLabel';
 import {
   getLevelSpec,
   type SinglePlayerMatchRewardSummary,
@@ -303,21 +304,22 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
             <div className="rounded-2xl border border-blue-400/25 bg-[#041033]/85 p-6 space-y-3.5">
               <div className="flex items-center justify-between gap-2 font-mono text-sm">
                 <span className="font-semibold text-amber-300">
-                  Power Chart ({POWER_CARD_PLACEHOLDERS.length} Match Powers)
+                  Power Chart ({POWER_CARDS_REGISTRY.length} Match Powers)
                 </span>
-                <span className="text-blue-300 text-sm">Auto-Activates Live</span>
+                <span className="text-blue-300 text-sm">From the Power Card Registry</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                {POWER_CARD_PLACEHOLDERS.map((p) => (
+                {POWER_CARDS_REGISTRY.map((p) => (
                   <div
                     key={p.id}
                     className="rounded-xl border border-white/10 bg-[#020B24]/65 px-3.5 py-2.5 space-y-1"
                   >
                     <div className="font-display text-sm font-bold text-white truncate">
-                      {p.title.replace(' Card', '')}
+                      {p.title}
                     </div>
                     <div className="text-xs font-mono text-amber-300 truncate">
-                      {p.shortRequirement}
+                      {p.activationCondition}
+                      {p.baseBonusPoints > 0 ? ` · +${p.baseBonusPoints}P` : ''}
                     </div>
                   </div>
                 ))}
@@ -777,19 +779,20 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
               {/* Bottom Row: All 10 Collectible Power Cards in Compact 5-Col Grid */}
               <div className="space-y-1.5">
                 <div className="font-mono text-[11px] font-semibold text-blue-300">
-                  {POWER_CARD_PLACEHOLDERS.length} Soccer Power Cards (Auto-Activating Live + Legendary Trade)
+                  {POWER_CARDS_REGISTRY.length} Soccer Power Cards
                 </div>
                 <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 gap-2">
-                  {POWER_CARD_PLACEHOLDERS.map((p) => (
+                  {POWER_CARDS_REGISTRY.map((p) => (
                     <div
                       key={p.id}
                       className="rounded-xl border border-blue-400/20 bg-[#041033]/75 p-2 flex flex-col items-center text-center gap-1"
                     >
-                      <div className="w-[60px] sm:w-[66px]">
-                        <PowerTradingCard kind={p.kind} state="showcase" />
+                      <div className="font-display text-[11px] font-bold text-white leading-tight">
+                        {p.title}
                       </div>
                       <p className="text-[10px] text-slate-300 leading-tight line-clamp-2">
-                        {p.shortRequirement}
+                        {p.activationCondition}
+                        {p.baseBonusPoints > 0 ? ` · +${p.baseBonusPoints}P` : ` · ${p.badgeCode}`}
                       </p>
                     </div>
                   ))}
@@ -1140,7 +1143,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
 
                   {!youWon && !isPracticeMode && winnerRow && (
                     <p className="mt-2 text-sm sm:text-base font-bold text-sky-100">
-                      {winnerRow.name.split(' (')[0]} won the match
+                      {winnerRow.name.replace(/ · ELIMINATED$/, '').replace(/ \(You\)$/, '')} won the match
                     </p>
                   )}
 
@@ -1334,12 +1337,17 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                         typeof winnerSeatIndex === 'number'
                           ? row.seatIndex === winnerSeatIndex
                           : idx === 0 && row.xpEligible;
+                      const penaltyPoints =
+                        (row.defeatPenaltyPoints ?? 0) + (row.incompleteObjectivesPenaltyPoints ?? 0);
                       const adjLabel =
-                        row.ruleAdjustment === 0
-                          ? '0P'
+                        penaltyPoints > 0
+                          ? `-${penaltyPoints}P`
+                          : row.ruleAdjustment < 0
+                          ? `${row.ruleAdjustment}P`
                           : row.ruleAdjustment > 0
                           ? `+${row.ruleAdjustment}P`
-                          : `${row.ruleAdjustment}P`;
+                          : '0P';
+                      const managerName = row.name.replace(/ · ELIMINATED$/, '');
                       return (
                         <tr
                           key={row.seatIndex}
@@ -1359,7 +1367,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-white">
-                            <span>{row.name.split(' (')[0]}</span>{' '}
+                            <span>{managerName}</span>{' '}
                             <span className="font-mono text-xs text-blue-300">
                               · {row.formationCode}
                             </span>
@@ -1376,7 +1384,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-blue-100 font-mono tabular-nums">
-                            {row.basePoints + (row.teammateBonusPoints ?? 0)}P
+                            {row.basePoints}P
                           </td>
                           <td className="px-4 py-3.5">
                             {modeId === 'mode-balance' || modeId === 'mode-mystery' || modeId === 'mode-auction' ? (
@@ -1408,7 +1416,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-right font-mono font-bold text-amber-200 tabular-nums">
-                            +{row.powerBonusPts + (row.teammateBonusPoints ?? 0)}P
+                            +{row.powerBonusPts + (row.super7Bonus ?? 0)}P
                           </td>
                           <td className="px-4 py-3.5 text-right font-mono text-base font-extrabold text-white tabular-nums">
                             {row.netScore} pts
@@ -1510,7 +1518,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             <div className="min-w-0">
                               <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
                                 {entry.isHost && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
-                                <span>{isMe ? `${entry.displayName} (You)` : entry.displayName}</span>
+                                <span>{formatManagerLabel(entry.displayName, isMe)}</span>
                               </div>
                               <div className="font-mono text-[11px] text-slate-300 tabular-nums">
                                 {entry.wins} {entry.wins === 1 ? 'Win' : 'Wins'} · {entry.matchesPlayed} MP · Best {entry.bestScore}P

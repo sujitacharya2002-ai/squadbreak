@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly NEXT_PUBLIC_SUPABASE_URL?: string;
   readonly NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
   readonly NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
+  /** Absolute or host WebSocket URL for a separately hosted multiplayer server. */
+  readonly VITE_WS_URL?: string;
 }
 
 interface ImportMeta {

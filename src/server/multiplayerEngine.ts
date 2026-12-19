@@ -373,6 +373,12 @@ export class MultiplayerRoomManager {
   private onRoomChanged: (code: string) => void;
   private onKickSeat: (code: string, playerId: string, reason: string) => void;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private persistDirty = false;
+  private persistInFlight = false;
+  private auctionMarketCache = new WeakMap<
+    InternalAuctionMatchData,
+    { version: number; listings: AuctionMarketListing[] }
+  >();
 
   constructor(
     onRoomChanged: (code: string) => void,
@@ -468,35 +474,93 @@ export class MultiplayerRoomManager {
     }
   }
 
-  private schedulePersistRooms(immediate = false) {
-    const writeNow = () => {
-      try {
-        fs.mkdirSync(path.dirname(ROOMS_STORE_PATH), { recursive: true });
+  private schedulePersistRooms(_immediate = false) {
+    this.persistDirty = true;
+    if (this.saveTimer !== null || this.persistInFlight) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      void this.flushPersistRooms();
+    }, 40);
+  }
+
+  private async flushPersistRooms() {
+    if (this.persistInFlight) return;
+    this.persistInFlight = true;
+    try {
+      while (this.persistDirty) {
+        this.persistDirty = false;
         const serializable = Array.from(this.rooms.values()).map(
           ({ botTimer: _bt, turnTimer: _tt, ...rest }) => rest
         );
+        const json = JSON.stringify(serializable);
+        await fs.promises.mkdir(path.dirname(ROOMS_STORE_PATH), { recursive: true });
         const tmpPath = `${ROOMS_STORE_PATH}.tmp`;
-        fs.writeFileSync(tmpPath, JSON.stringify(serializable), 'utf8');
-        fs.renameSync(tmpPath, ROOMS_STORE_PATH);
-      } catch {
-        // Ignore disk write errors in read-only environments
+        await fs.promises.writeFile(tmpPath, json, 'utf8');
+        await fs.promises.rename(tmpPath, ROOMS_STORE_PATH);
       }
-    };
-
-    if (immediate) {
-      if (this.saveTimer) {
-        clearTimeout(this.saveTimer);
-        this.saveTimer = null;
+    } catch {
+      // Ignore disk write errors in read-only environments
+    } finally {
+      this.persistInFlight = false;
+      if (this.persistDirty && this.saveTimer === null) {
+        this.schedulePersistRooms();
       }
-      writeNow();
-      return;
     }
+  }
 
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      writeNow();
-    }, 120);
+  private hashAuctionMarket(auc: InternalAuctionMatchData, specialId: string): number {
+    let hash = 2166136261;
+    const feed = (token: string) => {
+      for (let i = 0; i < token.length; i++) {
+        hash ^= token.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      hash ^= 124;
+      hash = Math.imul(hash, 16777619);
+    };
+    for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as const) {
+      for (const card of auc.auctionDecks[pos]) feed(card.athleteId);
+      feed(pos);
+    }
+    for (const id of auc.retiredAthleteIds) feed(id);
+    const owned = Object.keys(auc.ownershipByAthleteId).sort();
+    for (const id of owned) feed(`${id}:${auc.ownershipByAthleteId[id]}`);
+    feed(specialId);
+    feed(String(auc.config.rarityPrices.BRONZE));
+    feed(String(auc.config.rarityPrices.SILVER));
+    feed(String(auc.config.rarityPrices.GOLD));
+    feed(String(auc.config.rarityPrices.ELITE));
+    feed(String(auc.config.rarityPrices.LEGEND));
+    return hash >>> 0;
+  }
+
+  private getAuctionMarketListings(
+    match: InternalSoccerMatch
+  ): { version: number; listings: AuctionMarketListing[] } {
+    const auc = match.auctionData!;
+    const version = this.hashAuctionMarket(auc, match.specialCard?.athleteId ?? '');
+    const cached = this.auctionMarketCache.get(auc);
+    if (cached && cached.version === version) return cached;
+    const listings = [
+      ...auc.auctionDecks.GK,
+      ...auc.auctionDecks.DEF,
+      ...auc.auctionDecks.MID,
+      ...auc.auctionDecks.ATK,
+    ]
+      .filter((card) => !isLegendCard(card) && !this.isAuctionCardRetiredOrOwned(auc, match, card))
+      .map((player) => ({
+        player,
+        price: getPlayerMarketPrice(player, auc.config),
+      }));
+    const next = { version, listings };
+    this.auctionMarketCache.set(auc, next);
+    return next;
+  }
+
+  public getAuctionMarketVersion(code: string): number | null {
+    const room = this.rooms.get(code);
+    if (!room?.match || room.match.kind !== 'soccer' || !room.match.auctionData) return null;
+    return this.getAuctionMarketListings(room.match).version;
   }
 
   public normalizeCode(raw: unknown): string | null {
@@ -869,18 +933,26 @@ export class MultiplayerRoomManager {
     this.onRoomChanged(code);
   }
 
-  public getSnapshotForSeat(code: string, seatIndex: number): MultiplayerRoomSnapshot | null {
+  public getSnapshotForSeat(
+    code: string,
+    seatIndex: number,
+    options?: { includeMarket?: boolean }
+  ): MultiplayerRoomSnapshot | null {
     const room = this.rooms.get(code);
     if (!room) return null;
-    return this.serializeForSeat(room, seatIndex);
+    return this.serializeForSeat(room, seatIndex, options);
   }
 
-  public getSnapshotForPlayer(code: string, playerId: string): MultiplayerRoomSnapshot | null {
+  public getSnapshotForPlayer(
+    code: string,
+    playerId: string,
+    options?: { includeMarket?: boolean }
+  ): MultiplayerRoomSnapshot | null {
     const room = this.rooms.get(code);
     if (!room) return null;
     const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
     if (!seat) return null;
-    return this.serializeForSeat(room, seat.seatIndex);
+    return this.serializeForSeat(room, seat.seatIndex, options);
   }
 
   public getRoomHumanSeatIndices(code: string): number[] {
@@ -4218,7 +4290,11 @@ export class MultiplayerRoomManager {
     this.advanceNbaTurn(room, match);
   }
 
-  private serializeForSeat(room: InternalRoom, mySeatIndex: number): MultiplayerRoomSnapshot {
+  private serializeForSeat(
+    room: InternalRoom,
+    mySeatIndex: number,
+    options?: { includeMarket?: boolean }
+  ): MultiplayerRoomSnapshot {
     const mySeat = room.seats.find((s) => s.seatIndex === mySeatIndex) ?? room.seats[0];
     const resolvedSeatIndex = mySeat?.seatIndex ?? mySeatIndex;
     const seats: RoomSeatInfo[] = room.seats.map((s) => ({
@@ -4411,21 +4487,15 @@ export class MultiplayerRoomManager {
                   m.auctionData.auctionDecks.MID.length +
                   m.auctionData.auctionDecks.ATK.length,
                 retiredCount: m.auctionData.retiredAthleteIds.length,
-                marketPlayers: [
-                  ...m.auctionData.auctionDecks.GK,
-                  ...m.auctionData.auctionDecks.DEF,
-                  ...m.auctionData.auctionDecks.MID,
-                  ...m.auctionData.auctionDecks.ATK,
-                ]
-                  .filter(
-                    (c) =>
-                      !isLegendCard(c) &&
-                      !this.isAuctionCardRetiredOrOwned(m.auctionData!, m, c)
-                  )
-                  .map((player) => ({
-                    player,
-                    price: getPlayerMarketPrice(player, m.auctionData!.config),
-                  })),
+                ...(() => {
+                  const market = this.getAuctionMarketListings(m);
+                  const includeMarket = options?.includeMarket !== false;
+                  return {
+                    marketVersion: market.version,
+                    marketUnchanged: !includeMarket,
+                    marketPlayers: includeMarket ? market.listings : [],
+                  };
+                })(),
                 discardMarket: m.auctionData.discardMarket,
                 myCoins: mySm.coins ?? 0,
                 seatCoins: Object.fromEntries(

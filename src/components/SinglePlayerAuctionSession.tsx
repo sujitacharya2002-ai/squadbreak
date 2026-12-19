@@ -26,6 +26,7 @@ import {
   resolveMatchVictory,
   scoreSinglePlayerSquad,
   shuffleWithRng,
+  signedModePenalty,
 } from '../engine/matchEngine';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import {
@@ -59,6 +60,12 @@ import type {
 } from '../types/multiplayer';
 import type { GameSettings } from '../utils/gameSettings';
 import { AuctionModeArena } from './AuctionModeArena';
+import { stabilizeMarketListings } from '../utils/auctionMarketIndex';
+import {
+  clearSoloAuctionResume,
+  loadSoloAuctionResume,
+  saveSoloAuctionResume,
+} from '../utils/soloAuctionStore';
 
 export interface SinglePlayerAuctionSessionProps {
   league: LeagueName;
@@ -72,6 +79,8 @@ export interface SinglePlayerAuctionSessionProps {
   onReturnHome: () => void;
   browserFs: boolean;
   externalPaused?: boolean;
+  /** Restore the localStorage match when this session is a refresh of the same setup. */
+  resumeSaved?: boolean;
 }
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
@@ -1478,14 +1487,66 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
   onReturnHome,
   browserFs,
   externalPaused = false,
+  resumeSaved = false,
 }) => {
-  const [matchState, setMatchState] = useState<LocalAuctionMatchState>(() =>
-    createInitialLocalAuctionState(league, playerCount, initialFormation, 1)
-  );
+  const persistEnabledRef = useRef(true);
+  const [matchState, setMatchState] = useState<LocalAuctionMatchState>(() => {
+    if (resumeSaved) {
+      const saved = loadSoloAuctionResume<LocalAuctionMatchState>();
+      if (
+        saved &&
+        saved.league === league &&
+        saved.playerCount === playerCount &&
+        saved.formationId === initialFormation.id &&
+        saved.matchState.seatMatches &&
+        saved.matchState.auctionDecks
+      ) {
+        return saved.matchState;
+      }
+    }
+    return createInitialLocalAuctionState(league, playerCount, initialFormation, 1);
+  });
   const [actionError, setActionError] = useState<string | null>(null);
   const [uiPaused, setUiPaused] = useState<boolean>(false);
   const effectivePaused = uiPaused || externalPaused;
   const pausedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!persistEnabledRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (!persistEnabledRef.current) return;
+      saveSoloAuctionResume({
+        league,
+        playerCount,
+        formationId: initialFormation.id,
+        matchState,
+      });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [
+    league,
+    playerCount,
+    initialFormation.id,
+    matchState.turnNumber,
+    matchState.status,
+    matchState.phase,
+    matchState.activeLot?.lotId,
+    matchState.activeLot?.currentBid,
+    matchState.eliminatedSeats.length,
+    matchState.winnerSeat,
+  ]);
+
+  const leaveSoloMatch = useCallback(() => {
+    persistEnabledRef.current = false;
+    clearSoloAuctionResume();
+    onLeaveToSetup();
+  }, [onLeaveToSetup]);
+
+  const exitSoloMatch = useCallback(() => {
+    persistEnabledRef.current = false;
+    clearSoloAuctionResume();
+    onReturnHome();
+  }, [onReturnHome]);
 
   useEffect(() => {
     if (effectivePaused) {
@@ -1533,7 +1594,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         return;
       }
       if (msg.type === 'RETURN_TO_LOBBY') {
-        onLeaveToSetup();
+        leaveSoloMatch();
         return;
       }
       setMatchState((prev) => {
@@ -1546,7 +1607,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         return res.next;
       });
     },
-    [league, playerCount, initialFormation, onLeaveToSetup]
+    [league, playerCount, initialFormation, leaveSoloMatch]
   );
 
   // 10-second per-bidder auto-pass timer (matches multiplayer server rule, pauses cleanly when UI popups open)
@@ -1995,21 +2056,30 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       : null;
     const pool = buildLocalUnavailablePool(matchState, 0);
 
+    const scoredBySeat = new Map<number, ReturnType<typeof scoreSinglePlayerSquad>>();
+    for (const s of matchState.seats) {
+      const sm = matchState.seatMatches[s.seatIndex];
+      scoredBySeat.set(
+        s.seatIndex,
+        scoreSinglePlayerSquad({
+          mode: AUCTION_MODE_DEF,
+          league: matchState.league,
+          pitchSlots: sm.pitchSlots,
+          formation: resolveFormation(sm.formationId),
+          specialCard: matchState.specialCard,
+          powerState: sm.powerState,
+          isCaller: isEnded && matchState.callerSeat === s.seatIndex,
+          finishType,
+          unavailablePool: pool,
+          hotPlayerUnlocked: true,
+        })
+      );
+    }
+
     const seatSummaries: MultiplayerSeatSummary[] = matchState.seats.map((s) => {
       const sm = matchState.seatMatches[s.seatIndex];
       const frm = resolveFormation(sm.formationId);
-      const scored = scoreSinglePlayerSquad({
-        mode: AUCTION_MODE_DEF,
-        league: matchState.league,
-        pitchSlots: sm.pitchSlots,
-        formation: frm,
-        specialCard: matchState.specialCard,
-        powerState: sm.powerState,
-        isCaller: isEnded && matchState.callerSeat === s.seatIndex,
-        finishType,
-        unavailablePool: pool,
-        hotPlayerUnlocked: true,
-      });
+      const scored = scoredBySeat.get(s.seatIndex)!;
       const cards = Object.values(sm.pitchSlots).filter((c): c is PlayerCard => c !== null);
       const passedCount = scored.objectiveEval.objectives.filter((o) => o.passed).length;
       return {
@@ -2038,37 +2108,13 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
     });
 
     const mySm = matchState.seatMatches[0];
-    const myFrm = resolveFormation(mySm.formationId);
-    const myScored = scoreSinglePlayerSquad({
-      mode: AUCTION_MODE_DEF,
-      league: matchState.league,
-      pitchSlots: mySm.pitchSlots,
-      formation: myFrm,
-      specialCard: matchState.specialCard,
-      powerState: mySm.powerState,
-      isCaller: isEnded && matchState.callerSeat === 0,
-      finishType,
-      unavailablePool: pool,
-      hotPlayerUnlocked: true,
-    });
+    const myScored = scoredBySeat.get(0)!;
 
     const revealedSquads: SoccerMatchSnapshot['revealedSquads'] = isEnded
       ? Object.fromEntries(
           matchState.seats.map((s) => {
             const sm = matchState.seatMatches[s.seatIndex];
-            const frm = resolveFormation(sm.formationId);
-            const sc = scoreSinglePlayerSquad({
-              mode: AUCTION_MODE_DEF,
-              league: matchState.league,
-              pitchSlots: sm.pitchSlots,
-              formation: frm,
-              specialCard: matchState.specialCard,
-              powerState: sm.powerState,
-              isCaller: matchState.callerSeat === s.seatIndex,
-              finishType,
-              unavailablePool: pool,
-              hotPlayerUnlocked: true,
-            });
+            const sc = scoredBySeat.get(s.seatIndex)!;
             return [
               s.seatIndex,
               {
@@ -2081,10 +2127,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
                   basePoints: sc.baseSquadPoints,
                   teammateBonusPoints: sc.teammateBonusPoints,
                   completionBonus: 0,
-                  ruleAdjustment:
-                    sc.defeatPenaltyPoints +
-                    sc.incompleteObjectivesPenaltyPoints +
-                    sc.modePenaltyPoints,
+                  ruleAdjustment: signedModePenalty(sc.modePenaltyPoints),
                   powerBonusPts: sc.directBonusPoints,
                   super7Bonus: 0,
                   finishBonus: sc.callerBonusPoints,
@@ -2099,16 +2142,17 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         )
       : null;
 
-    const marketPlayers: AuctionMarketListing[] = [];
+    const builtMarket: AuctionMarketListing[] = [];
     for (const pos of POSITIONS) {
       for (const card of matchState.auctionDecks[pos]) {
         if (isLegendCard(card) || isCardRetiredOrOwned(matchState, card)) continue;
-        marketPlayers.push({
+        builtMarket.push({
           player: card,
           price: getPlayerMarketPrice(card, matchState.config),
         });
       }
     }
+    const marketPlayers = stabilizeMarketListings(builtMarket);
 
     const nowMs = Date.now();
     const smSnapshot: SoccerMatchSnapshot = {
@@ -2139,10 +2183,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         basePoints: myScored.baseSquadPoints,
         teammateBonusPoints: myScored.teammateBonusPoints,
         completionBonus: 0,
-        ruleAdjustment:
-          myScored.defeatPenaltyPoints +
-          myScored.incompleteObjectivesPenaltyPoints +
-          myScored.modePenaltyPoints,
+        ruleAdjustment: signedModePenalty(myScored.modePenaltyPoints),
         powerBonusPts: myScored.directBonusPoints,
         super7Bonus: 0,
         finishBonus: myScored.callerBonusPoints,
@@ -2246,12 +2287,12 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       serverError={actionError}
       onDismissError={() => setActionError(null)}
       sendWs={handleSendWs}
-      onLeaveRoom={onLeaveToSetup}
+      onLeaveRoom={leaveSoloMatch}
       settings={settings}
       onUpdateSettings={onUpdateSettings}
       onOpenSettings={onOpenSettings}
       onOpenProfile={onOpenProfile}
-      onReturnHome={onReturnHome}
+      onReturnHome={exitSoloMatch}
       browserFs={browserFs}
       timerPaused={effectivePaused}
       onUiPauseChange={setUiPaused}

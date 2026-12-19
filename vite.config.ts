@@ -57,9 +57,41 @@ export default defineConfig(() => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           navigateFallbackDenylist: [/^\/api/, /^\/ws/],
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          // Precache the app shell only. Large PNG/JPG artwork is runtime-cached.
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2,webmanifest}'],
+          globIgnores: ['**/*.{png,jpg,jpeg,webp,gif}'],
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: ({request, url}) =>
+                request.destination === 'image' ||
+                /\.(?:png|jpe?g|webp|gif|svg)$/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'squadbreak-images',
+                expiration: {
+                  maxEntries: 240,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/upload\.wikimedia\.org\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'squadbreak-flags',
+                expiration: {
+                  maxEntries: 220,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

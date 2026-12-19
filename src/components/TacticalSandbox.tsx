@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
 import {
   ArrowLeft,
@@ -70,6 +70,11 @@ import {
   type PowerCardId,
 } from '../data/powerCardsRegistry';
 import {
+  CARD_TIER_RULES,
+  MODE_SCORING_RULES,
+  TEAMMATE_SYNERGY_RULES,
+} from '../config/rulesConfig';
+import {
   getSinglePlayerCardBasePoints,
   isLegendCard,
   isSpecialPlayerTeammate,
@@ -107,7 +112,9 @@ import { GameModeCollectionModal } from './GameModeCollectionModal';
 import { PreMatchBriefingModal } from './PreMatchBriefingModal';
 import { SpecPowerActivationModal } from './SpecPowerActivationModal';
 import { DeveloperTestingPanel } from './DeveloperTestingPanel';
-import { SinglePlayerAuctionSession } from './SinglePlayerAuctionSession';
+const SinglePlayerAuctionSession = lazy(() =>
+  import('./SinglePlayerAuctionSession').then((m) => ({ default: m.SinglePlayerAuctionSession }))
+);
 import {
   playCardDiscard,
   playCardDraw,
@@ -192,6 +199,7 @@ export interface TacticalSandboxProps {
   onPlayingStateChange?: (playing: boolean) => void;
   xpResetNonce: number;
   externalPaused?: boolean;
+  resumeSoloAuction?: { league: string; playerCount: number; formationId: string } | null;
 }
 
 
@@ -207,8 +215,8 @@ const PRACTICE_TUTORIAL_STEPS = [
     tip: 'Rule: A card picked from the Thrown pile must be placed onto your pitch.',
   },
   {
-    title: '3. Hot Player (30 PTS) & Clubmates',
-    body: 'Holding the exact Hot Player scores 30 PTS. Hold at least 3 teammates from their club to unlock the Final Whistle button (missing 3 teammates deducts 0 points — it only locks Final Whistle).',
+    title: '3. Hot Player & Clubmates',
+    body: 'The Hot Player is the teammate anchor and is not drafted into an XI. Hold at least 3 teammates from their club to unlock Final Whistle (4+ scores +10, 5+ scores +20). Missing teammates locks Final Whistle instead of deducting points.',
     tip: 'Hold 4+ Hot Club players to auto-activate +20 PTS, and 5+ to auto-activate Rule Break!',
   },
   {
@@ -444,6 +452,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
   onPlayingStateChange,
   xpResetNonce,
   externalPaused = false,
+  resumeSoloAuction = null,
 }) => {
   const theme = BACKGROUND_THEMES[settings.backgroundTheme];
   const soundEnabled = settings.soundEnabled;
@@ -452,8 +461,11 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
   // 2-Step Setup Flow: Mode + Players -> League + Formation -> Kick Off (Special Player Popup + Arena)
   const [isPracticeMode, setIsPracticeMode] = useState<boolean>(initialPracticeMode);
-  const [screen, setScreen] = useState<MatchScreen>('STEP_MODE_PLAYERS');
+  const [screen, setScreen] = useState<MatchScreen>(
+    resumeSoloAuction ? 'PLAYING' : 'STEP_MODE_PLAYERS'
+  );
   const [selectedRuleIds, setSelectedRuleIds] = useState<string[]>(() => {
+    if (resumeSoloAuction) return ['mode-auction'];
     if (initialModeId && GAME_MODE_BY_ID[initialModeId as GameModeId]) {
       return [initialModeId];
     }
@@ -470,7 +482,9 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     }
     return m.recommendedLeague ?? 'Premier League';
   });
-  const [playerCount, setPlayerCount] = useState<number>(initialPracticeMode ? 2 : 4);
+  const [playerCount, setPlayerCount] = useState<number>(
+    resumeSoloAuction?.playerCount ?? (initialPracticeMode ? 2 : 4)
+  );
   const [spState, setSpState] = useState<SinglePlayerState>(() => loadSinglePlayerState());
   const [spRewardSummary, setSpRewardSummary] = useState<SinglePlayerMatchRewardSummary | null>(
     null
@@ -496,7 +510,9 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
   const [formationRevealKey, setFormationRevealKey] = useState<number>(0);
   const formationTimerRef = useRef<number | null>(null);
   const [playerFormation, setPlayerFormation] = useState<FormationSpec>(() =>
-    resolveFormation(initialPracticeMode ? 'frm-442' : 'frm-433')
+    resolveFormation(
+      resumeSoloAuction?.formationId ?? (initialPracticeMode ? 'frm-442' : 'frm-433')
+    )
   );
 
   // Active Match State (11 exact formation slots, NO bench)
@@ -3988,7 +4004,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     Objective 1 · Unlock Hot Player ({youScore.metrics.goldOrHigherCount}/5)
                   </div>
                   <p className="text-base sm:text-lg text-slate-100 leading-relaxed">
-                    Field at least <strong className="text-white">5 Gold (5P), Elite (7P), or Legend (10P)</strong> footballers. Once you reach 5, your Hot Player is revealed and your turn immediately ends.
+                    Field at least <strong className="text-white">{MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold ({CARD_TIER_RULES.GOLD.points}P), Elite ({CARD_TIER_RULES.ELITE.points}P), or Legend ({CARD_TIER_RULES.LEGEND.points}P)</strong> footballers. Once you reach {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}, your Hot Player is revealed and your turn immediately ends.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#E11D38]/45 bg-[#020B24]/75 p-6 space-y-2.5">
@@ -3996,7 +4012,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     Objective 2 · Hot Player Teammates ({isHotRevealed ? `${youScore.metrics.specialTeammatesCount}/3` : 'LOCKED'})
                   </div>
                   <p className="text-base sm:text-lg text-slate-100 leading-relaxed">
-                    Once revealed, collect <strong className="text-white">3+ teammates</strong> of the Hot Player while maintaining 5+ Gold+ in a legal XI (<strong className="text-blue-300">4+ teammates = +10 PTS · 5+ teammates = +20 PTS</strong>), or hit <strong className="text-amber-300">100+ Squad PTS</strong> for instant KO.
+                    Once revealed, collect <strong className="text-white">{TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates</strong> of the Hot Player while maintaining {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ in a legal XI (<strong className="text-blue-300">{TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS</strong>), or hit <strong className="text-amber-300">{MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS</strong> for instant KO.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-blue-400/35 bg-[#020B24]/75 p-6 space-y-3.5">
@@ -4404,10 +4420,18 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
   if (screen === 'PLAYING' && isAuctionMode) {
     return (
+      <Suspense
+        fallback={
+          <div className="w-full h-full min-h-[100dvh] flex items-center justify-center bg-[#07111A] text-sky-100 font-display">
+            Loading Auction…
+          </div>
+        }
+      >
       <SinglePlayerAuctionSession
         league={selectedLeague}
         playerCount={playerCount}
         initialFormation={playerFormation}
+        resumeSaved={Boolean(resumeSoloAuction)}
         settings={settings}
         onUpdateSettings={onUpdateSettings}
         onOpenSettings={onOpenSettings}
@@ -4417,6 +4441,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         browserFs={browserFs}
         externalPaused={externalPaused || showModeCollection || showRulebook || showDevTestingPanel}
       />
+      </Suspense>
     );
   }
 

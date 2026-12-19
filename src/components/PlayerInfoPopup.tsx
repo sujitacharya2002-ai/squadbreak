@@ -8,6 +8,7 @@ import {
   normalizeDomesticLeague,
 } from '../data/gddData';
 import { CountryFlag } from './CountryFlag';
+import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { useGameCanvas, useGameCanvasPortalTarget } from './GameViewport';
 
 const CONTINENT_LABEL: Record<ContinentRegion, string> = {
@@ -247,13 +248,13 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
 
           {isSpecialMatch && (
             <div className="pt-1.5 border-t border-white/10 text-[11px] text-amber-200 font-medium">
-              Hot Player: worth 30 PTS on your pitch · Hold 3+ {card.club} teammates for Final Whistle.
+              Hot Player anchor · Hold {TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ {card.club} teammates for Final Whistle.
             </div>
           )}
 
           {isTeammate && !isSpecialMatch && (
             <div className="pt-1.5 border-t border-white/10 text-[11px] text-sky-200 font-medium">
-              Hot Club Teammate ({card.club}): counts toward Final Whistle (3+), +20P (4+), and Rule Break (5+).
+              Hot Club Teammate ({card.club}): counts toward Final Whistle ({TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+), +{TEAMMATE_SYNERGY_RULES.bonusPoints}P ({TEAMMATE_SYNERGY_RULES.bonusThreshold}+), and Rule Break ({TEAMMATE_SYNERGY_RULES.ruleBreakThreshold}+).
             </div>
           )}
         </div>

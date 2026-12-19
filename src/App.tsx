@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,18 +15,11 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { TacticalSandbox } from './components/TacticalSandbox';
-import { NbaTacticalSandbox } from './components/NbaTacticalSandbox';
 import { GameSettingsModal } from './components/GameSettingsModal';
-import { MultiplayerSetupPage } from './components/MultiplayerSetupPage';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookModal } from './components/RulebookModal';
-import {
-  SinglePlayerDashboard,
-  type DashboardTab,
-} from './components/SinglePlayerDashboard';
-import { SinglePlayerChallengesView } from './components/SinglePlayerChallengesView';
+import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { IntroSequence } from './components/IntroSequence';
@@ -62,6 +55,33 @@ import {
   subscribeCareerProfile,
 } from './utils/careerProfile';
 import { playCardPlace } from './utils/soundFx';
+import { clearSoloAuctionResume, loadSoloAuctionResume } from './utils/soloAuctionStore';
+
+const TacticalSandbox = lazy(() =>
+  import('./components/TacticalSandbox').then((m) => ({ default: m.TacticalSandbox }))
+);
+const NbaTacticalSandbox = lazy(() =>
+  import('./components/NbaTacticalSandbox').then((m) => ({ default: m.NbaTacticalSandbox }))
+);
+const MultiplayerSetupPage = lazy(() =>
+  import('./components/MultiplayerSetupPage').then((m) => ({ default: m.MultiplayerSetupPage }))
+);
+const SinglePlayerDashboard = lazy(() =>
+  import('./components/SinglePlayerDashboard').then((m) => ({ default: m.SinglePlayerDashboard }))
+);
+const SinglePlayerChallengesView = lazy(() =>
+  import('./components/SinglePlayerChallengesView').then((m) => ({
+    default: m.SinglePlayerChallengesView,
+  }))
+);
+
+function ViewLoading() {
+  return (
+    <div className="w-full h-full min-h-[100dvh] flex items-center justify-center bg-[#07111A] text-sky-100 font-display text-lg">
+      Loading SquadBreak…
+    </div>
+  );
+}
 
 const SQUADBREAK_LOGO = '/assets/aistudio/image_1c7f44a0.png';
 const SQUADBREAK_LOGO_BANNER = '/assets/aistudio/image_1c7f44a0.png';
@@ -110,8 +130,11 @@ export default function App() {
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
     getInitialRoomCodeFromUrl()
   );
+  const [resumeSoloAuction, setResumeSoloAuction] = useState(() =>
+    getInitialRoomCodeFromUrl() ? null : loadSoloAuctionResume()
+  );
   const [activeView, setActiveView] = useState<AppView>(() =>
-    getInitialRoomCodeFromUrl() ? 'MULTIPLAYER' : 'INTRO_STUDIO'
+    getInitialRoomCodeFromUrl() ? 'MULTIPLAYER' : resumeSoloAuction ? 'PLAY' : 'INTRO_STUDIO'
   );
   const [selectedSport, setSelectedSport] = useState<PlayableSport>('soccer');
   const [startPracticeRound, setStartPracticeRound] = useState<boolean>(false);
@@ -245,6 +268,8 @@ export default function App() {
     if (settings.autoFullscreen) {
       tryEnterBrowserFullscreen(true);
     }
+    clearSoloAuctionResume();
+    setResumeSoloAuction(null);
     setPlayPresetLeague(league);
     setPlayPresetModeId(modeId);
     setStartPracticeRound(false);
@@ -280,6 +305,8 @@ export default function App() {
 
     const isPractice = bar === 'PRACTICE';
     if (selectedSport === 'soccer') {
+      clearSoloAuctionResume();
+      setResumeSoloAuction(null);
       setPlayPresetLeague(undefined);
       setPlayPresetModeId(undefined);
       setStartPracticeRound(isPractice);
@@ -956,6 +983,7 @@ export default function App() {
       {/* SOCCER SINGLE PLAYER DEDICATED CHALLENGES PAGE */}
       {activeView === 'SINGLE_PLAYER_CHALLENGES' && (
         <ArenaShell>
+          <Suspense fallback={<ViewLoading />}>
           <SinglePlayerChallengesView
             key={`sp-challenges-${xpResetNonce}`}
             settings={settings}
@@ -968,12 +996,14 @@ export default function App() {
             onOpenExchange={() => handleOpenSpDashboard('EXCHANGE')}
             onOpenCollection={() => handleOpenSpDashboard('COLLECTION')}
           />
+          </Suspense>
         </ArenaShell>
       )}
 
       {/* SOCCER SINGLE PLAYER PROGRESSION HUB */}
       {activeView === 'SINGLE_PLAYER_HUB' && (
         <ArenaShell>
+          <Suspense fallback={<ViewLoading />}>
           <SinglePlayerDashboard
             key={`sp-hub-${spDashboardNonce}-${xpResetNonce}`}
             settings={settings}
@@ -993,17 +1023,30 @@ export default function App() {
             onOpenRulebook={() => setShowRulebook(true)}
             onOpenSettings={() => setShowSettings(true)}
           />
+          </Suspense>
         </ArenaShell>
       )}
 
       {/* SOCCER MATCH / PRACTICE ARENA */}
       {activeView === 'PLAY' && (
         <ArenaShell>
+          <Suspense fallback={<ViewLoading />}>
           <TacticalSandbox
             key={`play-${playNonce}-${startPracticeRound ? 'prac' : 'std'}`}
             initialPracticeMode={startPracticeRound}
-            initialLeague={startPracticeRound ? undefined : playPresetLeague}
-            initialModeId={startPracticeRound ? undefined : playPresetModeId}
+            initialLeague={
+              startPracticeRound
+                ? undefined
+                : ((resumeSoloAuction?.league as LeagueName | undefined) ?? playPresetLeague)
+            }
+            initialModeId={
+              startPracticeRound
+                ? undefined
+                : resumeSoloAuction
+                ? 'mode-auction'
+                : playPresetModeId
+            }
+            resumeSoloAuction={resumeSoloAuction}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onOpenSettings={() => setShowSettings(true)}
@@ -1026,12 +1069,14 @@ export default function App() {
             xpResetNonce={xpResetNonce}
             externalPaused={showSettings || showProfile}
           />
+          </Suspense>
         </ArenaShell>
       )}
 
       {/* BASKETBALL 5-CARD COURT SANDBOX */}
       {activeView === 'NBA' && (
         <ArenaShell>
+          <Suspense fallback={<ViewLoading />}>
           <NbaTacticalSandbox
             key={`nba-${nbaNonce}-${nbaPracticeMode ? 'prac' : 'std'}`}
             initialPracticeMode={nbaPracticeMode}
@@ -1043,12 +1088,14 @@ export default function App() {
             soundEnabled={settings.soundEnabled}
             autoFullscreen={settings.autoFullscreen}
           />
+          </Suspense>
         </ArenaShell>
       )}
 
       {/* ROOM SETUP, LOBBY & LIVE ARENA */}
       {activeView === 'MULTIPLAYER' && (
         <ArenaShell>
+          <Suspense fallback={<ViewLoading />}>
           <MultiplayerSetupPage
             initialRoomCode={initialRoomCode}
             initialSport={selectedSport}
@@ -1060,6 +1107,7 @@ export default function App() {
             onReturnHome={handleReturnHome}
             onPlayingStateChange={setIsMatchPlaying}
           />
+          </Suspense>
         </ArenaShell>
       )}
 
@@ -1068,6 +1116,8 @@ export default function App() {
         <RulebookModal
           onClose={() => setShowRulebook(false)}
           onStartPractice={() => {
+            clearSoloAuctionResume();
+            setResumeSoloAuction(null);
             setSelectedSport('soccer');
             setStartPracticeRound(true);
             setPlayNonce((n) => n + 1);
