@@ -920,16 +920,16 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             <path d="M 0 3 L 3 0 L 6 3 L 3 6 Z" fill="none" stroke="#FFFFFF" strokeOpacity="0.11" strokeWidth="0.6" />
           </pattern>
 
-          {/* Smooth Bust Bottom Fade-Out Mask (Dissolves lower torso cleanly into mist above name) */}
+          {/* Smooth Bust Bottom Fade-Out Mask (Dissolves lower torso cleanly well above nameplate) */}
           <linearGradient id={`bust-fade-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="68%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="84%" stopColor="#FFFFFF" stopOpacity="0.45" />
-            <stop offset="96%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="58%" stopColor="#FFFFFF" stopOpacity="1" />
+            <stop offset="76%" stopColor="#FFFFFF" stopOpacity="0.4" />
+            <stop offset="92%" stopColor="#FFFFFF" stopOpacity="0" />
             <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
           </linearGradient>
-          <mask id={`bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="60" width="200" height="130">
-            <rect x="10" y="60" width="200" height="130" fill={`url(#bust-fade-grad-${uid})`} />
+          <mask id={`bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="56" width="200" height="122">
+            <rect x="10" y="56" width="200" height="122" fill={`url(#bust-fade-grad-${uid})`} />
           </mask>
 
           {!pitchSize && (
@@ -1149,7 +1149,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         </g>
 
         {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
-        <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#bust-mist-${uid})`} />
+        <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
         {/* Top-Right Clean Bold Position + Points */}
         <g filter={pitchSize ? undefined : `url(#tshadow-${uid})`}>

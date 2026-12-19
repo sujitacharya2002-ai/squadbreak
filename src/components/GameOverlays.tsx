@@ -17,7 +17,6 @@ import {
   Sparkles,
   Star,
   Trophy,
-  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -29,7 +28,6 @@ import {
   RuleCardSpec,
   XpLeaderboardEntry,
   getRuleDisplay,
-  resolveFormation,
 } from '../data/gddData';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
@@ -42,7 +40,12 @@ import {
 import type { GameModeId } from '../data/gameModesRegistry';
 import type { PowerCardId } from '../data/powerCardsRegistry';
 import type { VictoryType } from '../engine/matchEngine';
-import { getSinglePlayerCardBasePoints } from '../data/playerMetadata';
+import {
+  CARD_TIER_POINTS_LINE,
+  CARD_TIER_RULES,
+  TEAMMATE_SYNERGY_RULES,
+  getModeScoringSummary,
+} from '../config/rulesConfig';
 
 export interface EvaluatedRuleResult {
   rule: RuleCardSpec;
@@ -95,6 +98,9 @@ interface MatchIntroOverlayProps {
   isPracticeMode?: boolean;
   inMatch?: boolean;
   onKickOff: () => void;
+  maxActivations?: number;
+  maxDirectBonus?: number;
+  xpReward?: number;
 }
 
 export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
@@ -107,7 +113,11 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
   isPracticeMode = false,
   inMatch = false,
   onKickOff,
+  maxActivations,
+  maxDirectBonus,
+  xpReward,
 }) => {
+  const scoringSummary = getModeScoringSummary(activeRules[0]?.id);
   const statLabels =
     specialCard.position === 'GK'
       ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS']
@@ -210,8 +220,9 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
 
             <div className="rounded-xl border border-red-400/35 bg-[#C8102E]/15 px-5 py-3.5 text-sm sm:text-base text-slate-100 leading-relaxed">
               <span className="font-bold text-amber-300">Club Teammates:</span> Collect{' '}
-              <span className="font-bold text-white">3 {specialCard.club} teammates</span> to complete the mandatory teammate objective, and{' '}
-              <span className="font-bold text-blue-300">4+ teammates for +10 Squad PTS</span>. The Hot Player cannot be drafted into any XI.
+              <span className="font-bold text-white">{scoringSummary.teammateRequired} {specialCard.club} teammates</span> to complete the mandatory teammate objective, plus{' '}
+              <span className="font-bold text-blue-300">{scoringSummary.teammateBonusThreshold}+ for +{scoringSummary.teammateBonusPoints} PTS</span> or{' '}
+              <span className="font-bold text-amber-300">{scoringSummary.teammateTier2BonusThreshold}+ for +{scoringSummary.teammateTier2BonusPoints} PTS</span>. The Hot Player cannot be drafted into any XI.
             </div>
             {!isPracticeMode && (
               <div className="rounded-xl border border-blue-400/35 bg-blue-500/12 px-5 py-3.5 text-sm sm:text-base text-blue-100 leading-snug">
@@ -226,10 +237,10 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
             <div className="rounded-2xl border border-blue-400/25 bg-[#041033]/85 p-6 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-mono">
                 <span className="text-blue-300 font-semibold">
-                  Active Mode · Bronze 1P · Silver 3P · Gold 5P · Elite 7P · Legend 10P
+                  Active Mode · {CARD_TIER_POINTS_LINE}
                 </span>
                 <span className="text-amber-300 font-bold">
-                  {activeRules[0]?.id === 'mode-balance' ? '85-Pt Automatic KO' : '100-Pt KO'}
+                  {scoringSummary.koShortLabel}
                 </span>
               </div>
               {activeRules.map((rule) => {
@@ -252,20 +263,41 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                 <div className="rounded-xl border border-white/10 bg-[#020B24]/65 px-4 py-3">
                   <div className="text-slate-300">Match Winner</div>
                   <div className="text-blue-300 font-bold text-base mt-1">
-                    {activeRules[0]?.id === 'mode-balance' ? '+20 PTS Bonus' : '+15 PTS Caller'}
+                    {scoringSummary.callerBonusLabel}
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#020B24]/65 px-4 py-3">
-                  <div className="text-slate-300">4+ Hot Club</div>
-                  <div className="text-amber-300 font-bold text-base mt-1">+10 Squad PTS</div>
+                  <div className="text-slate-300">Hot Club Synergy</div>
+                  <div className="text-amber-300 font-bold text-base mt-1">
+                    {scoringSummary.teammateBonusThreshold}+: +{scoringSummary.teammateBonusPoints}P · {scoringSummary.teammateTier2BonusThreshold}+: +{scoringSummary.teammateTier2BonusPoints}P
+                  </div>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#020B24]/65 px-4 py-3">
                   <div className="text-slate-300">Defeat Penalty</div>
                   <div className="text-red-300 font-bold text-base mt-1">
-                    {activeRules[0]?.id === 'mode-balance' ? '-20P (-40P if miss)' : '-50P if miss'}
+                    {scoringSummary.defeatPenaltyLabel}
                   </div>
                 </div>
               </div>
+              {(maxActivations !== undefined || maxDirectBonus !== undefined || xpReward !== undefined) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono">
+                  {maxActivations !== undefined && (
+                    <span className="rounded-lg border border-blue-400/35 bg-[#020B24]/70 px-3 py-1.5 text-blue-200">
+                      Power Cap: <strong className="text-amber-300">{maxActivations >= 99 ? 'Unlimited' : `${maxActivations}/Match`}</strong>
+                    </span>
+                  )}
+                  {maxDirectBonus !== undefined && (
+                    <span className="rounded-lg border border-blue-400/35 bg-[#020B24]/70 px-3 py-1.5 text-blue-200">
+                      Direct Bonus Cap: <strong className="text-sky-300">+{maxDirectBonus} PTS</strong>
+                    </span>
+                  )}
+                  {xpReward !== undefined && !isPracticeMode && (
+                    <span className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-amber-200">
+                      Victory Reward: <strong>+{xpReward} XP</strong>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-blue-400/25 bg-[#041033]/85 p-6 space-y-3.5">
@@ -719,23 +751,25 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
               {/* Middle Row: 4 Tier Scoring Boxes */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div className="rounded-lg border border-sky-400/50 bg-sky-500/10 p-2">
-                  <div className="font-mono text-[9.5px] text-sky-300">4+ TEAMMATES BONUS</div>
-                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">+10 PTS</div>
-                  <div className="text-[10.5px] text-sky-200 truncate">Hot Club Synergy</div>
+                  <div className="font-mono text-[9.5px] text-sky-300">TEAMMATE SYNERGY</div>
+                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">
+                    {TEAMMATE_SYNERGY_RULES.bonusThreshold}+: +{TEAMMATE_SYNERGY_RULES.bonusPoints} · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+: +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
+                  </div>
+                  <div className="text-[10.5px] text-sky-200 truncate">Hot Club Teammates</div>
                 </div>
                 <div className="rounded-lg border border-[#E6D8B8]/50 bg-[#D4AF37]/10 p-2">
                   <div className="font-mono text-[9.5px] text-[#F5E4B8]">LEGENDS · JOKER</div>
-                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">10 PTS</div>
+                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">{CARD_TIER_RULES.LEGEND.points} PTS</div>
                   <div className="text-[10.5px] text-[#EFE2C0] truncate">Fills Missing Rarity Slots</div>
                 </div>
                 <div className="rounded-lg border border-purple-400/45 bg-purple-500/10 p-2">
-                  <div className="font-mono text-[9.5px] text-purple-300">ELITE (7P) / GOLD (5P)</div>
-                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">7 / 5 PTS</div>
-                  <div className="text-[10.5px] text-slate-300 truncate">87–97 Elite · 80–86 Gold</div>
+                  <div className="font-mono text-[9.5px] text-purple-300">ELITE ({CARD_TIER_RULES.ELITE.points}P) / GOLD ({CARD_TIER_RULES.GOLD.points}P)</div>
+                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">{CARD_TIER_RULES.ELITE.points} / {CARD_TIER_RULES.GOLD.points} PTS</div>
+                  <div className="text-[10.5px] text-slate-300 truncate">87+ Elite · 80–86 Gold</div>
                 </div>
                 <div className="rounded-lg border border-slate-400/35 bg-slate-500/10 p-2">
-                  <div className="font-mono text-[9.5px] text-slate-300">SILVER (3P) / BRONZE (1P)</div>
-                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">3 / 1 PTS</div>
+                  <div className="font-mono text-[9.5px] text-slate-300">SILVER ({CARD_TIER_RULES.SILVER.points}P) / BRONZE ({CARD_TIER_RULES.BRONZE.points}P)</div>
+                  <div className="font-display text-base font-bold text-white tabular-nums leading-tight">{CARD_TIER_RULES.SILVER.points} / {CARD_TIER_RULES.BRONZE.points} PTS</div>
                   <div className="text-[10.5px] text-slate-300 truncate">70–79 Silver · &lt;70 Bronze</div>
                 </div>
               </div>
@@ -874,13 +908,6 @@ const VICTORY_TYPE_LABELS: Record<VictoryType, string> = {
   EMPTY_DECK: 'Empty Deck Showdown',
 };
 
-const POSITION_SORT_ORDER: Record<PlayerCard['position'], number> = {
-  GK: 0,
-  DEF: 1,
-  MID: 2,
-  ATK: 3,
-};
-
 export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   league,
   endedByGameUp,
@@ -910,8 +937,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   myPlayerId,
   roomName,
 }) => {
-  const [activeTab, setActiveTab] = useState<'RESULTS' | 'LEADERBOARD' | 'SQUADS'>('RESULTS');
-  const [selectedSeatFilter, setSelectedSeatFilter] = useState<'ALL' | number>('ALL');
+  const [activeTab, setActiveTab] = useState<'RESULTS' | 'LEADERBOARD'>('RESULTS');
   const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
     Boolean(spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery))
   );
@@ -932,11 +958,6 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       : finishLabel ?? (endedByGameUp ? 'Final Whistle' : 'Empty-Deck Finish');
   const shownXpEarned = isPracticeMode ? 0 : careerAward?.xpEarned ?? matchXpDeltas[`seat-${mySeatIndex}`] ?? 0;
   const collectedSpecial = spRewardSummary?.specialCardEarned ?? specialCardEarnedOverride;
-
-  const visibleSquadRows =
-    selectedSeatFilter === 'ALL'
-      ? rankingsTable
-      : rankingsTable.filter((r) => r.seatIndex === selectedSeatFilter);
 
   const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
 
@@ -964,7 +985,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   })();
 
   const navItems: Array<{
-    id: 'RESULTS' | 'LEADERBOARD' | 'SQUADS';
+    id: 'RESULTS' | 'LEADERBOARD' | 'INSPECT_PITCH';
     label: string;
     icon: React.ReactNode;
   }> = [
@@ -975,9 +996,9 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       icon: <BarChart2 className="w-5 h-5 shrink-0" />,
     },
     {
-      id: 'SQUADS',
-      label: 'View Squads',
-      icon: <Users className="w-5 h-5 shrink-0" />,
+      id: 'INSPECT_PITCH',
+      label: 'Inspect Pitch',
+      icon: <Eye className="w-5 h-5 shrink-0" />,
     },
   ];
 
@@ -993,7 +1014,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-45" />
 
       {/* Outer Red-to-Blue Neon Border Frame Matching Reference */}
-      <div className="relative z-10 animate-overlay-pop w-[min(1560px,94vw)] h-[min(880px,90vh)] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
+      <div className="relative z-10 animate-overlay-pop w-[min(1560px,95vw)] h-[min(860px,92dvh)] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
         <div className="relative w-full h-full rounded-[22px] bg-[#040919] text-white flex flex-col md:flex-row overflow-hidden">
           <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
 
@@ -1022,12 +1043,18 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
               {/* 3 Vertical Pill Sidebar Navigation Buttons */}
               <nav className="flex md:flex-col gap-3" aria-label="Post-match navigation">
                 {navItems.map((item) => {
-                  const isActive = activeTab === item.id;
+                  const isActive = item.id !== 'INSPECT_PITCH' && activeTab === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveTab(item.id)}
+                      onClick={() => {
+                        if (item.id === 'INSPECT_PITCH') {
+                          onInspectPitch(mySeatIndex);
+                        } else {
+                          setActiveTab(item.id);
+                        }
+                      }}
                       className={`flex-1 md:flex-none flex items-center gap-3 px-4 py-3.5 rounded-xl text-left font-display text-base font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                         isActive
                           ? 'bg-gradient-to-r from-[#E11D38] via-[#DC2626] to-[#B91C1C] border border-rose-300/90 text-white shadow-[0_0_26px_rgba(225,29,56,0.68),inset_0_1px_0_rgba(255,255,255,0.28)]'
@@ -1048,13 +1075,6 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                 {league} · {modeTitle ?? `${activeRulesCount} ${activeRulesCount === 1 ? 'Mode' : 'Modes'}`}
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onInspectPitch(mySeatIndex)}
-                  className="text-sky-300 hover:text-sky-200 font-semibold cursor-pointer"
-                >
-                  Inspect Pitch
-                </button>
                 {onOpenDashboard && !isPracticeMode && (
                   <>
                     <button
@@ -1089,11 +1109,11 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
           {/* RIGHT MAIN CONTENT PANEL */}
           <div className="relative z-10 flex-1 min-w-0 flex flex-col overflow-hidden">
             {activeTab === 'RESULTS' && (
-              <div className="relative flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-6 sm:px-12 py-8 text-center">
+              <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col items-center justify-center px-5 sm:px-10 py-4 sm:py-6 text-center">
                 {/* Red & Blue Starburst Halo Behind Headline */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-[700px] h-[300px] opacity-80"
+                  className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-[700px] h-[280px] opacity-80"
                   style={{
                     background:
                       'conic-gradient(from 180deg at 50% 60%, rgba(37,99,235,0.42) 0deg, transparent 35deg, rgba(225,29,56,0.42) 70deg, transparent 110deg, rgba(56,189,248,0.38) 160deg, transparent 200deg, rgba(225,29,56,0.45) 245deg, transparent 295deg, rgba(37,99,235,0.42) 340deg)',
@@ -1102,9 +1122,9 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                 />
 
                 <div className="relative z-10 w-full max-w-[820px] flex flex-col items-center">
-                  {/* Giant Metallic Italic VICTORY! Headline */}
+                  {/* Bold Non-Italic Metallic VICTORY! Headline */}
                   <h2
-                    className="font-display italic text-6xl sm:text-[92px] font-black tracking-tight leading-[0.95] bg-gradient-to-b from-white via-[#E2E8F0] to-[#94A3B8] bg-clip-text text-transparent select-none"
+                    className="font-display text-4xl sm:text-6xl lg:text-[78px] font-black uppercase tracking-tight leading-[0.96] bg-gradient-to-b from-white via-[#E2E8F0] to-[#94A3B8] bg-clip-text text-transparent select-none"
                     style={{
                       filter: youWon
                         ? 'drop-shadow(-4px 0 18px rgba(255,36,76,0.65)) drop-shadow(4px 0 18px rgba(56,189,248,0.65))'
@@ -1119,18 +1139,18 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                   </h2>
 
                   {!youWon && !isPracticeMode && winnerRow && (
-                    <p className="mt-2.5 text-base font-semibold text-sky-100">
+                    <p className="mt-2 text-sm sm:text-base font-bold text-sky-100">
                       {winnerRow.name.split(' (')[0]} won the match
                     </p>
                   )}
 
                   {/* Finish Reason Pill Flanked by Horizontal Red & Blue Laser Beams */}
-                  <div className="mt-5 flex items-center justify-center w-full max-w-[660px]">
+                  <div className="mt-3.5 sm:mt-4 flex items-center justify-center w-full max-w-[640px]">
                     <div
                       aria-hidden="true"
                       className="hidden sm:block flex-1 h-[3px] bg-gradient-to-l from-[#FF2A4D] via-[#E11D38]/70 to-transparent rounded-full shadow-[0_0_14px_rgba(255,42,77,0.85)]"
                     />
-                    <div className="inline-flex items-center gap-2.5 px-7 py-2 rounded-full border-2 border-[#38BDF8] bg-[#04143D]/90 text-white font-display text-lg sm:text-xl font-extrabold shadow-[0_0_26px_rgba(56,189,248,0.5)] shrink-0">
+                    <div className="inline-flex items-center gap-2.5 px-6 py-1.5 rounded-full border-2 border-[#38BDF8] bg-[#04143D]/90 text-white font-display text-base sm:text-lg font-extrabold shadow-[0_0_26px_rgba(56,189,248,0.5)] shrink-0">
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -1138,7 +1158,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                         strokeWidth="2.2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className="w-5 h-5 text-white shrink-0"
+                        className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0"
                         aria-hidden="true"
                       >
                         <path d="M4 11h8l4-3h4v4h-4l-2 2a5 5 0 1 1-7-5z" />
@@ -1153,40 +1173,40 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                   </div>
 
                   {/* Red-to-Blue Neon Bordered Dual Stat Box */}
-                  <div className="mt-8 w-full rounded-2xl p-[2px] bg-gradient-to-r from-[#FF2A4D] via-[#60A5FA] to-[#2563EB] shadow-[0_0_40px_rgba(225,29,56,0.22),0_0_40px_rgba(37,99,235,0.28)]">
+                  <div className="mt-5 sm:mt-6 w-full rounded-2xl p-[2px] bg-gradient-to-r from-[#FF2A4D] via-[#60A5FA] to-[#2563EB] shadow-[0_0_40px_rgba(225,29,56,0.22),0_0_40px_rgba(37,99,235,0.28)]">
                     <div className="relative rounded-[14px] bg-gradient-to-r from-[#2A0716]/90 via-[#071538]/92 to-[#04184A]/92 overflow-hidden">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-sky-400/50 py-7 sm:py-9 px-6">
-                        {/* Left: Final Points in Bold Gold Italic */}
-                        <div className="pb-5 sm:pb-0 sm:pr-6 flex flex-col items-center justify-center">
-                          <div className="text-base sm:text-xl font-bold text-slate-100">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-sky-400/50 py-5 sm:py-7 px-5">
+                        {/* Left: Final Points in Bold Gold Non-Italic */}
+                        <div className="pb-4 sm:pb-0 sm:pr-5 flex flex-col items-center justify-center">
+                          <div className="text-sm sm:text-lg font-extrabold tracking-wide text-slate-100">
                             Final Points
                           </div>
                           <div
-                            className="mt-2 font-display italic text-5xl sm:text-[64px] font-black text-[#FACC15] tabular-nums leading-none"
+                            className="mt-1.5 font-display text-4xl sm:text-[56px] font-black text-[#FACC15] tabular-nums leading-none"
                             style={{ filter: 'drop-shadow(0 0 18px rgba(250,204,21,0.4))' }}
                           >
                             {youRow?.netScore ?? 0} PTS
                           </div>
                           {yourScoreBreakdown && (
-                            <div className="mt-3 font-mono text-xs text-slate-300 tabular-nums">
+                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-300 tabular-nums">
                               {yourScoreBreakdown}
                             </div>
                           )}
                         </div>
 
-                        {/* Right: Career XP Earned in Bold Cyan Italic */}
-                        <div className="pt-5 sm:pt-0 sm:pl-6 flex flex-col items-center justify-center">
-                          <div className="text-base sm:text-xl font-bold text-slate-100">
+                        {/* Right: Career XP Earned in Bold Cyan Non-Italic */}
+                        <div className="pt-4 sm:pt-0 sm:pl-5 flex flex-col items-center justify-center">
+                          <div className="text-sm sm:text-lg font-extrabold tracking-wide text-slate-100">
                             {isPracticeMode ? 'Practice Mode' : 'Career XP Earned'}
                           </div>
                           <div
-                            className="mt-2 font-display italic text-5xl sm:text-[64px] font-black text-[#38BDF8] tabular-nums leading-none"
+                            className="mt-1.5 font-display text-4xl sm:text-[56px] font-black text-[#38BDF8] tabular-nums leading-none"
                             style={{ filter: 'drop-shadow(0 0 18px rgba(56,189,248,0.45))' }}
                           >
                             {isPracticeMode ? '0 XP' : `+${shownXpEarned} XP`}
                           </div>
                           {spRewardSummary?.modeMasteryUpdate ? (
-                            <div className="mt-3 font-mono text-xs text-sky-200/90 tabular-nums">
+                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-sky-200/90 tabular-nums">
                               {spRewardSummary.modeMasteryUpdate.modeTitle}:{' '}
                               {spRewardSummary.modeMasteryUpdate.wins}/
                               {spRewardSummary.modeMasteryUpdate.requiredWins} Wins
@@ -1195,7 +1215,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                                 : ''}
                             </div>
                           ) : careerAward ? (
-                            <div className="mt-3 font-mono text-xs text-slate-300 tabular-nums">
+                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-300 tabular-nums">
                               {careerAward.rankTitle} · {careerAward.totalXp.toLocaleString()} Total XP
                             </div>
                           ) : null}
@@ -1206,7 +1226,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
 
                   {/* Compact Special Card Unlock Banner (only when earned) */}
                   {!isPracticeMode && collectedSpecial && (
-                    <div className="mt-4 inline-flex items-center gap-3 px-4 py-2 rounded-xl border border-sky-400/45 bg-[#081F56]/80 text-sm text-sky-100">
+                    <div className="mt-3.5 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-xl border border-sky-400/45 bg-[#081F56]/80 text-xs sm:text-sm font-bold text-sky-100">
                       <CheckCircle2 className="w-4 h-4 text-sky-300 shrink-0" />
                       <span>
                         Collected{' '}
@@ -1221,11 +1241,11 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                   )}
 
                   {/* Centered Pill-Shaped Primary & Secondary Action Buttons */}
-                  <div className="mt-8 flex flex-wrap items-center justify-center gap-5">
+                  <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3.5 sm:gap-4">
                     <button
                       type="button"
                       onClick={onRegame}
-                      className="inline-flex items-center justify-center gap-3 min-h-[58px] min-w-[230px] px-10 py-3.5 rounded-full border border-rose-300/80 bg-gradient-to-b from-[#FF2A4D] via-[#E11D38] to-[#9F1239] text-white font-display text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(225,29,56,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2.5 min-h-[50px] sm:min-h-[54px] min-w-[205px] px-8 py-3 rounded-full border border-rose-300/80 bg-gradient-to-b from-[#FF2A4D] via-[#E11D38] to-[#9F1239] text-white font-display text-lg sm:text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(225,29,56,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
                     >
                       <RotateCcw className="w-5 h-5 stroke-[2.6]" />
                       <span>{primaryActionLabel}</span>
@@ -1234,7 +1254,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                     <button
                       type="button"
                       onClick={onNextMatch}
-                      className="inline-flex items-center justify-center gap-3 min-h-[58px] min-w-[250px] px-9 py-3.5 rounded-full border border-sky-300/80 bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white font-display text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(37,99,235,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2.5 min-h-[50px] sm:min-h-[54px] min-w-[225px] px-7 py-3 rounded-full border border-sky-300/80 bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white font-display text-lg sm:text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(37,99,235,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
                     >
                       {isSecondaryHome ? (
                         <Home className="w-5 h-5 stroke-[2.4]" />
@@ -1253,7 +1273,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             nextLevelSpec.recommendedModeId
                           )
                         }
-                        className="inline-flex items-center justify-center gap-2 min-h-[58px] px-7 py-3.5 rounded-full border border-amber-300/70 bg-amber-500/20 text-amber-200 font-display text-lg font-extrabold hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_0_22px_rgba(250,204,21,0.28)]"
+                        className="inline-flex items-center justify-center gap-2 min-h-[50px] sm:min-h-[54px] px-6 py-3 rounded-full border border-amber-300/70 bg-amber-500/20 text-amber-200 font-display text-base sm:text-lg font-extrabold hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_0_22px_rgba(250,204,21,0.28)]"
                       >
                         <Play className="w-4 h-4 fill-current" />
                         <span>Next Challenge</span>
@@ -1323,10 +1343,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                       return (
                         <tr
                           key={row.seatIndex}
-                          onClick={() => {
-                            setSelectedSeatFilter(row.seatIndex);
-                            setActiveTab('SQUADS');
-                          }}
+                          onClick={() => onInspectPitch(row.seatIndex)}
                           className={`cursor-pointer transition-colors hover:bg-white/5 ${
                             row.seatIndex === mySeatIndex ? 'bg-[#081F56]/75 font-semibold' : ''
                           }`}
@@ -1532,267 +1549,6 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
             </div>
           )}
 
-          {activeTab === 'SQUADS' && (
-            <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                    Final Playing XI Breakdown
-                  </h2>
-                  <p className="text-sm text-slate-300 mt-0.5">
-                    Inspect all {rankingsTable.length} squads, formations, and objective audits.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSeatFilter('ALL')}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      selectedSeatFilter === 'ALL'
-                        ? 'bg-[#2563EB] text-white shadow-[0_0_14px_rgba(37,99,235,0.45)]'
-                        : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
-                    }`}
-                  >
-                    All Squads ({rankingsTable.length})
-                  </button>
-                  {rankingsTable.map((row, idx) => (
-                    <button
-                      key={row.seatIndex}
-                      type="button"
-                      onClick={() => setSelectedSeatFilter(row.seatIndex)}
-                      className={`h-9 px-3.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        selectedSeatFilter === row.seatIndex
-                          ? 'bg-[#E11D38] text-white shadow-[0_0_14px_rgba(225,29,56,0.45)]'
-                          : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
-                      }`}
-                    >
-                      #{idx + 1} {row.name.split(' (')[0]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-5">
-                {visibleSquadRows.map((row) => {
-                  const rankIdx = rankingsTable.findIndex((r) => r.seatIndex === row.seatIndex);
-                  const isWinner =
-                    typeof winnerSeatIndex === 'number'
-                      ? row.seatIndex === winnerSeatIndex
-                      : rankIdx === 0 && row.xpEligible;
-                  const formationSpec = resolveFormation(row.formationId ?? row.formationCode);
-                  const fallbackByPos: Record<Position, PlayerCard[]> = {
-                    ATK: row.pitchCards.filter((c) => c.position === 'ATK'),
-                    MID: row.pitchCards.filter((c) => c.position === 'MID'),
-                    DEF: row.pitchCards.filter((c) => c.position === 'DEF'),
-                    GK: row.pitchCards.filter((c) => c.position === 'GK'),
-                  };
-                  const formationRows: Array<{
-                    pos: Position;
-                    label: string;
-                    slots: Array<{ key: string; card: PlayerCard | null }>;
-                  }> = (['ATK', 'MID', 'DEF', 'GK'] as Position[]).map((pos) => {
-                    const count = formationSpec.slots[pos];
-                    const slots = Array.from({ length: count }, (_, idx) => {
-                      const slotKey = `${pos}-${idx}`;
-                      const slotCard =
-                        row.pitchSlots && slotKey in row.pitchSlots
-                          ? row.pitchSlots[slotKey]
-                          : fallbackByPos[pos][idx] ?? null;
-                      return { key: slotKey, card: slotCard };
-                    });
-                    return {
-                      pos,
-                      label: pos === 'ATK' ? 'ATT' : pos,
-                      slots,
-                    };
-                  });
-
-                  return (
-                    <div
-                      key={row.seatIndex}
-                      className={`rounded-2xl border p-4 space-y-3 ${
-                        isWinner
-                          ? 'border-rose-400/65 bg-[#2A0918]/55 shadow-[0_0_24px_rgba(225,29,56,0.2)]'
-                          : row.seatIndex === mySeatIndex
-                          ? 'border-blue-400/55 bg-[#081F56]/75'
-                          : 'border-white/15 bg-[#030D2B]/75'
-                      }`}
-                    >
-                      {/* Squad Header */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-mono text-xs font-extrabold text-amber-300 tabular-nums">
-                              {isWinner ? '1ST · WINNER' : `#${rankIdx + 1}`}
-                            </span>
-                            <span className="font-display text-lg font-bold text-white">
-                              {row.name}
-                            </span>
-                            <span className="font-mono text-xs font-bold text-sky-300">
-                              {formationSpec.code} · {formationSpec.name}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs text-slate-300 tabular-nums">
-                            <span>Cards: {row.basePoints}P</span>
-                            {(row.teammateBonusPoints ?? 0) > 0 && (
-                              <span className="text-sky-300 font-semibold">
-                                4+ Teammates: +{row.teammateBonusPoints}P
-                              </span>
-                            )}
-                            {row.powerBonusPts > 0 && (
-                              <span className="text-amber-300">Power: +{row.powerBonusPts}P</span>
-                            )}
-                            {row.gameUpCallerBonus > 0 && (
-                              <span className="text-blue-300 font-semibold">
-                                {modeId === 'mode-balance' || modeId === 'mode-mystery' || modeId === 'mode-auction' ? 'Victory Bonus' : 'Game Up'}: +
-                                {row.gameUpCallerBonus}P
-                              </span>
-                            )}
-                            {(row.defeatPenaltyPoints ?? 0) > 0 && (
-                              <span className="text-red-300 font-semibold">
-                                Defeat: -{row.defeatPenaltyPoints}P
-                              </span>
-                            )}
-                            {(row.incompleteObjectivesPenaltyPoints ?? 0) > 0 && (
-                              <span className="text-red-300 font-semibold">
-                                Incomplete Obj: -{row.incompleteObjectivesPenaltyPoints}P
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <div className="font-mono text-[10px] text-slate-400">FINAL SCORE</div>
-                            <div className="font-display text-xl font-black text-amber-300 tabular-nums leading-none">
-                              {row.netScore} pts
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onInspectPitch(row.seatIndex)}
-                            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-blue-400/45 bg-[#081F56] text-xs font-bold text-blue-200 hover:bg-[#0D2B75] cursor-pointer whitespace-nowrap"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Full Pitch View</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Objective Audit Summary */}
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                        {row.ruleResults.map((res) => {
-                          const disp = getRuleDisplay(res.rule, league);
-                          return (
-                            <span
-                              key={res.rule.id}
-                              className={`inline-flex items-center gap-1.5 font-medium ${
-                                res.passed
-                                  ? 'text-blue-300'
-                                  : row.ruleBreakActive
-                                  ? 'text-sky-300'
-                                  : row.koEligible
-                                  ? 'text-amber-300'
-                                  : 'text-red-300'
-                              }`}
-                            >
-                              {res.passed ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              ) : row.ruleBreakActive ? (
-                                <ShieldOff className="w-3.5 h-3.5 shrink-0" />
-                              ) : row.koEligible ? (
-                                <Trophy className="w-3.5 h-3.5 shrink-0" />
-                              ) : (
-                                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                              )}
-                              <span>
-                                {disp.title}: <strong className="font-mono">{res.progress}</strong>
-                              </span>
-                            </span>
-                          );
-                        })}
-                      </div>
-
-                      {/* Styled Football Pitch Formation View (ATK -> MID -> DEF -> GK) */}
-                      <div className="relative rounded-2xl border border-emerald-400/30 bg-gradient-to-b from-[#072B1F] via-[#0B3C2B] to-[#06241A] px-3 sm:px-5 py-4 overflow-hidden shadow-inner">
-                        {/* Subtle Tactical Pitch Lines */}
-                        <svg
-                          viewBox="0 0 800 480"
-                          preserveAspectRatio="none"
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-                        >
-                          <g fill="none" stroke="#A7F3D0" strokeWidth="1.5">
-                            <rect x="20" y="16" width="760" height="448" rx="10" />
-                            <line x1="20" y1="240" x2="780" y2="240" />
-                            <circle cx="400" cy="240" r="56" />
-                            <circle cx="400" cy="240" r="3" fill="#A7F3D0" />
-                            <rect x="250" y="16" width="300" height="70" />
-                            <rect x="250" y="394" width="300" height="70" />
-                          </g>
-                        </svg>
-
-                        <div className="relative z-10 flex flex-col gap-3">
-                          {formationRows.map((fRow) => (
-                            <div
-                              key={`${row.seatIndex}-${fRow.pos}`}
-                              className="flex items-center gap-2 sm:gap-3"
-                            >
-                              <div className="w-8 sm:w-10 shrink-0 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-emerald-200/80 text-right">
-                                {fRow.label}
-                              </div>
-                              <div className="flex-1 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-                                {fRow.slots.map(({ key, card }) => {
-                                  if (!card) {
-                                    return (
-                                      <div
-                                        key={`${row.seatIndex}-${key}-empty`}
-                                        className="w-[74px] sm:w-[92px] aspect-[5/6] rounded-xl border border-dashed border-emerald-300/35 bg-black/25 flex items-center justify-center font-mono text-[10px] font-bold text-emerald-200/60"
-                                      >
-                                        {fRow.label}
-                                      </div>
-                                    );
-                                  }
-                                  const isExactSpecial =
-                                    Boolean(specialCard) && card.athleteId === specialCard!.athleteId;
-                                  const isTeammate =
-                                    Boolean(specialCard) &&
-                                    card.club === specialCard!.club &&
-                                    !isExactSpecial;
-                                  return (
-                                    <div
-                                      key={`${row.seatIndex}-${key}-${card.variantId}`}
-                                      className="w-[74px] sm:w-[92px] shrink-0"
-                                    >
-                                      <PlayerTradingCard
-                                        card={card}
-                                        cardAspect="5/6"
-                                        isSpecialMatch={isExactSpecial}
-                                        isTeammate={isTeammate}
-                                        pointsOverride={
-                                          modeId
-                                            ? getSinglePlayerCardBasePoints(
-                                                card,
-                                                isExactSpecial ? specialCard?.athleteId : undefined
-                                              )
-                                            : undefined
-                                        }
-                                      />
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </div>
       </div>

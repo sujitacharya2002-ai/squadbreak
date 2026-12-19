@@ -13,6 +13,7 @@ import {
   normalizeClubName,
   normalizeNationalityKey,
 } from '../data/playerMetadata.ts';
+import { computeTeammateBonusPoints } from '../config/rulesConfig.ts';
 
 export interface SquadMetrics {
   cards: PlayerCard[];
@@ -246,7 +247,7 @@ export function evaluateSquadMetrics(
     maxSameNationalityCount,
     maxSameNationalityLabel,
     specialTeammatesCount,
-    teammateBonusPoints: specialTeammatesCount >= 4 ? 10 : 0,
+    teammateBonusPoints: computeTeammateBonusPoints(specialTeammatesCount),
     exactSpecialPresent,
     under23Count,
     europeCount,

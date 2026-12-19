@@ -1024,6 +1024,7 @@ export default function App() {
             }
             onPlayingStateChange={setIsMatchPlaying}
             xpResetNonce={xpResetNonce}
+            externalPaused={showSettings || showProfile}
           />
         </ArenaShell>
       )}

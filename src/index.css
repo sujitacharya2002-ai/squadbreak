@@ -1513,37 +1513,37 @@
 }
 
 .sb-auction-topbar-wrap {
-  padding: clamp(3px, 0.55dvh, 8px) clamp(4px, 0.7vw, 14px) clamp(2px, 0.35dvh, 4px);
+  padding: clamp(6px, 0.9dvh, 10px) clamp(8px, 0.95vw, 12px) clamp(4px, 0.6dvh, 8px);
 }
 
 .sb-auction-topbar {
-  height: clamp(26px, 3.9dvh, 40px);
-  padding: 0 clamp(6px, 0.8vw, 14px);
-  gap: clamp(6px, 0.8vw, 14px);
+  height: clamp(28px, 4.1dvh, 40px);
+  padding: 0 clamp(8px, 0.9vw, 14px);
+  gap: clamp(6px, 0.8vw, 12px);
 }
 
 .sb-auction-participants-wrap {
-  padding: 0 clamp(4px, 0.7vw, 14px) clamp(3px, 0.45dvh, 6px);
+  padding: 0 clamp(8px, 0.95vw, 12px) clamp(6px, 0.85dvh, 10px);
 }
 
 .sb-auction-participants-bar {
   display: grid;
-  gap: clamp(4px, 0.55vw, 8px);
+  gap: clamp(6px, 0.65vw, 10px);
   width: 100%;
 }
 
 .sb-auction-participant-tab {
-  height: clamp(21px, 3.05dvh, 30px);
+  height: clamp(23px, 3.3dvh, 30px);
   padding: 0 clamp(6px, 0.65vw, 12px);
-  font-size: clamp(10px, 0.78vw, 13px);
+  font-size: clamp(10.5px, 0.8vw, 13px);
 }
 
-/* Primary 3-Column Arena: 15% Left (75% of prior 20%) | 58% Center | 27% Right */
+/* Primary 3-Column Arena: 16% Left | 57% Center | 27% Right with 8-10px gutters */
 .sb-auction-grid {
   display: grid;
-  grid-template-columns: minmax(0, 15fr) minmax(0, 58fr) minmax(0, 27fr);
-  gap: clamp(4px, 0.65vw, 12px);
-  padding: 0 clamp(4px, 0.7vw, 14px) clamp(4px, 0.65dvh, 10px);
+  grid-template-columns: minmax(0, 16fr) minmax(0, 57fr) minmax(0, 27fr);
+  gap: clamp(8px, 0.75vw, 10px);
+  padding: 0 clamp(8px, 0.95vw, 12px) clamp(8px, 1dvh, 12px);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -1551,44 +1551,44 @@
   overflow: hidden;
 }
 
-/* Left Column: Larger Squad Points, Auction Objectives, Compact Hot Player, Hot Teammates */
+/* Left Column: Intrinsic compact Points, breathing Objectives, Hot Player, compact Hot Teammates */
 .sb-auction-left {
   display: grid;
-  grid-template-rows: minmax(0, 0.82fr) auto minmax(0, 0.86fr) minmax(0, 0.96fr);
-  gap: clamp(3px, 0.55dvh, 8px);
+  grid-template-rows: auto auto minmax(0, 1.05fr) minmax(0, 0.9fr);
+  gap: clamp(6px, 0.85dvh, 10px);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-/* Center Column: 78% Playing XI | 22% Power Cards */
+/* Center Column: 79% Playing XI | 21% Power Cards (extra breathing room for larger sub-labels & vertical padding) */
 .sb-auction-center {
   display: grid;
-  grid-template-rows: minmax(0, 78fr) minmax(0, 22fr);
-  gap: clamp(3px, 0.55dvh, 8px);
+  grid-template-rows: minmax(0, 79fr) minmax(0, 21fr);
+  gap: clamp(6px, 0.85dvh, 10px);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-/* Right Column: 30% Player's Deck | 58% Live Bidding | 12% Final Whistle */
+/* Right Column: 28% Player's Deck | 60% Live Bidding | 12% Final Whistle */
 .sb-auction-right {
   display: grid;
-  grid-template-rows: minmax(0, 30fr) minmax(0, 58fr) minmax(0, 12fr);
-  gap: clamp(3px, 0.55dvh, 8px);
+  grid-template-rows: minmax(0, 28fr) minmax(0, 60fr) minmax(0, 12fr);
+  gap: clamp(6px, 0.85dvh, 10px);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-/* Live Bidding Upper Split: 43% Auction Card | 57% Bidding Controls */
+/* Live Bidding Upper Split: 42% Auction Card | 58% Bidding Controls */
 .sb-auction-bidding-split {
   display: grid;
-  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
-  gap: clamp(4px, 0.55vw, 10px);
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: clamp(6px, 0.65vw, 10px);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -1609,36 +1609,38 @@
 }
 
 .sb-auction-card-fit-hot {
-  width: min(64cqw, calc(74cqh * 5 / 7));
+  width: min(68cqw, calc(78cqh * 5 / 7));
   max-width: 100%;
   flex-shrink: 0;
 }
 
 .sb-auction-card-fit-pick {
-  width: min(74cqw, calc(94cqh * 5 / 7));
+  width: min(74cqw, calc(92cqh * 5 / 7));
   max-width: 100%;
   flex-shrink: 0;
 }
 
 .sb-auction-card-fit-lot {
-  width: min(92cqw, calc(94cqh * 5 / 7));
+  width: min(92cqw, calc(92cqh * 5 / 7));
   max-width: 100%;
   flex-shrink: 0;
 }
 
-/* Power Cards Horizontal Strip (Fit All Cards Evenly With Zero Clipping) */
+/* Power Cards Horizontal Strip (Fit All 7 Cards Evenly With Upright Proportions) */
 .sb-auction-power-scroll {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
-  gap: clamp(4px, 0.45vw, 8px);
+  justify-items: center;
+  gap: clamp(6px, 0.55vw, 10px);
   overflow: hidden;
 }
 
 .sb-auction-power-slot {
   min-width: 0;
   width: 100%;
+  max-width: clamp(82px, 13dvh, 152px);
   height: 100%;
 }
 

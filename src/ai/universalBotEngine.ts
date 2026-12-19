@@ -345,7 +345,10 @@ export function evaluateUniversalSquadState(params: {
     m.specialTeammatesCount >= rules.teammateRequirements.teammateBonusThreshold
   ) {
     value += weights.teammateBonusWeight;
-    value += (m.specialTeammatesCount - rules.teammateRequirements.teammateBonusThreshold) * 12;
+    if (m.specialTeammatesCount >= 5) {
+      value += weights.teammateBonusWeight;
+      value += (m.specialTeammatesCount - 5) * 12;
+    }
   }
   if (rules.teammateRequirements.ruleBreakSupported && rules.teammateRequirements.ruleBreakThreshold) {
     // Pushing toward 5 Special teammates unlocks Rule Break (bypassing tough mode restrictions!)
@@ -401,30 +404,33 @@ export function evaluateUniversalSquadState(params: {
       }
     }
 
-    // EliteSquad (2+ non-Legend Elites)
+    // EliteSquad setup (1 non-Legend Elite)
     if (
       allowedPowers.has('ELITE_SQUAD') &&
       (powerState.usageCounts.ELITE_SQUAD ?? 0) < 1 &&
-      m.eliteCount >= 2
+      m.eliteCount === 1
     ) {
-      value += 75;
+      value += 14;
     }
 
-    // Continental Trade Powers (AmericanCaptain / Savannah / Rising Sun)
+    // Continental Bonus Setup Synergy (Panamerica / Savannah / Rising Sun)
     if (
       allowedPowers.has('AMERICAN_CAPTAIN') &&
       (powerState.usageCounts.AMERICAN_CAPTAIN ?? 0) < 1
     ) {
-      if (m.americasCount >= 5) value += weights.continentClusterSynergy * 1.3;
-      else if (m.americasCount >= 3) value += weights.continentClusterSynergy * 0.45;
+      if (m.americasCount >= 3 && m.americasCount < 5) {
+        value += weights.continentClusterSynergy * 0.45;
+      }
     }
     if (allowedPowers.has('SAVANNAH') && (powerState.usageCounts.SAVANNAH ?? 0) < 1) {
-      if (m.africaCount >= 4) value += weights.continentClusterSynergy * 1.3;
-      else if (m.africaCount >= 3) value += weights.continentClusterSynergy * 0.45;
+      if (m.africaCount >= 3 && m.africaCount < 4) {
+        value += weights.continentClusterSynergy * 0.45;
+      }
     }
     if (allowedPowers.has('RISING_SUN') && (powerState.usageCounts.RISING_SUN ?? 0) < 1) {
-      if (m.asiaCount >= 2) value += weights.continentClusterSynergy * 1.3;
-      else if (m.asiaCount === 1) value += weights.continentClusterSynergy * 0.35;
+      if (m.asiaCount === 1) {
+        value += weights.continentClusterSynergy * 0.35;
+      }
     }
 
     // Bonus Power Card Readiness (only when bonus cap remains!)
@@ -455,7 +461,35 @@ export function evaluateUniversalSquadState(params: {
         (powerState.usageCounts.EURO_GLORY ?? 0) < 1 &&
         m.europeCount >= 11
       ) {
-        value += Math.min(20, remainingBonusCap) * 3.2 * weights.bonusPowerTimingWeight;
+        value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
+      }
+      if (
+        allowedPowers.has('AMERICAN_CAPTAIN') &&
+        (powerState.usageCounts.AMERICAN_CAPTAIN ?? 0) < 1 &&
+        m.americasCount >= 5
+      ) {
+        value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
+      }
+      if (
+        allowedPowers.has('SAVANNAH') &&
+        (powerState.usageCounts.SAVANNAH ?? 0) < 1 &&
+        m.africaCount >= 4
+      ) {
+        value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
+      }
+      if (
+        allowedPowers.has('RISING_SUN') &&
+        (powerState.usageCounts.RISING_SUN ?? 0) < 1 &&
+        m.asiaCount >= 2
+      ) {
+        value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
+      }
+      if (
+        allowedPowers.has('ELITE_SQUAD') &&
+        (powerState.usageCounts.ELITE_SQUAD ?? 0) < 1 &&
+        m.eliteCount >= 2
+      ) {
+        value += Math.min(5, remainingBonusCap) * 3.2 * weights.bonusPowerTimingWeight;
       }
       if (
         allowedPowers.has('WORLD_CHAMPIONS') &&

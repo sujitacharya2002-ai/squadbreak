@@ -115,10 +115,6 @@ export function chooseAuctionBotRegularTurnAction(params: {
     const tradeIds: PowerCardId[] = [
       'LEGEND_TRADE',
       'COUNTRYMEN',
-      'ELITE_SQUAD',
-      'RISING_SUN',
-      'SAVANNAH',
-      'AMERICAN_CAPTAIN',
     ];
     let bestTrade: { decision: AuctionBotRegularTurnDecision; value: number } | null = null;
     for (const tId of tradeIds) {
@@ -176,20 +172,28 @@ export function chooseAuctionBotRegularTurnAction(params: {
     }
     if (bestTrade) return bestTrade.decision;
 
-    const euroEval = curScore.powerEvals.EURO_GLORY;
-    if (euroEval && euroEval.status === 'READY' && euroEval.effectiveBonusPoints > 0) {
-      const res = activateBonusPowerCard(
-        'EURO_GLORY',
-        mode,
-        league,
-        botPitchSlots,
-        botFormation,
-        specialCard,
-        botPowerState,
-        turnNumber
-      );
-      if (res.ok && res.awardedBonus > 0) {
-        return { kind: 'ACTIVATE_BONUS_POWER', powerId: 'EURO_GLORY' };
+    for (const bonusId of [
+      'EURO_GLORY',
+      'AMERICAN_CAPTAIN',
+      'SAVANNAH',
+      'RISING_SUN',
+      'ELITE_SQUAD',
+    ] as PowerCardId[]) {
+      const bonusEval = curScore.powerEvals[bonusId];
+      if (bonusEval && bonusEval.status === 'READY' && bonusEval.effectiveBonusPoints > 0) {
+        const res = activateBonusPowerCard(
+          bonusId,
+          mode,
+          league,
+          botPitchSlots,
+          botFormation,
+          specialCard,
+          botPowerState,
+          turnNumber
+        );
+        if (res.ok && res.awardedBonus > 0) {
+          return { kind: 'ACTIVATE_BONUS_POWER', powerId: bonusId };
+        }
       }
     }
   }
@@ -470,15 +474,15 @@ function evaluateAuctionCandidateSquad(params: {
   }
   if (
     score.metrics.asiaCount >= 2 &&
-    !(powerState.usedTradeKeysByCard.RISING_SUN?.includes('asia'))
+    !(powerState.usageCounts.RISING_SUN > 0)
   ) {
     value += 120;
   }
   if (
     score.metrics.eliteCount >= 2 &&
-    !(powerState.usedTradeKeysByCard.ELITE_SQUAD?.includes('elite'))
+    !(powerState.usageCounts.ELITE_SQUAD > 0)
   ) {
-    value += 130;
+    value += 65;
   }
 
   return value;

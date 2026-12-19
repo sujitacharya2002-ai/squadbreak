@@ -27,7 +27,7 @@ import {
   GAME_MODE_BY_ID,
 } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID } from '../data/powerCardsRegistry';
-import { getActiveTestingConfig } from '../config/testingConfig';
+import { getActiveTestingConfig, isDevUiEnabled } from '../config/testingConfig';
 import {
   SPECIAL_EDITION_BY_ID,
   WEEKLY_CHALLENGE_POOL,
@@ -751,7 +751,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                   <h2 className="font-display text-base sm:text-xl font-extrabold uppercase tracking-tight text-[#ECC953]">
                     11-Mode Mastery Path
                   </h2>
-                  {testingCfg.testingMode && (
+                  {isDevUiEnabled() && testingCfg.testingMode && (
                     <span className="inline-flex items-center gap-1 rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 uppercase">
                       <FlaskConical className="w-3 h-3" />
                       Testing Access
@@ -809,8 +809,11 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                   : null;
                 const canPlay = access.canLaunch;
                 const isMastered = access.masteryStatus === 'MASTERED';
-                const isNaturallyUnlocked = access.accessStatus === 'UNLOCKED';
-                const isTestingUnlocked = access.accessStatus === 'TESTING_ACCESS';
+                const showDevUi = isDevUiEnabled();
+                const isNaturallyUnlocked =
+                  access.accessStatus === 'UNLOCKED' ||
+                  (access.accessStatus === 'TESTING_ACCESS' && !showDevUi);
+                const isTestingUnlocked = showDevUi && access.accessStatus === 'TESTING_ACCESS';
 
                 return (
                   <div

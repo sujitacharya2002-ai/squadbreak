@@ -1,5 +1,6 @@
 import type { PlayerCard } from '../data/gddData.ts';
 import { getCardRarityKey, type CardRarityKey } from '../data/playerMetadata.ts';
+import { AUCTION_RULES } from './rulesConfig.ts';
 
 export type AuctionRarityPriceMap = Record<CardRarityKey, number>;
 
@@ -13,8 +14,8 @@ export interface AuctionModeConfig {
   enforceNoDuplicates: boolean;
 }
 
-export const AUCTION_BID_INCREMENT = 25;
-export const AUCTION_BID_TURN_SECONDS = 10;
+export const AUCTION_BID_INCREMENT = AUCTION_RULES.minBidIncrement;
+export const AUCTION_BID_TURN_SECONDS = AUCTION_RULES.bidTurnSeconds;
 
 export const AUCTION_BIDDABLE_RARITIES: readonly CardRarityKey[] = [
   'BRONZE',
@@ -24,20 +25,16 @@ export const AUCTION_BIDDABLE_RARITIES: readonly CardRarityKey[] = [
 ] as const;
 
 export const AUCTION_DEFAULT_RARITY_PRICES: AuctionRarityPriceMap = {
-  BRONZE: 25,
-  SILVER: 50,
-  GOLD: 100,
-  ELITE: 200,
-  LEGEND: 0, // Legends are strictly Trade-Only via Power Cards (not available for auction)
+  ...AUCTION_RULES.rarityPrices,
 };
 
 export const AUCTION_DEFAULT_CONFIG: AuctionModeConfig = {
-  startingCoins: 1500,
+  startingCoins: AUCTION_RULES.startingCoins,
   rarityPrices: { ...AUCTION_DEFAULT_RARITY_PRICES },
-  winningPointsTarget: 85,
-  minHotTeammates: 3,
-  winnerFinishBonus: 20,
-  opponentFinishPenalty: 20,
+  winningPointsTarget: AUCTION_RULES.winningPointsTarget,
+  minHotTeammates: AUCTION_RULES.minHotTeammates,
+  winnerFinishBonus: AUCTION_RULES.winnerFinishBonus,
+  opponentFinishPenalty: AUCTION_RULES.opponentFinishPenalty,
   enforceNoDuplicates: true,
 };
 

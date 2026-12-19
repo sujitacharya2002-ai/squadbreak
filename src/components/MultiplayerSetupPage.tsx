@@ -921,16 +921,16 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     const rowTwoLeagues = GAME_MODE_LEAGUES.slice(4, 7);
 
     return (
-      <div className="relative z-10 sb-lobby-shell bg-[#02071A] text-slate-100">
-        {/* Deep Midnight Navy & Electric-Blue Stadium Atmosphere */}
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020A22]">
+      <div className="relative z-10 sb-lobby-shell text-slate-100">
+        {/* Classic Red & Blue Stadium Backdrop */}
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#02081E]">
           <img
             src={LOBBY_STADIUM_BG}
             alt=""
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover object-center opacity-35 brightness-[0.68] contrast-[1.12]"
+            className="h-full w-full object-cover object-center opacity-95 brightness-95 saturate-110"
           />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_24%_22%,rgba(37,99,235,0.24),transparent_48%),radial-gradient(ellipse_at_80%_24%,rgba(59,130,246,0.2),transparent_46%),radial-gradient(ellipse_at_20%_58%,rgba(192,38,211,0.14),transparent_42%),linear-gradient(180deg,rgba(2,8,28,0.72)_0%,rgba(2,10,34,0.8)_60%,rgba(1,5,18,0.9)_100%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.12)_0%,rgba(2,8,26,0.45)_100%)]" />
         </div>
 
         <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-3 max-w-[1440px] w-full mx-auto px-1 sm:px-2 py-0.5 sm:py-1">
@@ -2217,14 +2217,14 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
   // INSTANT OPENING / FALLBACK STATE (No intermediate Create/Join page)
   return (
     <div className="relative z-10 w-full max-w-md mx-auto px-4 flex-1 h-full min-h-0 flex flex-col items-center justify-center overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020A22]">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#02081E]">
         <img
           src={LOBBY_STADIUM_BG}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center opacity-35 brightness-[0.68]"
+          className="h-full w-full object-cover object-center opacity-95 brightness-95 saturate-110"
         />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(192,38,211,0.16),transparent_42%),radial-gradient(circle_at_80%_20%,rgba(37,99,235,0.24),transparent_45%),linear-gradient(160deg,rgba(2,8,28,0.72)_0%,rgba(4,19,56,0.8)_55%,rgba(1,6,22,0.9)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.12)_0%,rgba(2,8,26,0.45)_100%)]" />
       </div>
       <div className="relative z-10 w-full rounded-2xl border border-[#2563EB]/75 bg-gradient-to-b from-[#041338] to-[#020A22] p-6 text-center space-y-4 shadow-[0_0_28px_rgba(37,99,235,0.3)]">
         {busyAction !== null && !errorBanner ? (

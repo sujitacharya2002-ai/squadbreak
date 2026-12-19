@@ -716,7 +716,7 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
                       { value: 'ELITE', label: 'Elite (7P)' },
                       { value: 'GOLD', label: 'Gold (5P)' },
                       { value: 'SILVER', label: 'Silver (3P)' },
-                      { value: 'BRONZE', label: 'Bronze (2P)' },
+                      { value: 'BRONZE', label: 'Bronze (1P)' },
                     ]}
                   />
                   <SelectField

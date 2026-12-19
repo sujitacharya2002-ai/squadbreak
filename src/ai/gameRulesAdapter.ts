@@ -785,7 +785,7 @@ class UniversalGameModeRegistry {
           modeId: mode.modeId,
           severity: 'WARNING',
           code: 'THIN_EURO_WINNERS_POOL',
-          message: `${mode.title} (${recLeague}) enables EuroGlory power, but only ${euroWinnerSupply} verified Euro winners exist in catalog.`,
+          message: `${mode.title} (${recLeague}) enables Euroforce power, but only ${euroWinnerSupply} verified Euro winners exist in catalog.`,
         });
       }
 

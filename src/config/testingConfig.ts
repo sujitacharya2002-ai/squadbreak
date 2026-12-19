@@ -9,6 +9,7 @@
 
 export interface TestingConfig {
   testingMode: boolean;
+  showDevUi?: boolean;
   unlockAllGameModes: boolean;
   bypassMasteryAccessRequirements: boolean;
   trackMasteryProgress: boolean;
@@ -36,6 +37,7 @@ export interface TemporaryMatchOverrides {
 
 export const DEFAULT_TESTING_CONFIG: TestingConfig = {
   testingMode: true,
+  showDevUi: false,
   unlockAllGameModes: true,
   bypassMasteryAccessRequirements: true,
   trackMasteryProgress: true,
@@ -93,6 +95,29 @@ export function getActiveTestingConfig(): TestingConfig {
     ...DEFAULT_TESTING_CONFIG,
     ...runtimeConfigOverrides,
   };
+}
+
+/**
+ * Returns true ONLY when developer/QA UI overlays are explicitly enabled
+ * (via ?dev=1 query param, localStorage 'squadbreak_dev_mode'='1',
+ * VITE_DEV_MODE='true', or runtime showDevUi=true). Off in normal gameplay.
+ */
+export function isDevUiEnabled(): boolean {
+  const cfg = getActiveTestingConfig();
+  if (cfg.showDevUi === true) return true;
+  if (typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string> }).env?.VITE_DEV_MODE === 'true') {
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('dev') === '1' || sp.get('devMode') === '1') return true;
+      if (window.localStorage.getItem('squadbreak_dev_mode') === '1') return true;
+    } catch {
+      // Ignore query/storage access issues
+    }
+  }
+  return false;
 }
 
 export function updateTestingConfig(patch: Partial<TestingConfig>): TestingConfig {

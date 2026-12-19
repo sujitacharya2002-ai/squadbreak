@@ -62,6 +62,7 @@ export interface FormationSpec {
   code: string;
   name: string;
   slots: Record<Position, number>;
+  midSubRows?: number[];
   tacticalNote: string;
 }
 
@@ -1080,6 +1081,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-2-3-1',
     name: 'Modern Double Pivot',
     slots: { GK: 1, DEF: 4, MID: 5, ATK: 1 },
+    midSubRows: [3, 2],
     tacticalNote: 'Single spearhead ATK slot; rewards stacked MID cards.',
   },
   {
@@ -1115,6 +1117,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-1-4-1',
     name: 'Single-Pivot Press',
     slots: { GK: 1, DEF: 4, MID: 5, ATK: 1 },
+    midSubRows: [4, 1],
     tacticalNote: 'Packs 5 midfielders behind a lone central finisher.',
   },
   {
@@ -1122,6 +1125,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-2-2-2',
     name: 'Magic Box Twin-10',
     slots: { GK: 1, DEF: 4, MID: 4, ATK: 2 },
+    midSubRows: [2, 2],
     tacticalNote: 'Double pivot + twin #10s feeding two strikers.',
   },
   {
@@ -1136,6 +1140,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '3-4-1-2',
     name: 'Back-Three Playmaker',
     slots: { GK: 1, DEF: 3, MID: 5, ATK: 2 },
+    midSubRows: [1, 4],
     tacticalNote: 'Three center-backs unlocking a five-man midfield.',
   },
   {
@@ -1157,6 +1162,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-1-2-1-2',
     name: 'Narrow Diamond',
     slots: { GK: 1, DEF: 4, MID: 4, ATK: 2 },
+    midSubRows: [1, 2, 1],
     tacticalNote: 'Midfield diamond feeding twin center-forwards.',
   },
   {
@@ -1164,6 +1170,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-3-2-1',
     name: 'Christmas Tree',
     slots: { GK: 1, DEF: 4, MID: 5, ATK: 1 },
+    midSubRows: [2, 3],
     tacticalNote: 'Three central mids and two #10s behind a lone #9.',
   },
   {
@@ -1185,6 +1192,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-3-1-2',
     name: 'Trequartista Spine',
     slots: { GK: 1, DEF: 4, MID: 4, ATK: 2 },
+    midSubRows: [1, 3],
     tacticalNote: 'Central playmaker linking three mids and two strikers.',
   },
   {
@@ -1192,6 +1200,7 @@ export const FORMATIONS: FormationSpec[] = [
     code: '4-4-1-1',
     name: 'Second Striker Block',
     slots: { GK: 1, DEF: 4, MID: 5, ATK: 1 },
+    midSubRows: [1, 4],
     tacticalNote: 'Compact two-bank press supporting a central target man.',
   },
 ];
@@ -1363,12 +1372,12 @@ export const POWER_CARD_PLACEHOLDERS: PowerCardSpec[] = [
     id: 'pwr-02',
     kind: 'LEGENDARY',
     slotCode: 'PWR-03',
-    title: 'Legendary Card (10 PTS)',
-    shortRequirement: '3+ Same Club · Trade',
+    title: 'Clubside Card (10 PTS)',
+    shortRequirement: '3+ Club Teammates · Trade',
     requiredClubPlayers: 3,
     requiresClubSacrifice: true,
     lifecycleHook: 'ON_PRE_DRAW',
-    timingWindow: 'Hold 3+ players from any same club (once per club) & swap 1 card',
+    timingWindow: 'Hold 3+ club teammates (once per club) & trade 1 card for a Legend',
     status: 'ACTIVE_DESIGN',
     architecturalNote:
       'Hold 3+ players from any club and trade 1 card in exchange for a 10-pt Legend (usable once per club—build 3+ from another club to use again!).',
@@ -1391,46 +1400,46 @@ export const POWER_CARD_PLACEHOLDERS: PowerCardSpec[] = [
     id: 'pwr-04',
     kind: 'SAVANNAH_SUPREME',
     slotCode: 'PWR-05',
-    title: 'Savannah Supreme Card',
-    shortRequirement: '4+ African · Auto +15P',
-    bonusPoints: 15,
+    title: 'Savannah Card',
+    shortRequirement: '4+ African · +10P',
+    bonusPoints: 10,
     requiredClubPlayers: 0,
     requiresClubSacrifice: false,
     lifecycleHook: 'ON_POST_DRAW',
-    timingWindow: 'Auto-active while holding 4+ African players in your Playing XI',
+    timingWindow: 'Active while holding 4+ African players in your Playing XI',
     status: 'ACTIVE_DESIGN',
     architecturalNote:
-      'Automatically activates for +15 Points while fielding 4+ African players in your Playing XI, and turns off if you drop below 4.',
+      'Grants +10 Points while fielding 4+ African players in your Playing XI, and turns off if you drop below 4.',
   },
   {
     id: 'pwr-05',
     kind: 'RISING_SUN',
     slotCode: 'PWR-06',
     title: 'Rising Sun Card',
-    shortRequirement: '3+ Asian · Auto +15P',
-    bonusPoints: 15,
+    shortRequirement: '2+ Asian · +10P',
+    bonusPoints: 10,
     requiredClubPlayers: 0,
     requiresClubSacrifice: false,
     lifecycleHook: 'ON_POST_DRAW',
-    timingWindow: 'Auto-active while holding 3+ Asian players in your Playing XI',
+    timingWindow: 'Active while holding 2+ Asian players in your Playing XI',
     status: 'ACTIVE_DESIGN',
     architecturalNote:
-      'Automatically activates for +15 Points while fielding 3+ Asian (AFC) players in your Playing XI, and turns off if you drop below 3.',
+      'Grants +10 Points while fielding 2+ Asian (AFC) players in your Playing XI, and turns off if you drop below 2.',
   },
   {
     id: 'pwr-06',
     kind: 'EURO_SUPREMACY',
     slotCode: 'PWR-07',
-    title: 'Euro Supremacy Card',
-    shortRequirement: 'All-European · Auto +25P',
-    bonusPoints: 25,
+    title: 'Euroforce Card',
+    shortRequirement: '11 European · +10P',
+    bonusPoints: 10,
     requiredClubPlayers: 0,
     requiresClubSacrifice: false,
     lifecycleHook: 'ON_POST_DRAW',
-    timingWindow: 'Auto-active with an all-European Playing XI',
+    timingWindow: 'Active with 11 European players in your Playing XI',
     status: 'ACTIVE_DESIGN',
     architecturalNote:
-      'Automatically activates for +25 Points while all 11 starters represent Europe, and turns off if a non-European player enters.',
+      'Grants +10 Points while all 11 starters represent Europe, and turns off if a non-European player enters.',
   },
   {
     id: 'pwr-07',
@@ -1451,16 +1460,16 @@ export const POWER_CARD_PLACEHOLDERS: PowerCardSpec[] = [
     id: 'pwr-08',
     kind: 'AMERICAN_ALLIANCE',
     slotCode: 'PWR-09',
-    title: 'American Alliance Card',
-    shortRequirement: '5+ Americas · Auto +18P',
-    bonusPoints: 18,
+    title: 'Panamerica Card',
+    shortRequirement: '5+ American · +10P',
+    bonusPoints: 10,
     requiredClubPlayers: 0,
     requiresClubSacrifice: false,
     lifecycleHook: 'ON_POST_DRAW',
-    timingWindow: 'Auto-active while holding 5+ North & South American players',
+    timingWindow: 'Active while holding 5+ North & South American players',
     status: 'ACTIVE_DESIGN',
     architecturalNote:
-      'Automatically activates for +18 Points while fielding 5+ North and South American players, and turns off if you drop below 5.',
+      'Grants +10 Points while fielding 5+ North and South American players, and turns off if you drop below 5.',
   },
   {
     id: 'pwr-09',

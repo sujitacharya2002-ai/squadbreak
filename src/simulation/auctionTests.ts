@@ -980,10 +980,6 @@ function runAllAuctionTests() {
       const allTradePowers = [
         'LEGEND_TRADE',
         'COUNTRYMEN',
-        'ELITE_SQUAD',
-        'AMERICAN_CAPTAIN',
-        'SAVANNAH',
-        'RISING_SUN',
       ] as const;
 
       for (const powerId of allTradePowers) {

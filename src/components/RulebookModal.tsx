@@ -13,6 +13,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { GAME_MODES, POWER_CARD_PLACEHOLDERS } from '../data/gddData';
+import {
+  CARD_TIER_POINTS_LINE,
+  CARD_TIER_RULES,
+  MODE_SCORING_RULES,
+  TEAMMATE_SYNERGY_RULES,
+} from '../config/rulesConfig';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 
@@ -32,71 +38,71 @@ const RANK_ROWS = [
     badgeClass: 'border-yellow-400/65 bg-yellow-500/20 text-yellow-200',
   },
   {
-    name: 'Legend',
-    pts: '10 PTS',
-    criteria: 'Retired Icons · 10P in ALL 4 Modes (Balanced, Country, Eliteman, Diverse)',
+    name: CARD_TIER_RULES.LEGEND.label,
+    pts: `${CARD_TIER_RULES.LEGEND.points} PTS`,
+    criteria: CARD_TIER_RULES.LEGEND.criteria,
     badgeClass: 'border-amber-300/60 bg-amber-400/20 text-amber-100',
   },
   {
-    name: 'Elite',
-    pts: '7 PTS',
-    criteria: 'OVR 87+ (or top league promotion)',
+    name: CARD_TIER_RULES.ELITE.label,
+    pts: `${CARD_TIER_RULES.ELITE.points} PTS`,
+    criteria: `${CARD_TIER_RULES.ELITE.criteria} (or top league promotion)`,
     badgeClass: 'border-purple-400/60 bg-purple-500/20 text-purple-200',
   },
   {
-    name: 'Golden',
-    pts: '5 PTS',
-    criteria: 'OVR 80–86',
+    name: CARD_TIER_RULES.GOLD.label,
+    pts: `${CARD_TIER_RULES.GOLD.points} PTS`,
+    criteria: CARD_TIER_RULES.GOLD.criteria,
     badgeClass: 'border-amber-400/55 bg-amber-500/15 text-amber-200',
   },
   {
-    name: 'Silver',
-    pts: '3 PTS',
-    criteria: 'OVR 70–79',
+    name: CARD_TIER_RULES.SILVER.label,
+    pts: `${CARD_TIER_RULES.SILVER.points} PTS`,
+    criteria: CARD_TIER_RULES.SILVER.criteria,
     badgeClass: 'border-slate-300/50 bg-slate-400/15 text-slate-200',
   },
   {
-    name: 'Bronze',
-    pts: '2 PTS',
-    criteria: 'OVR Below 70',
+    name: CARD_TIER_RULES.BRONZE.label,
+    pts: `${CARD_TIER_RULES.BRONZE.points} PTS`,
+    criteria: CARD_TIER_RULES.BRONZE.criteria,
     badgeClass: 'border-orange-500/50 bg-orange-950/40 text-orange-200',
   },
 ];
 
 const FINISH_WAYS = [
   {
-    title: '1. Final Whistle (Mode Rule Met + 3+ Clubmates)',
+    title: `1. Final Whistle (Mode Objectives + ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates)`,
     timing: 'No Turn Limit Across Modes',
-    bonus: '+15 PTS to Whistle Caller',
+    bonus: `+${MODE_SCORING_RULES.BALANCED.callerBonus}P Balanced/Mystery/Auction · +${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P Lv.2–11`,
     requirement:
-      'Fulfilling the active Mode Rule is mandatory in every mode — Balanced (5G·4S·2E), Eliteman (5+ Elite/Legend), Country (7+ same nationality in home domestic league), or Diverse (7+ different football leagues) — AND you must hold 3+ Hot Club teammates to call Final Whistle.',
+      `Complete your active Mode objectives and hold ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates in a legal XI to call Final Whistle (+${MODE_SCORING_RULES.BALANCED.callerBonus} PTS in Balanced, Mystery & Auction; +${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus} PTS in Lv.2–11 modes).`,
     accent: 'border-blue-400/50 bg-[#081F56]/55',
     badge: 'text-blue-300',
   },
   {
-    title: '2. 100-Point Knockout (100+ Squad Points Only)',
-    timing: 'Anytime at 100+ Squad PTS',
-    bonus: 'Waives -50P Mode Penalty + +15 PTS KO',
+    title: `2. Knockout (${MODE_SCORING_RULES.BALANCED.koThreshold}P Balanced · ${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P Mystery & Lv.2–11)`,
+    timing: `${MODE_SCORING_RULES.BALANCED.koThreshold}P / ${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P Instant KO`,
+    bonus: `Waives Mode Penalty + +${MODE_SCORING_RULES.BALANCED.callerBonus}P / +${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P`,
     requirement:
-      'Reach 100+ Squad Points from your 11 player cards alone (Power Card bonus points do NOT count toward KO) to bypass the Mode Rule, waive the -50 PTS penalty, and end the match immediately (+15 PTS).',
+      `Hit ${MODE_SCORING_RULES.BALANCED.koThreshold}+ Squad PTS in Balanced Mode or ${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}+ Squad PTS in Mystery & Lv.2–11 modes from your 11 player cards alone to win immediately by Knockout and waive mode-miss penalties.`,
     accent: 'border-purple-400/55 bg-purple-950/35',
     badge: 'text-purple-300',
   },
   {
-    title: '3. Rule Break Final Whistle (Only Power That Bypasses Mode)',
-    timing: 'Auto-Active at 5+ Hot Club',
-    bonus: 'Waives -50P Mode Penalty + +15 PTS Whistle',
+    title: `3. Rule Break Final Whistle (${TEAMMATE_SYNERGY_RULES.ruleBreakThreshold}+ Hot Teammates)`,
+    timing: `Auto-Active at ${TEAMMATE_SYNERGY_RULES.ruleBreakThreshold}+ Clubmates`,
+    bonus: `Waives -${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P Penalty (Lv.2–11)`,
     requirement:
-      'Other Power Cards only award bonus points and cannot finish the match. Holding 5+ players from the Hot Player’s club auto-activates Rule Break, the only Power Card that waives the Mode Rule so you can call Final Whistle.',
+      `In Lv.2–11 Competitive modes, holding ${TEAMMATE_SYNERGY_RULES.ruleBreakThreshold}+ Hot Player teammates activates Rule Break, waiving the -${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty} PTS rule-miss penalty. Balanced, Mystery & Auction modes always enforce their primary objectives.`,
     accent: 'border-amber-400/55 bg-amber-950/35',
     badge: 'text-amber-300',
   },
   {
-    title: '4. Empty Deck Reveal',
-    timing: 'When Any Deck Runs Empty',
+    title: '4. Empty Deck / Bidding Exhausted',
+    timing: 'Automatic Showdown',
     bonus: 'Highest Net Score Wins',
     requirement:
-      'Squad points count for every player! In all modes, failing to fulfill the Mode Rule deducts -50 PTS unless you hold Rule Break (5+ Hot Club) or reach 100-Point KO (100+ Squad Points from your 11 cards).',
+      `Squad points count for everyone! Balanced/Mystery/Auction apply -${MODE_SCORING_RULES.BALANCED.defeatPenalty}P (-${MODE_SCORING_RULES.BALANCED.totalMissPenalty}P in Balanced if objectives missed); Lv.2–11 modes apply -${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P if missed without Rule Break or ${MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P KO.`,
     accent: 'border-sky-400/45 bg-sky-950/35',
     badge: 'text-sky-300',
   },
@@ -225,7 +231,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                     Legends = 10P · Teammate Synergy
                   </div>
                   <p className="text-base text-slate-200 leading-relaxed">
-                    Legends (10P) act as rarity jokers in Balanced Mode. Collect <span className="text-sky-300 font-bold">3+ Hot Player teammates</span> for the mandatory objective and <span className="text-blue-300 font-bold">4+ teammates</span> for a <span className="text-blue-300 font-bold">+10 PTS</span> squad bonus!
+                    Legends (10P) act as rarity jokers in Balanced Mode. Collect <span className="text-sky-300 font-bold">3+ Hot Player teammates</span> for the mandatory objective, <span className="text-blue-300 font-bold">4+ teammates = +10 PTS</span>, and <span className="text-amber-300 font-bold">5+ teammates = +20 PTS</span>!
                   </p>
                 </div>
               </div>
@@ -239,27 +245,27 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
                   <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3.5">
                     <div className="text-xs text-slate-300 uppercase font-mono">1. Squad Pts</div>
-                    <div className="text-base sm:text-lg font-extrabold text-white mt-1 tabular-nums">Valid for All</div>
+                    <div className="text-base sm:text-lg font-extrabold text-white mt-1 tabular-nums">{CARD_TIER_POINTS_LINE.split(' · ').slice(0, 3).join(' · ')}</div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3.5">
                     <div className="text-xs text-slate-300 uppercase font-mono">2. Final Whistle</div>
-                    <div className="text-base sm:text-lg font-extrabold text-blue-300 mt-1 tabular-nums">+15 PTS Caller</div>
+                    <div className="text-base sm:text-lg font-extrabold text-blue-300 mt-1 tabular-nums">+{MODE_SCORING_RULES.BALANCED.callerBonus}P / +{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P</div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">3. 4+ Club</div>
-                    <div className="text-base sm:text-lg font-extrabold text-amber-300 mt-1 tabular-nums">+20 PTS Auto</div>
+                    <div className="text-xs text-slate-300 uppercase font-mono">3. {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ / {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ Hot Club</div>
+                    <div className="text-base sm:text-lg font-extrabold text-amber-300 mt-1 tabular-nums">+{TEAMMATE_SYNERGY_RULES.bonusPoints}P / +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P</div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">4. 5+ Legends</div>
-                    <div className="text-base sm:text-lg font-extrabold text-yellow-200 mt-1 tabular-nums">+10 PTS Auto</div>
+                    <div className="text-xs text-slate-300 uppercase font-mono">4. Knockout</div>
+                    <div className="text-base sm:text-lg font-extrabold text-yellow-200 mt-1 tabular-nums">{MODE_SCORING_RULES.BALANCED.koThreshold}P / {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P</div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">5. Rule Miss</div>
-                    <div className="text-base sm:text-lg font-extrabold text-rose-300 mt-1 tabular-nums">-50 PTS</div>
+                    <div className="text-xs text-slate-300 uppercase font-mono">5. Penalty</div>
+                    <div className="text-base sm:text-lg font-extrabold text-rose-300 mt-1 tabular-nums">-{MODE_SCORING_RULES.BALANCED.defeatPenalty}P / -{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P</div>
                   </div>
                 </div>
                 <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-                  <strong className="text-white">All 4 Modes:</strong> Balanced (5G·4S·2E), Eliteman (5+ Elite/Legend), Country (7+ same nation in home domestic league), and Diverse (7+ different football leagues). Legends (10P) fill any rank in every mode, Rule Break (5+ Hot Club) waives the mode rule, and 100P KO is always available!
+                  <strong className="text-white">Shared Tier Scoring ({CARD_TIER_POINTS_LINE}):</strong> Balanced uses {MODE_SCORING_RULES.BALANCED.koThreshold}-Pt KO (+{MODE_SCORING_RULES.BALANCED.callerBonus}P bonus, -{MODE_SCORING_RULES.BALANCED.defeatPenalty}P defeat or -{MODE_SCORING_RULES.BALANCED.totalMissPenalty}P if objectives missed); Mystery uses {MODE_SCORING_RULES.MYSTERY.koThreshold}-Pt KO (+{MODE_SCORING_RULES.MYSTERY.callerBonus}P); Auction targets {MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ PTS (+{MODE_SCORING_RULES.AUCTION.callerBonus}P); Lv.2–11 modes use {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}-Pt KO (+{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P caller, -{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P if missed without Rule Break).
                 </p>
               </div>
             </div>

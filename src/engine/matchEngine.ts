@@ -667,12 +667,13 @@ export function evaluateBotSquadState(params: {
     // 2. Legend Joker & Point Power
     value += metrics.legendCount * w.legendValue;
 
-    // 3. Special Player Teammates (3 mandatory + 4th unlocks +10 squad points!)
+    // 3. Special Player Teammates (3 mandatory + 4th unlocks +10P + 5th unlocks +20P!)
     const mandatoryTm = Math.min(3, metrics.specialTeammatesCount);
     value += mandatoryTm * w.mandatoryTeammateValue;
-    if (metrics.specialTeammatesCount >= 4) {
+    if (metrics.specialTeammatesCount >= 5) {
+      value += w.fourthTeammateBonusValue * 2 + (metrics.specialTeammatesCount - 5) * 14;
+    } else if (metrics.specialTeammatesCount >= 4) {
       value += w.fourthTeammateBonusValue;
-      value += (metrics.specialTeammatesCount - 4) * 14;
     }
 
     // 4. Legend Trade Engine Awareness (unused clubs with 2 or 3+ eligible non-Legend players)
@@ -708,7 +709,9 @@ export function evaluateBotSquadState(params: {
     if (mysteryRevealed) {
       const tmCapped = Math.min(3, metrics.specialTeammatesCount);
       value += tmCapped * w.mandatoryTeammateValue;
-      if (metrics.specialTeammatesCount >= 4) {
+      if (metrics.specialTeammatesCount >= 5) {
+        value += w.fourthTeammateBonusValue * 2;
+      } else if (metrics.specialTeammatesCount >= 4) {
         value += w.fourthTeammateBonusValue;
       }
       if (metrics.goldOrHigherCount < 5) {
@@ -920,10 +923,6 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     const tradeIds: PowerCardId[] = [
       'LEGEND_TRADE',
       'COUNTRYMEN',
-      'ELITE_SQUAD',
-      'AMERICAN_CAPTAIN',
-      'SAVANNAH',
-      'RISING_SUN',
     ];
 
     let best: {
@@ -1276,7 +1275,17 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
 
   // First check beneficial Bonus Power Cards (for modes that have them)
   const readyBonus = (
-    ['WORLD_CHAMPIONS', 'GOLDMAN', 'EURO_GLORY', 'CHEMISTRY', 'TEN_PLUS'] as PowerCardId[]
+    [
+      'WORLD_CHAMPIONS',
+      'GOLDMAN',
+      'EURO_GLORY',
+      'AMERICAN_CAPTAIN',
+      'SAVANNAH',
+      'RISING_SUN',
+      'CHEMISTRY',
+      'TEN_PLUS',
+      'ELITE_SQUAD',
+    ] as PowerCardId[]
   )
     .map((id) => evalsAfterSwap[id])
     .filter((e) => e && e.status === 'READY' && e.effectiveBonusPoints > 0)

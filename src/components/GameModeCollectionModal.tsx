@@ -26,7 +26,7 @@ import {
   getOverallMasterySummary,
   type SinglePlayerState,
 } from '../utils/singlePlayerProgression';
-import { getActiveTestingConfig } from '../config/testingConfig';
+import { getActiveTestingConfig, isDevUiEnabled } from '../config/testingConfig';
 
 interface GameModeCollectionModalProps {
   spState: SinglePlayerState;
@@ -48,6 +48,7 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
     modesTrackRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
   };
   const testingCfg = getActiveTestingConfig();
+  const showDevUi = isDevUiEnabled();
   const overall = getOverallMasterySummary(spState);
   const inspectedInfo = inspectModeId ? getModeAccessInfo(inspectModeId, spState) : null;
   const visibleModes =
@@ -74,7 +75,7 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
                 <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
                   11 Game Modes & Mastery Path
                 </h2>
-                {testingCfg.testingMode && (
+                {showDevUi && testingCfg.testingMode && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 uppercase">
                     <FlaskConical className="w-3 h-3" />
                     Testing Access Active
@@ -183,7 +184,8 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
                       </div>
 
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        {info.accessStatus === 'UNLOCKED' ? (
+                        {info.accessStatus === 'UNLOCKED' ||
+                        (info.accessStatus === 'TESTING_ACCESS' && !showDevUi) ? (
                           <span className="inline-flex items-center gap-1 rounded border border-blue-400/45 bg-blue-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-blue-200">
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             UNLOCKED

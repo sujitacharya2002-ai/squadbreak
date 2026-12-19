@@ -26,6 +26,11 @@ import {
   AUCTION_DEFAULT_CONFIG,
   type AuctionModeConfig,
 } from '../config/auctionConfig';
+import {
+  CARD_TIER_RULES,
+  MODE_SCORING_RULES,
+  TEAMMATE_SYNERGY_RULES,
+} from '../config/rulesConfig';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 
 export type MultiplayerSoccerRulesModeId = 'mode-mystery' | 'mode-auction';
@@ -53,9 +58,9 @@ interface ModeRuleStep {
 const MYSTERY_RULE_STEPS: ModeRuleStep[] = [
   {
     step: '01. Hidden Hot Player',
-    title: 'Unlock at 5+ Gold, Elite, or Legend Cards',
+    title: `Unlock at ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold, Elite, or Legend Cards`,
     description:
-      'Every room hides a secret Hot Player (?) at kickoff. Build at least 5 Gold (5P), Elite (7P), or Legend (10P) players in your Starting XI to reveal them—your turn passes right when unlocked.',
+      `Every room hides a secret Hot Player (?) at kickoff. Build at least ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold (${CARD_TIER_RULES.GOLD.points}P), Elite (${CARD_TIER_RULES.ELITE.points}P), or Legend (${CARD_TIER_RULES.LEGEND.points}P) players in your Starting XI to reveal them—your turn passes right when unlocked.`,
   },
   {
     step: '02. Draw & Swap Flow',
@@ -65,9 +70,9 @@ const MYSTERY_RULE_STEPS: ModeRuleStep[] = [
   },
   {
     step: '03. Win Conditions',
-    title: 'Call Final Whistle or 100-Point Knockout',
+    title: `Call Final Whistle or ${MODE_SCORING_RULES.MYSTERY.koThreshold}-Point Knockout`,
     description:
-      'Hold 5+ Gold+ cards AND 3+ teammates from the Hot Player’s club to call Final Whistle (+20 PTS bonus; -20P to rivals, -40P if objectives missed), or hit 100+ Squad PTS for an instant KO.',
+      `Hold ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ cards AND ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates from the Hot Player’s club to call Final Whistle (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS bonus; -${MODE_SCORING_RULES.MYSTERY.defeatPenalty}P to rivals), or hit ${MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS for an instant KO.`,
   },
 ];
 
@@ -85,16 +90,16 @@ const AUCTION_RULE_STEPS: ModeRuleStep[] = [
       'On your regular turn, browse GK, DEF, MID, ATT pools or Open Discard and bring any player up at their minimum base price. Every signing goes through live bidding.',
   },
   {
-    step: '03. 10-Second Bid Cycle',
+    step: `03. ${AUCTION_BID_TURN_SECONDS}-Second Bid Cycle`,
     title: 'Raise Turn-by-Turn or Pass',
     description:
-      'Participants get 10s per turn to place a bid or pass. The winner slots the card into their pitch, sending the replaced card to Discard Bidding. Running out of coins eliminates your team.',
+      `Participants get ${AUCTION_BID_TURN_SECONDS}s per turn to place a bid or pass. The winner slots the card into their pitch, sending the replaced card to Discard Bidding. Running out of coins eliminates your team.`,
   },
   {
     step: '04. Power Timing & Final Whistle',
-    title: 'Reach 85+ PTS & 3+ Hot Teammates',
+    title: `Reach ${MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ PTS & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates`,
     description:
-      'Power Cards can only be activated on your own turn while choosing a player to bid (Legend trade pools close once claimed). Reach 85+ Squad PTS (including EuroGlory bonuses) + 3+ Hot Teammates to call Final Whistle (+20 PTS).',
+      `Power Cards can only be activated on your own turn while choosing a player to bid (Legend trade pools close once claimed). Reach ${MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ Squad PTS (including Euroforce bonuses) + ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates to call Final Whistle (+${MODE_SCORING_RULES.AUCTION.callerBonus} PTS).`,
   },
 ];
 
@@ -216,10 +221,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                   <span>Bonuses &amp; Penalty</span>
                 </div>
                 <div className="font-display text-3xl font-extrabold text-white tabular-nums mt-1">
-                  +20P Whistle
+                  +{MODE_SCORING_RULES.AUCTION.callerBonus}P Whistle
                 </div>
                 <div className="text-sm sm:text-base text-slate-200 mt-1">
-                  4+ Teammates: +10P · Rivals: -20P/-40P
+                  {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ TM: +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ TM: +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P · Rivals: -{MODE_SCORING_RULES.AUCTION.defeatPenalty}P
                 </div>
               </div>
             </div>
@@ -231,7 +236,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                   <span>Hot Player Unlock</span>
                 </div>
                 <div className="font-display text-3xl font-extrabold text-white tabular-nums mt-1">
-                  {stage === 'IN_MATCH' ? `${goldPlusCount}/5 Gold+` : '5+ Gold / Higher'}
+                  {stage === 'IN_MATCH' ? `${goldPlusCount}/${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold+` : `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold / Higher`}
                 </div>
                 <div className="text-sm sm:text-base text-slate-300 mt-1">
                   {stage === 'IN_MATCH' && hotPlayerUnlocked
@@ -246,10 +251,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                   <span>Hot Club Teammates</span>
                 </div>
                 <div className="font-display text-3xl font-extrabold text-white tabular-nums mt-1">
-                  {stage === 'IN_MATCH' && hotPlayerUnlocked ? `${teammatesCount}/3 Clubmates` : '3+ Required'}
+                  {stage === 'IN_MATCH' && hotPlayerUnlocked ? `${teammatesCount}/${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Clubmates` : `${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Required`}
                 </div>
                 <div className="text-sm sm:text-base text-slate-300 mt-1">
-                  4+ Teammates = +10 Squad PTS
+                  {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ TM = +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ TM = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
                 </div>
               </div>
 
@@ -259,10 +264,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                   <span>Card Tier Points</span>
                 </div>
                 <div className="font-mono text-base sm:text-lg font-bold text-white tabular-nums mt-1.5 leading-snug">
-                  Bronze 1P · Silver 3P · Gold 5P
+                  Bronze {CARD_TIER_RULES.BRONZE.points}P · Silver {CARD_TIER_RULES.SILVER.points}P · Gold {CARD_TIER_RULES.GOLD.points}P
                 </div>
                 <div className="font-mono text-base sm:text-lg font-bold text-amber-300 tabular-nums leading-snug">
-                  Elite 7P · Legend 10P
+                  Elite {CARD_TIER_RULES.ELITE.points}P · Legend {CARD_TIER_RULES.LEGEND.points}P
                 </div>
               </div>
 
@@ -272,10 +277,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
                   <span>Win / Knockout</span>
                 </div>
                 <div className="font-display text-3xl font-extrabold text-white tabular-nums mt-1">
-                  {stage === 'IN_MATCH' ? `${squadPoints}/100 KO` : '100 PTS KO'}
+                  {stage === 'IN_MATCH' ? `${squadPoints}/${MODE_SCORING_RULES.MYSTERY.koThreshold} KO` : `${MODE_SCORING_RULES.MYSTERY.koThreshold} PTS KO`}
                 </div>
                 <div className="text-sm sm:text-base text-slate-200 mt-1">
-                  +20P Caller · Rivals -20P/-40P
+                  +{MODE_SCORING_RULES.MYSTERY.callerBonus}P Caller · Rivals -{MODE_SCORING_RULES.MYSTERY.defeatPenalty}P
                 </div>
               </div>
             </div>

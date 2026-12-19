@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
-import type { FormationSpec } from '../data/gddData';
+import type { FormationSpec, Position } from '../data/gddData';
+import { getFormationVisualRows } from '../hooks/useAdaptiveArena';
 import { DeckCardBack } from './DeckCardBack';
 
 interface FormationRevealStageProps {
@@ -25,36 +26,12 @@ const POSITION_SUMMARY: ReadonlyArray<{ key: 'GK' | 'DEF' | 'MID' | 'ATK'; label
   { key: 'ATK', label: 'ATT' },
 ];
 
-const PITCH_ROWS: ReadonlyArray<{
-  key: 'ATK' | 'MID' | 'DEF' | 'GK';
-  label: string;
-  tokenClass: string;
-}> = [
-  {
-    key: 'ATK',
-    label: 'ATT',
-    tokenClass:
-      'bg-[#FF5A79] text-[#050C21] ring-2 ring-[#FFD2DC]/95 shadow-[0_8px_22px_rgba(255,90,121,0.42)]',
-  },
-  {
-    key: 'MID',
-    label: 'MID',
-    tokenClass:
-      'bg-[#2EE8B5] text-[#050C21] ring-2 ring-[#C5FDEC]/95 shadow-[0_8px_22px_rgba(46,232,181,0.38)]',
-  },
-  {
-    key: 'DEF',
-    label: 'DEF',
-    tokenClass:
-      'bg-[#38BDF8] text-[#050C21] ring-2 ring-[#D1F0FE]/95 shadow-[0_8px_22px_rgba(56,189,248,0.40)]',
-  },
-  {
-    key: 'GK',
-    label: 'GK',
-    tokenClass:
-      'bg-[#FACC15] text-[#050C21] ring-2 ring-[#FEF08A]/95 shadow-[0_8px_22px_rgba(250,204,21,0.44)]',
-  },
-];
+const TOKEN_CLASS_BY_POS: Record<Position, string> = {
+  ATK: 'bg-[#FF5A79] text-[#050C21] ring-2 ring-[#FFD2DC]/95 shadow-[0_8px_22px_rgba(255,90,121,0.42)]',
+  MID: 'bg-[#2EE8B5] text-[#050C21] ring-2 ring-[#C5FDEC]/95 shadow-[0_8px_22px_rgba(46,232,181,0.38)]',
+  DEF: 'bg-[#38BDF8] text-[#050C21] ring-2 ring-[#D1F0FE]/95 shadow-[0_8px_22px_rgba(56,189,248,0.40)]',
+  GK: 'bg-[#FACC15] text-[#050C21] ring-2 ring-[#FEF08A]/95 shadow-[0_8px_22px_rgba(250,204,21,0.44)]',
+};
 
 export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   league,
@@ -70,16 +47,14 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   onBack,
   asOverlay = false,
 }) => {
-  const maxRowCount = Math.max(
-    formation.slots.ATK,
-    formation.slots.MID,
-    formation.slots.DEF,
-    formation.slots.GK
-  );
+  const visualRows = getFormationVisualRows(formation);
+  const maxRowCount = Math.max(1, ...visualRows.map((r) => r.indices.length));
 
   const tokenSizeClass =
-    maxRowCount >= 5
-      ? 'w-[clamp(34px,min(4vw,6.4dvh),54px)] h-[clamp(34px,min(4vw,6.4dvh),54px)] text-[clamp(9.5px,min(0.95vw,1.55dvh),13px)]'
+    visualRows.length >= 6 || maxRowCount >= 5
+      ? 'w-[clamp(30px,min(3.5vw,5.4dvh),48px)] h-[clamp(30px,min(3.5vw,5.4dvh),48px)] text-[clamp(9px,min(0.88vw,1.35dvh),12px)]'
+      : visualRows.length >= 5
+      ? 'w-[clamp(34px,min(4vw,6.2dvh),54px)] h-[clamp(34px,min(4vw,6.2dvh),54px)] text-[clamp(9.5px,min(0.95vw,1.5dvh),13px)]'
       : 'w-[clamp(40px,min(4.7vw,7.6dvh),62px)] h-[clamp(40px,min(4.7vw,7.6dvh),62px)] text-[clamp(10.5px,min(1.05vw,1.75dvh),14px)]';
 
   return (
@@ -292,20 +267,20 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
                     <div className="w-full aspect-square rounded-full border border-[#2563EB]/55" />
                   </div>
 
-                  {/* Dynamic Formation Tokens (ATT, MID, DEF, GK) */}
+                  {/* Dynamic Formation Tokens (ATT, MID [staggered if needed], DEF, GK) */}
                   <div className="relative z-10 h-full w-full flex flex-col justify-between py-[clamp(14px,3.2dvh,28px)] px-[clamp(12px,2.2vw,30px)]">
-                    {PITCH_ROWS.map((row, rowIdx) => {
-                      const count = formation.slots[row.key];
+                    {visualRows.map((row, rowIdx) => {
+                      const tokenClass = TOKEN_CLASS_BY_POS[row.pos];
                       return (
                         <div
                           key={row.key}
                           className="flex items-center justify-around gap-1.5"
                         >
-                          {Array.from({ length: count }, (_, idx) => (
+                          {row.indices.map((slotIdx, i) => (
                             <span
-                              key={`${row.key}-${idx}`}
-                              style={{ animationDelay: `${140 + rowIdx * 65 + idx * 35}ms` }}
-                              className={`animate-pitch-dot rounded-full ${row.tokenClass} ${tokenSizeClass} font-display font-extrabold tracking-[0.03em] flex items-center justify-center shrink-0`}
+                              key={`${row.key}-${slotIdx}`}
+                              style={{ animationDelay: `${140 + rowIdx * 65 + i * 35}ms` }}
+                              className={`animate-pitch-dot rounded-full ${tokenClass} ${tokenSizeClass} font-display font-extrabold tracking-[0.03em] flex items-center justify-center shrink-0`}
                             >
                               {row.label}
                             </span>

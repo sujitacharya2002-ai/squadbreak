@@ -259,67 +259,6 @@ export function findTradeGroupsForPower(
     return groups;
   }
 
-  if (powerId === 'ELITE_SQUAD') {
-    // Strictly Elite cards (7P tier), Legends excluded (§7)
-    const eliteEntries = metrics.slotEntries
-      .filter(({ card }) => getCardRarityKey(card) === 'ELITE' && !isLegendCard(card))
-      .map(({ slotKey, card }) => ({ slotKey, card }));
-    if (eliteEntries.length >= 2) {
-      groups.push({
-        groupKey: 'elite-squad',
-        label: 'Elite Cards (7P)',
-        entries: eliteEntries,
-        alreadyUsedThisGroup: usedKeys.has('elite-squad'),
-      });
-    }
-    return groups;
-  }
-
-  if (powerId === 'AMERICAN_CAPTAIN') {
-    const amerEntries = metrics.slotEntries
-      .filter(({ card }) => getPlayerContinent(card.nationality) === 'AMERICAS')
-      .map(({ slotKey, card }) => ({ slotKey, card }));
-    if (amerEntries.length >= 5) {
-      groups.push({
-        groupKey: 'americas',
-        label: 'Americas Players',
-        entries: amerEntries,
-        alreadyUsedThisGroup: usedKeys.has('americas'),
-      });
-    }
-    return groups;
-  }
-
-  if (powerId === 'SAVANNAH') {
-    const afrEntries = metrics.slotEntries
-      .filter(({ card }) => getPlayerContinent(card.nationality) === 'AFRICA')
-      .map(({ slotKey, card }) => ({ slotKey, card }));
-    if (afrEntries.length >= 4) {
-      groups.push({
-        groupKey: 'africa',
-        label: 'African Players',
-        entries: afrEntries,
-        alreadyUsedThisGroup: usedKeys.has('africa'),
-      });
-    }
-    return groups;
-  }
-
-  if (powerId === 'RISING_SUN') {
-    const asiaEntries = metrics.slotEntries
-      .filter(({ card }) => getPlayerContinent(card.nationality) === 'ASIA')
-      .map(({ slotKey, card }) => ({ slotKey, card }));
-    if (asiaEntries.length >= 2) {
-      groups.push({
-        groupKey: 'asia',
-        label: 'Asian Players',
-        entries: asiaEntries,
-        alreadyUsedThisGroup: usedKeys.has('asia'),
-      });
-    }
-    return groups;
-  }
-
   return groups;
 }
 
@@ -341,10 +280,6 @@ export function getMatchingLegendsForReplacement(
   switch (powerId) {
     case 'LEGEND_TRADE':
     case 'COUNTRYMEN':
-    case 'ELITE_SQUAD':
-    case 'AMERICAN_CAPTAIN':
-    case 'SAVANNAH':
-    case 'RISING_SUN':
       return samePos;
     default:
       return [];
@@ -455,22 +390,8 @@ export function evaluateAllPowerCards(
         break;
       }
       case 'ELITE_SQUAD': {
-        tradeGroups = findTradeGroupsForPower('ELITE_SQUAD', metrics, powerState);
-        const unusedGroups = tradeGroups.filter((g) => !g.alreadyUsedThisGroup);
-        conditionMet = !limits.enforceConditions || unusedGroups.length > 0;
+        conditionMet = !limits.enforceConditions || metrics.eliteCount >= 2;
         progressText = `${metrics.eliteCount}/2 Elite (7P)`;
-        for (const grp of unusedGroups) {
-          for (const entry of grp.entries) {
-            eligibleCandidatesCount += getMatchingLegendsForReplacement(
-              'ELITE_SQUAD',
-              grp.groupKey,
-              entry.card,
-              league,
-              metrics.cards,
-              cardLegendOptions
-            ).length;
-          }
-        }
         break;
       }
       case 'TEN_PLUS': {
@@ -484,60 +405,18 @@ export function evaluateAllPowerCards(
         break;
       }
       case 'AMERICAN_CAPTAIN': {
-        tradeGroups = findTradeGroupsForPower('AMERICAN_CAPTAIN', metrics, powerState);
-        const unusedGroups = tradeGroups.filter((g) => !g.alreadyUsedThisGroup);
-        conditionMet = !limits.enforceConditions || unusedGroups.length > 0;
+        conditionMet = !limits.enforceConditions || metrics.americasCount >= 5;
         progressText = `${metrics.americasCount}/5 Americas`;
-        for (const grp of unusedGroups) {
-          for (const entry of grp.entries) {
-            eligibleCandidatesCount += getMatchingLegendsForReplacement(
-              'AMERICAN_CAPTAIN',
-              grp.groupKey,
-              entry.card,
-              league,
-              metrics.cards,
-              cardLegendOptions
-            ).length;
-          }
-        }
         break;
       }
       case 'SAVANNAH': {
-        tradeGroups = findTradeGroupsForPower('SAVANNAH', metrics, powerState);
-        const unusedGroups = tradeGroups.filter((g) => !g.alreadyUsedThisGroup);
-        conditionMet = !limits.enforceConditions || unusedGroups.length > 0;
+        conditionMet = !limits.enforceConditions || metrics.africaCount >= 4;
         progressText = `${metrics.africaCount}/4 Africa`;
-        for (const grp of unusedGroups) {
-          for (const entry of grp.entries) {
-            eligibleCandidatesCount += getMatchingLegendsForReplacement(
-              'SAVANNAH',
-              grp.groupKey,
-              entry.card,
-              league,
-              metrics.cards,
-              cardLegendOptions
-            ).length;
-          }
-        }
         break;
       }
       case 'RISING_SUN': {
-        tradeGroups = findTradeGroupsForPower('RISING_SUN', metrics, powerState);
-        const unusedGroups = tradeGroups.filter((g) => !g.alreadyUsedThisGroup);
-        conditionMet = !limits.enforceConditions || unusedGroups.length > 0;
+        conditionMet = !limits.enforceConditions || metrics.asiaCount >= 2;
         progressText = `${metrics.asiaCount}/2 Asia`;
-        for (const grp of unusedGroups) {
-          for (const entry of grp.entries) {
-            eligibleCandidatesCount += getMatchingLegendsForReplacement(
-              'RISING_SUN',
-              grp.groupKey,
-              entry.card,
-              league,
-              metrics.cards,
-              cardLegendOptions
-            ).length;
-          }
-        }
         break;
       }
       case 'WORLD_CHAMPIONS': {
@@ -562,9 +441,16 @@ export function evaluateAllPowerCards(
     if (!isAllowedInMode) {
       status = 'UNAVAILABLE';
       disabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
-    } else if (def.id === 'EURO_GLORY' && usesCount >= def.maxUsesPerMatch && !conditionMet) {
+    } else if (
+      (def.id === 'EURO_GLORY' ||
+        def.id === 'AMERICAN_CAPTAIN' ||
+        def.id === 'SAVANNAH' ||
+        def.id === 'RISING_SUN') &&
+      usesCount >= def.maxUsesPerMatch &&
+      !conditionMet
+    ) {
       status = 'RESTRICTED';
-      disabledReason = 'Broken (<11 European) — restore all 11 European starters for +20 PTS';
+      disabledReason = `Condition broken — restore (${def.activationCondition}) for +${def.baseBonusPoints} PTS`;
     } else if (usesCount >= def.maxUsesPerMatch) {
       status = 'USED';
       disabledReason = 'Used in this match';

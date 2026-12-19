@@ -34,7 +34,7 @@ import {
 import {
   POWER_CARDS_REGISTRY,
 } from '../data/powerCardsRegistry';
-import { getActiveTestingConfig } from '../config/testingConfig';
+import { getActiveTestingConfig, isDevUiEnabled } from '../config/testingConfig';
 import {
   AVATAR_PRESETS,
   CLUB_COUNTRY_CHALLENGES,
@@ -1068,7 +1068,7 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
                     <h2 className="font-display text-base sm:text-lg font-extrabold text-white">
                       11 Manual Power Cards
                     </h2>
-                    {testingCfg.testingMode && (
+                    {isDevUiEnabled() && testingCfg.testingMode && (
                       <span className="rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 uppercase">
                         Testing: Temp Mode Access Active
                       </span>
@@ -1152,7 +1152,7 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                             <span>Permanently Unlocked</span>
                           </span>
-                        ) : tempTestingAccess ? (
+                        ) : tempTestingAccess && isDevUiEnabled() ? (
                           <span className="text-cyan-200 font-semibold truncate">
                             Temp Mode Access · Master {unlockMode?.title ?? `Lv.${pDef.firstAvailableLevel}`}
                           </span>

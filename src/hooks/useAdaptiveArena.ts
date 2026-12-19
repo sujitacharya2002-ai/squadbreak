@@ -1,4 +1,60 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
+import type { FormationSpec, Position } from '../data/gddData';
+
+export interface FormationVisualRow {
+  key: string;
+  pos: Position;
+  label: 'ATT' | 'MID' | 'DEF' | 'GK';
+  indices: number[];
+}
+
+export function getFormationVisualRows(formation: FormationSpec): FormationVisualRow[] {
+  const rows: FormationVisualRow[] = [
+    {
+      key: 'ATK',
+      pos: 'ATK',
+      label: 'ATT',
+      indices: Array.from({ length: formation.slots.ATK }, (_, i) => i),
+    },
+  ];
+
+  const midCount = formation.slots.MID;
+  const subRows =
+    formation.midSubRows &&
+    formation.midSubRows.length > 0 &&
+    formation.midSubRows.reduce((s, n) => s + n, 0) === midCount
+      ? formation.midSubRows
+      : [midCount];
+
+  let midOffset = 0;
+  subRows.forEach((count, rowIdx) => {
+    const indices = Array.from({ length: count }, (_, j) => midOffset + j);
+    midOffset += count;
+    rows.push({
+      key: subRows.length > 1 ? `MID-sub-${rowIdx}` : 'MID',
+      pos: 'MID',
+      label: 'MID',
+      indices,
+    });
+  });
+
+  rows.push(
+    {
+      key: 'DEF',
+      pos: 'DEF',
+      label: 'DEF',
+      indices: Array.from({ length: formation.slots.DEF }, (_, i) => i),
+    },
+    {
+      key: 'GK',
+      pos: 'GK',
+      label: 'GK',
+      indices: Array.from({ length: formation.slots.GK }, (_, i) => i),
+    }
+  );
+
+  return rows;
+}
 
 export type ArenaLayoutMode =
   | 'desktop'
@@ -239,7 +295,7 @@ export function useFormationCardSize(
 
     // Fluid gaps proportional to available stage space (reserves clean separation without shrinking cards)
     const colGap = availW >= 1200 ? 12 : availW >= 720 ? 9 : availW >= 420 ? 6 : 4;
-    const rowGap = availH >= 960 ? 9 : availH >= 640 ? 6 : availH >= 480 ? 5 : availH >= 380 ? 4 : 3;
+    const rowGap = availH >= 900 ? 10 : availH >= 640 ? 7 : availH >= 480 ? 5 : availH >= 380 ? 4 : 3;
 
     const maxWByWidth = (availW - (maxInRow - 1) * colGap) / maxInRow;
     const maxHByHeight =

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
+import { isDevUiEnabled } from '../config/testingConfig';
 import {
   ArrowLeft,
   ArrowRight,
@@ -85,7 +86,7 @@ import {
 import { getManagerRank, recordCareerMatch } from '../utils/careerProfile';
 import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgression';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
-import { useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import {
   AdaptiveParticipantBar,
   ArenaIntelDrawer,
@@ -260,19 +261,19 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     [soccerInspectedFormationId]
   );
   const soccerFormationRowCounts = useMemo(
-    () => PITCH_ROWS.map((pos) => soccerActiveFormation.slots[pos]),
+    () => getFormationVisualRows(soccerActiveFormation).map((r) => r.indices.length),
     [soccerActiveFormation]
   );
 
   const soccerPitchCardMetrics = useFormationCardSize(soccerPitchStageRef, {
     rowCounts: soccerFormationRowCounts,
     cardAspectRatio: 5 / 7,
-    reservedLeft: 8,
-    reservedRight: 8,
-    reservedTop: 2,
-    reservedBottom: 2,
+    reservedLeft: 12,
+    reservedRight: 12,
+    reservedTop: 28,
+    reservedBottom: 16,
     rowHeaderHeight: 0,
-    minCardWidth: 52,
+    minCardWidth: 26,
     maxCardWidth: 210,
   });
 
@@ -846,8 +847,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {/* 1. POINTS Card */}
         <div
           className={`${
-            isDrawer ? '' : 'w-[300px] '
-          }h-[118px] shrink-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-4 py-2.5 flex items-center justify-between gap-3 relative overflow-hidden`}
+            isDrawer ? '' : 'w-full '
+          }h-[clamp(92px,13.5dvh,118px)] shrink-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-3.5 py-2 flex items-center justify-between gap-2.5 relative overflow-hidden`}
         >
           <div
             aria-hidden="true"
@@ -860,8 +861,11 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             )}
 
-            <div className="font-display text-[38px] font-extrabold text-white tabular-nums leading-none tracking-tight">
-              {displayedTotalPoints} POINTS
+            <div className="font-display text-[38px] font-extrabold text-white tabular-nums leading-none tracking-tight flex items-baseline justify-center gap-1.5 whitespace-nowrap">
+              <span>{displayedTotalPoints}</span>
+              <span className="text-[14px] font-extrabold uppercase tracking-wider text-sky-200">
+                POINTS
+              </span>
             </div>
 
             <div className="font-mono text-[11.5px] text-sky-100/85 tabular-nums truncate">
@@ -869,7 +873,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 <>
                   XI {displayedScore.baseSquadPoints}P
                   {displayedScore.teammateBonusPoints > 0 && (
-                    <span className="text-sky-300 font-bold"> · +10P TM</span>
+                    <span className="text-sky-300 font-bold">
+                      {' '}· +{displayedScore.teammateBonusPoints}P TM
+                    </span>
                   )}
                   {displayedScore.directBonusPoints > 0 && (
                     <span className="text-amber-300 font-bold">
@@ -908,7 +914,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {/* 2. MODE OBJECTIVES Card */}
         <div
           className={`${
-            isDrawer ? '' : 'w-[300px] '
+            isDrawer ? '' : 'w-full '
           }shrink-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden`}
         >
           <div className="bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-3.5 py-1.5 flex items-center justify-between gap-2">
@@ -982,7 +988,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
             {(isBalancedMode || isMysteryMode) && (
               <div className="pt-0.5 flex items-center justify-between text-[11.5px]">
-                <span className="text-sky-100/85 font-medium">Bonus: 4+ Hot Teammates</span>
+                <span className="text-sky-100/85 font-medium">Bonus: 4+ TM (+10P) · 5+ (+20P)</span>
                 {isMysteryMode && !isHotRevealed ? (
                   <span className="font-mono text-[11px] font-bold text-sky-200/75 inline-flex items-center gap-1">
                     <Lock className="w-3 h-3" />
@@ -996,7 +1002,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                         : 'text-sky-100'
                     }`}
                   >
-                    {displayedScore.teammateBonusPoints > 0
+                    {displayedScore.teammateBonusPoints >= 20
+                      ? 'ACTIVE (+20P)'
+                      : displayedScore.teammateBonusPoints > 0
                       ? 'ACTIVE (+10P)'
                       : `${displayedScore.metrics.specialTeammatesCount}/4 (+10P)`}
                   </span>
@@ -1009,7 +1017,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {/* 3. HOT PLAYER Card (+25% Enlarged Showcase, Hidden `?` until 5+ Gold+ unlocked in Mystery Mode) */}
         <div
           className={`${
-            isDrawer ? 'shrink-0 ' : 'w-[300px] flex-1 min-h-0 '
+            isDrawer ? 'shrink-0 ' : 'w-full flex-1 min-h-0 '
           }rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col`}
         >
           <div className="w-full shrink-0 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-3.5 py-1.5 flex items-center justify-between">
@@ -1037,9 +1045,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             )}
           </div>
 
-          <div className="flex-1 min-h-0 px-3 py-2.5 flex items-center justify-center overflow-hidden">
+          <div className="flex-1 min-h-0 px-3 py-2 flex items-center justify-center overflow-hidden">
             {sm.specialCard && isHotRevealed ? (
-              <div className="w-[232px] max-h-full hover:scale-[1.03] transition-transform duration-150">
+              <div className="w-[min(232px,78%)] max-h-full hover:scale-[1.03] transition-transform duration-150">
                 <SpecialHeroCard
                   card={sm.specialCard}
                   onClick={() => {
@@ -1050,7 +1058,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             ) : isMysteryMode ? (
               <div
-                className="w-[232px] max-h-full"
+                className="w-[min(232px,78%)] max-h-full"
                 title="Collect 5+ Gold, Elite, or Legend footballers in your Playing XI to reveal your Hot Player"
               >
                 <DeckCardBack
@@ -1066,7 +1074,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 />
               </div>
             ) : (
-              <div className="w-[232px] aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70 flex items-center justify-center text-xs text-sky-100/65 italic">
+              <div className="w-[min(232px,78%)] aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70 flex items-center justify-center text-xs text-sky-100/65 font-semibold">
                 None
               </div>
             )}
@@ -1076,7 +1084,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {/* 4. HOT TEAMMATES Card (Lowered / Compact) */}
         <div
           className={`${
-            isDrawer ? 'flex-1 min-h-0 ' : 'w-[300px] h-[168px] shrink-0 '
+            isDrawer ? 'flex-1 min-h-0 ' : 'w-full h-[clamp(124px,19dvh,168px)] shrink-0 '
           }rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col`}
         >
           <div className="bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-3.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
@@ -1099,7 +1107,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               >
                 {isBalancedMode || isMysteryMode
                   ? `${displayedScore.metrics.specialTeammatesCount}/3${
-                      displayedScore.teammateBonusPoints > 0 ? ' · +10P' : ''
+                      displayedScore.teammateBonusPoints > 0
+                        ? ` · +${displayedScore.teammateBonusPoints}P`
+                        : ''
                     }`
                   : `${displayedScore.metrics.specialTeammatesCount}/5`}
               </span>
@@ -1162,7 +1172,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   <div className="flex-1 min-h-0 border-t border-white/10 pt-2 flex items-center justify-center text-center px-2">
                     <p className="text-[11px] text-sky-100/80 leading-relaxed">
                       {effectiveSpecialCard
-                        ? `Collect 3 ${effectiveSpecialCard.club} teammates for Final Whistle (4+ for +10P bonus).`
+                        ? `Collect 3 ${effectiveSpecialCard.club} teammates for Final Whistle (4+ for +10P, 5+ for +20P).`
                         : 'Teammate links will appear here once Hot Player is revealed.'}
                     </p>
                   </div>
@@ -1175,7 +1185,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     );
 
     const intelSidebarNode = showThreeColDesktop ? (
-      <aside className="relative z-10 w-[300px] flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden">
+      <aside className="relative z-10 w-full flex flex-col justify-between gap-2 h-full min-h-0 overflow-hidden">
         {renderSquadIntelCards(false)}
       </aside>
     ) : null;
@@ -1217,31 +1227,31 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         <div
           className="relative z-10 flex-1 min-h-0 w-full flex flex-col justify-between items-center"
           style={{
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 2,
-            paddingBottom: 2,
+            paddingLeft: 10,
+            paddingRight: 10,
+            paddingTop: 22,
+            paddingBottom: 12,
           }}
         >
           <div
             className="flex-1 min-h-0 flex flex-col justify-evenly items-center w-full"
-            style={{ rowGap: `${Math.max(2, Math.round(soccerPitchCardMetrics.rowGap * 0.35))}px` }}
+            style={{ rowGap: `${Math.max(3, Math.round(soccerPitchCardMetrics.rowGap * 0.45))}px` }}
           >
-            {PITCH_ROWS.map((pos) => {
-              const count = displayedFormation.slots[pos];
+            {getFormationVisualRows(displayedFormation).map((row) => {
+              const count = row.indices.length;
               const rowTrackMaxWidth =
                 count <= 1
                   ? `${soccerPitchCardMetrics.cardWidth}px`
                   : count === 2
-                  ? '54%'
+                  ? '58%'
                   : count === 3
-                  ? '76%'
+                  ? '80%'
                   : count === 4
-                  ? '92%'
+                  ? '94%'
                   : '100%';
 
               return (
-                <div key={pos} className="w-full flex flex-col items-center">
+                <div key={row.key} className="w-full flex flex-col items-center">
                   <div
                     className="w-full flex items-center justify-evenly mx-auto"
                     style={{
@@ -1249,7 +1259,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       columnGap: `${soccerPitchCardMetrics.colGap}px`,
                     }}
                   >
-                    {Array.from({ length: count }).map((_, idx) => renderSoccerCardSlot(pos, idx))}
+                    {row.indices.map((idx) => renderSoccerCardSlot(row.pos, idx))}
                   </div>
                 </div>
               );
@@ -1475,7 +1485,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           )}
 
           {/* Main Broadcast Workspace (Matches Single Player 3-Column Layout 1:1) */}
-          <div className="relative z-10 flex-1 min-h-0 px-3.5 pb-2 grid grid-cols-[300px_minmax(0,1fr)_396px] gap-3 overflow-hidden">
+          <div className="relative z-10 flex-1 min-h-0 px-3 pb-2 grid grid-cols-[clamp(240px,21vw,300px)_minmax(0,1fr)_clamp(320px,27vw,396px)] gap-2.5 overflow-hidden">
             {/* Left Intel Column (Full Height) */}
             {intelSidebarNode}
 
@@ -1486,7 +1496,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
 
               {/* Bottom-Center: POWER CARDS Strip Aligned 1-to-1 With Stadium Arena Pitch */}
-              <div className="h-[122px] shrink-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3.5 py-1.5 flex items-center gap-3 overflow-hidden">
+              <div className="h-[clamp(104px,15.5dvh,124px)] shrink-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3.5 py-1.5 flex items-center gap-3 overflow-hidden">
                 <div className="shrink-0 flex flex-col justify-center items-start min-w-[132px] gap-1">
                   <span className="rounded-lg bg-gradient-to-r from-[#DC2626] to-[#E11D38] text-white px-3 py-1.5 font-display text-xs font-extrabold uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -1753,7 +1763,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
 
               {/* 3. Bottom-Right FINAL WHISTLE */}
-              <div className="h-[122px] shrink-0">
+              <div className="h-[clamp(104px,15.5dvh,124px)] shrink-0">
                 {isEnded ? (
                   <div className="h-full grid grid-cols-2 gap-2.5">
                     <button
@@ -2188,7 +2198,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
                 </p>
                 <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                  Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ teammates = +10 PTS</strong>). Your turn has passed to the next participant.
+                  Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
                 </p>
               </div>
               <button
@@ -3303,7 +3313,7 @@ function renderMenuAndResultsModals(params: {
                 </button>
               )}
 
-              {room.isHost && (
+              {room.isHost && isDevUiEnabled() && (
                 <button
                   type="button"
                   onClick={() => {

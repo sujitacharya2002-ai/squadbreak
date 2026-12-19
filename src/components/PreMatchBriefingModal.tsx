@@ -12,7 +12,8 @@ import type { LeagueName } from '../data/gddData';
 import type { GameModeId } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID } from '../data/powerCardsRegistry';
 import { getModeAccessInfo, type SinglePlayerState } from '../utils/singlePlayerProgression';
-import { getActiveTestingConfig } from '../config/testingConfig';
+import { getActiveTestingConfig, isDevUiEnabled } from '../config/testingConfig';
+import { getModeScoringSummary } from '../config/rulesConfig';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 
 interface PreMatchBriefingModalProps {
@@ -35,6 +36,8 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
   const info = getModeAccessInfo(modeId, spState);
   const { mode } = info;
   const testingCfg = getActiveTestingConfig();
+  const showDevUi = isDevUiEnabled();
+  const scoringSummary = getModeScoringSummary(mode.id);
   const masteryPwr = POWER_CARD_BY_ID[mode.mastery.powerCardId];
 
   return (
@@ -55,7 +58,7 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
               <span>{mode.category}</span>
               <span>·</span>
               <span>Difficulty {mode.difficultyRating}</span>
-              {testingCfg.testingMode && info.accessStatus === 'TESTING_ACCESS' && (
+              {showDevUi && testingCfg.testingMode && info.accessStatus === 'TESTING_ACCESS' && (
                 <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-0.5 text-xs text-cyan-200">
                   <FlaskConical className="w-4 h-4" />
                   TESTING ACCESS
@@ -134,7 +137,8 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
               {mode.koThreshold ?? 100}-Point Knockout &amp; Rule Break
             </div>
             <p className="text-base sm:text-lg text-slate-100 leading-relaxed">
-              <b>{mode.koThreshold ?? 100} KO:</b> {mode.ko100Summary}
+              <b>{scoringSummary.koThreshold} KO:</b> {mode.ko100Summary} ·{' '}
+              <b>Winner:</b> {scoringSummary.callerBonusLabel} · <b>Penalty:</b> {scoringSummary.defeatPenaltyLabel}
             </p>
             <p className="text-base text-slate-200 leading-relaxed">
               <b>Rule Break:</b>{' '}
@@ -151,7 +155,7 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
                 <Zap className="w-5 h-5" />
                 Mode-Designated Power Cards ({mode.allowedPowerCards.length}/11 Manual)
               </div>
-              {testingCfg.temporaryModeSpecificPowerCardAccess && (
+              {showDevUi && testingCfg.temporaryModeSpecificPowerCardAccess && (
                 <span className="text-sm font-mono text-cyan-300">
                   Temporary Mode Access (Testing)
                 </span>

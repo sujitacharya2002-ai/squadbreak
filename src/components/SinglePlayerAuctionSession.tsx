@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isDevUiEnabled } from '../config/testingConfig';
 import {
   FORMATIONS,
   FormationSpec,
@@ -70,6 +71,7 @@ export interface SinglePlayerAuctionSessionProps {
   onLeaveToSetup: () => void;
   onReturnHome: () => void;
   browserFs: boolean;
+  externalPaused?: boolean;
 }
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
@@ -239,18 +241,24 @@ function hasAnyAffordableDeckCard(state: LocalAuctionMatchState): boolean {
 function createInitialLocalAuctionState(
   league: LeagueName,
   playerCount: number,
-  _initialFormation: FormationSpec,
+  initialFormation: FormationSpec,
   matchNumber: number
 ): LocalAuctionMatchState {
   const rng = getMatchRng();
   const clampedCount = Math.max(2, Math.min(5, Math.round(playerCount)));
   const botNames = shuffleWithRng(SP_AUCTION_BOT_NAMES, rng);
 
-  const shuffledFormations = shuffleWithRng(FORMATIONS, rng);
-  const seatFormations: FormationSpec[] = Array.from(
-    { length: clampedCount },
-    (_, idx) => shuffledFormations[idx % shuffledFormations.length]
+  const otherFormations = shuffleWithRng(
+    FORMATIONS.filter((f) => f.id !== initialFormation.id),
+    rng
   );
+  const seatFormations: FormationSpec[] = [
+    initialFormation,
+    ...Array.from(
+      { length: Math.max(0, clampedCount - 1) },
+      (_, idx) => otherFormations[idx % otherFormations.length]
+    ),
+  ];
 
   const seats: RoomSeatInfo[] = Array.from({ length: clampedCount }, (_, idx) => ({
     seatIndex: idx,
@@ -339,7 +347,7 @@ function createInitialLocalAuctionState(
     purchaseHistory: [],
     eliminatedSeats: [],
     logs: [
-      `Auction Mode (Single Player Test) started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
+      `Auction Mode${isDevUiEnabled() ? ' (Single Player Test)' : ''} started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
     ],
   };
 }
@@ -1469,11 +1477,46 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
   onLeaveToSetup,
   onReturnHome,
   browserFs,
+  externalPaused = false,
 }) => {
   const [matchState, setMatchState] = useState<LocalAuctionMatchState>(() =>
     createInitialLocalAuctionState(league, playerCount, initialFormation, 1)
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [uiPaused, setUiPaused] = useState<boolean>(false);
+  const effectivePaused = uiPaused || externalPaused;
+  const pausedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (effectivePaused) {
+      if (pausedAtRef.current === null) {
+        pausedAtRef.current = Date.now();
+      }
+      return;
+    }
+    if (pausedAtRef.current !== null) {
+      const pausedMs = Math.max(0, Date.now() - pausedAtRef.current);
+      pausedAtRef.current = null;
+      if (pausedMs > 0) {
+        setMatchState((prev) => {
+          if (
+            prev.status !== 'PLAYING' ||
+            !prev.activeLot ||
+            prev.activeLot.phase !== 'BIDDING'
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            activeLot: {
+              ...prev.activeLot,
+              bidTurnExpiresAt: prev.activeLot.bidTurnExpiresAt + pausedMs,
+            },
+          };
+        });
+      }
+    }
+  }, [effectivePaused]);
 
   const handleSendWs = useCallback(
     (msg: ClientWsMessage) => {
@@ -1506,9 +1549,9 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
     [league, playerCount, initialFormation, onLeaveToSetup]
   );
 
-  // 10-second per-bidder auto-pass timer (matches multiplayer server rule)
+  // 10-second per-bidder auto-pass timer (matches multiplayer server rule, pauses cleanly when UI popups open)
   useEffect(() => {
-    if (matchState.status !== 'PLAYING') return;
+    if (matchState.status !== 'PLAYING' || effectivePaused) return;
     const lot = matchState.activeLot;
     if (!lot || lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) return;
 
@@ -1544,6 +1587,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
 
     return () => window.clearTimeout(timer);
   }, [
+    effectivePaused,
     matchState.status,
     matchState.activeLot?.lotId,
     matchState.activeLot?.phase,
@@ -1553,7 +1597,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
 
   // Autonomous Bot Engine: Position-table nomination, turn-by-turn bidding, Power Cards, and slotting
   useEffect(() => {
-    if (matchState.status !== 'PLAYING') return;
+    if (matchState.status !== 'PLAYING' || effectivePaused) return;
 
     const lot = matchState.activeLot;
 
@@ -1940,7 +1984,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
     }, 400);
 
     return () => window.clearTimeout(timer);
-  }, [matchState]);
+  }, [matchState, effectivePaused]);
 
   const { roomSnapshot, soccerSnapshot } = useMemo(() => {
     const isEnded = matchState.status === 'ENDED';
@@ -2164,9 +2208,10 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       logs: matchState.logs,
     };
 
+    const showDevUi = isDevUiEnabled();
     const roomSnap: MultiplayerRoomSnapshot = {
-      code: 'SOLO-TEST',
-      roomName: 'Single Player Auction Test',
+      code: showDevUi ? 'SOLO-TEST' : 'SOLO',
+      roomName: showDevUi ? 'Single Player Auction Test' : 'Single Player Auction',
       status: matchState.status,
       matchNumber: matchState.matchNumber,
       rosterLocked: true,
@@ -2208,6 +2253,8 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       onOpenProfile={onOpenProfile}
       onReturnHome={onReturnHome}
       browserFs={browserFs}
+      timerPaused={effectivePaused}
+      onUiPauseChange={setUiPaused}
       careerXpToast={null}
       mpSpecialCardEarned={null}
     />
