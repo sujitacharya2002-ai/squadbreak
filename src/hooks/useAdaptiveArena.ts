@@ -313,7 +313,11 @@ export function useFormationCardSize(
         : maxCardWidth;
 
     const rawWidth = Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
-    const cardWidth = Math.max(minCardWidth, Math.floor(rawWidth));
+    // Never force cards wider than the measured pitch: a min-width floor above
+    // available space is what makes slots overlap on short landscape phones.
+    const fittedWidth = Math.max(1, Math.floor(rawWidth));
+    const cardWidth =
+      fittedWidth < minCardWidth ? fittedWidth : Math.max(minCardWidth, fittedWidth);
     const cardHeight = Math.round(cardWidth / cardAspectRatio);
 
     return {

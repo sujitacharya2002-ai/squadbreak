@@ -17,6 +17,7 @@ import {
   normalizeSearchText,
   type IndexedAuctionEntry,
 } from '../utils/auctionMarketIndex';
+import { fitVirtualCardColumnWidth, getVirtualCardColumnCount } from '../utils/marketGridLayout';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import { PlayerTradingCard } from './PlayerTradingCard';
@@ -337,8 +338,12 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     return () => observer.disconnect();
   }, [open, filteredItems.length]);
 
-  const columnCount = viewport.width >= 1536 ? 10 : viewport.width >= 1280 ? 9 : viewport.width >= 1024 ? 8 : viewport.width >= 768 ? 6 : viewport.width >= 640 ? 5 : 3;
-  const columnWidth = Math.max(72, (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount);
+  const columnCount = getVirtualCardColumnCount(viewport.width);
+  const slotWidth = Math.max(
+    72,
+    (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount
+  );
+  const columnWidth = fitVirtualCardColumnWidth(viewport.width, viewport.height, columnCount, GRID_GAP);
   const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
   const rowCount = Math.max(1, Math.ceil(filteredItems.length / columnCount));
   const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - 2);
@@ -394,10 +399,10 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border-2 border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98 text-white shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
+        className="sb-picker-modal relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border-2 border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98 text-white shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
       >
         {/* COMPACT SINGLE-LINE TOP HEADER */}
-        <header className="shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
               <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -474,7 +479,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           {/* FILTER BAR ROW 1: SEARCH + QUICK TOGGLES + LIVE COUNT */}
           <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
             {/* Search Box with Clear Button & '/' Hint */}
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative flex-1 min-w-[min(220px,100%)]">
               <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 ref={searchInputRef}
@@ -566,7 +571,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           </div>
 
           {/* FILTER BAR ROW 2: NON-OVERLAPPING POSITION + TIER CHIPS + FLUID SELECTS */}
-          <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-2">
+          <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2">
             {/* Position + Tier Groups (shrink-0 prevents dropdown overlap) */}
             <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
               <div
@@ -619,7 +624,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             </div>
 
             {/* Fluid Select Grid: Strictly fills remaining row width with zero overlap/clipping */}
-            <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.92fr)_minmax(0,1.22fr)] gap-1.5">
+            <div className="sb-picker-selects w-full xl:w-auto xl:flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-[minmax(7.5rem,1fr)_minmax(7.5rem,1fr)_minmax(7rem,0.92fr)_minmax(8rem,1.22fr)] gap-1.5">
               <select
                 aria-label="Filter by Club"
                 value={clubFilter}
@@ -745,7 +750,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                         style={{
                           position: 'absolute',
                           top: row * rowHeight,
-                          left: col * (columnWidth + GRID_GAP),
+                          left: col * (slotWidth + GRID_GAP) + Math.max(0, (slotWidth - columnWidth) / 2),
                           width: columnWidth,
                           height: rowHeight - 8,
                         }}
@@ -806,7 +811,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           </div>
 
           {/* COMPACT BOTTOM START-BID CONFIRMATION BAR */}
-          <div className="shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
             {selectedListing ? (
               <>
                 <div className="flex items-center gap-3 min-w-0 flex-1">

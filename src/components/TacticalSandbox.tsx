@@ -1973,7 +1973,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
           ? `w-full h-full flex-1 min-h-0 ${theme.arenaBgClass} text-white flex flex-col overflow-hidden`
           : isOverlayMode
           ? `sb-fullscreen-shell ${theme.arenaBgClass} text-white`
-          : 'w-full flex-1 min-h-0 bg-[#041033]/55 backdrop-blur-md text-white flex flex-col overflow-hidden'
+          : 'w-full flex-1 min-h-0 bg-[#041033]/55 backdrop-blur-md text-white flex flex-col overflow-hidden sb-setup-shell'
       }
     >
       {/* CLEAN SETUP HEADER: Top-Left Back Only, Top-Right Option Bar */}
@@ -2086,9 +2086,10 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
       {/* SELECT MODE + LEAGUE + NO. OF PLAYERS */}
       {screen === 'STEP_MODE_PLAYERS' && (
-        <div className="flex-1 min-h-0 overflow-hidden p-3 sm:p-4 lg:p-5 bg-gradient-to-b from-[#041033]/35 via-transparent to-[#020B24]/55 flex flex-col justify-between gap-2.5">
+        <div className="sb-setup-shell-inner flex-1 min-h-0 flex flex-col bg-gradient-to-b from-[#041033]/35 via-transparent to-[#020B24]/55">
+        <div className="sb-setup-body flex-1 min-h-0 overflow-y-auto overflow-x-clip p-3 sm:p-4 lg:p-5 flex flex-col justify-between gap-2.5">
           {/* Top Section: 11 Progressive Game Modes (Horizontal Scroll Only) */}
-          <div className="flex-1 min-h-0 flex flex-col gap-2">
+          <div className="sb-setup-modes flex-1 min-h-0 flex flex-col gap-2">
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-display sb-title-lg font-bold text-white drop-shadow-sm">
@@ -2158,7 +2159,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                   e.currentTarget.scrollLeft += e.deltaY;
                 }
               }}
-              className="flex flex-nowrap items-stretch gap-3 overflow-x-auto overflow-y-hidden sb-horiz-scroll pb-2 px-0.5 snap-x flex-1 min-h-0"
+              className="sb-setup-mode-track flex flex-nowrap items-stretch gap-3 overflow-x-auto overflow-y-hidden sb-horiz-scroll pb-2 px-0.5 snap-x flex-1 min-h-0"
             >
               {SINGLE_PLAYER_SELECTABLE_MODES.filter(
                 (m) => modeCategoryFilter === 'ALL' || m.category === modeCategoryFilter
@@ -2174,7 +2175,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     key={mode.id}
                     type="button"
                     onClick={() => handleSelectMode(mode.id)}
-                    className={`group relative w-[262px] sm:w-[280px] shrink-0 snap-start rounded-xl border-2 overflow-hidden text-left transition-all h-full min-h-[150px] flex flex-col justify-between p-3.5 ${
+                    className={`sb-setup-mode-card group relative w-[min(262px,78vw)] sm:w-[280px] shrink-0 snap-start rounded-xl border-2 overflow-hidden text-left transition-all h-full min-h-[150px] flex flex-col justify-between p-3.5 ${
                       !isTestingMode && !accessInfo.canLaunch
                         ? 'border-white/10 opacity-60 cursor-not-allowed'
                         : isSelected
@@ -2293,7 +2294,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                       setSelectedLeague(mode.name);
                       playCardPlace(soundEnabled);
                     }}
-                    className={`shrink-0 min-w-[132px] lg:min-w-0 rounded-lg border px-2.5 py-2 text-center transition-all ${
+                    className={`sb-setup-league-btn shrink-0 min-w-[108px] sm:min-w-[132px] lg:min-w-0 rounded-lg border px-2.5 py-2 text-center transition-all ${
                       isLocked
                         ? 'border-white/10 bg-slate-950/65 text-slate-400/80 opacity-65 cursor-not-allowed'
                         : active
@@ -2328,7 +2329,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                       setPlayerCount(n);
                       playCardPlace(soundEnabled);
                     }}
-                    className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                    className={`sb-setup-player-btn rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                       active
                         ? 'border-[#E11D38] bg-[#C8102E]/75 shadow-[0_8px_22px_rgba(200,16,46,0.3)]'
                         : 'border-blue-400/25 bg-[#081F56]/55 hover:border-blue-400/60'
@@ -2357,7 +2358,8 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             </div>
           </div>
 
-          <div className="shrink-0 flex flex-wrap items-center justify-end gap-2.5 pt-1.5 border-t border-white/15">
+        </div>
+          <div className="sb-setup-actions shrink-0 flex flex-wrap items-center justify-end gap-2.5 px-3 sm:px-4 lg:px-5 py-2 border-t border-white/15">
             <button
               type="button"
               onClick={handleQuickStart}

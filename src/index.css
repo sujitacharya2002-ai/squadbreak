@@ -202,6 +202,21 @@
   overflow: hidden;
 }
 
+/* Setup wizards stay viewport-fitted on tall screens, but may scroll on short landscape phones */
+.sb-app-root--setup {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.sb-setup-shell {
+  min-height: 0;
+}
+
+.sb-setup-mode-track {
+  min-height: 148px;
+}
+
 /* Lock hub selection screens (Home, Sport Hub, Single Player Menu) in landscape so 4/5 cards fit cleanly without scroll */
 @media (orientation: landscape) and (min-width: 560px) {
   .sb-app-root--hub {
@@ -962,6 +977,46 @@
 @media (max-width: 639px) {
   .sb-hub-nav-label {
     display: none;
+  }
+
+  .sb-hub-logo {
+    height: 2.15rem;
+  }
+
+  .sb-hub-brand {
+    font-size: clamp(1.05rem, 5.4vw, 1.35rem);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 430px) {
+  .sb-hub-header {
+    gap: 0.3rem;
+  }
+
+  .sb-hub-logo {
+    height: 1.85rem;
+  }
+
+  .sb-hub-brand {
+    font-size: 0.98rem;
+    letter-spacing: -0.02em;
+  }
+
+  .sb-hub-nav-btn {
+    height: 1.85rem;
+    min-width: 1.85rem;
+    padding-inline: 0.4rem;
+  }
+}
+
+@media (max-width: 379px) {
+  .sb-hub-logo {
+    height: 1.7rem;
+  }
+
+  .sb-hub-brand {
+    font-size: 0.9rem;
   }
 }
 
@@ -1730,23 +1785,220 @@
   }
 
   .sb-auction-bid-stepper {
-    height: 18px !important;
+    height: 26px !important;
   }
 
   .sb-auction-bid-chip {
-    height: 15px !important;
-    font-size: 7.5px !important;
+    height: 22px !important;
+    font-size: 9px !important;
   }
 
   .sb-auction-bid-cta {
-    height: 20px !important;
-    font-size: 8.5px !important;
+    height: 28px !important;
+    font-size: 10px !important;
   }
 
   .sb-auction-bidder-box {
     max-height: 33% !important;
     padding-top: 2px !important;
     padding-bottom: 2px !important;
+  }
+}
+
+/* ============================================================================
+ * SHORT / NARROW VIEWPORT REPAIRS
+ * Keep setup, formation, pickers, rulebook, and results usable on 360–844px
+ * phones and short landscape without changing 1280/1440 desktop polish.
+ * ============================================================================ */
+@media (max-height: 540px) {
+  .sb-app-root--setup {
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+
+  .sb-setup-body {
+    overflow-y: auto;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem 0.65rem;
+  }
+
+  .sb-setup-modes {
+    flex: 0 0 auto;
+    min-height: 132px;
+  }
+
+  .sb-setup-mode-track {
+    min-height: 118px;
+    max-height: 148px;
+  }
+
+  .sb-setup-mode-card {
+    min-height: 96px !important;
+    width: min(200px, 46vw) !important;
+    padding: 0.45rem 0.6rem !important;
+  }
+
+  .sb-setup-shell > div:first-child {
+    padding-top: 0.3rem !important;
+    padding-bottom: 0.3rem !important;
+  }
+
+  .sb-setup-body h2 {
+    font-size: 0.95rem !important;
+  }
+
+  .sb-setup-body .rounded-2xl {
+    padding: 0.4rem 0.55rem !important;
+  }
+
+  .sb-setup-league-btn {
+    padding-top: 0.3rem !important;
+    padding-bottom: 0.3rem !important;
+    min-width: 92px !important;
+  }
+
+  .sb-setup-player-btn {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+
+  .sb-setup-player-btn .w-8 {
+    display: none;
+  }
+
+  .sb-setup-actions {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.4rem !important;
+    background: rgba(2, 11, 36, 0.92);
+  }
+
+  .sb-setup-actions button {
+    height: 2.25rem !important;
+  }
+
+  .sb-picker-selects {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .sb-formation-stage {
+    padding: 0.45rem 0.7rem 0.55rem !important;
+    gap: 0.4rem !important;
+    overflow-y: auto;
+  }
+
+  .sb-formation-title {
+    font-size: clamp(1.25rem, 6.4dvh, 1.85rem) !important;
+    margin-top: 0.1rem !important;
+  }
+
+  .sb-formation-card {
+    max-height: none !important;
+    padding: 0.55rem 0.7rem !important;
+    gap: 0.55rem !important;
+  }
+
+  .sb-formation-token {
+    width: clamp(22px, 7.4dvh, 34px) !important;
+    height: clamp(22px, 7.4dvh, 34px) !important;
+    font-size: 8px !important;
+  }
+
+  .sb-picker-modal .sb-picker-header p {
+    display: none;
+  }
+
+  .sb-picker-modal .sb-picker-header,
+  .sb-rulebook-header,
+  .sb-rules-header {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    gap: 0.4rem !important;
+  }
+
+  .sb-picker-modal .flex-1.min-h-0.flex.flex-col {
+    gap: 0.35rem !important;
+    padding: 0.4rem !important;
+  }
+
+  .sb-picker-footer {
+    padding: 0.3rem 0.55rem !important;
+  }
+
+  .sb-picker-footer button {
+    height: 2rem !important;
+  }
+
+  .sb-picker-modal .sb-picker-selects {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .sb-picker-footer,
+  .sb-rules-footer {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+
+  .sb-rulebook-tabs {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+
+  .sb-rulebook-header h2 {
+    font-size: 1.15rem !important;
+  }
+
+  .sb-rulebook-body,
+  .sb-rules-body {
+    padding: 0.65rem 0.75rem !important;
+  }
+
+  .sb-results-overlay {
+    height: calc(100dvh - 0.7rem) !important;
+    max-height: calc(100dvh - 0.7rem) !important;
+  }
+
+  .sb-results-sidebar {
+    padding: 0.55rem 0.7rem !important;
+    gap: 0.45rem !important;
+  }
+
+  .sb-results-sidebar nav {
+    gap: 0.4rem !important;
+  }
+
+  .sb-results-sidebar nav button {
+    padding: 0.45rem 0.7rem !important;
+    font-size: 0.82rem !important;
+  }
+
+  .sb-auction-grid {
+    grid-template-columns: minmax(104px, 15fr) minmax(0, 58fr) minmax(164px, 27fr);
+    gap: 6px;
+    padding: 0 6px 6px;
+  }
+
+  .sb-auction-power-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    grid-auto-columns: minmax(54px, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .sb-picker-selects {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .sb-picker-selects select {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .sb-rulebook-header h2,
+  .sb-rules-header h2 {
+    font-size: 1.2rem;
   }
 }
 
