@@ -65,7 +65,7 @@ import { loadCareerProfile, updateCareerManagerName } from '../utils/careerProfi
 import { playCardDiscard, playCardPlace } from '../utils/soundFx';
 import { MultiplayerArena } from './MultiplayerArena';
 import { RulebookModal } from './RulebookModal';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, IconButton, Modal, Tabs } from './ui';
 
 interface RoomPreview {
   code: string;
@@ -951,15 +951,15 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           <header className="shrink-0 rounded-2xl border border-[#2B6EFF]/80 bg-gradient-to-r from-[#041238]/95 via-[#051848]/95 to-[#041238]/95 px-3 lg:px-4 py-2 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 shadow-[0_0_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(147,197,253,0.28)]">
             {/* Left Group: Back + Room Name + Edit | Code | Copy Code + Invite Link */}
             <div className="flex flex-wrap md:flex-nowrap items-center gap-2 lg:gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={handleLeaveRoom}
+              <IconButton
+                size="sm"
+                label="Leave Room and Go Back"
                 title="Leave Room & Go Back"
-                aria-label="Leave Room and Go Back"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-blue-400/40 bg-[#071D52] text-blue-200 hover:bg-[#0D2B75] hover:border-blue-300/75 hover:text-white transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                onClick={handleLeaveRoom}
+                className="border-blue-400/40 bg-[#071D52] text-blue-200 hover:bg-[#0D2B75] hover:border-blue-300/75"
               >
                 <ArrowLeft className="w-4 h-4" />
-              </button>
+              </IconButton>
 
               {room.isHost && editingRoomName ? (
                 <form
@@ -1033,41 +1033,25 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
               <span aria-hidden="true" className="hidden sm:inline-block h-5 w-px bg-blue-400/25 shrink-0" />
 
               <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => handleCopy('code')}
-                  className="inline-flex items-center gap-1.5 h-8 lg:h-9 px-2.5 lg:px-3.5 rounded-lg border border-blue-300/65 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white font-display text-xs font-extrabold hover:brightness-110 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_0_16px_rgba(37,99,235,0.45)]"
+                  leftIcon={copiedState === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  className="border-blue-300/65 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white shadow-[0_0_16px_rgba(37,99,235,0.45)]"
                 >
-                  {copiedState === 'code' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Code</span>
-                    </>
-                  )}
-                </button>
+                  {copiedState === 'code' ? 'Copied' : 'Copy Code'}
+                </Button>
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => handleCopy('link')}
-                  className="inline-flex items-center gap-1.5 h-8 lg:h-9 px-2.5 lg:px-3.5 rounded-lg border border-fuchsia-400/65 bg-gradient-to-r from-[#7E22CE] via-[#9333EA] to-[#A21CAF] text-white font-display text-xs font-extrabold hover:brightness-110 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_0_16px_rgba(168,85,247,0.4)]"
+                  leftIcon={copiedState === 'link' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  className="border-fuchsia-400/65 bg-gradient-to-r from-[#7E22CE] via-[#9333EA] to-[#A21CAF] shadow-[0_0_16px_rgba(168,85,247,0.4)]"
                 >
-                  {copiedState === 'link' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Link2 className="w-3.5 h-3.5" />
-                      <span>Invite Link</span>
-                    </>
-                  )}
-                </button>
+                  {copiedState === 'link' ? 'Copied' : 'Invite Link'}
+                </Button>
               </div>
             </div>
 
@@ -1086,27 +1070,28 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowJoinDialog(true)}
-                className="inline-flex items-center gap-1.5 h-8 lg:h-9 px-2.5 lg:px-3.5 rounded-lg border border-[#3B82F6]/75 bg-[#061846] text-xs font-extrabold text-white hover:bg-[#0B286E] hover:border-blue-300 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(37,99,235,0.3)]"
+                leftIcon={<UserPlus className="w-3.5 h-3.5 text-blue-200" />}
+                className="border-[#3B82F6]/75 bg-[#061846] hover:bg-[#0B286E] hover:border-blue-300 shadow-[0_0_14px_rgba(37,99,235,0.3)]"
               >
-                <UserPlus className="w-3.5 h-3.5 text-blue-200" />
-                <span>Join Room</span>
-              </button>
+                Join Room
+              </Button>
 
               <div ref={navMenuRef} className="relative shrink-0">
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
+                  label="Lobby Menu"
+                  title="Profile, Rulebook & Settings"
                   aria-haspopup="menu"
                   aria-expanded={showNavMenu}
-                  aria-label="Lobby Menu"
-                  title="Profile, Rulebook & Settings"
                   onClick={() => setShowNavMenu((v) => !v)}
-                  className="inline-flex items-center justify-center w-8 h-8 lg:w-9 lg:h-9 rounded-lg border border-blue-400/45 bg-[#061846] text-blue-100 hover:bg-[#0B286E] hover:border-blue-300/75 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  className="border-blue-400/45 bg-[#061846] text-blue-100 hover:bg-[#0B286E] hover:border-blue-300/75"
                 >
                   <Menu className="w-4 h-4 text-blue-200" />
-                </button>
+                </IconButton>
 
                 {showNavMenu && (
                   <div
@@ -1217,29 +1202,21 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           )}
 
           {/* Mobile Section Switcher (Match Setup / Player Lobby) */}
-          <div className="md:hidden shrink-0 grid grid-cols-2 gap-1.5 rounded-xl border border-blue-400/35 bg-[#041236] p-1">
-            <button
-              type="button"
-              onClick={() => setMobileTab('setup')}
-              className={`h-9 rounded-lg font-display text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                mobileTab === 'setup'
-                  ? 'bg-gradient-to-r from-[#9D174D] to-[#A21CAF] text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Match Setup
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab('players')}
-              className={`h-9 rounded-lg font-display text-xs font-bold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                mobileTab === 'players'
-                  ? 'bg-[#2563EB] text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Player Lobby ({humanCount}/{room.config.maxPlayers})
-            </button>
+          <div className="md:hidden shrink-0">
+            <Tabs
+              ariaLabel="Lobby Section"
+              variant="segmented"
+              value={mobileTab}
+              onChange={setMobileTab}
+              className="w-full grid grid-cols-2"
+              items={[
+                { id: 'setup' as const, label: 'Match Setup' },
+                {
+                  id: 'players' as const,
+                  label: `Player Lobby (${humanCount}/${room.config.maxPlayers})`,
+                },
+              ]}
+            />
           </div>
 
           {/* 2. Main Two-Column Overlay Split (~58% Match Setup | ~42% Player Lobby) */}
@@ -1682,31 +1659,20 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
                     )}
 
                     {room.matchNumber > 0 && (
-                      <div className="inline-flex rounded-lg border border-blue-400/30 bg-[#020A22] p-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setLobbyPanelTab('seats')}
-                          className={`px-2 py-0.5 rounded-md font-display text-[11px] font-bold transition-colors cursor-pointer ${
-                            lobbyPanelTab === 'seats'
-                              ? 'bg-[#2563EB] text-white'
-                              : 'text-slate-300 hover:text-white'
-                          }`}
-                        >
-                          Seats
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setLobbyPanelTab('leaderboard')}
-                          className={`px-2 py-0.5 rounded-md font-display text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                            lobbyPanelTab === 'leaderboard'
-                              ? 'bg-[#A21CAF] text-white'
-                              : 'text-slate-300 hover:text-white'
-                          }`}
-                        >
-                          <Trophy className="w-3 h-3" />
-                          <span>Standings</span>
-                        </button>
-                      </div>
+                      <Tabs
+                        ariaLabel="Lobby Panel View"
+                        variant="segmented"
+                        value={lobbyPanelTab}
+                        onChange={setLobbyPanelTab}
+                        items={[
+                          { id: 'seats' as const, label: 'Seats' },
+                          {
+                            id: 'leaderboard' as const,
+                            label: 'Standings',
+                            icon: <Trophy className="w-3 h-3" />,
+                          },
+                        ]}
+                      />
                     )}
 
                     <span className="font-display text-sm lg:text-base font-extrabold text-[#FACC15] tabular-nums whitespace-nowrap">
@@ -1985,24 +1951,19 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
               <div className="hidden md:block mt-auto pt-2 space-y-2.5 shrink-0">
                 {room.isHost ? (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="full"
                       disabled={!canStartMatch}
                       onClick={() => {
                         if (settings.autoFullscreen) tryEnterBrowserFullscreen();
                         sendWs({ type: 'START_MATCH' });
                       }}
-                      className={`w-full h-12 px-5 rounded-xl font-display text-base font-extrabold flex items-center justify-center gap-2.5 transition-all whitespace-nowrap ${
-                        canStartMatch
-                          ? 'bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white border border-blue-200/75 hover:brightness-110 shadow-[0_0_28px_rgba(59,130,246,0.68)] cursor-pointer'
-                          : 'bg-gradient-to-b from-[#3B82F6]/90 via-[#2563EB]/90 to-[#1D4ED8]/90 text-white border border-blue-300/60 shadow-[0_0_22px_rgba(37,99,235,0.45)] cursor-not-allowed'
-                      }`}
+                      leftIcon={<Play className="w-4 h-4 fill-current shrink-0" />}
+                      className="h-12 text-base bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] border-blue-200/75 shadow-[0_0_28px_rgba(59,130,246,0.68)]"
                     >
-                      <Play className="w-4 h-4 fill-current shrink-0" />
-                      <span>
-                        {room.config.sport === 'nba' ? 'Tip Off Match' : 'Kick Off Match'}
-                      </span>
-                    </button>
+                      {room.config.sport === 'nba' ? 'Tip Off Match' : 'Kick Off Match'}
+                    </Button>
                     <p className="text-xs text-center text-slate-200 flex items-center justify-center gap-1.5">
                       <Info className="w-3.5 h-3.5 text-slate-300 shrink-0" />
                       <span>
@@ -2015,21 +1976,22 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
+                    <Button
+                      variant={mySeat?.ready ? 'secondary' : 'primary'}
+                      size="full"
                       onClick={() => {
                         if (settings.autoFullscreen) tryEnterBrowserFullscreen();
                         sendWs({ type: 'SET_READY', ready: !mySeat?.ready });
                       }}
-                      className={`w-full h-12 px-5 rounded-xl font-display text-base font-extrabold flex items-center justify-center gap-2.5 transition-all cursor-pointer whitespace-nowrap ${
+                      leftIcon={<UserCheck className="w-4 h-4 shrink-0" />}
+                      className={
                         mySeat?.ready
-                          ? 'border border-blue-300/75 bg-[#0A2568] text-blue-100 hover:bg-[#0F3185]'
-                          : 'bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white border border-blue-200/75 hover:brightness-110 shadow-[0_0_26px_rgba(59,130,246,0.58)]'
-                      }`}
+                          ? 'h-12 text-base border-blue-300/75 bg-[#0A2568] text-blue-100 hover:bg-[#0F3185]'
+                          : 'h-12 text-base bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] border-blue-200/75 shadow-[0_0_26px_rgba(59,130,246,0.58)]'
+                      }
                     >
-                      <UserCheck className="w-4 h-4 shrink-0" />
-                      <span>{mySeat?.ready ? 'Ready! (Click to Cancel)' : 'Ready Up'}</span>
-                    </button>
+                      {mySeat?.ready ? 'Ready! (Click to Cancel)' : 'Ready Up'}
+                    </Button>
                     <p className="text-xs text-center text-slate-200 flex items-center justify-center gap-1.5">
                       <Info className="w-3.5 h-3.5 text-slate-300 shrink-0" />
                       <span>Waiting for host to kick off · {aiSummaryLabel}</span>
@@ -2044,22 +2006,19 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           <div className="md:hidden shrink-0 rounded-2xl border border-[#2B6EFF]/75 bg-[#041236] p-3 space-y-1.5 shadow-[0_0_20px_rgba(37,99,235,0.28)]">
             {room.isHost ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="full"
                   disabled={!canStartMatch}
                   onClick={() => {
                     if (settings.autoFullscreen) tryEnterBrowserFullscreen();
                     sendWs({ type: 'START_MATCH' });
                   }}
-                  className={`w-full h-11 px-4 rounded-xl font-display text-sm font-extrabold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
-                    canStartMatch
-                      ? 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white border border-blue-200/75 shadow-[0_0_22px_rgba(59,130,246,0.55)] cursor-pointer'
-                      : 'bg-gradient-to-b from-[#3B82F6]/85 to-[#1D4ED8]/85 text-white border border-blue-300/50 cursor-not-allowed'
-                  }`}
+                  leftIcon={<Play className="w-4 h-4 fill-current shrink-0" />}
+                  className="bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] border-blue-200/75 shadow-[0_0_22px_rgba(59,130,246,0.55)]"
                 >
-                  <Play className="w-4 h-4 fill-current shrink-0" />
-                  <span>{room.config.sport === 'nba' ? 'Tip Off Match' : 'Kick Off Match'}</span>
-                </button>
+                  {room.config.sport === 'nba' ? 'Tip Off Match' : 'Kick Off Match'}
+                </Button>
                 <p className="text-[11px] text-center text-slate-200 flex items-center justify-center gap-1 truncate">
                   <Info className="w-3 h-3 shrink-0" />
                   <span className="truncate">{disabledStartReason ?? 'Ready to kick off match!'}</span>
@@ -2067,21 +2026,22 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
               </>
             ) : (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant={mySeat?.ready ? 'secondary' : 'primary'}
+                  size="full"
                   onClick={() => {
                     if (settings.autoFullscreen) tryEnterBrowserFullscreen();
                     sendWs({ type: 'SET_READY', ready: !mySeat?.ready });
                   }}
-                  className={`w-full h-11 px-4 rounded-xl font-display text-sm font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  leftIcon={<UserCheck className="w-4 h-4 shrink-0" />}
+                  className={
                     mySeat?.ready
-                      ? 'border border-blue-300/70 bg-[#0A2568] text-blue-100'
-                      : 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white border border-blue-200/75'
-                  }`}
+                      ? 'border-blue-300/70 bg-[#0A2568] text-blue-100'
+                      : 'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] border-blue-200/75'
+                  }
                 >
-                  <UserCheck className="w-4 h-4 shrink-0" />
-                  <span>{mySeat?.ready ? 'Ready! (Click to Cancel)' : 'Ready Up'}</span>
-                </button>
+                  {mySeat?.ready ? 'Ready! (Click to Cancel)' : 'Ready Up'}
+                </Button>
                 <p className="text-[11px] text-center text-slate-200 truncate">
                   Waiting for host to kick off match
                 </p>
@@ -2091,136 +2051,114 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         </div>
 
         {/* Join Room Modal Dialog */}
-        {showJoinDialog && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Join Multiplayer Room"
-            onClick={() => setShowJoinDialog(false)}
-            className="sb-modal-backdrop z-[80] bg-[#020A22]/85 backdrop-blur-md"
+        <Modal
+          open={showJoinDialog}
+          onClose={() => setShowJoinDialog(false)}
+          ariaLabel="Join Multiplayer Room"
+          title="Join Another Room"
+          subtitle="Enter a 6-character room code or paste an invite link to switch lobbies."
+          size="sm"
+          zLayer="overlay"
+          bodyClassName="p-5"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (parsedJoinCode.length === 6 && busyAction === null) {
+                void handleJoinRoom();
+              }
+            }}
+            className="space-y-3"
           >
-            <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative z-10 animate-overlay-pop sb-modal-panel max-w-md rounded-2xl border border-[#2563EB]/75 bg-gradient-to-b from-[#041338]/95 to-[#020A22]/98 p-5 space-y-4 shadow-[0_0_32px_rgba(37,99,235,0.35)]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-lg font-extrabold text-white">
-                    Join Another Room
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Enter a 6-character room code or paste an invite link to switch lobbies.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowJoinDialog(false)}
-                  aria-label="Close Join Room dialog"
-                  className="w-8 h-8 rounded-lg border border-blue-400/40 bg-[#071D52] text-slate-200 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (parsedJoinCode.length === 6 && busyAction === null) {
-                    void handleJoinRoom();
-                  }
-                }}
-                className="space-y-3"
+            <div className="space-y-1.5">
+              <label
+                htmlFor="join-room-code-input"
+                className="font-mono text-[11px] font-semibold text-blue-300 block"
               >
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="join-room-code-input"
-                    className="font-mono text-[11px] font-semibold text-blue-300 block"
-                  >
-                    Room Code or Invite Link
-                  </label>
-                  <input
-                    id="join-room-code-input"
-                    type="text"
-                    autoFocus
-                    value={joinInput}
-                    onChange={(e) => setJoinInput(e.target.value)}
-                    placeholder="e.g. X7K9M2 or https://...?room=X7K9M2"
-                    className="w-full h-11 rounded-xl border border-blue-400/35 bg-[#020A22] px-3.5 font-mono text-sm font-bold text-white tracking-wider focus:outline-none focus:border-fuchsia-400"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="join-player-name-input"
-                    className="font-mono text-[11px] font-semibold text-blue-300 block"
-                  >
-                    Your Player Name
-                  </label>
-                  <input
-                    id="join-player-name-input"
-                    type="text"
-                    maxLength={24}
-                    value={joinPlayerName}
-                    onChange={(e) => setJoinPlayerName(e.target.value)}
-                    placeholder="Manager Name"
-                    className="w-full h-10 rounded-xl border border-blue-400/30 bg-[#020A22] px-3.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-400"
-                  />
-                </div>
-
-                {savedRooms.filter((r) => r.code !== room.code).length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <div className="font-mono text-[11px] font-semibold text-amber-300">
-                      Your Named Rooms
-                    </div>
-                    <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
-                      {savedRooms
-                        .filter((r) => r.code !== room.code)
-                        .map((saved) => (
-                          <button
-                            key={saved.code}
-                            type="button"
-                            disabled={busyAction !== null}
-                            onClick={() => void handleJoinRoom(saved.code, saved.playerToken)}
-                            className="w-full rounded-xl border border-blue-400/30 bg-[#041236] hover:border-fuchsia-400/65 hover:bg-[#071D52] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-display text-xs font-bold text-white truncate">
-                                {saved.roomName}
-                              </div>
-                              <div className="font-mono text-[10.5px] text-slate-300 truncate">
-                                {saved.code} · {saved.displayName} {saved.isHost ? '(Host)' : ''}
-                              </div>
-                            </div>
-                            <span className="font-mono text-[11px] font-bold text-blue-300 shrink-0">
-                              Rejoin
-                            </span>
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowJoinDialog(false)}
-                    className="h-10 px-4 rounded-xl border border-blue-400/30 bg-[#071D52] text-xs font-bold text-slate-200 hover:text-white cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={busyAction !== null || parsedJoinCode.length !== 6}
-                    className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white font-display text-xs font-extrabold hover:brightness-110 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    {busyAction === 'join' ? 'Joining...' : 'Join Room'}
-                  </button>
-                </div>
-              </form>
+                Room Code or Invite Link
+              </label>
+              <input
+                id="join-room-code-input"
+                type="text"
+                autoFocus
+                value={joinInput}
+                onChange={(e) => setJoinInput(e.target.value)}
+                placeholder="e.g. X7K9M2 or https://...?room=X7K9M2"
+                className="w-full h-11 rounded-xl border border-blue-400/35 bg-[#020A22] px-3.5 font-mono text-sm font-bold text-white tracking-wider focus:outline-none focus:border-fuchsia-400"
+              />
             </div>
-          </div>
-        )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="join-player-name-input"
+                className="font-mono text-[11px] font-semibold text-blue-300 block"
+              >
+                Your Player Name
+              </label>
+              <input
+                id="join-player-name-input"
+                type="text"
+                maxLength={24}
+                value={joinPlayerName}
+                onChange={(e) => setJoinPlayerName(e.target.value)}
+                placeholder="Manager Name"
+                className="w-full h-10 rounded-xl border border-blue-400/30 bg-[#020A22] px-3.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-400"
+              />
+            </div>
+
+            {savedRooms.filter((r) => r.code !== room.code).length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <div className="font-mono text-[11px] font-semibold text-amber-300">
+                  Your Named Rooms
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
+                  {savedRooms
+                    .filter((r) => r.code !== room.code)
+                    .map((saved) => (
+                      <button
+                        key={saved.code}
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleJoinRoom(saved.code, saved.playerToken)}
+                        className="w-full rounded-xl border border-blue-400/30 bg-[#041236] hover:border-fuchsia-400/65 hover:bg-[#071D52] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-display text-xs font-bold text-white truncate">
+                            {saved.roomName}
+                          </div>
+                          <div className="font-mono text-[10.5px] text-slate-300 truncate">
+                            {saved.code} · {saved.displayName} {saved.isHost ? '(Host)' : ''}
+                          </div>
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-blue-300 shrink-0">
+                          Rejoin
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setShowJoinDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={busyAction !== null || parsedJoinCode.length !== 6}
+                className="bg-gradient-to-r from-[#2563EB] to-[#3B82F6] border-blue-300/60"
+              >
+                {busyAction === 'join' ? 'Joining...' : 'Join Room'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
 
         {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
       </div>
@@ -2260,20 +2198,21 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
               {errorBanner || 'Unable to open multiplayer room.'}
             </div>
             <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => void handleCreateRoom()}
-                className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white font-display text-xs font-extrabold hover:brightness-110 cursor-pointer"
+                className="bg-gradient-to-r from-[#2563EB] to-[#3B82F6] border-blue-300/60"
               >
                 Create New Room
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={onBackToSports ?? onReturnHome}
-                className="h-9 px-4 rounded-xl border border-blue-400/40 bg-[#071D52] text-xs font-bold text-white hover:bg-[#0B286E] cursor-pointer"
               >
                 Back
-              </button>
+              </Button>
             </div>
           </>
         )}

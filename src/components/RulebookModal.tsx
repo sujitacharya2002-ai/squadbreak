@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Award,
   BookOpen,
@@ -9,7 +8,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
-  X,
   Zap,
 } from 'lucide-react';
 import { GAME_MODES } from '../data/gddData';
@@ -20,8 +18,7 @@ import {
   MODE_SCORING_RULES,
   TEAMMATE_SYNERGY_RULES,
 } from '../config/rulesConfig';
-import { useGameCanvasPortalTarget } from './GameViewport';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal, Panel, Tabs, type TabItem } from './ui';
 
 type RulebookTab = 'HOW_TO_PLAY' | 'FINISH_WAYS' | 'POWER_CARDS' | 'MODES_RANKS';
 
@@ -109,283 +106,282 @@ const FINISH_WAYS = [
   },
 ];
 
+const RULEBOOK_TABS: readonly TabItem<RulebookTab>[] = [
+  { id: 'HOW_TO_PLAY', label: 'How to Play & Scoring', icon: <ShieldCheck className="w-4 h-4" /> },
+  { id: 'FINISH_WAYS', label: 'Ways to Finish', icon: <Flag className="w-4 h-4" /> },
+  { id: 'POWER_CARDS', label: `${POWER_CARDS_REGISTRY.length} Power Cards`, icon: <Zap className="w-4 h-4" /> },
+  { id: 'MODES_RANKS', label: 'Card Ranks & Modes', icon: <Layers className="w-4 h-4" /> },
+];
+
 export const RulebookModal: React.FC<RulebookModalProps> = ({
   onClose,
   initialTab = 'HOW_TO_PLAY',
   onStartPractice,
 }) => {
   const [tab, setTab] = useState<RulebookTab>(initialTab);
-  const portalTarget = useGameCanvasPortalTarget();
 
-  const modal = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="SquadBreak Official Rulebook"
-      className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
+  return (
+    <Modal
+      ariaLabel="SquadBreak Official Rulebook"
+      size="xl"
+      zLayer="base"
+      onClose={onClose}
+      panelClassName="sb-rulebook-modal"
+      bodyClassName="flex flex-col overflow-hidden"
+      title={
+        <span className="inline-flex items-center gap-2.5">
+          <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#C8102E]/20 border border-red-400/45 inline-flex items-center justify-center text-red-300 shrink-0">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+          </span>
+          <span>SquadBreak Official Rulebook</span>
+        </span>
+      }
+      subtitle={`4 Sports · 7 Leagues · Practice (0 XP) · 4 Modes (Legends = 10P) · ${POWER_CARDS_REGISTRY.length} Power Cards`}
+      headerRight={
+        onStartPractice ? (
+          <Button
+            variant="danger"
+            size="sm"
+            leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+            onClick={() => {
+              onClose();
+              onStartPractice();
+            }}
+          >
+            Start Practice (0 XP)
+          </Button>
+        ) : undefined
+      }
     >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div className="sb-rulebook-modal relative z-10 sb-modal-panel-90 rounded-3xl border border-blue-400/35 bg-[#041033]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        {/* Header */}
-        <div className="sb-rulebook-header shrink-0 px-4 sm:px-9 py-3 sm:py-4 border-b border-blue-400/25 bg-[#051438] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-[#C8102E]/20 border border-red-400/45 flex items-center justify-center text-red-300 shrink-0">
-              <BookOpen className="w-5 h-5 sm:w-7 sm:h-7" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-xl sm:text-4xl font-extrabold text-white leading-tight">
-                SquadBreak Official Rulebook
-              </h2>
-              <p className="text-xs sm:text-base text-slate-200 mt-0.5">
-                4 Sports · 7 Leagues · Practice (0 XP) · 4 Modes (Legends = 10P) · {POWER_CARDS_REGISTRY.length} Power Cards
-              </p>
-            </div>
-          </div>
+      {/* Navigation Tabs */}
+      <div className="sb-rulebook-tabs shrink-0 px-4 sm:px-6 py-2.5 border-b border-blue-400/20 bg-[#020B24]">
+        <Tabs
+          items={RULEBOOK_TABS}
+          value={tab}
+          onChange={setTab}
+          variant="segmented"
+          ariaLabel="Rulebook sections"
+          className="w-full sm:w-auto"
+        />
+      </div>
 
-          <div className="flex items-center gap-3">
-            {onStartPractice && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onStartPractice();
-                }}
-                className="inline-flex items-center gap-2 h-10 sm:h-11 px-3 sm:px-5 rounded-xl bg-[#C8102E] text-white text-sm sm:text-base font-extrabold hover:bg-[#E11D38] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Start Practice (0 XP)</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Rulebook"
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl border border-blue-400/30 bg-[#081F56] text-slate-200 hover:text-white hover:bg-[#C8102E] flex items-center justify-center cursor-pointer shrink-0"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="sb-rulebook-tabs shrink-0 px-3 sm:px-9 py-2 sm:py-3.5 border-b border-blue-400/20 bg-[#020B24] flex flex-wrap items-center gap-2 sm:gap-3">
-          {[
-            { id: 'HOW_TO_PLAY' as RulebookTab, label: 'How to Play & Scoring', icon: ShieldCheck },
-            { id: 'FINISH_WAYS' as RulebookTab, label: 'Ways to Finish', icon: Flag },
-            { id: 'POWER_CARDS' as RulebookTab, label: `${POWER_CARDS_REGISTRY.length} Power Cards`, icon: Zap },
-            { id: 'MODES_RANKS' as RulebookTab, label: 'Card Ranks & Modes', icon: Layers },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-xl border text-sm sm:text-base font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'border-blue-400 bg-[#2563EB] text-white'
-                    : 'border-white/10 bg-[#051438] text-slate-200 hover:bg-[#081F56]'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Body */}
-        <div className="sb-rulebook-body flex-1 min-h-0 overflow-y-auto p-4 sm:p-8 space-y-4 sm:space-y-6">
-          {tab === 'HOW_TO_PLAY' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="rounded-2xl border border-white/10 bg-[#051438]/80 p-6 space-y-2.5">
-                  <div className="text-sm font-mono uppercase tracking-wider text-blue-300 font-bold">
-                    Step 1 · Deal & Draw
-                  </div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-white">
-                    Draft Your Starting XI
-                  </div>
-                  <p className="text-base text-slate-200 leading-relaxed">
-                    Pick a sport, choose Practice (tutorial popups, 0 XP) or Single Player, select Mode &amp; 2–5 Players, pick Formation, and hit Kick Off to inspect the Hot Player popup!
-                  </p>
+      {/* Body */}
+      <div className="sb-rulebook-body flex-1 min-h-0 overflow-y-auto sb-market-scroll p-4 sm:p-6 space-y-4 sm:space-y-6">
+        {tab === 'HOW_TO_PLAY' && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Panel className="space-y-2">
+                <div className="text-xs font-mono uppercase tracking-wider text-blue-300 font-bold">
+                  Step 1 · Deal &amp; Draw
                 </div>
-
-                <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 space-y-2.5">
-                  <div className="text-sm font-mono uppercase tracking-wider text-amber-300 font-bold">
-                    Step 2 · Swap or Throw
-                  </div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-white">
-                    Upgrade Matching Positions
-                  </div>
-                  <p className="text-base text-slate-200 leading-relaxed">
-                    Place your drawn card into any matching position slot on your pitch (GK → GK, DEF → DEF, etc.) to throw the old player out, or throw the drawn card straight away. Duplicate athletes are blocked.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 space-y-2.5">
-                  <div className="text-sm font-mono uppercase tracking-wider text-purple-300 font-bold">
-                    Step 3 · Synergize & Win
-                  </div>
-                  <div className="font-display text-xl sm:text-2xl font-bold text-white">
-                    Legends = 10P · Teammate Synergy
-                  </div>
-                  <p className="text-base text-slate-200 leading-relaxed">
-                    Legends ({CARD_TIER_RULES.LEGEND.points}P) act as rarity jokers in Balanced Mode. Collect <span className="text-sky-300 font-bold">{TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates</span> for the mandatory objective, <span className="text-blue-300 font-bold">{TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS</span>, and <span className="text-amber-300 font-bold">{TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS</span>!
-                  </p>
-                </div>
-              </div>
-
-              {/* Exact Score Formula */}
-              <div className="rounded-2xl border border-blue-400/35 bg-[#051438]/80 p-6 space-y-4">
-                <div className="flex items-center gap-2.5 text-lg font-display font-bold text-blue-200">
-                  <Trophy className="w-5 h-5 text-amber-300" />
-                  <span>Exact Match Point System (Live in HUD)</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-                  <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">1. Squad Pts</div>
-                    <div className="text-base sm:text-lg font-extrabold text-white mt-1 tabular-nums">{CARD_TIER_POINTS_LINE.split(' · ').slice(0, 3).join(' · ')}</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">2. Final Whistle</div>
-                    <div className="text-base sm:text-lg font-extrabold text-blue-300 mt-1 tabular-nums">+{MODE_SCORING_RULES.BALANCED.callerBonus}P / +{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">3. {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ / {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ Hot Club</div>
-                    <div className="text-base sm:text-lg font-extrabold text-amber-300 mt-1 tabular-nums">+{TEAMMATE_SYNERGY_RULES.bonusPoints}P / +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">4. Knockout</div>
-                    <div className="text-base sm:text-lg font-extrabold text-yellow-200 mt-1 tabular-nums">{MODE_SCORING_RULES.BALANCED.koThreshold}P / {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3.5">
-                    <div className="text-xs text-slate-300 uppercase font-mono">5. Penalty</div>
-                    <div className="text-base sm:text-lg font-extrabold text-rose-300 mt-1 tabular-nums">-{MODE_SCORING_RULES.BALANCED.defeatPenalty}P / -{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P</div>
-                  </div>
+                <div className="font-display text-lg sm:text-xl font-bold text-white">
+                  Draft Your Starting XI
                 </div>
                 <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-                  <strong className="text-white">Shared Tier Scoring ({CARD_TIER_POINTS_LINE}):</strong> Balanced uses {MODE_SCORING_RULES.BALANCED.koThreshold}-Pt KO (+{MODE_SCORING_RULES.BALANCED.callerBonus}P bonus, -{MODE_SCORING_RULES.BALANCED.defeatPenalty}P defeat or -{MODE_SCORING_RULES.BALANCED.totalMissPenalty}P if objectives missed); Mystery uses {MODE_SCORING_RULES.MYSTERY.koThreshold}-Pt KO (+{MODE_SCORING_RULES.MYSTERY.callerBonus}P); Auction targets {MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ PTS (+{MODE_SCORING_RULES.AUCTION.callerBonus}P); Lv.2–11 modes use {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}-Pt KO (+{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P caller, -{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P if missed without Rule Break).
+                  Pick a sport, choose Practice (tutorial popups, 0 XP) or Single Player, select Mode &amp; 2–5 Players, pick Formation, and hit Kick Off to inspect the Hot Player popup!
                 </p>
+              </Panel>
+
+              <Panel className="space-y-2">
+                <div className="text-xs font-mono uppercase tracking-wider text-amber-300 font-bold">
+                  Step 2 · Swap or Throw
+                </div>
+                <div className="font-display text-lg sm:text-xl font-bold text-white">
+                  Upgrade Matching Positions
+                </div>
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  Place your drawn card into any matching position slot on your pitch (GK → GK, DEF → DEF, etc.) to throw the old player out, or throw the drawn card straight away. Duplicate athletes are blocked.
+                </p>
+              </Panel>
+
+              <Panel className="space-y-2">
+                <div className="text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
+                  Step 3 · Synergize &amp; Win
+                </div>
+                <div className="font-display text-lg sm:text-xl font-bold text-white">
+                  Legends = 10P · Teammate Synergy
+                </div>
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  Legends ({CARD_TIER_RULES.LEGEND.points}P) act as rarity jokers in Balanced Mode. Collect{' '}
+                  <span className="text-sky-300 font-bold">
+                    {TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates
+                  </span>{' '}
+                  for the mandatory objective,{' '}
+                  <span className="text-blue-300 font-bold">
+                    {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS
+                  </span>
+                  , and{' '}
+                  <span className="text-amber-300 font-bold">
+                    {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS
+                  </span>
+                  !
+                </p>
+              </Panel>
+            </div>
+
+            {/* Exact Score Formula */}
+            <Panel tone="highlight" className="space-y-4">
+              <div className="flex items-center gap-2.5 text-base sm:text-lg font-display font-bold text-blue-200">
+                <Trophy className="w-5 h-5 text-amber-300" />
+                <span>Exact Match Point System (Live in HUD)</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3">
+                  <div className="text-xs text-slate-300 uppercase font-mono">1. Squad Pts</div>
+                  <div className="text-sm sm:text-base font-extrabold text-white mt-1 tabular-nums">
+                    {CARD_TIER_POINTS_LINE.split(' · ').slice(0, 3).join(' · ')}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#020B24]/60 p-3">
+                  <div className="text-xs text-slate-300 uppercase font-mono">2. Final Whistle</div>
+                  <div className="text-sm sm:text-base font-extrabold text-blue-300 mt-1 tabular-nums">
+                    +{MODE_SCORING_RULES.BALANCED.callerBonus}P / +{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                  <div className="text-xs text-slate-300 uppercase font-mono">
+                    3. {TEAMMATE_SYNERGY_RULES.bonusThreshold}+ / {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ Hot Club
+                  </div>
+                  <div className="text-sm sm:text-base font-extrabold text-amber-300 mt-1 tabular-nums">
+                    +{TEAMMATE_SYNERGY_RULES.bonusPoints}P / +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                  <div className="text-xs text-slate-300 uppercase font-mono">4. Knockout</div>
+                  <div className="text-sm sm:text-base font-extrabold text-yellow-200 mt-1 tabular-nums">
+                    {MODE_SCORING_RULES.BALANCED.koThreshold}P / {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}P
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                  <div className="text-xs text-slate-300 uppercase font-mono">5. Penalty</div>
+                  <div className="text-sm sm:text-base font-extrabold text-rose-300 mt-1 tabular-nums">
+                    -{MODE_SCORING_RULES.BALANCED.defeatPenalty}P / -{MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P
+                  </div>
+                </div>
+              </div>
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                <strong className="text-white">Shared Tier Scoring ({CARD_TIER_POINTS_LINE}):</strong> Balanced uses{' '}
+                {MODE_SCORING_RULES.BALANCED.koThreshold}-Pt KO (+{MODE_SCORING_RULES.BALANCED.callerBonus}P bonus, -
+                {MODE_SCORING_RULES.BALANCED.defeatPenalty}P defeat or -{MODE_SCORING_RULES.BALANCED.totalMissPenalty}P
+                if objectives missed); Mystery uses {MODE_SCORING_RULES.MYSTERY.koThreshold}-Pt KO (+
+                {MODE_SCORING_RULES.MYSTERY.callerBonus}P); Auction targets {MODE_SCORING_RULES.AUCTION.winningPointsTarget}+
+                PTS (+{MODE_SCORING_RULES.AUCTION.callerBonus}P); Lv.2–11 modes use{' '}
+                {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.koThreshold}-Pt KO (+
+                {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.callerBonus}P caller, -
+                {MODE_SCORING_RULES.CLASSIC_COMPETITIVE.missPenalty}P if missed without Rule Break).
+              </p>
+            </Panel>
+          </div>
+        )}
+
+        {tab === 'FINISH_WAYS' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {FINISH_WAYS.map((way) => (
+              <div
+                key={way.title}
+                className={`rounded-2xl border p-5 space-y-2.5 ${way.accent}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-lg font-extrabold text-white">
+                    {way.title}
+                  </h3>
+                  <span className={`text-xs font-mono font-bold shrink-0 ${way.badge}`}>
+                    {way.timing}
+                  </span>
+                </div>
+                <div className="inline-block rounded-lg border border-white/15 bg-black/40 px-3 py-1 text-xs sm:text-sm font-bold text-amber-200">
+                  {way.bonus}
+                </div>
+                <p className="text-sm sm:text-base text-slate-100 leading-relaxed">{way.requirement}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'POWER_CARDS' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {POWER_CARDS_REGISTRY.map((pwr) => (
+              <Panel
+                key={pwr.id}
+                className="flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-mono text-amber-300 uppercase">
+                      {pwr.badgeCode} · {pwr.activationCondition}
+                    </div>
+                    <h3 className="font-display text-base sm:text-lg font-extrabold text-white mt-0.5">
+                      {pwr.title}
+                    </h3>
+                  </div>
+                  <span className="rounded-lg border border-blue-400/40 bg-blue-500/20 px-2.5 py-1 text-xs font-mono font-bold text-blue-200 whitespace-nowrap shrink-0 tabular-nums">
+                    {pwr.baseBonusPoints > 0
+                      ? `+${pwr.baseBonusPoints} PTS`
+                      : pwr.category === 'TRADE'
+                      ? 'Legend Trade'
+                      : pwr.badgeCode}
+                  </span>
+                </div>
+                <p className="text-sm text-slate-200 leading-relaxed">
+                  {pwr.effectDescription}
+                </p>
+              </Panel>
+            ))}
+          </div>
+        )}
+
+        {tab === 'MODES_RANKS' && (
+          <div className="space-y-5">
+            <div>
+              <div className="text-xs sm:text-sm font-mono uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2 font-bold">
+                <Award className="w-4 h-4 text-amber-300" />
+                <span>Card Tiers &amp; Point Values</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {RANK_ROWS.map((row) => (
+                  <Panel
+                    key={row.name}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-base font-bold text-white">{row.name}</div>
+                      <div className="text-xs sm:text-sm text-slate-300">{row.criteria}</div>
+                    </div>
+                    <span
+                      className={`rounded-lg border px-3 py-1 text-xs sm:text-sm font-mono font-extrabold whitespace-nowrap shrink-0 tabular-nums ${row.badgeClass}`}
+                    >
+                      {row.pts}
+                    </span>
+                  </Panel>
+                ))}
               </div>
             </div>
-          )}
 
-          {tab === 'FINISH_WAYS' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {FINISH_WAYS.map((way) => (
-                <div
-                  key={way.title}
-                  className={`rounded-2xl border p-5 sm:p-6 space-y-2.5 ${way.accent}`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-lg sm:text-xl font-extrabold text-white">
-                      {way.title}
-                    </h3>
-                    <span className={`text-xs sm:text-sm font-mono font-bold ${way.badge}`}>
-                      {way.timing}
-                    </span>
-                  </div>
-                  <div className="inline-block rounded-lg border border-white/15 bg-black/40 px-3 py-1 text-sm font-bold text-amber-200">
-                    {way.bonus}
-                  </div>
-                  <p className="text-sm sm:text-base text-slate-100 leading-relaxed">{way.requirement}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {tab === 'POWER_CARDS' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {POWER_CARDS_REGISTRY.map((pwr) => (
-                <div
-                  key={pwr.id}
-                  className="rounded-2xl border border-white/10 bg-slate-900/75 p-5 flex flex-col justify-between gap-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-mono text-amber-300 uppercase">
-                        {pwr.badgeCode} · {pwr.activationCondition}
-                      </div>
-                      <h3 className="font-display text-base sm:text-lg font-extrabold text-white mt-0.5">
-                        {pwr.title}
-                      </h3>
-                    </div>
-                    <span className="rounded-lg border border-blue-400/40 bg-blue-500/20 px-3 py-1 text-xs sm:text-sm font-mono font-bold text-blue-200 whitespace-nowrap shrink-0">
-                      {pwr.baseBonusPoints > 0
-                        ? `+${pwr.baseBonusPoints} PTS`
-                        : pwr.category === 'TRADE'
-                        ? 'Legend Trade'
-                        : pwr.badgeCode}
-                    </span>
-                  </div>
-                  <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-                    {pwr.effectDescription}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {tab === 'MODES_RANKS' && (
-            <div className="space-y-5">
-              <div>
-                <div className="text-sm font-mono uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2 font-bold">
-                  <Award className="w-4 h-4 text-amber-300" />
-                  <span>Card Tiers & Point Values</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {RANK_ROWS.map((row) => (
-                    <div
-                      key={row.name}
-                      className="rounded-xl border border-white/10 bg-[#051438]/75 px-4 py-3.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-base sm:text-lg font-bold text-white">{row.name}</div>
-                        <div className="text-sm text-slate-300">{row.criteria}</div>
-                      </div>
-                      <span
-                        className={`rounded-lg border px-3 py-1 text-sm font-mono font-extrabold whitespace-nowrap shrink-0 ${row.badgeClass}`}
-                      >
-                        {row.pts}
+            <div>
+              <div className="text-xs sm:text-sm font-mono uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2 font-bold">
+                <CheckCircle2 className="w-4 h-4 text-blue-300" />
+                <span>4 Competitive Modes + Practice (0 XP) · Legends = 10P in All</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {GAME_MODES.map((m) => (
+                  <Panel key={m.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-base font-extrabold text-white">
+                        {m.title}
+                      </span>
+                      <span className="text-xs sm:text-sm font-mono text-rose-300 font-bold tabular-nums">
+                        -{m.penaltyPoints}P if missed
                       </span>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div className="text-sm font-mono uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-2 font-bold">
-                  <CheckCircle2 className="w-4 h-4 text-blue-300" />
-                  <span>4 Competitive Modes + Practice (0 XP) · Legends = 10P in All</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {GAME_MODES.map((m) => (
-                    <div
-                      key={m.id}
-                      className="rounded-xl border border-white/10 bg-slate-900/70 p-4 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-base sm:text-lg font-extrabold text-white">
-                          {m.title}
-                        </span>
-                        <span className="text-sm font-mono text-rose-300 font-bold">
-                          -{m.penaltyPoints}P if missed
-                        </span>
-                      </div>
-                      <div className="text-sm font-semibold text-amber-200">{m.shortTag}</div>
-                      <p className="text-sm text-slate-300 leading-relaxed">{m.description}</p>
-                    </div>
-                  ))}
-                </div>
+                    <div className="text-xs sm:text-sm font-semibold text-amber-200">{m.shortTag}</div>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{m.description}</p>
+                  </Panel>
+                ))}
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
-
-  return portalTarget ? createPortal(modal, portalTarget) : modal;
 };

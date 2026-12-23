@@ -30,8 +30,10 @@ import {
 } from '../data/gddData';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
-import { PowerCardKind, PowerTradingCard } from './PowerTradingCard';
+import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
+import { Button, Modal, Tabs } from './ui';
+import { ResultsLayout } from './layouts';
 import { formatManagerLabel } from '../utils/managerLabel';
 import {
   getLevelSpec,
@@ -125,43 +127,33 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
       : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Hot Player Reveal"
-      className="sb-modal-backdrop z-[70] bg-[#020A22]/85 backdrop-blur-md"
-    >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div className="relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border border-blue-400/45 bg-[#051438]/95 text-white shadow-2xl">
-        <div className="shrink-0 px-7 sm:px-9 py-4 border-b border-blue-400/25 bg-[#041033] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <img
-              src="/src/assets/images/squadbreak_logo_emblem_1797579188629.jpg"
-              alt="SquadBreak emblem"
-              referrerPolicy="no-referrer"
-              className="w-13 h-13 rounded-xl object-cover border border-blue-400/55 shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="font-mono text-sm sm:text-base font-semibold text-amber-300 truncate">
-                {isPracticeMode ? 'PRACTICE (0 XP) · ' : ''}
-                {league} · {playerCount} Players · {formationCode} ({formationName})
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white leading-tight truncate">
-                Hot Player, Match Rules &amp; Power Chart
-              </h2>
+    <Modal
+      open
+      onClose={onKickOff}
+      ariaLabel="Hot Player Reveal"
+      size="xl"
+      zLayer="overlay"
+      panelClassName="border-blue-400/45 bg-[#051438]/95"
+      title={
+        <div className="flex items-center gap-3.5 min-w-0">
+          <img
+            src="/src/assets/images/squadbreak_logo_emblem_1797579188629.jpg"
+            alt="SquadBreak emblem"
+            referrerPolicy="no-referrer"
+            className="w-11 h-11 rounded-xl object-cover border border-blue-400/55 shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="font-mono text-xs sm:text-sm font-semibold text-amber-300 truncate">
+              {isPracticeMode ? 'PRACTICE (0 XP) · ' : ''}
+              {league} · {playerCount} Players · {formationCode} ({formationName})
             </div>
+            <span className="block truncate">Hot Player, Match Rules &amp; Power Chart</span>
           </div>
-          <button
-            type="button"
-            onClick={onKickOff}
-            aria-label="Close Hot Player popup"
-            className="w-12 h-12 rounded-xl border border-white/25 bg-white/10 text-white hover:bg-rose-500/80 hover:border-rose-300 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-          >
-            <X className="w-6 h-6" />
-          </button>
         </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
+      }
+      bodyClassName="p-6 sm:p-8"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
           {/* Left: Hot Player Card + Clean Spaced Player Info & Attributes */}
           <div className="md:col-span-5 rounded-2xl border border-amber-400/35 bg-black/35 p-6 space-y-5">
             <div className="flex flex-col min-[380px]:flex-row items-center gap-6">
@@ -326,18 +318,18 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="full"
               onClick={onKickOff}
-              className="w-full h-14 px-8 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white font-display text-lg font-extrabold flex items-center justify-center gap-2.5 hover:brightness-110 transition-all cursor-pointer whitespace-nowrap shadow-lg"
+              leftIcon={<Play className="w-5 h-5 fill-current" />}
+              className="h-14 text-lg"
             >
-              <Play className="w-5 h-5 fill-current" />
               {inMatch ? 'Back to Match' : 'Enter Arena'}
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -397,40 +389,31 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
     : [];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Legendary Card Trade"
-      className="sb-modal-backdrop z-[70] bg-[#020A22]/85 backdrop-blur-md"
-    >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div className="relative z-10 sb-modal-panel-75 animate-overlay-pop rounded-2xl border border-blue-400/45 bg-[#051438]/95 text-white shadow-2xl">
-        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-blue-400/20 bg-[#041033] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <Crown className="w-5 h-5 text-[#F5E4B8] shrink-0" />
-            <div>
-              <h3 className="font-display text-base sm:text-lg font-bold text-white leading-tight">
-                Legendary Card Exchange · Any Club or Country (10 PTS)
-              </h3>
-              <p className="text-[11px] text-blue-200/85">
-                Unlocked via 3+ from{' '}
-                <span className="font-semibold text-[#F5E4B8]">{qualifyingClubs.join(', ')}</span>
-                {usedLegendClubs.length > 0 && (
-                  <span className="text-slate-400"> · Used: {usedLegendClubs.join(', ')}</span>
-                )}
-                <span className="text-amber-300 font-semibold"> · No repeated players (even Legends)</span>
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close legend trade"
-            className="px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer whitespace-nowrap"
-          >
-            Cancel
-          </button>
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel="Legendary Card Trade"
+      size="lg"
+      zLayer="overlay"
+      panelClassName="border-blue-400/45 bg-[#051438]/95"
+      title={
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Crown className="w-5 h-5 text-[#F5E4B8] shrink-0" />
+          <span className="truncate">Legendary Card Exchange · Any Club or Country (10 PTS)</span>
         </div>
+      }
+      subtitle={
+        <>
+          Unlocked via 3+ from{' '}
+          <span className="font-semibold text-[#F5E4B8]">{qualifyingClubs.join(', ')}</span>
+          {usedLegendClubs.length > 0 && (
+            <span className="text-slate-400"> · Used: {usedLegendClubs.join(', ')}</span>
+          )}
+          <span className="text-amber-300 font-semibold"> · No repeated players (even Legends)</span>
+        </>
+      }
+      bodyClassName="flex flex-col overflow-hidden"
+    >
 
         {/* Step Progress Strip */}
         <div className="shrink-0 px-4 sm:px-5 py-2 border-b border-white/10 bg-[#020B24]/55 flex items-center gap-3 text-xs font-mono">
@@ -473,35 +456,19 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
                     />
                   </div>
 
-                  <div
-                    role="tablist"
-                    aria-label="Filter legends by position"
-                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/45 border border-white/15 shrink-0"
-                  >
-                    {LEGEND_POSITION_TABS.map((tab) => {
+                  <Tabs
+                    ariaLabel="Filter legends by position"
+                    variant="segmented"
+                    value={selectedPosition}
+                    onChange={setSelectedPosition}
+                    items={LEGEND_POSITION_TABS.map((tab) => {
                       const count =
                         tab.id === 'ALL'
                           ? availableLegends.length
                           : availableLegends.filter((l) => l.position === tab.id).length;
-                      const isActive = selectedPosition === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          onClick={() => setSelectedPosition(tab.id)}
-                          className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                            isActive
-                              ? 'bg-amber-400 text-slate-950 shadow'
-                              : 'text-slate-200 hover:bg-white/10'
-                          }`}
-                        >
-                          {tab.label} ({count})
-                        </button>
-                      );
+                      return { id: tab.id, label: `${tab.label} (${count})` };
                     })}
-                  </div>
+                  />
                 </div>
               </div>
 
@@ -545,14 +512,14 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setSelectedLegend(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 bg-white/10 text-xs font-semibold text-white hover:bg-white/15 cursor-pointer whitespace-nowrap"
+                  leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
                   Change Legend
-                </button>
+                </Button>
               </div>
 
               <div className="font-mono text-xs font-bold text-blue-300">
@@ -585,8 +552,7 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -619,55 +585,44 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
 }) => {
   const effectiveTab = hideXpTab ? 'RULES' : tab;
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Match Rules and Standings"
-      className="sb-modal-backdrop z-[70] bg-[#020A22]/85 backdrop-blur-md"
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel="Match Rules and Standings"
+      size="lg"
+      zLayer="overlay"
+      panelClassName="border-blue-400/35 bg-[#051438]/95"
+      title={
+        <Tabs
+          ariaLabel="Quick Reference View"
+          variant="segmented"
+          value={effectiveTab}
+          onChange={onChangeTab}
+          items={[
+            {
+              id: 'RULES' as const,
+              label: 'Modes & Scoring',
+              icon: <BookOpen className="w-3.5 h-3.5" />,
+            },
+            ...(!hideXpTab
+              ? [
+                  {
+                    id: 'XP' as const,
+                    label: 'XP Leaderboard',
+                    icon: <Trophy className="w-3.5 h-3.5" />,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      }
+      headerRight={
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Back to Table
+        </Button>
+      }
+      bodyClassName="p-3.5 sm:p-4"
     >
-      <StadiumBackdropLayer variant="dark" opacityClass="opacity-35" />
-      <div className="relative z-10 sb-modal-panel-75 animate-overlay-pop rounded-2xl border border-blue-400/35 bg-[#051438]/95 text-white shadow-2xl">
-        <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-blue-400/20 bg-[#041033] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#020B24]/70 border border-blue-400/25">
-            <button
-              type="button"
-              onClick={() => onChangeTab('RULES')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                effectiveTab === 'RULES'
-                  ? 'bg-[#2563EB] text-white'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Modes &amp; Scoring
-            </button>
-            {!hideXpTab && (
-              <button
-                type="button"
-                onClick={() => onChangeTab('XP')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  effectiveTab === 'XP'
-                    ? 'bg-[#C8102E] text-white'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                XP Leaderboard
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close overlay"
-            className="px-3 py-1.5 rounded-lg border border-blue-400/25 bg-[#081F56] text-xs font-semibold text-slate-200 hover:bg-[#0D2B75] cursor-pointer whitespace-nowrap"
-          >
-            Back to Table
-          </button>
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
           {effectiveTab === 'RULES' ? (
             <div className="space-y-3">
               {/* Top Row: Universal Rule + Active Modes Side by Side */}
@@ -834,9 +789,7 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
               </table>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -1007,112 +960,109 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
 
   const isSecondaryHome = /lobby|menu|home|room/i.test(secondaryActionLabel);
 
+  const sidebarContent = (
+    <>
+      <div className="space-y-6">
+        {/* SB squadBreak Brand Lockup */}
+        <div className="flex items-center gap-3 pb-3">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#FF2A4D] to-[#A80D29] border border-rose-300/75 flex items-center justify-center shadow-[0_0_20px_rgba(225,29,56,0.55)] shrink-0">
+            <span className="font-display text-base font-black tracking-tight text-white">
+              SB
+            </span>
+          </div>
+          <div className="min-w-0 font-display text-2xl font-black tracking-tight leading-none">
+            <span className="text-white">squad</span>
+            <span className="text-[#EF233C]">Break</span>
+          </div>
+        </div>
+
+        {/* 3 Vertical Sidebar Navigation Buttons */}
+        <nav className="flex md:flex-col gap-3" aria-label="Post-match navigation">
+          {navItems.map((item) => {
+            const isActive = item.id !== 'INSPECT_PITCH' && activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.id === 'INSPECT_PITCH') {
+                    onInspectPitch(mySeatIndex);
+                  } else {
+                    setActiveTab(item.id);
+                  }
+                }}
+                className={`flex-1 md:flex-none flex items-center gap-3 px-4 py-3.5 rounded-xl text-left font-display text-base font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#E11D38] via-[#DC2626] to-[#B91C1C] border border-rose-300/90 text-white shadow-[0_0_26px_rgba(225,29,56,0.68),inset_0_1px_0_rgba(255,255,255,0.28)]'
+                    : 'bg-gradient-to-r from-[#0A2568]/95 to-[#061642]/95 border border-[#3B82F6]/65 text-slate-100 hover:border-sky-300/85 hover:text-white shadow-[0_0_14px_rgba(37,99,235,0.25)]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Quiet Secondary Links at Bottom of Sidebar */}
+      <div className="hidden md:flex flex-col gap-2 pt-4 border-t border-white/12 text-xs">
+        <div className="text-slate-300/85 font-medium truncate">
+          {league} · {modeTitle ?? `${activeRulesCount} ${activeRulesCount === 1 ? 'Mode' : 'Modes'}`}
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-1">
+          {onOpenDashboard && !isPracticeMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenDashboard('COLLECTION')}
+                className="text-slate-300 hover:text-white font-semibold cursor-pointer"
+              >
+                Collection
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenDashboard('OVERVIEW')}
+                className="text-amber-300 hover:text-amber-200 font-semibold cursor-pointer"
+              >
+                Dashboard
+              </button>
+            </>
+          )}
+          {spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery) && (
+            <button
+              type="button"
+              onClick={() => setShowLevelUpModal(true)}
+              className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
+            >
+              Level-Up Rewards
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Match Results and Final Squads"
-      className="sb-modal-backdrop z-[70] bg-[#010618]/85 backdrop-blur-md"
-    >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-45" />
+    <>
+      <ResultsLayout
+        ariaLabel="Match Results and Final Squads"
+        sidebar={sidebarContent}
+        className="border-2 border-[#3B82F6]/70 bg-[#040919] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]"
+        bodyClassName="!p-0 flex flex-col overflow-hidden relative"
+      >
+        <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
 
-      {/* Outer Red-to-Blue Neon Border Frame Matching Reference */}
-      <div className="sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,95%)] h-[min(860px,92%)] max-h-[96%] rounded-[24px] p-[2.5px] bg-gradient-to-r from-[#FF244C] via-[#7C3AED] to-[#2563EB] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]">
-        <div className="relative w-full h-full rounded-[22px] bg-[#040919] text-white flex flex-col md:flex-row overflow-hidden">
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
+        {/* Diagonal Red & Blue Neon Accent Flares */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_55%_70%_at_0%_50%,rgba(225,29,56,0.22),transparent_65%),radial-gradient(ellipse_55%_70%_at_100%_50%,rgba(37,99,235,0.24),transparent_65%)]"
+        />
 
-          {/* Diagonal Red & Blue Neon Accent Flares */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_55%_70%_at_0%_50%,rgba(225,29,56,0.22),transparent_65%),radial-gradient(ellipse_55%_70%_at_100%_50%,rgba(37,99,235,0.24),transparent_65%)]"
-          />
-
-          {/* LEFT NAVIGATION SIDEBAR */}
-          <aside className="sb-results-sidebar relative z-10 w-full md:w-[254px] shrink-0 border-b md:border-b-0 md:border-r border-white/15 bg-[#04081A]/82 backdrop-blur-md p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
-            <div className="space-y-6">
-              {/* SB squadBreak Brand Lockup */}
-              <div className="flex items-center gap-3 pb-3">
-                <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#FF2A4D] to-[#A80D29] border border-rose-300/75 flex items-center justify-center shadow-[0_0_20px_rgba(225,29,56,0.55)] shrink-0">
-                  <span className="font-display text-base font-black tracking-tight text-white">
-                    SB
-                  </span>
-                </div>
-                <div className="min-w-0 font-display text-2xl font-black tracking-tight leading-none">
-                  <span className="text-white">squad</span>
-                  <span className="text-[#EF233C]">Break</span>
-                </div>
-              </div>
-
-              {/* 3 Vertical Pill Sidebar Navigation Buttons */}
-              <nav className="flex md:flex-col gap-3" aria-label="Post-match navigation">
-                {navItems.map((item) => {
-                  const isActive = item.id !== 'INSPECT_PITCH' && activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        if (item.id === 'INSPECT_PITCH') {
-                          onInspectPitch(mySeatIndex);
-                        } else {
-                          setActiveTab(item.id);
-                        }
-                      }}
-                      className={`flex-1 md:flex-none flex items-center gap-3 px-4 py-3.5 rounded-xl text-left font-display text-base font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                        isActive
-                          ? 'bg-gradient-to-r from-[#E11D38] via-[#DC2626] to-[#B91C1C] border border-rose-300/90 text-white shadow-[0_0_26px_rgba(225,29,56,0.68),inset_0_1px_0_rgba(255,255,255,0.28)]'
-                          : 'bg-gradient-to-r from-[#0A2568]/95 to-[#061642]/95 border border-[#3B82F6]/65 text-slate-100 hover:border-sky-300/85 hover:text-white shadow-[0_0_14px_rgba(37,99,235,0.25)]'
-                      }`}
-                    >
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-
-            {/* Quiet Secondary Links at Bottom of Sidebar */}
-            <div className="hidden md:flex flex-col gap-2 pt-4 border-t border-white/12 text-xs">
-              <div className="text-slate-300/85 font-medium truncate">
-                {league} · {modeTitle ?? `${activeRulesCount} ${activeRulesCount === 1 ? 'Mode' : 'Modes'}`}
-              </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-1">
-                {onOpenDashboard && !isPracticeMode && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onOpenDashboard('COLLECTION')}
-                      className="text-slate-300 hover:text-white font-semibold cursor-pointer"
-                    >
-                      Collection
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenDashboard('OVERVIEW')}
-                      className="text-amber-300 hover:text-amber-200 font-semibold cursor-pointer"
-                    >
-                      Dashboard
-                    </button>
-                  </>
-                )}
-                {spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery) && (
-                  <button
-                    type="button"
-                    onClick={() => setShowLevelUpModal(true)}
-                    className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
-                  >
-                    Level-Up Rewards
-                  </button>
-                )}
-              </div>
-            </div>
-          </aside>
-
-          {/* RIGHT MAIN CONTENT PANEL */}
-          <div className="relative z-10 flex-1 min-w-0 flex flex-col overflow-hidden">
+        {/* RIGHT MAIN CONTENT PANEL */}
+        <div className="relative z-10 flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
             {activeTab === 'RESULTS' && (
-              <div className="sb-results-body relative flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 sm:px-10 py-3 sm:py-6 text-center">
+              <div className="relative flex-1 min-h-0 overflow-y-auto sb-market-scroll flex flex-col items-center justify-center px-4 sm:px-10 py-3 sm:py-6 text-center">
                 {/* Red & Blue Starburst Halo Behind Headline */}
                 <div
                   aria-hidden="true"
@@ -1299,22 +1249,22 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="md"
                     onClick={onRegame}
-                    className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white font-display text-sm font-extrabold cursor-pointer"
+                    leftIcon={<RotateCcw className="w-4 h-4" />}
                   >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>{primaryActionLabel}</span>
-                  </button>
-                  <button
-                    type="button"
+                    {primaryActionLabel}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
                     onClick={onNextMatch}
-                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-blue-400/45 bg-[#081F56] text-white font-display text-sm font-bold hover:bg-[#0D2B75] cursor-pointer"
+                    leftIcon={<Settings className="w-4 h-4 text-blue-300" />}
                   >
-                    <Settings className="w-4 h-4 text-blue-300" />
-                    <span>{secondaryActionLabel}</span>
-                  </button>
+                    {secondaryActionLabel}
+                  </Button>
                 </div>
               </div>
 
@@ -1558,112 +1508,97 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
           )}
 
         </div>
-      </div>
-      </div>
+      </ResultsLayout>
 
       {/* Dedicated Level-Up Celebration & Reward Reveal Modal */}
-      {showLevelUpModal && spRewardSummary && spRewardSummary.unlockedLevelRewards.length > 0 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Level Up Rewards Unlocked"
-          className="sb-modal-backdrop z-[95] bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel animate-overlay-pop max-w-xl rounded-2xl border-2 border-red-400/75 bg-gradient-to-b from-[#0A2568] via-[#051438] to-[#020B24] p-4 sm:p-6 text-white shadow-2xl gap-3.5 sm:gap-4">
-            <div className="shrink-0 flex items-center justify-between gap-3 border-b border-blue-400/20 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl border border-red-400 bg-[#C8102E]/25 flex items-center justify-center text-amber-300">
-                  <Crown className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                    {spRewardSummary.didCompleteMastery
-                      ? 'Mastery Complete'
-                      : `Level ${spRewardSummary.previousLevel} → Level ${spRewardSummary.newLevel}`}
-                  </div>
-                  <h3 className="font-display text-lg sm:text-xl font-extrabold text-white">
-                    {spRewardSummary.didCompleteMastery
-                      ? 'SquadBreak Icon Mastery Unlocked!'
-                      : `Promoted to Level ${spRewardSummary.newLevel}!`}
-                  </h3>
-                </div>
+      {spRewardSummary && spRewardSummary.unlockedLevelRewards.length > 0 && (
+        <Modal
+          open={showLevelUpModal}
+          onClose={() => setShowLevelUpModal(false)}
+          ariaLabel="Level Up Rewards Unlocked"
+          size="md"
+          zLayer="priority"
+          panelClassName="border-2 border-red-400/75 bg-gradient-to-b from-[#0A2568] via-[#051438] to-[#020B24]"
+          title={
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl border border-red-400 bg-[#C8102E]/25 flex items-center justify-center text-amber-300 shrink-0">
+                <Crown className="w-5 h-5" />
               </div>
-              <button
-                type="button"
-                onClick={() => setShowLevelUpModal(false)}
-                aria-label="Close Level Up popup"
-                className="w-8 h-8 rounded-lg border border-blue-400/30 bg-[#081F56] text-white hover:bg-[#0D2B75] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto pr-1">
-              {spRewardSummary.unlockedLevelRewards.map((rw) => (
-                <div
-                  key={rw.levelCompleted}
-                  className="rounded-xl border border-blue-400/35 bg-[#041033]/75 p-3.5 flex flex-wrap items-center gap-4"
-                >
-                  {rw.powerCardKind && (
-                    <div className="w-[74px] shrink-0">
-                      <PowerTradingCard kind={rw.powerCardKind} state="ready" />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="font-mono text-[10.5px] font-bold text-amber-300">
-                      LEVEL {rw.levelCompleted} REWARDS UNLOCKED
-                    </div>
-                    {rw.powerCardTitle && (
-                      <div className="font-display text-sm font-extrabold text-white">
-                        Power Card: {rw.powerCardTitle}
-                      </div>
-                    )}
-                    {rw.specialEditionName && (
-                      <div className="text-xs font-semibold text-blue-300">
-                        Special Card: {rw.specialEditionName} ({rw.specialEditionLabel})
-                      </div>
-                    )}
-                    {rw.titleUnlock && (
-                      <div className="text-xs text-sky-200">Title Unlocked: {rw.titleUnlock}</div>
-                    )}
-                    {rw.avatarLabel && (
-                      <div className="text-xs text-amber-200">Avatar Crest: {rw.avatarLabel}</div>
-                    )}
-                    {rw.bonusXp > 0 && (
-                      <div className="font-mono text-xs font-bold text-amber-300">
-                        +{rw.bonusXp} Bonus XP
-                      </div>
-                    )}
-                  </div>
+              <div className="min-w-0">
+                <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
+                  {spRewardSummary.didCompleteMastery
+                    ? 'Mastery Complete'
+                    : `Level ${spRewardSummary.previousLevel} → Level ${spRewardSummary.newLevel}`}
                 </div>
-              ))}
-
-              {nextLevelSpec && !spRewardSummary.didCompleteMastery && (
-                <div className="rounded-xl border border-blue-400/25 bg-[#081F56]/55 p-3 space-y-1">
-                  <div className="font-mono text-[10px] font-bold uppercase text-blue-300">
-                    Next Up · Level {nextLevelSpec.level}: {nextLevelSpec.name}
-                  </div>
-                  <div className="text-xs text-slate-200">
-                    Recommended: {nextLevelSpec.recommendedLeague} ·{' '}
-                    {nextLevelSpec.challenges.map((c) => c.title).join(' & ')}
-                  </div>
+                <span className="block truncate">
+                  {spRewardSummary.didCompleteMastery
+                    ? 'SquadBreak Icon Mastery Unlocked!'
+                    : `Promoted to Level ${spRewardSummary.newLevel}!`}
+                </span>
+              </div>
+            </div>
+          }
+          bodyClassName="p-4 sm:p-6 space-y-3"
+          footer={
+            <div className="flex items-center justify-end">
+              <Button variant="gold" size="md" onClick={() => setShowLevelUpModal(false)}>
+                Continue
+              </Button>
+            </div>
+          }
+        >
+          {spRewardSummary.unlockedLevelRewards.map((rw) => (
+            <div
+              key={rw.levelCompleted}
+              className="rounded-xl border border-blue-400/35 bg-[#041033]/75 p-3.5 flex flex-wrap items-center gap-4"
+            >
+              {rw.powerCardKind && (
+                <div className="w-[74px] shrink-0">
+                  <PowerTradingCard kind={rw.powerCardKind} state="ready" />
                 </div>
               )}
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="font-mono text-[10.5px] font-bold text-amber-300">
+                  LEVEL {rw.levelCompleted} REWARDS UNLOCKED
+                </div>
+                {rw.powerCardTitle && (
+                  <div className="font-display text-sm font-extrabold text-white">
+                    Power Card: {rw.powerCardTitle}
+                  </div>
+                )}
+                {rw.specialEditionName && (
+                  <div className="text-xs font-semibold text-blue-300">
+                    Special Card: {rw.specialEditionName} ({rw.specialEditionLabel})
+                  </div>
+                )}
+                {rw.titleUnlock && (
+                  <div className="text-xs text-sky-200">Title Unlocked: {rw.titleUnlock}</div>
+                )}
+                {rw.avatarLabel && (
+                  <div className="text-xs text-amber-200">Avatar Crest: {rw.avatarLabel}</div>
+                )}
+                {rw.bonusXp > 0 && (
+                  <div className="font-mono text-xs font-bold text-amber-300">
+                    +{rw.bonusXp} Bonus XP
+                  </div>
+                )}
+              </div>
             </div>
+          ))}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setShowLevelUpModal(false)}
-                className="h-10 px-6 rounded-xl bg-amber-400 text-slate-950 font-display text-xs sm:text-sm font-extrabold hover:bg-amber-300 cursor-pointer shadow-lg"
-              >
-                Continue
-              </button>
+          {nextLevelSpec && !spRewardSummary.didCompleteMastery && (
+            <div className="rounded-xl border border-blue-400/25 bg-[#081F56]/55 p-3 space-y-1">
+              <div className="font-mono text-[10px] font-bold uppercase text-blue-300">
+                Next Up · Level {nextLevelSpec.level}: {nextLevelSpec.name}
+              </div>
+              <div className="text-xs text-slate-200">
+                Recommended: {nextLevelSpec.recommendedLeague} ·{' '}
+                {nextLevelSpec.challenges.map((c) => c.title).join(' & ')}
+              </div>
             </div>
-          </div>
-        </div>
+          )}
+        </Modal>
       )}
-    </div>
+    </>
   );
 };

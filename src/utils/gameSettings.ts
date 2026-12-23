@@ -196,20 +196,43 @@ export function clearXpLeaderboardStorage(): void {
   }
 }
 
+interface FullscreenDocument extends Document {
+  webkitFullscreenEnabled?: boolean;
+  mozFullScreenEnabled?: boolean;
+  msFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  mozFullScreenElement?: Element | null;
+  msFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+  mozCancelFullScreen?: () => Promise<void> | void;
+  msExitFullscreen?: () => Promise<void> | void;
+}
+
+interface FullscreenElement extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+  mozRequestFullScreen?: () => Promise<void> | void;
+  msRequestFullscreen?: () => Promise<void> | void;
+}
+
 export function isBrowserFullscreenSupported(): boolean {
   try {
     if (typeof document === 'undefined') return false;
-    const doc = document as Document & { webkitFullscreenEnabled?: boolean };
-    const el = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void;
-    };
-    if (doc.fullscreenEnabled === false || doc.webkitFullscreenEnabled === false) {
+    const doc = document as FullscreenDocument;
+    const el = (document.documentElement || document.body) as FullscreenElement | null;
+    if (
+      doc.fullscreenEnabled === false ||
+      doc.webkitFullscreenEnabled === false ||
+      doc.mozFullScreenEnabled === false ||
+      doc.msFullscreenEnabled === false
+    ) {
       return false;
     }
     return Boolean(
       el &&
         (typeof el.requestFullscreen === 'function' ||
-          typeof el.webkitRequestFullscreen === 'function')
+          typeof el.webkitRequestFullscreen === 'function' ||
+          typeof el.mozRequestFullScreen === 'function' ||
+          typeof el.msRequestFullscreen === 'function')
     );
   } catch {
     return false;
@@ -218,22 +241,17 @@ export function isBrowserFullscreenSupported(): boolean {
 
 export function isBrowserFullscreenActive(): boolean {
   try {
-    const doc = document as Document & { webkitFullscreenElement?: Element | null };
-    return Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+    if (typeof document === 'undefined') return false;
+    const doc = document as FullscreenDocument;
+    return Boolean(
+      doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement
+    );
   } catch {
     return false;
   }
-}
-
-export function subscribeBrowserFullscreen(onChange: (active: boolean) => void): () => void {
-  if (typeof document === 'undefined') return () => {};
-  const handler = () => onChange(isBrowserFullscreenActive());
-  document.addEventListener('fullscreenchange', handler);
-  document.addEventListener('webkitfullscreenchange', handler);
-  return () => {
-    document.removeEventListener('fullscreenchange', handler);
-    document.removeEventListener('webkitfullscreenchange', handler);
-  };
 }
 
 let userManuallyExitedFullscreen = false;
@@ -246,63 +264,129 @@ export function setManualFullscreenExit(value: boolean): void {
   userManuallyExitedFullscreen = value;
 }
 
-export function tryEnterBrowserFullscreen(force = false): void {
+export function subscribeBrowserFullscreen(onChange: (active: boolean) => void): () => void {
+  if (typeof document === 'undefined') return () => {};
+  let prevActive = isBrowserFullscreenActive();
+  const handler = () => {
+    const active = isBrowserFullscreenActive();
+    // Respect Escape or browser-native exit so auto-fullscreen never hijacks the user back in
+    if (prevActive && !active) {
+      userManuallyExitedFullscreen = true;
+    }
+    prevActive = active;
+    onChange(active);
+  };
+  document.addEventListener('fullscreenchange', handler);
+  document.addEventListener('webkitfullscreenchange', handler);
+  document.addEventListener('mozfullscreenchange', handler);
+  document.addEventListener('MSFullscreenChange', handler);
+  return () => {
+    document.removeEventListener('fullscreenchange', handler);
+    document.removeEventListener('webkitfullscreenchange', handler);
+    document.removeEventListener('mozfullscreenchange', handler);
+    document.removeEventListener('MSFullscreenChange', handler);
+  };
+}
+
+function requestElementFullscreen(el: FullscreenElement | null): Promise<boolean> {
+  if (!el) return Promise.resolve(false);
   try {
-    if (!isBrowserFullscreenSupported()) return;
+    if (typeof el.requestFullscreen === 'function') {
+      const res = el.requestFullscreen();
+      if (res && typeof res.then === 'function') {
+        return res.then(
+          () => true,
+          () => false
+        );
+      }
+      return Promise.resolve(true);
+    }
+    if (typeof el.webkitRequestFullscreen === 'function') {
+      el.webkitRequestFullscreen();
+      return Promise.resolve(true);
+    }
+    if (typeof el.mozRequestFullScreen === 'function') {
+      el.mozRequestFullScreen();
+      return Promise.resolve(true);
+    }
+    if (typeof el.msRequestFullscreen === 'function') {
+      el.msRequestFullscreen();
+      return Promise.resolve(true);
+    }
+  } catch {
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(false);
+}
+
+export function tryEnterBrowserFullscreen(force = false): Promise<boolean> {
+  try {
+    if (!isBrowserFullscreenSupported()) return Promise.resolve(false);
     if (force) {
       userManuallyExitedFullscreen = false;
     } else {
-      if (userManuallyExitedFullscreen) return;
+      if (userManuallyExitedFullscreen) return Promise.resolve(false);
       try {
-        if (window.self !== window.top) return;
+        if (window.self !== window.top) return Promise.resolve(false);
       } catch {
-        return;
+        return Promise.resolve(false);
       }
     }
-    if (isBrowserFullscreenActive()) return;
-    const el = document.documentElement as HTMLElement & {
-      webkitRequestFullscreen?: () => Promise<void> | void;
-    };
-    if (el && typeof el.requestFullscreen === 'function') {
-      let maybePromise: Promise<void> | undefined;
-      try {
-        maybePromise = el.requestFullscreen({ navigationUI: 'hide' });
-      } catch {
-        maybePromise = el.requestFullscreen();
+    if (isBrowserFullscreenActive()) return Promise.resolve(true);
+
+    const rootEl = document.documentElement as FullscreenElement | null;
+    const bodyEl = document.body as FullscreenElement | null;
+    return requestElementFullscreen(rootEl).then((ok) => {
+      if (ok || isBrowserFullscreenActive()) return true;
+      if (bodyEl && bodyEl !== rootEl) {
+        return requestElementFullscreen(bodyEl);
       }
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => {
-          // Ignore iframe/browser permission blocks; in-app fixed inset-0 fullscreen still applies
-        });
-      }
-    } else if (el && typeof el.webkitRequestFullscreen === 'function') {
-      el.webkitRequestFullscreen();
-    }
+      return false;
+    });
   } catch {
-    // Ignore unsupported fullscreen API
+    return Promise.resolve(false);
   }
 }
 
-export function tryExitBrowserFullscreen(manual = true): void {
+export function tryExitBrowserFullscreen(manual = true): Promise<boolean> {
   try {
     if (manual) {
       userManuallyExitedFullscreen = true;
     }
-    const doc = document as Document & {
-      webkitFullscreenElement?: Element | null;
-      webkitExitFullscreen?: () => Promise<void> | void;
-    };
-    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-      const maybePromise = document.exitFullscreen();
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => {
-          // Ignore fullscreen exit errors
-        });
+    if (typeof document === 'undefined') return Promise.resolve(false);
+    const doc = document as FullscreenDocument;
+    if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+      const res = doc.exitFullscreen();
+      if (res && typeof res.then === 'function') {
+        return res.then(
+          () => true,
+          () => false
+        );
       }
-    } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
-      doc.webkitExitFullscreen();
+      return Promise.resolve(true);
     }
+    if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
+      doc.webkitExitFullscreen();
+      return Promise.resolve(true);
+    }
+    if (doc.mozFullScreenElement && typeof doc.mozCancelFullScreen === 'function') {
+      doc.mozCancelFullScreen();
+      return Promise.resolve(true);
+    }
+    if (doc.msFullscreenElement && typeof doc.msExitFullscreen === 'function') {
+      doc.msExitFullscreen();
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(false);
   } catch {
-    // Ignore unsupported fullscreen API
+    return Promise.resolve(false);
   }
 }
+
+export function toggleBrowserFullscreen(): Promise<boolean> {
+  if (isBrowserFullscreenActive()) {
+    return tryExitBrowserFullscreen(true);
+  }
+  return tryEnterBrowserFullscreen(true);
+}
+

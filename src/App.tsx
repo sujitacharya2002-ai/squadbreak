@@ -13,8 +13,10 @@ import {
   Settings,
   Target,
   User,
+  UserPlus,
   Users,
 } from 'lucide-react';
+import { MULTIPLAYER_ONLY_LAUNCH } from './config/launchMode';
 import { GameSettingsModal } from './components/GameSettingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
@@ -23,6 +25,7 @@ import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { IntroSequence } from './components/IntroSequence';
+import { AppHeader, Button } from './components/ui';
 import type { LeagueName } from './data/gddData';
 import {
   SinglePlayerState,
@@ -44,8 +47,8 @@ import {
   loadGameSettings,
   saveGameSettings,
   subscribeBrowserFullscreen,
+  toggleBrowserFullscreen,
   tryEnterBrowserFullscreen,
-  tryExitBrowserFullscreen,
 } from './utils/gameSettings';
 import {
   CareerProfile,
@@ -126,15 +129,59 @@ function getInitialRoomCodeFromUrl(): string | null {
   return null;
 }
 
+function extractRoomCodeInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    if (trimmed.includes('://') || trimmed.includes('room=')) {
+      const url = new URL(trimmed.startsWith('http') ? trimmed : `https://example.com/${trimmed.replace(/^\/+/, '')}`);
+      const q = url.searchParams.get('room');
+      if (q) return q.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+    }
+  } catch {
+    // Fall through to plain code cleanup
+  }
+  return trimmed.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+}
+
+interface HomeSavedRoom {
+  code: string;
+  roomName: string;
+  displayName: string;
+  isHost: boolean;
+}
+
+function loadRecentMultiplayerRooms(): HomeSavedRoom[] {
+  try {
+    const raw = localStorage.getItem('squadbreak_saved_rooms_v1');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((r) => r && typeof r.code === 'string' && r.code.length === 6)
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
     getInitialRoomCodeFromUrl()
   );
+  const [joinCodeInput, setJoinCodeInput] = useState<string>('');
+  const [recentRooms, setRecentRooms] = useState<HomeSavedRoom[]>(() =>
+    loadRecentMultiplayerRooms()
+  );
   const [resumeSoloAuction, setResumeSoloAuction] = useState(() =>
-    getInitialRoomCodeFromUrl() ? null : loadSoloAuctionResume()
+    MULTIPLAYER_ONLY_LAUNCH || getInitialRoomCodeFromUrl() ? null : loadSoloAuctionResume()
   );
   const [activeView, setActiveView] = useState<AppView>(() =>
-    getInitialRoomCodeFromUrl() ? 'MULTIPLAYER' : resumeSoloAuction ? 'PLAY' : 'INTRO_STUDIO'
+    getInitialRoomCodeFromUrl()
+      ? 'MULTIPLAYER'
+      : !MULTIPLAYER_ONLY_LAUNCH && resumeSoloAuction
+      ? 'PLAY'
+      : 'INTRO_STUDIO'
   );
   const [selectedSport, setSelectedSport] = useState<PlayableSport>('soccer');
   const [startPracticeRound, setStartPracticeRound] = useState<boolean>(false);
@@ -159,9 +206,12 @@ export default function App() {
 
   useEffect(() => {
     const unsub = subscribeBrowserFullscreen(setIsBrowserFs);
-    const ensureFsOnGesture = () => {
+    const ensureFsOnGesture = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-fullscreen-toggle="true"]')) return;
       if (settings.autoFullscreen && !isBrowserFullscreenActive() && !isManualFullscreenExit()) {
-        tryEnterBrowserFullscreen();
+        void tryEnterBrowserFullscreen();
       }
     };
     window.addEventListener('click', ensureFsOnGesture, { capture: true, passive: true });
@@ -216,11 +266,7 @@ export default function App() {
     ((activeView === 'PLAY' || activeView === 'MULTIPLAYER') && !isMatchPlaying);
 
   const handleToggleGlobalFullscreen = () => {
-    if (isBrowserFullscreenActive()) {
-      tryExitBrowserFullscreen(true);
-    } else {
-      tryEnterBrowserFullscreen(true);
-    }
+    void toggleBrowserFullscreen();
   };
 
   const handleUpdateSettings = (patch: Partial<GameSettings>) => {
@@ -333,6 +379,34 @@ export default function App() {
     setActiveView('SPORT_MENU');
   };
 
+  const handleCreateMultiplayerRoom = () => {
+    playCardPlace(settings.soundEnabled);
+    if (settings.autoFullscreen) {
+      tryEnterBrowserFullscreen(true);
+    }
+    setSelectedSport('soccer');
+    setInitialRoomCode(null);
+    setIsMatchPlaying(false);
+    setActiveView('MULTIPLAYER');
+  };
+
+  const handleJoinMultiplayerRoom = (rawInput: string) => {
+    const code = extractRoomCodeInput(rawInput);
+    if (code.length !== 6) {
+      setHubNotice('Enter a valid 6-character room code or paste a room invite link.');
+      return;
+    }
+    playCardPlace(settings.soundEnabled);
+    if (settings.autoFullscreen) {
+      tryEnterBrowserFullscreen(true);
+    }
+    setSelectedSport('soccer');
+    setInitialRoomCode(code);
+    setJoinCodeInput('');
+    setIsMatchPlaying(false);
+    setActiveView('MULTIPLAYER');
+  };
+
   const handleReturnHome = () => {
     playCardPlace(settings.soundEnabled);
     try {
@@ -350,6 +424,7 @@ export default function App() {
     setStartPracticeRound(false);
     setNbaPracticeMode(false);
     setIsMatchPlaying(false);
+    setRecentRooms(loadRecentMultiplayerRooms());
     setActiveView('HOME');
   };
 
@@ -399,83 +474,99 @@ export default function App() {
         />
       )}
 
-      {/* HOME: CLEAN 4-SPORT PICKER (VIEWPORT- & ORIENTATION-AWARE) */}
+      {/* HOME: SQUADBREAK MULTIPLAYER LAUNCH HUB (or 4-Sport Hub when MULTIPLAYER_ONLY_LAUNCH is false) */}
       {activeView === 'HOME' && (
         <PageShell locked className="justify-between">
-          <header className="sb-hub-header shrink-0 flex items-center justify-between gap-2 px-0.5 py-0.5 min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <img
-                src={SQUADBREAK_LOGO}
-                alt="SquadBreak"
-                referrerPolicy="no-referrer"
-                className="sb-hub-logo h-11 sm:h-14 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] shrink-0"
-              />
-              <h1 className="sb-hub-brand font-display sb-title-xl font-extrabold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-                <span className="text-white">Squad</span>
-                <span className="text-[#38BDF8] drop-shadow-[0_0_12px_rgba(56,189,248,0.55)]">B</span>
-                <span className="text-[#EF4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">reak</span>
-              </h1>
-            </div>
-
-            {/* Top-Right Option Bar: Profile + Rulebook + Settings + Fullscreen (icon-compact on phones & mobile landscape) */}
-            <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowProfile(true)}
-                title="Open Manager Profile & XP"
-                aria-label="Open Manager Profile & XP"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-400/10 hover:bg-amber-400/20 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Award className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label font-bold text-white truncate max-w-[90px]">
-                  {career.managerName}
-                </span>
-                <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${rank.badgeColor}`}>
-                  Lv.{rank.level}
-                </span>
-                <span className="sb-hub-nav-label font-mono font-extrabold text-amber-300 tabular-nums hidden md:inline">
-                  {career.totalXp.toLocaleString()} XP
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowRulebook(true)}
-                title="Rulebook"
-                aria-label="Rulebook"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-500/15 text-xs font-bold text-amber-100 hover:bg-amber-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label">Rulebook</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                title="Settings"
-                aria-label="Settings"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-sky-300/35 bg-sky-500/15 text-xs font-bold text-sky-100 hover:bg-sky-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Settings className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span className="sb-hub-nav-label">Settings</span>
-              </button>
-
-              {fullscreenSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleGlobalFullscreen}
-                  aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-white/25 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          <AppHeader
+            bordered={false}
+            className="px-0.5 py-0.5 min-h-0"
+            left={
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <img
+                  src={SQUADBREAK_LOGO}
+                  alt={MULTIPLAYER_ONLY_LAUNCH ? 'SquadBreak Multiplayer' : 'SquadBreak'}
+                  referrerPolicy="no-referrer"
+                  className="sb-hub-logo h-11 sm:h-14 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] shrink-0"
+                />
+                <div className="flex flex-col min-w-0">
+                  <h1 className="sb-hub-brand font-display sb-title-xl font-extrabold tracking-tight leading-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                    <span className="text-white">Squad</span>
+                    <span className="text-[#38BDF8] drop-shadow-[0_0_12px_rgba(56,189,248,0.55)]">B</span>
+                    <span className="text-[#EF4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">reak</span>
+                    {MULTIPLAYER_ONLY_LAUNCH && (
+                      <span className="ml-2 font-mono text-[clamp(0.72rem,1.4vw,1.05rem)] font-extrabold uppercase tracking-[0.2em] text-amber-300 align-middle">
+                        Multiplayer
+                      </span>
+                    )}
+                  </h1>
+                </div>
+              </div>
+            }
+            right={
+              <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowProfile(true)}
+                  title="Open Manager Profile & XP"
+                  aria-label="Open Manager Profile & XP"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-400/10 hover:bg-amber-400/20 px-2 sm:px-2.5"
+                  leftIcon={<Award className="w-3.5 h-3.5 text-amber-300" />}
                 >
-                  {isBrowserFs ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
-                  <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
-                </button>
-              )}
+                  <span className="sb-hub-nav-label font-bold text-white truncate max-w-[90px]">
+                    {career.managerName}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${rank.badgeColor}`}>
+                    Lv.{rank.level}
+                  </span>
+                  <span className="sb-hub-nav-label font-mono font-extrabold text-amber-300 tabular-nums hidden md:inline">
+                    {career.totalXp.toLocaleString()} XP
+                  </span>
+                </Button>
 
-              <PWAInstallButton />
-            </div>
-          </header>
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowRulebook(true)}
+                  title="Rulebook"
+                  aria-label="Rulebook"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 px-2 sm:px-2.5"
+                  leftIcon={<BookOpen className="w-3.5 h-3.5 text-amber-300" />}
+                >
+                  <span className="sb-hub-nav-label">Rulebook</span>
+                </Button>
+
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowSettings(true)}
+                  title="Settings"
+                  aria-label="Settings"
+                  className="sb-hub-nav-btn border-sky-300/35 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25 px-2 sm:px-2.5"
+                  leftIcon={<Settings className="w-3.5 h-3.5 text-sky-300" />}
+                >
+                  <span className="sb-hub-nav-label">Settings</span>
+                </Button>
+
+                {fullscreenSupported && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-fullscreen-toggle="true"
+                    onClick={handleToggleGlobalFullscreen}
+                    aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    className="sb-hub-nav-btn px-2 sm:px-2.5"
+                    leftIcon={isBrowserFs ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  >
+                    <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
+                  </Button>
+                )}
+
+                <PWAInstallButton />
+              </div>
+            }
+          />
 
           {hubNotice && (
             <div className="shrink-0 mx-auto rounded-xl border border-amber-300/60 bg-[#051438]/90 backdrop-blur-md px-3.5 py-1 text-xs font-semibold text-amber-100 shadow-lg text-center max-w-full">
@@ -483,195 +574,332 @@ export default function App() {
             </div>
           )}
 
-          {/* 4 Clickable Sports Cards — Single horizontal row in landscape/desktop, balanced 2x2 in portrait */}
-          <section className="flex-1 min-h-0 flex flex-col justify-center py-0.5 sm:py-1">
-            <div className="sb-hub-grid-4">
-              {/* 1. SOCCER */}
-              <button
-                type="button"
-                onClick={() => handleSelectSport('soccer')}
-                className="sb-hub-card group rounded-2xl overflow-hidden border border-blue-400/65 bg-[#051438]/85 shadow-[0_18px_48px_rgba(37,99,235,0.28)] hover:border-blue-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
-              >
-                <div className="sb-hub-card-media bg-gradient-to-br from-blue-800 via-[#051438] to-slate-950">
-                  <img
-                    src={SPORT_SOCCER_IMG}
-                    alt="Soccer player executing a bicycle kick under floodlights"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#051438] via-[#051438]/70 to-transparent"
-                  />
-                </div>
-                <div className="sb-hub-card-footer bg-[#051438]">
-                  <div className="min-w-0">
-                    <div className="sb-hub-card-kicker font-mono font-bold text-blue-300 truncate">
-                      11-Player XI · 7 Leagues
-                    </div>
-                    <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
-                      Soccer
-                    </h2>
+          {MULTIPLAYER_ONLY_LAUNCH ? (
+            <section className="flex-1 min-h-0 flex flex-col justify-center items-center py-1 sm:py-2">
+              <div className="w-full max-w-5xl h-full max-h-[min(78dvh,560px)] grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 items-stretch">
+                {/* 1. CREATE ROOM (HOST PRIVATE LOBBY) */}
+                <button
+                  type="button"
+                  onClick={handleCreateMultiplayerRoom}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border-2 border-[#3B82F6]/80 bg-[#051438]/92 shadow-[0_20px_56px_rgba(37,99,235,0.34)] hover:border-amber-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
+                >
+                  <div className="sb-hub-card-media bg-gradient-to-br from-[#0E317D] via-[#051438] to-[#2B0814]">
+                    <img
+                      src={BAR_ROOM_SOCCER}
+                      alt="Create a private SquadBreak Multiplayer room"
+                      referrerPolicy="no-referrer"
+                      className="h-[300px] w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-24 bg-gradient-to-t from-[#051438] via-[#051438]/75 to-transparent"
+                    />
                   </div>
-                  <ArrowRight className="sb-hub-card-arrow w-5 h-5 text-blue-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
+                  <div className="sb-hub-card-footer bg-gradient-to-r from-[#051438] via-[#081C4C] to-[#1D0B28] border-t border-blue-400/25">
+                    <div className="min-w-0">
+                      <div className="sb-hub-card-kicker font-mono font-bold text-amber-300 flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Mystery &amp; Auction · Invite Code &amp; Link</span>
+                      </div>
+                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
+                        Create Room
+                      </h2>
+                    </div>
+                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-b from-[#E11D38] to-[#9F1239] border border-rose-300/60 text-white shadow-lg shrink-0 transition-transform group-hover:translate-x-0.5">
+                      <ArrowRight className="w-5 h-5" />
+                    </span>
+                  </div>
+                </button>
 
-              {/* 2. BASKETBALL */}
-              <button
-                type="button"
-                onClick={() => handleSelectSport('nba')}
-                className="sb-hub-card group rounded-2xl overflow-hidden border border-orange-400/60 bg-slate-900/85 shadow-[0_18px_48px_rgba(249,115,22,0.2)] hover:border-orange-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
-              >
-                <div className="sb-hub-card-media bg-gradient-to-br from-orange-800 via-slate-900 to-blue-950">
-                  <img
-                    src={SPORT_NBA_IMG}
-                    alt="Basketball player shooting inside packed hardwood arena"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#131C31] via-[#131C31]/65 to-transparent"
-                  />
-                </div>
-                <div className="sb-hub-card-footer bg-[#131C31]">
-                  <div className="min-w-0">
-                    <div className="sb-hub-card-kicker font-mono font-bold text-orange-300 truncate">
-                      5-Card Starting 5
+                {/* 2. JOIN ROOM BY CODE / LINK OR REJOIN SAVED ROOMS */}
+                <div className="sb-hub-card rounded-2xl overflow-hidden border-2 border-[#E11D38]/70 bg-gradient-to-b from-[#071844]/95 via-[#051336]/96 to-[#030B22]/98 shadow-[0_20px_56px_rgba(225,29,56,0.22)] p-4 sm:p-6 justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
+                      <UserPlus className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>Join Friends Live</span>
                     </div>
-                    <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
-                      Basketball
+                    <h2 className="sb-hub-card-title font-display font-extrabold text-white">
+                      Join Room
                     </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      Enter a 6-character room code or paste an invite link to jump straight into a live SquadBreak Multiplayer lobby.
+                    </p>
                   </div>
-                  <ArrowRight className="sb-hub-card-arrow w-5 h-5 text-orange-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
 
-              {/* 3. CRICKET */}
-              <button
-                type="button"
-                onClick={() => setHubNotice('Cricket draft mode is coming soon.')}
-                className="sb-hub-card group rounded-2xl overflow-hidden border border-rose-400/40 bg-[#230B18]/90 shadow-xl hover:border-rose-300/60 transition-all text-left cursor-pointer"
-              >
-                <div className="sb-hub-card-media bg-gradient-to-br from-rose-900 via-[#160818] to-slate-950">
-                  <img
-                    src={SPORT_CRICKET_IMG}
-                    alt="Cricket batter swinging for a boundary under stadium lights"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#230B18] via-[#230B18]/65 to-transparent"
-                  />
-                </div>
-                <div className="sb-hub-card-footer bg-[#230B18]">
-                  <div className="min-w-0">
-                    <div className="sb-hub-card-kicker font-mono font-bold text-rose-200/85 flex items-center gap-1">
-                      <Clock className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Coming Soon</span>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleJoinMultiplayerRoom(joinCodeInput);
+                    }}
+                    className="space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={joinCodeInput}
+                        onChange={(e) => setJoinCodeInput(e.target.value)}
+                        placeholder="Room Code (e.g. X7K9M2) or Invite Link"
+                        aria-label="Room Code or Invite Link"
+                        className="flex-1 min-w-0 h-11 rounded-xl border border-blue-400/45 bg-[#020A22]/95 px-3.5 font-mono text-sm font-bold text-white tracking-wider placeholder:text-slate-400/80 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-300"
+                      />
+                      <Button
+                        type="submit"
+                        variant="gold"
+                        size="md"
+                        disabled={extractRoomCodeInput(joinCodeInput).length !== 6}
+                        rightIcon={<ArrowRight className="w-4 h-4" />}
+                        className="shrink-0"
+                      >
+                        Join Room
+                      </Button>
                     </div>
-                    <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
-                      Cricket
-                    </h2>
-                  </div>
-                </div>
-              </button>
+                  </form>
 
-              {/* 4. FOOTBALL */}
-              <button
-                type="button"
-                onClick={() => setHubNotice('Football gridiron draft mode is coming soon.')}
-                className="sb-hub-card group rounded-2xl overflow-hidden border border-sky-300/35 bg-[#10203A]/90 shadow-xl hover:border-sky-200/55 transition-all text-left cursor-pointer"
-              >
-                <div className="sb-hub-card-media bg-gradient-to-br from-blue-800 via-slate-900 to-indigo-950">
-                  <img
-                    src={SPORT_NFL_IMG}
-                    alt="American football player sprinting into the end zone under stadium lights"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#10203A] via-[#10203A]/65 to-transparent"
-                  />
-                </div>
-                <div className="sb-hub-card-footer bg-[#10203A]">
-                  <div className="min-w-0">
-                    <div className="sb-hub-card-kicker font-mono font-bold text-sky-200/80 flex items-center gap-1">
-                      <Clock className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Coming Soon</span>
-                    </div>
-                    <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
-                      Football
-                    </h2>
+                  <div className="space-y-2 pt-1 border-t border-blue-400/20">
+                    {recentRooms.length > 0 ? (
+                      <>
+                        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                          Recent Rooms
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {recentRooms.map((saved) => (
+                            <button
+                              key={saved.code}
+                              type="button"
+                              onClick={() => handleJoinMultiplayerRoom(saved.code)}
+                              className="rounded-xl border border-blue-400/35 bg-[#061846]/85 hover:border-amber-300/75 hover:bg-[#0B2564] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-display text-xs font-bold text-white truncate">
+                                  {saved.roomName}
+                                </div>
+                                <div className="font-mono text-[10px] text-sky-200/85 truncate">
+                                  {saved.code} · {saved.displayName}
+                                </div>
+                              </div>
+                              <span className="font-mono text-[10px] font-bold text-amber-300 shrink-0">
+                                Rejoin
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-300/90">
+                        <span className="font-mono text-[11px] text-sky-200/85">
+                          2–5 Players · Real-Time Sync · Live Bidding
+                        </span>
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                          11-Card XI
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </button>
-            </div>
-          </section>
+              </div>
+            </section>
+          ) : (
+            /* BACKED UP: 4 Clickable Sports Cards — Single horizontal row in landscape/desktop, balanced 2x2 in portrait */
+            <section className="flex-1 min-h-0 flex flex-col justify-center py-0.5 sm:py-1">
+              <div className="sb-hub-grid-4">
+                {/* 1. SOCCER */}
+                <button
+                  type="button"
+                  onClick={() => handleSelectSport('soccer')}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border border-blue-400/65 bg-[#051438]/85 shadow-[0_18px_48px_rgba(37,99,235,0.28)] hover:border-blue-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
+                >
+                  <div className="sb-hub-card-media bg-gradient-to-br from-blue-800 via-[#051438] to-slate-950">
+                    <img
+                      src={SPORT_SOCCER_IMG}
+                      alt="Soccer player executing a bicycle kick under floodlights"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#051438] via-[#051438]/70 to-transparent"
+                    />
+                  </div>
+                  <div className="sb-hub-card-footer bg-[#051438]">
+                    <div className="min-w-0">
+                      <div className="sb-hub-card-kicker font-mono font-bold text-blue-300 truncate">
+                        11-Player XI · 7 Leagues
+                      </div>
+                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
+                        Soccer
+                      </h2>
+                    </div>
+                    <ArrowRight className="sb-hub-card-arrow w-5 h-5 text-blue-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+
+                {/* 2. BASKETBALL */}
+                <button
+                  type="button"
+                  onClick={() => handleSelectSport('nba')}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border border-orange-400/60 bg-slate-900/85 shadow-[0_18px_48px_rgba(249,115,22,0.2)] hover:border-orange-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
+                >
+                  <div className="sb-hub-card-media bg-gradient-to-br from-orange-800 via-slate-900 to-blue-950">
+                    <img
+                      src={SPORT_NBA_IMG}
+                      alt="Basketball player shooting inside packed hardwood arena"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#131C31] via-[#131C31]/65 to-transparent"
+                    />
+                  </div>
+                  <div className="sb-hub-card-footer bg-[#131C31]">
+                    <div className="min-w-0">
+                      <div className="sb-hub-card-kicker font-mono font-bold text-orange-300 truncate">
+                        5-Card Starting 5
+                      </div>
+                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
+                        Basketball
+                      </h2>
+                    </div>
+                    <ArrowRight className="sb-hub-card-arrow w-5 h-5 text-orange-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+
+                {/* 3. CRICKET */}
+                <button
+                  type="button"
+                  onClick={() => setHubNotice('Cricket draft mode is coming soon.')}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border border-rose-400/40 bg-[#230B18]/90 shadow-xl hover:border-rose-300/60 transition-all text-left cursor-pointer"
+                >
+                  <div className="sb-hub-card-media bg-gradient-to-br from-rose-900 via-[#160818] to-slate-950">
+                    <img
+                      src={SPORT_CRICKET_IMG}
+                      alt="Cricket batter swinging for a boundary under stadium lights"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#230B18] via-[#230B18]/65 to-transparent"
+                    />
+                  </div>
+                  <div className="sb-hub-card-footer bg-[#230B18]">
+                    <div className="min-w-0">
+                      <div className="sb-hub-card-kicker font-mono font-bold text-rose-200/85 flex items-center gap-1">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span className="truncate">Coming Soon</span>
+                      </div>
+                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
+                        Cricket
+                      </h2>
+                    </div>
+                  </div>
+                </button>
+
+                {/* 4. FOOTBALL */}
+                <button
+                  type="button"
+                  onClick={() => setHubNotice('Football gridiron draft mode is coming soon.')}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border border-sky-300/35 bg-[#10203A]/90 shadow-xl hover:border-sky-200/55 transition-all text-left cursor-pointer"
+                >
+                  <div className="sb-hub-card-media bg-gradient-to-br from-blue-800 via-slate-900 to-indigo-950">
+                    <img
+                      src={SPORT_NFL_IMG}
+                      alt="American football player sprinting into the end zone under stadium lights"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#10203A] via-[#10203A]/65 to-transparent"
+                    />
+                  </div>
+                  <div className="sb-hub-card-footer bg-[#10203A]">
+                    <div className="min-w-0">
+                      <div className="sb-hub-card-kicker font-mono font-bold text-sky-200/80 flex items-center gap-1">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span className="truncate">Coming Soon</span>
+                      </div>
+                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
+                        Football
+                      </h2>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </section>
+          )}
         </PageShell>
       )}
 
-      {/* SPORT HUB: 4 VERTICAL BARS MATCHING HOME OVER STADIUM BACKGROUND */}
-      {activeView === 'SPORT_MENU' && (
+      {/* BACKED UP: SPORT HUB (4 VERTICAL BARS) */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'SPORT_MENU' && (
         <PageShell locked className="justify-between">
-          <header className="sb-hub-header shrink-0 flex items-center justify-between gap-2 px-0.5 py-0.5 min-w-0">
-            <button
-              type="button"
-              onClick={handleBackToSports}
-              className="sb-hub-nav-btn inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl border border-blue-400/35 bg-[#051438]/75 backdrop-blur-md text-xs font-bold text-white hover:bg-[#0A2568]/85 cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>Back</span>
-            </button>
-
-            <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowProfile(true)}
-                title="Open Manager Profile & XP"
-                aria-label="Open Manager Profile & XP"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-400/10 hover:bg-amber-400/20 text-xs font-bold text-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          <AppHeader
+            bordered={false}
+            className="px-0.5 py-0.5 min-h-0"
+            left={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleBackToSports}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+                className="sb-hub-nav-btn shadow-lg"
               >
-                <User className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label">Profile</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRulebook(true)}
-                title="Official Rulebook"
-                aria-label="Official Rulebook"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-500/15 text-xs font-bold text-amber-100 hover:bg-amber-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label">Rulebook</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                title="Settings"
-                aria-label="Settings"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-sky-300/35 bg-sky-500/15 text-xs font-bold text-sky-100 hover:bg-sky-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Settings className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span className="sb-hub-nav-label">Settings</span>
-              </button>
-              {fullscreenSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleGlobalFullscreen}
-                  aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-white/25 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                Back
+              </Button>
+            }
+            right={
+              <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowProfile(true)}
+                  title="Open Manager Profile & XP"
+                  aria-label="Open Manager Profile & XP"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20 px-2 sm:px-2.5"
+                  leftIcon={<User className="w-3.5 h-3.5 text-amber-300" />}
                 >
-                  {isBrowserFs ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
-                  <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
-                </button>
-              )}
-            </div>
-          </header>
+                  <span className="sb-hub-nav-label">Profile</span>
+                </Button>
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowRulebook(true)}
+                  title="Official Rulebook"
+                  aria-label="Official Rulebook"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 px-2 sm:px-2.5"
+                  leftIcon={<BookOpen className="w-3.5 h-3.5 text-amber-300" />}
+                >
+                  <span className="sb-hub-nav-label">Rulebook</span>
+                </Button>
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowSettings(true)}
+                  title="Settings"
+                  aria-label="Settings"
+                  className="sb-hub-nav-btn border-sky-300/35 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25 px-2 sm:px-2.5"
+                  leftIcon={<Settings className="w-3.5 h-3.5 text-sky-300" />}
+                >
+                  <span className="sb-hub-nav-label">Settings</span>
+                </Button>
+                {fullscreenSupported && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-fullscreen-toggle="true"
+                    onClick={handleToggleGlobalFullscreen}
+                    aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    className="sb-hub-nav-btn px-2 sm:px-2.5"
+                    leftIcon={isBrowserFs ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  >
+                    <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
+                  </Button>
+                )}
+              </div>
+            }
+          />
 
           {hubNotice && (
             <div className="shrink-0 mx-auto rounded-xl border border-amber-300/60 bg-[#051438]/90 backdrop-blur-md px-3.5 py-1 text-xs font-semibold text-amber-100 shadow-lg text-center max-w-full">
@@ -813,64 +1041,75 @@ export default function App() {
         </PageShell>
       )}
 
-      {/* SOCCER SINGLE PLAYER 5-BAR MENU (MATCHING HOME & SPORT HUB) */}
-      {activeView === 'SINGLE_PLAYER_MENU' && (
+      {/* BACKED UP: SOCCER SINGLE PLAYER 3-BAR MENU */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'SINGLE_PLAYER_MENU' && (
         <PageShell className="justify-between">
-          <header className="sb-hub-header shrink-0 flex items-center justify-between gap-2 px-0.5 py-0.5 min-w-0">
-            <button
-              type="button"
-              onClick={handleBackToSportMenu}
-              className="sb-hub-nav-btn inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl border border-blue-400/35 bg-[#051438]/75 backdrop-blur-md text-xs font-bold text-white hover:bg-[#0A2568]/85 cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>Back</span>
-            </button>
-
-            <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
-              <button
-                type="button"
-                onClick={() => handleOpenSpDashboard('PROFILE')}
-                title="Open Single Player Profile"
-                aria-label="Open Single Player Profile"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-400/10 hover:bg-amber-400/20 text-xs font-bold text-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          <AppHeader
+            bordered={false}
+            className="px-0.5 py-0.5 min-h-0"
+            left={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleBackToSportMenu}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+                className="sb-hub-nav-btn shadow-lg"
               >
-                <User className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label">My Profile</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRulebook(true)}
-                title="Official Rulebook"
-                aria-label="Official Rulebook"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-amber-300/40 bg-amber-500/15 text-xs font-bold text-amber-100 hover:bg-amber-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="sb-hub-nav-label">Rulebook</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                title="Settings"
-                aria-label="Settings"
-                className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-sky-300/35 bg-sky-500/15 text-xs font-bold text-sky-100 hover:bg-sky-500/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Settings className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span className="sb-hub-nav-label">Settings</span>
-              </button>
-              {fullscreenSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleGlobalFullscreen}
-                  aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                  className="sb-hub-nav-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl border border-white/25 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                Back
+              </Button>
+            }
+            right={
+              <div className="flex items-center gap-1 sm:gap-1.5 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-1 shadow-xl shrink-0">
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => handleOpenSpDashboard('PROFILE')}
+                  title="Open Single Player Profile"
+                  aria-label="Open Single Player Profile"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20 px-2 sm:px-2.5"
+                  leftIcon={<User className="w-3.5 h-3.5 text-amber-300" />}
                 >
-                  {isBrowserFs ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
-                  <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
-                </button>
-              )}
-            </div>
-          </header>
+                  <span className="sb-hub-nav-label">My Profile</span>
+                </Button>
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowRulebook(true)}
+                  title="Official Rulebook"
+                  aria-label="Official Rulebook"
+                  className="sb-hub-nav-btn border-amber-300/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 px-2 sm:px-2.5"
+                  leftIcon={<BookOpen className="w-3.5 h-3.5 text-amber-300" />}
+                >
+                  <span className="sb-hub-nav-label">Rulebook</span>
+                </Button>
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => setShowSettings(true)}
+                  title="Settings"
+                  aria-label="Settings"
+                  className="sb-hub-nav-btn border-sky-300/35 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25 px-2 sm:px-2.5"
+                  leftIcon={<Settings className="w-3.5 h-3.5 text-sky-300" />}
+                >
+                  <span className="sb-hub-nav-label">Settings</span>
+                </Button>
+                {fullscreenSupported && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-fullscreen-toggle="true"
+                    onClick={handleToggleGlobalFullscreen}
+                    aria-label={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    title={isBrowserFs ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                    className="sb-hub-nav-btn px-2 sm:px-2.5"
+                    leftIcon={isBrowserFs ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  >
+                    <span className="sb-hub-nav-label">{isBrowserFs ? 'Exit' : 'Fullscreen'}</span>
+                  </Button>
+                )}
+              </div>
+            }
+          />
 
           {/* 3 Vertical Single Player Cards: Game Mode, Challenges, My Profile */}
           <section className="flex-1 min-h-0 flex flex-col justify-center py-0.5 sm:py-1">
@@ -981,8 +1220,8 @@ export default function App() {
         </PageShell>
       )}
 
-      {/* SOCCER SINGLE PLAYER DEDICATED CHALLENGES PAGE */}
-      {activeView === 'SINGLE_PLAYER_CHALLENGES' && (
+      {/* BACKED UP: SOCCER SINGLE PLAYER DEDICATED CHALLENGES PAGE */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'SINGLE_PLAYER_CHALLENGES' && (
         <ArenaShell>
           <Suspense fallback={<ViewLoading />}>
           <SinglePlayerChallengesView
@@ -1001,8 +1240,8 @@ export default function App() {
         </ArenaShell>
       )}
 
-      {/* SOCCER SINGLE PLAYER PROGRESSION HUB */}
-      {activeView === 'SINGLE_PLAYER_HUB' && (
+      {/* BACKED UP: SOCCER SINGLE PLAYER PROGRESSION HUB */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'SINGLE_PLAYER_HUB' && (
         <ArenaShell>
           <Suspense fallback={<ViewLoading />}>
           <SinglePlayerDashboard
@@ -1028,8 +1267,8 @@ export default function App() {
         </ArenaShell>
       )}
 
-      {/* SOCCER MATCH / PRACTICE ARENA */}
-      {activeView === 'PLAY' && (
+      {/* BACKED UP: SOCCER MATCH / PRACTICE ARENA */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'PLAY' && (
         <ArenaShell>
           <Suspense fallback={<ViewLoading />}>
           <TacticalSandbox
@@ -1074,8 +1313,8 @@ export default function App() {
         </ArenaShell>
       )}
 
-      {/* BASKETBALL 5-CARD COURT SANDBOX */}
-      {activeView === 'NBA' && (
+      {/* BACKED UP: BASKETBALL 5-CARD COURT SANDBOX */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'NBA' && (
         <ArenaShell>
           <Suspense fallback={<ViewLoading />}>
           <NbaTacticalSandbox
@@ -1099,12 +1338,16 @@ export default function App() {
           <Suspense fallback={<ViewLoading />}>
           <MultiplayerSetupPage
             initialRoomCode={initialRoomCode}
-            initialSport={selectedSport}
+            initialSport={MULTIPLAYER_ONLY_LAUNCH ? 'soccer' : selectedSport}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onOpenSettings={() => setShowSettings(true)}
             onOpenProfile={() => setShowProfile(true)}
-            onBackToSports={initialRoomCode ? handleReturnHome : handleBackToSportMenu}
+            onBackToSports={
+              MULTIPLAYER_ONLY_LAUNCH || initialRoomCode
+                ? handleReturnHome
+                : handleBackToSportMenu
+            }
             onReturnHome={handleReturnHome}
             onPlayingStateChange={setIsMatchPlaying}
           />
@@ -1116,15 +1359,19 @@ export default function App() {
       {showRulebook && (
         <RulebookModal
           onClose={() => setShowRulebook(false)}
-          onStartPractice={() => {
-            clearSoloAuctionResume();
-            setResumeSoloAuction(null);
-            setSelectedSport('soccer');
-            setStartPracticeRound(true);
-            setPlayNonce((n) => n + 1);
-            setIsMatchPlaying(false);
-            setActiveView('PLAY');
-          }}
+          onStartPractice={
+            MULTIPLAYER_ONLY_LAUNCH
+              ? undefined
+              : () => {
+                  clearSoloAuctionResume();
+                  setResumeSoloAuction(null);
+                  setSelectedSport('soccer');
+                  setStartPracticeRound(true);
+                  setPlayNonce((n) => n + 1);
+                  setIsMatchPlaying(false);
+                  setActiveView('PLAY');
+                }
+          }
         />
       )}
 

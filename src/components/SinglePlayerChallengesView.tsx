@@ -15,7 +15,6 @@ import {
   Sparkles,
   Star,
   Trophy,
-  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -49,6 +48,7 @@ import type { GameSettings } from '../utils/gameSettings';
 import { playCardPlace, playGameUpChime } from '../utils/soundFx';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { PowerTradingCard } from './PowerTradingCard';
+import { Button, IconButton, Modal } from './ui';
 
 interface SinglePlayerChallengesViewProps {
   settings: GameSettings;
@@ -186,18 +186,6 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
     const t = window.setTimeout(() => setNotice(null), 3200);
     return () => window.clearTimeout(t);
   }, [notice]);
-
-  useEffect(() => {
-    if (!showWeeklyRewardsModal && !showLevelRewardModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowWeeklyRewardsModal(false);
-        setShowLevelRewardModal(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showWeeklyRewardsModal, showLevelRewardModal]);
 
   const currentLevelSpec = getLevelSpec(spState.level);
   const dailyRewardStatus = useMemo(() => getDailyRewardStatus(spState), [spState]);
@@ -774,22 +762,22 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                   {overallMastery.permanentPowerCount}/11 Powers
                 </span>
                 <div className="flex items-center gap-1 pl-1">
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Scroll mastery modes left"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => scrollMasteryTrack(-320)}
-                    aria-label="Scroll mastery modes left"
-                    className="w-7 h-7 rounded-lg border border-white/15 bg-black/40 text-slate-200 hover:bg-white/15 flex items-center justify-center cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
+                  </IconButton>
+                  <IconButton
+                    label="Scroll mastery modes right"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => scrollMasteryTrack(320)}
-                    aria-label="Scroll mastery modes right"
-                    className="w-7 h-7 rounded-lg border border-white/15 bg-black/40 text-slate-200 hover:bg-white/15 flex items-center justify-center cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
-                  </button>
+                  </IconButton>
                 </div>
               </div>
             </div>
@@ -903,31 +891,25 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                       </div>
                     </div>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant={canPlay ? 'danger' : 'ghost'}
+                      size="sm"
                       disabled={!canPlay}
                       onClick={() => {
                         playCardPlace(settings.soundEnabled);
                         onPlayChallenge(mode.recommendedLeague, mode.id);
                       }}
-                      className={`w-full h-8 rounded-lg font-display text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                        canPlay
-                          ? 'bg-[#C8102E] hover:bg-[#E11D38] text-white cursor-pointer'
-                          : 'bg-white/10 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      {canPlay ? (
-                        <>
+                      leftIcon={
+                        canPlay ? (
                           <Play className="w-3 h-3 fill-current" />
-                          <span>Play {mode.recommendedLeague}</span>
-                        </>
-                      ) : (
-                        <>
+                        ) : (
                           <Lock className="w-3 h-3" />
-                          <span>Master Prior Mode</span>
-                        </>
-                      )}
-                    </button>
+                        )
+                      }
+                      className="w-full"
+                    >
+                      {canPlay ? `Play ${mode.recommendedLeague}` : 'Master Prior Mode'}
+                    </Button>
                   </div>
                 );
               })}
@@ -938,195 +920,139 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
 
       {/* LEVEL UP REWARD DETAILS MODAL */}
       {showLevelRewardModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Level Up Reward Details"
-          onClick={() => setShowLevelRewardModal(false)}
-          className="sb-modal-backdrop z-[85] bg-black/75 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="sb-modal-panel animate-overlay-pop max-w-md rounded-2xl border border-[#C6A241]/80 bg-[#051438] text-white shadow-2xl overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#3B0D1B] via-[#2A0914] to-[#081F56] flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#E2CE92]">
-                  Level {currentLevelSpec.level} Reward
-                </div>
-                <h3 className="font-display text-lg font-extrabold text-[#ECC953]">
-                  {rewardPowerMeta?.title ??
-                    rewardSpecialMeta?.card.name ??
-                    levelRewardHeadline}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowLevelRewardModal(false)}
-                aria-label="Close level reward details"
-                className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 flex flex-col items-center text-center gap-4 overflow-y-auto">
-              <div className="relative flex items-center justify-center py-1">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute w-40 h-40 rounded-full bg-[radial-gradient(circle,rgba(236,201,83,0.38)_0%,transparent_72%)] blur-xl"
-                />
-                {currentLevelSpec.reward.powerCardUnlock ? (
-                  <div className="sb-reward-float relative z-10 w-[132px] drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]">
-                    <PowerTradingCard
-                      kind={currentLevelSpec.reward.powerCardUnlock}
-                      state="showcase"
-                    />
-                  </div>
-                ) : rewardSpecialMeta ? (
-                  <div className="sb-reward-float relative z-10 w-[132px] drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]">
-                    <PlayerTradingCard card={rewardSpecialMeta.card} compact isSpecialMatch />
-                  </div>
-                ) : (
-                  <RewardLightningCardIcon unlocked={isRewardUnlocked} />
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-                  {rewardPowerMeta?.architecturalNote ?? currentLevelSpec.subtitle}
-                </p>
-                <div className="font-mono text-xs font-bold text-[#ECC953] tabular-nums">
-                  {currentLevelSpec.reward.bonusXp
-                    ? `+${currentLevelSpec.reward.bonusXp} Bonus XP · `
-                    : ''}
-                  {spState.xp.toLocaleString()} / {currentLevelSpec.requiredXp.toLocaleString()} XP
-                </div>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 border-t border-white/10 bg-black/25 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowLevelRewardModal(false)}
-                className="h-9 px-5 rounded-lg bg-[#C8102E] hover:bg-[#E11D38] text-white font-display text-xs font-extrabold cursor-pointer"
-              >
+        <Modal
+          ariaLabel="Level Up Reward Details"
+          size="sm"
+          zLayer="overlay"
+          onClose={() => setShowLevelRewardModal(false)}
+          panelClassName="border-[#C6A241]/80"
+          title={
+            <span className="text-[#ECC953]">
+              {rewardPowerMeta?.title ?? rewardSpecialMeta?.card.name ?? levelRewardHeadline}
+            </span>
+          }
+          subtitle={`Level ${currentLevelSpec.level} Reward`}
+          bodyClassName="p-5 flex flex-col items-center text-center gap-4"
+          footer={
+            <div className="flex justify-end">
+              <Button variant="danger" size="sm" onClick={() => setShowLevelRewardModal(false)}>
                 Done
-              </button>
+              </Button>
+            </div>
+          }
+        >
+          <div className="relative flex items-center justify-center py-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-40 h-40 rounded-full bg-[radial-gradient(circle,rgba(236,201,83,0.38)_0%,transparent_72%)] blur-xl"
+            />
+            {currentLevelSpec.reward.powerCardUnlock ? (
+              <div className="sb-reward-float relative z-10 w-[132px] drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]">
+                <PowerTradingCard
+                  kind={currentLevelSpec.reward.powerCardUnlock}
+                  state="showcase"
+                />
+              </div>
+            ) : rewardSpecialMeta ? (
+              <div className="sb-reward-float relative z-10 w-[132px] drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]">
+                <PlayerTradingCard card={rewardSpecialMeta.card} compact isSpecialMatch />
+              </div>
+            ) : (
+              <RewardLightningCardIcon unlocked={isRewardUnlocked} />
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+              {rewardPowerMeta?.architecturalNote ?? currentLevelSpec.subtitle}
+            </p>
+            <div className="font-mono text-xs font-bold text-[#ECC953] tabular-nums">
+              {currentLevelSpec.reward.bonusXp
+                ? `+${currentLevelSpec.reward.bonusXp} Bonus XP · `
+                : ''}
+              {spState.xp.toLocaleString()} / {currentLevelSpec.requiredXp.toLocaleString()} XP
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* WEEKLY REWARDS MODAL */}
       {showWeeklyRewardsModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Weekly Rewards Breakdown"
-          onClick={() => setShowWeeklyRewardsModal(false)}
-          className="sb-modal-backdrop z-[85] bg-black/75 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="sb-modal-panel animate-overlay-pop max-w-lg rounded-2xl border border-[#2563EB]/65 bg-[#051438] text-white shadow-2xl overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-[#2563EB]/40 bg-gradient-to-r from-[#0B2D78] via-[#081F56] to-[#041033] flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD] tabular-nums">
-                  {weeklyCompletedCount} / {weeklyItems.length} Completed · Resets in{' '}
-                  {resetCountdown}
-                </div>
-                <h3 className="font-display text-lg font-extrabold text-[#93C5FD]">
-                  Weekly Rewards
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowWeeklyRewardsModal(false)}
-                aria-label="Close weekly rewards"
-                className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3 overflow-y-auto">
-              {weeklyItems.map(({ item, tpl }) => (
-                <div
-                  key={tpl.id}
-                  className="rounded-xl border border-[#2563EB]/40 bg-[#041033] px-4 py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg border border-[#3B82F6]/50 bg-[#081F56] flex items-center justify-center shrink-0">
-                      {tpl.unlockPowerCard ? (
-                        <Zap className="w-4 h-4 text-[#ECC953]" />
-                      ) : (
-                        <Star className="w-4 h-4 text-[#60A5FA]" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">
-                        {tpl.rewardLabel}
-                      </div>
-                      <div className="text-xs text-[#93C5FD] truncate">
-                        {tpl.title} · +{tpl.xpReward} XP
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums shrink-0 ${
-                      item.completed ? 'text-[#60A5FA]' : 'text-[#93C5FD]'
-                    }`}
-                  >
-                    {item.completed ? 'Claimed' : `${item.progress}/${tpl.target}`}
-                  </span>
-                </div>
-              ))}
-
-              {/* Daily Bonus Check-In inside Rewards Drawer */}
-              <div className="rounded-xl border border-[#C6A241]/60 bg-gradient-to-r from-[#2A0914]/90 to-[#081F56]/90 px-4 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg border border-[#ECC953]/50 bg-[#3B0D1B] flex items-center justify-center shrink-0">
-                    <Gift className="w-4 h-4 text-[#ECC953]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">
-                      Daily Bonus · Day {dailyRewardStatus.activeDay}
-                    </div>
-                    <div className="text-xs text-[#E2CE92] truncate">
-                      {dailyRewardStatus.claimedToday
-                        ? `Claimed · Next: ${dailyRewardStatus.nextSpec.label}`
-                        : dailyRewardStatus.todaySpec.label}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={!dailyRewardStatus.canClaim}
-                  onClick={handleClaimDaily}
-                  className={`h-8 px-3.5 rounded-lg font-display text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
-                    dailyRewardStatus.canClaim
-                      ? 'bg-blue-600 hover:bg-blue-500 text-white cursor-pointer'
-                      : 'border border-white/15 bg-black/30 text-slate-400 cursor-not-allowed'
-                  }`}
-                >
-                  {dailyRewardStatus.canClaim ? 'Claim' : 'Claimed'}
-                </button>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 border-t border-white/10 bg-black/25 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowWeeklyRewardsModal(false)}
-                className="h-9 px-5 rounded-lg bg-[#081F56] hover:bg-[#0B2D78] border border-[#2563EB]/50 text-[#93C5FD] font-display text-xs font-extrabold cursor-pointer"
-              >
+        <Modal
+          ariaLabel="Weekly Rewards Breakdown"
+          size="md"
+          zLayer="overlay"
+          onClose={() => setShowWeeklyRewardsModal(false)}
+          title="Weekly Rewards"
+          subtitle={`${weeklyCompletedCount} / ${weeklyItems.length} Completed · Resets in ${resetCountdown}`}
+          bodyClassName="p-5 space-y-3"
+          footer={
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" onClick={() => setShowWeeklyRewardsModal(false)}>
                 Close
-              </button>
+              </Button>
             </div>
+          }
+        >
+          {weeklyItems.map(({ item, tpl }) => (
+            <div
+              key={tpl.id}
+              className="rounded-xl border border-[#2563EB]/40 bg-[#041033] px-4 py-3 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg border border-[#3B82F6]/50 bg-[#081F56] flex items-center justify-center shrink-0">
+                  {tpl.unlockPowerCard ? (
+                    <Zap className="w-4 h-4 text-[#ECC953]" />
+                  ) : (
+                    <Star className="w-4 h-4 text-[#60A5FA]" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white truncate">
+                    {tpl.rewardLabel}
+                  </div>
+                  <div className="text-xs text-[#93C5FD] truncate">
+                    {tpl.title} · +{tpl.xpReward} XP
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`font-mono text-xs font-bold tabular-nums shrink-0 ${
+                  item.completed ? 'text-[#60A5FA]' : 'text-[#93C5FD]'
+                }`}
+              >
+                {item.completed ? 'Claimed' : `${item.progress}/${tpl.target}`}
+              </span>
+            </div>
+          ))}
+
+          {/* Daily Bonus Check-In inside Rewards Drawer */}
+          <div className="rounded-xl border border-[#C6A241]/60 bg-gradient-to-r from-[#2A0914]/90 to-[#081F56]/90 px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg border border-[#ECC953]/50 bg-[#3B0D1B] flex items-center justify-center shrink-0">
+                <Gift className="w-4 h-4 text-[#ECC953]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-white truncate">
+                  Daily Bonus · Day {dailyRewardStatus.activeDay}
+                </div>
+                <div className="text-xs text-[#E2CE92] truncate">
+                  {dailyRewardStatus.claimedToday
+                    ? `Claimed · Next: ${dailyRewardStatus.nextSpec.label}`
+                    : dailyRewardStatus.todaySpec.label}
+                </div>
+              </div>
+            </div>
+            <Button
+              variant={dailyRewardStatus.canClaim ? 'primary' : 'ghost'}
+              size="sm"
+              disabled={!dailyRewardStatus.canClaim}
+              onClick={handleClaimDaily}
+            >
+              {dailyRewardStatus.canClaim ? 'Claim' : 'Claimed'}
+            </Button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

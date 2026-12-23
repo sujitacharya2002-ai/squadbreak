@@ -29,7 +29,6 @@ import {
   Users,
   Volume2,
   VolumeX,
-  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -39,7 +38,7 @@ import {
   VictoryResultsOverlay,
 } from './GameOverlays';
 import { RulebookModal } from './RulebookModal';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal } from './ui';
 import {
   FORMATIONS,
   FormationSpec,
@@ -3225,7 +3224,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                               key={pid}
                               onMouseEnter={prefetchSpecPowerActivationModal}
                               onFocusCapture={prefetchSpecPowerActivationModal}
-                              className="w-[74px] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
+                              className="w-[clamp(64px,7.8dvh,86px)] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
                             >
                               <SpecPowerTradingCard
                                 powerId={pid}
@@ -3244,7 +3243,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                             type="button"
                             onClick={() => setShowPowerCardsModal(true)}
                             title="View all 11 Power Cards & Mode Unlocks"
-                            className="w-[74px] aspect-[2/3] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
+                            className="w-[clamp(64px,7.8dvh,86px)] aspect-[2/3] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
                           >
                             +
                           </button>
@@ -3275,7 +3274,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                       <div className="p-2.5">
                         <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 place-items-center">
                           {POSITIONS.map((pos) => (
-                            <div key={pos} className="sb-deck-card w-[116px]">
+                            <div key={pos} className="sb-deck-card w-[var(--sb-deck-card-max)]">
                               <PositionDeckStack
                                 position={pos}
                                 remaining={decks[pos].length}
@@ -3341,7 +3340,6 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                                     ? handleThrowDrawnCard
                                     : undefined
                                 }
-                                cardInnerStyle={{ height: '200px', width: '130px' }}
                               />
                             </div>
                           </div>
@@ -3393,7 +3391,6 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                                 isTeammate={isSpecialPlayerTeammate(topDiscard, effectiveSpecialCard)}
                                 inspectActionLabel={canPickDiscard ? 'Pick Card' : undefined}
                                 onInspectAction={canPickDiscard ? handleTakeDiscard : undefined}
-                                cardInnerStyle={{ height: '200px', width: '130px' }}
                               />
                             </div>
                           </div>
@@ -3420,7 +3417,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           </div>
 
                           <div className="relative z-10 sb-featured-card-slot">
-                            <div className="w-[130px] h-[200px] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5">
+                            <div className="w-[var(--sb-drawn-card-max)] aspect-[5/7] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5">
                               <Sparkles className="w-5 h-5 text-sky-300/75" />
                               <span className="font-display text-xs font-extrabold uppercase tracking-wider text-white/85">
                                 Open Slot
@@ -3958,154 +3955,134 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       )}
 
       {/* MYSTERY MODE RULES & HIDDEN HOT PLAYER OVERLAY (Before Unlock) */}
-      {showMysteryRulesModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mystery Mode Rules & Hidden Hot Player"
-          onClick={() => setShowMysteryRulesModal(false)}
-          className="sb-modal-backdrop z-[74] bg-[#01071A]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border-2 border-[#2B6EFF]/80 bg-gradient-to-b from-[#061848]/95 via-[#041236]/95 to-[#020A22]/98 text-white shadow-[0_24px_80px_rgba(0,0,0,0.88),0_0_36px_rgba(37,99,235,0.3)]"
-          >
-            <div className="shrink-0 px-7 sm:px-9 py-4 border-b border-blue-400/25 bg-[#041134] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="w-14 h-14 rounded-xl border border-fuchsia-400/60 bg-fuchsia-500/20 text-fuchsia-300 flex items-center justify-center shrink-0">
-                  <HelpCircle className="w-7 h-7" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-mono text-sm sm:text-base font-semibold text-amber-300 truncate">
-                    {selectedLeague} · {playerCount} Players · Single Player Mode Rules
-                  </div>
-                  <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white truncate">
-                    Mystery Mode · Hidden Hot Player &amp; Rules
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMysteryRulesModal(false)}
-                aria-label="Close Mystery Mode Rules"
-                className="w-12 h-12 rounded-xl border border-blue-400/35 bg-[#081F56] text-white hover:bg-[#C8102E] hover:border-red-300 flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <X className="w-6 h-6" />
-              </button>
+      <Modal
+        open={showMysteryRulesModal}
+        onClose={() => setShowMysteryRulesModal(false)}
+        ariaLabel="Mystery Mode Rules & Hidden Hot Player"
+        size="xl"
+        zLayer="overlay"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <HelpCircle className="w-5 h-5 text-fuchsia-300 shrink-0" />
+            <span>Mystery Mode · Hidden Hot Player &amp; Rules</span>
+          </span>
+        }
+        subtitle={`${selectedLeague} · ${playerCount} Players · Single Player Mode Rules`}
+        bodyClassName="p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center"
+        footer={
+          <div className="flex items-center justify-end">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => setShowMysteryRulesModal(false)}
+            >
+              Back to Match
+            </Button>
+          </div>
+        }
+      >
+        <div className="md:col-span-4 flex flex-col items-center gap-4">
+          <div className="w-[clamp(190px,24vw,270px)]">
+            <DeckCardBack
+              variant="HIDDEN"
+              subtitle="HOT PLAYER"
+              footerText={`${youScore.metrics.goldOrHigherCount}/5 GOLD+`}
+              stackDepth={false}
+              glow
+            />
+          </div>
+          <div className="font-mono text-sm sm:text-base text-amber-300 font-bold text-center">
+            {isHotRevealed
+              ? 'Hot Player Unlocked!'
+              : `Collect ${Math.max(0, 5 - youScore.metrics.goldOrHigherCount)} more Gold+ card(s) to reveal`}
+          </div>
+        </div>
+        <div className="md:col-span-8 space-y-4">
+          <div className="rounded-2xl border border-amber-400/35 bg-[#020B24]/75 p-5 space-y-2">
+            <div className="font-mono text-xs sm:text-sm font-bold text-amber-300 uppercase">
+              Objective 1 · Unlock Hot Player ({youScore.metrics.goldOrHigherCount}/5)
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
-              <div className="md:col-span-4 flex flex-col items-center gap-4">
-                <div className="w-[250px] sm:w-[290px]">
-                  <DeckCardBack
-                    variant="HIDDEN"
-                    subtitle="HOT PLAYER"
-                    footerText={`${youScore.metrics.goldOrHigherCount}/5 GOLD+`}
-                    stackDepth={false}
-                    glow
-                  />
-                </div>
-                <div className="font-mono text-base sm:text-lg text-amber-300 font-bold text-center">
-                  {isHotRevealed
-                    ? 'Hot Player Unlocked!'
-                    : `Collect ${Math.max(0, 5 - youScore.metrics.goldOrHigherCount)} more Gold+ card(s) to reveal`}
-                </div>
-              </div>
-              <div className="md:col-span-8 space-y-5">
-                <div className="rounded-2xl border border-amber-400/35 bg-[#020B24]/75 p-6 space-y-2.5">
-                  <div className="font-mono text-sm sm:text-base font-bold text-amber-300 uppercase">
-                    Objective 1 · Unlock Hot Player ({youScore.metrics.goldOrHigherCount}/5)
-                  </div>
-                  <p className="text-base sm:text-lg text-slate-100 leading-relaxed">
-                    Field at least <strong className="text-white">{MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold ({CARD_TIER_RULES.GOLD.points}P), Elite ({CARD_TIER_RULES.ELITE.points}P), or Legend ({CARD_TIER_RULES.LEGEND.points}P)</strong> footballers. Once you reach {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}, your Hot Player is revealed and your turn immediately ends.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E11D38]/45 bg-[#020B24]/75 p-6 space-y-2.5">
-                  <div className="font-mono text-sm sm:text-base font-bold text-red-300 uppercase">
-                    Objective 2 · Hot Player Teammates ({isHotRevealed ? `${youScore.metrics.specialTeammatesCount}/3` : 'LOCKED'})
-                  </div>
-                  <p className="text-base sm:text-lg text-slate-100 leading-relaxed">
-                    Once revealed, collect <strong className="text-white">{TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates</strong> of the Hot Player while maintaining {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ in a legal XI (<strong className="text-blue-300">{TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS</strong>), or hit <strong className="text-amber-300">{MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS</strong> for instant KO.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-blue-400/35 bg-[#020B24]/75 p-6 space-y-3.5">
-                  <div className="font-mono text-sm sm:text-base font-bold text-blue-300 uppercase">
-                    {MYSTERY_POWER_CARDS.length} Available Mystery Power Cards
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {MYSTERY_POWER_CARDS.map((pid) => {
-                      const def = POWER_CARD_BY_ID[pid];
-                      return (
-                        <div
-                          key={pid}
-                          className="rounded-xl border border-blue-400/25 bg-[#051640]/85 px-4 py-3 space-y-1"
-                        >
-                          <div className="font-display text-base font-bold text-amber-200 truncate">
-                            {def?.title ?? pid}
-                          </div>
-                          <div className="text-sm text-slate-200 leading-snug">
-                            {def?.activationCondition}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+            <p className="text-sm sm:text-base text-slate-100 leading-relaxed">
+              Field at least <strong className="text-white">{MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold ({CARD_TIER_RULES.GOLD.points}P), Elite ({CARD_TIER_RULES.ELITE.points}P), or Legend ({CARD_TIER_RULES.LEGEND.points}P)</strong> footballers. Once you reach {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}, your Hot Player is revealed and your turn immediately ends.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#E11D38]/45 bg-[#020B24]/75 p-5 space-y-2">
+            <div className="font-mono text-xs sm:text-sm font-bold text-red-300 uppercase">
+              Objective 2 · Hot Player Teammates ({isHotRevealed ? `${youScore.metrics.specialTeammatesCount}/3` : 'LOCKED'})
             </div>
-            <div className="shrink-0 px-7 sm:px-9 py-4 border-t border-blue-400/25 bg-[#041134] flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setShowMysteryRulesModal(false)}
-                className="h-14 px-9 rounded-xl bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] border border-blue-200/75 text-white font-display text-lg font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_24px_rgba(37,99,235,0.5)]"
-              >
-                Back to Match
-              </button>
+            <p className="text-sm sm:text-base text-slate-100 leading-relaxed">
+              Once revealed, collect <strong className="text-white">{TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates</strong> of the Hot Player while maintaining {MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ in a legal XI (<strong className="text-blue-300">{TEAMMATE_SYNERGY_RULES.bonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.bonusPoints} PTS · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}+ teammates = +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints} PTS</strong>), or hit <strong className="text-amber-300">{MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS</strong> for instant KO.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-blue-400/35 bg-[#020B24]/75 p-5 space-y-3">
+            <div className="font-mono text-xs sm:text-sm font-bold text-blue-300 uppercase">
+              {MYSTERY_POWER_CARDS.length} Available Mystery Power Cards
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {MYSTERY_POWER_CARDS.map((pid) => {
+                const def = POWER_CARD_BY_ID[pid];
+                return (
+                  <div
+                    key={pid}
+                    className="rounded-xl border border-blue-400/25 bg-[#051640]/85 px-3.5 py-2.5 space-y-1"
+                  >
+                    <div className="font-display text-sm font-bold text-amber-200 truncate">
+                      {def?.title ?? pid}
+                    </div>
+                    <div className="text-xs text-slate-200 leading-snug">
+                      {def?.activationCondition}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* HOT PLAYER UNLOCK REVEAL ANIMATION MODAL */}
       {hotPlayerRevealModalCard && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Hot Player Revealed"
-          onClick={() => setHotPlayerRevealModalCard(null)}
-          className="sb-modal-backdrop z-[78] bg-black/85 backdrop-blur-md"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-formation-hero w-full max-w-md rounded-3xl border-2 border-amber-300/80 bg-gradient-to-b from-[#0C2566] via-[#051438] to-[#020B24] p-6 text-center space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.8),0_0_45px_rgba(37,99,235,0.35)]"
-          >
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-400/50 bg-blue-500/20 font-mono text-[11px] font-bold text-blue-200 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>5+ Gold+ Achieved · Hot Player Unlocked!</span>
-            </div>
-            <div className="w-[172px] mx-auto">
-              <SpecialHeroCard card={hotPlayerRevealModalCard} />
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-display text-2xl font-extrabold text-white">
-                {hotPlayerRevealModalCard.name}
-              </h3>
-              <p className="font-mono text-xs font-bold text-blue-300">
-                {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
-              </p>
-              <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
-              </p>
-            </div>
-            <button
-              type="button"
+        <Modal
+          open
+          onClose={() => setHotPlayerRevealModalCard(null)}
+          ariaLabel="Hot Player Revealed"
+          size="sm"
+          zLayer="priority"
+          showBackdropArt={false}
+          title={
+            <span className="inline-flex items-center gap-2 text-amber-200">
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Hot Player Unlocked!</span>
+            </span>
+          }
+          subtitle="5+ Gold+ Achieved"
+          panelClassName="border-2 border-amber-300/80 bg-gradient-to-b from-[#0C2566] via-[#051438] to-[#020B24]"
+          bodyClassName="p-5 text-center space-y-4"
+          footer={
+            <Button
+              variant="gold"
+              size="full"
               onClick={() => setHotPlayerRevealModalCard(null)}
-              className="w-full h-11 rounded-xl bg-amber-400 text-slate-950 font-display text-sm font-extrabold hover:bg-amber-300 transition-colors cursor-pointer"
             >
               Continue Match
-            </button>
+            </Button>
+          }
+        >
+          <div className="w-[172px] mx-auto">
+            <SpecialHeroCard card={hotPlayerRevealModalCard} />
           </div>
-        </div>
+          <div className="space-y-1">
+            <h3 className="font-display text-2xl font-extrabold text-white">
+              {hotPlayerRevealModalCard.name}
+            </h3>
+            <p className="font-mono text-xs font-bold text-blue-300">
+              {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
+            </p>
+            <p className="text-xs text-slate-300 leading-relaxed pt-1">
+              Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
+            </p>
+          </div>
+        </Modal>
       )}
 
       {/* Practice Mode Interactive Tutorial Pop-Up (Help & Step-by-Step Guidance) */}
@@ -4114,103 +4091,82 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         const isFirst = practiceTutorialStep === 0;
         const isLast = practiceTutorialStep === PRACTICE_TUTORIAL_STEPS.length - 1;
         return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Practice Mode Tutorial"
-            className="sb-modal-backdrop z-[72] bg-black/75 backdrop-blur-sm"
-          >
-            <div className="sb-modal-panel animate-overlay-pop max-w-lg rounded-2xl border-2 border-sky-400/65 bg-[#071622] text-white shadow-2xl">
-              <div className="px-4 py-3 border-b border-white/10 bg-[#051019] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-sky-400/20 border border-sky-400/45 flex items-center justify-center text-sky-300 shrink-0">
-                    <GraduationCap className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[10px] font-bold text-sky-300 uppercase">
-                      Practice Tutorial · Step {practiceTutorialStep + 1} / {PRACTICE_TUTORIAL_STEPS.length} · 0 XP
-                    </div>
-                    <h3 className="font-display text-sm sm:text-base font-extrabold text-white truncate">
-                      {currentSlide.title}
-                    </h3>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowPracticeTutorial(false)}
-                  aria-label="Close Tutorial"
-                  className="w-8 h-8 rounded-lg border border-white/20 bg-white/10 text-white hover:bg-rose-500/80 flex items-center justify-center cursor-pointer shrink-0"
+          <Modal
+            open
+            onClose={() => setShowPracticeTutorial(false)}
+            ariaLabel="Practice Mode Tutorial"
+            size="md"
+            zLayer="overlay"
+            showBackdropArt={false}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-sky-300 shrink-0" />
+                <span>{currentSlide.title}</span>
+              </span>
+            }
+            subtitle={`Practice Tutorial · Step ${practiceTutorialStep + 1} / ${PRACTICE_TUTORIAL_STEPS.length} · 0 XP`}
+            panelClassName="border-2 border-sky-400/65 bg-[#071622]"
+            bodyClassName="p-4 sm:p-5 space-y-3"
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isFirst}
+                  leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+                  onClick={() => setPracticeTutorialStep((s) => Math.max(0, s - 1))}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+                  Prev
+                </Button>
 
-              <div className="p-4 sm:p-5 space-y-3">
-                <p className="text-sm text-slate-200 leading-relaxed">
-                  {currentSlide.body}
-                </p>
-                <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                  {currentSlide.tip}
+                <div className="flex items-center gap-1.5">
+                  {PRACTICE_TUTORIAL_STEPS.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setPracticeTutorialStep(idx)}
+                      aria-label={`Tutorial step ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        idx === practiceTutorialStep
+                          ? 'w-5 bg-sky-400'
+                          : 'w-2 bg-white/25 hover:bg-white/45'
+                      }`}
+                    />
+                  ))}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-                  <button
-                    type="button"
-                    disabled={isFirst}
-                    onClick={() => setPracticeTutorialStep((s) => Math.max(0, s - 1))}
-                    className={`h-9 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 ${
-                      isFirst
-                        ? 'border-white/10 text-white/35 cursor-not-allowed'
-                        : 'border-white/20 bg-white/5 text-white hover:bg-white/10 cursor-pointer'
-                    }`}
+                {isLast ? (
+                  <Button
+                    variant="gold"
+                    size="sm"
+                    onClick={() => setShowPracticeTutorial(false)}
                   >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Prev
-                  </button>
-
-                  <div className="flex items-center gap-1.5">
-                    {PRACTICE_TUTORIAL_STEPS.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setPracticeTutorialStep(idx)}
-                        aria-label={`Tutorial step ${idx + 1}`}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${
-                          idx === practiceTutorialStep
-                            ? 'w-5 bg-sky-400'
-                            : 'w-2 bg-white/25 hover:bg-white/45'
-                        }`}
-                      />
-                    ))}
-                  </div>
-
-                  {isLast ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowPracticeTutorial(false)}
-                      className="h-9 px-4 rounded-xl bg-sky-400 text-slate-950 font-display text-xs font-extrabold hover:bg-sky-300 cursor-pointer"
-                    >
-                      Got It — Play
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPracticeTutorialStep((s) =>
-                          Math.min(PRACTICE_TUTORIAL_STEPS.length - 1, s + 1)
-                        )
-                      }
-                      className="h-9 px-4 rounded-xl bg-sky-400 text-slate-950 font-display text-xs font-extrabold inline-flex items-center gap-1 hover:bg-sky-300 cursor-pointer"
-                    >
-                      Next
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                    Got It — Play
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                    onClick={() =>
+                      setPracticeTutorialStep((s) =>
+                        Math.min(PRACTICE_TUTORIAL_STEPS.length - 1, s + 1)
+                      )
+                    }
+                  >
+                    Next
+                  </Button>
+                )}
               </div>
+            }
+          >
+            <p className="text-sm text-slate-200 leading-relaxed">
+              {currentSlide.body}
+            </p>
+            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              {currentSlide.tip}
             </div>
-          </div>
+          </Modal>
         );
       })()}
 
@@ -4229,94 +4185,72 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         />
       )}
 
-      {showPowerCardsModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="11 Manual Power Cards"
-          className="sb-modal-backdrop z-[75] bg-black/85 backdrop-blur-md"
-        >
-          <div className="sb-modal-panel animate-overlay-pop max-w-5xl rounded-2xl border border-[#2563EB]/75 bg-gradient-to-b from-[#071844] via-[#061847] to-[#040E2C] text-white shadow-[0_24px_64px_rgba(2,10,36,0.85)]">
-            <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/15 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#9F1239] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg border border-white/25 bg-[#071844]/55 flex items-center justify-center text-amber-300 shrink-0">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-mono text-[10.5px] font-semibold text-white/90 truncate">
-                    {activeModeDef.title} (Lv.{activeModeDef.level}) · {playerPowerState.activationsUsed}/
-                    {effectiveModeLimits.maxActivations} Activations · +{youScore.directBonusPoints}/
-                    {effectiveModeLimits.maxDirectBonus} Bonus PTS
-                  </div>
-                  <h2 className="font-display text-base sm:text-lg font-bold text-white truncate leading-tight">
-                    {isMysteryMode
-                      ? `${displayedAllowedPowerIds.length} Mystery Mode Power Cards`
-                      : '11 Manual Power Cards (Zero Auto-Activation)'}
-                  </h2>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowPowerCardsModal(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/25 bg-[#071844]/65 text-xs font-semibold text-white hover:bg-[#0A225A] cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Close</span>
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3">
-              <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-sky-100 font-semibold">
-                  {isMysteryMode
-                    ? 'Mystery Mode provides all 7 Power Cards from turn 1. Click any Power Card to inspect or activate.'
-                    : `Click any Power Card to inspect or manually activate. Cumulative Mode Powers allowed: Level 1–${activeModeDef.level}.`}
-                </span>
-                <span className="font-mono text-[11px] text-amber-300 font-bold">
-                  {playerPowerState.activationHistory.length} Activated This Match
-                </span>
-              </div>
-
-              <div
-                className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 ${
-                  isMysteryMode ? 'lg:grid-cols-7' : 'lg:grid-cols-6'
-                } gap-2.5`}
-              >
-                {(isMysteryMode
-                  ? POWER_CARDS_REGISTRY.filter((p) => MYSTERY_POWER_CARDS.includes(p.id))
-                  : POWER_CARDS_REGISTRY
-                ).map((pDef) => {
-                  const ev = youScore.powerEvals[pDef.id];
-                  return (
-                    <div
-                      key={pDef.id}
-                      onMouseEnter={prefetchSpecPowerActivationModal}
-                      onFocusCapture={prefetchSpecPowerActivationModal}
-                      className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
-                    >
-                      <div className="w-[74px]">
-                        <SpecPowerTradingCard
-                          powerId={pDef.id}
-                          runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
-                          progressText={ev?.progressText}
-                          onClick={() => handleOpenSpecPower(pDef.id)}
-                        />
-                      </div>
-                      <div className="text-[10px] font-bold text-white truncate w-full">
-                        {pDef.title}
-                      </div>
-                      <div className="text-[9.5px] text-slate-300 leading-tight line-clamp-2">
-                        {pDef.activationCondition} → {pDef.effectDescription}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+      <Modal
+        open={showPowerCardsModal}
+        onClose={() => setShowPowerCardsModal(false)}
+        ariaLabel="11 Manual Power Cards"
+        size="xl"
+        zLayer="overlay"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Zap className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              {isMysteryMode
+                ? `${displayedAllowedPowerIds.length} Mystery Mode Power Cards`
+                : '11 Manual Power Cards (Zero Auto-Activation)'}
+            </span>
+          </span>
+        }
+        subtitle={`${activeModeDef.title} (Lv.${activeModeDef.level}) · ${playerPowerState.activationsUsed}/${effectiveModeLimits.maxActivations} Activations · +${youScore.directBonusPoints}/${effectiveModeLimits.maxDirectBonus} Bonus PTS`}
+        bodyClassName="p-3.5 sm:p-4 space-y-3"
+      >
+        <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-sky-100 font-semibold">
+            {isMysteryMode
+              ? 'Mystery Mode provides all 7 Power Cards from turn 1. Click any Power Card to inspect or activate.'
+              : `Click any Power Card to inspect or manually activate. Cumulative Mode Powers allowed: Level 1–${activeModeDef.level}.`}
+          </span>
+          <span className="font-mono text-[11px] text-amber-300 font-bold">
+            {playerPowerState.activationHistory.length} Activated This Match
+          </span>
         </div>
-      )}
+
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 ${
+            isMysteryMode ? 'lg:grid-cols-7' : 'lg:grid-cols-6'
+          } gap-2.5`}
+        >
+          {(isMysteryMode
+            ? POWER_CARDS_REGISTRY.filter((p) => MYSTERY_POWER_CARDS.includes(p.id))
+            : POWER_CARDS_REGISTRY
+          ).map((pDef) => {
+            const ev = youScore.powerEvals[pDef.id];
+            return (
+              <div
+                key={pDef.id}
+                onMouseEnter={prefetchSpecPowerActivationModal}
+                onFocusCapture={prefetchSpecPowerActivationModal}
+                className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
+              >
+                <div className="w-[clamp(64px,8dvh,84px)]">
+                  <SpecPowerTradingCard
+                    powerId={pDef.id}
+                    runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
+                    progressText={ev?.progressText}
+                    onClick={() => handleOpenSpecPower(pDef.id)}
+                  />
+                </div>
+                <div className="text-[10px] font-bold text-white truncate w-full">
+                  {pDef.title}
+                </div>
+                <div className="text-[9.5px] text-slate-300 leading-tight line-clamp-2">
+                  {pDef.activationCondition} → {pDef.effectDescription}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Modal>
 
       {showPreMatchBriefing && (
         <PreMatchBriefingModal

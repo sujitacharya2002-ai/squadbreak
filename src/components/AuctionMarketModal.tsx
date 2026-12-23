@@ -1,27 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUp,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Flame,
   Gavel,
   RotateCcw,
   Search,
-  Sparkles,
   Store,
   X,
 } from 'lucide-react';
 import type { PlayerCard, Position } from '../data/gddData';
 import { isSpecialPlayerTeammate } from '../data/playerMetadata';
-import {
-  indexAuctionListings,
-  normalizeSearchText,
-  type IndexedAuctionEntry,
-} from '../utils/auctionMarketIndex';
-import { fitVirtualCardColumnWidth, getVirtualCardColumnCount } from '../utils/marketGridLayout';
+import { indexAuctionListings, normalizeSearchText } from '../utils/auctionMarketIndex';
+import { getPaginationSlots, PLAYERS_PER_PAGE } from '../utils/marketGridLayout';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import { PlayerTradingCard } from './PlayerTradingCard';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal, Tabs } from './ui';
 
 type PositionFilter = 'ALL' | Position;
 type RarityFilter = 'ALL' | 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE';
@@ -60,14 +56,12 @@ const POSITION_BUTTONS: Array<{ key: PositionFilter; label: string }> = [
 ];
 
 const RARITY_BUTTONS: Array<{ key: RarityFilter; label: string }> = [
-  { key: 'ALL', label: 'All Tiers' },
+  { key: 'ALL', label: 'RANK' },
   { key: 'BRONZE', label: 'Bronze' },
   { key: 'SILVER', label: 'Silver' },
   { key: 'GOLD', label: 'Gold' },
   { key: 'ELITE', label: 'Elite' },
 ];
-
-const GRID_GAP = 10;
 
 export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   open,
@@ -92,14 +86,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const [nationFilter, setNationFilter] = useState<string>('ALL');
   const [priceFilter, setPriceFilter] = useState<PriceRangeFilter>('ALL');
   const [teammatesOnly, setTeammatesOnly] = useState<boolean>(false);
-  const [affordableOnly, setAffordableOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('PRICE_ASC');
 
   const [selectedListing, setSelectedListing] = useState<SelectedListingState | null>(null);
-  const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -114,10 +105,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     setNationFilter('ALL');
     setPriceFilter('ALL');
     setTeammatesOnly(false);
-    setAffordableOnly(false);
     setSearchQuery('');
-    setScrollTop(0);
-    setShowBackToTop(false);
+    setCurrentPage(1);
     if (initialSelectedAthleteId) {
       if (initialTab === 'DISCARD') {
         const foundD = discardMarket.find((d) => d.player.athleteId === initialSelectedAthleteId);
@@ -147,7 +136,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     }
   }, [marketPlayers, discardMarket, selectedListing]);
 
-  // Keyboard ergonomics: `/` focuses search, `Escape` clears search or closes modal
+  // Keyboard ergonomics: `/` focuses search, ArrowLeft/ArrowRight flip pages, `Escape` clears search or closes modal
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -160,6 +149,18 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
       if (e.key === '/' && !isInputFocused) {
         e.preventDefault();
         searchInputRef.current?.focus();
+        return;
+      }
+
+      if (!isInputFocused && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentPage((prev) => Math.max(1, prev - 1));
+        return;
+      }
+
+      if (!isInputFocused && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentPage((prev) => prev + 1);
         return;
       }
 
@@ -262,7 +263,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
         if (priceFilter === 'UP_TO_50' && price > 50) return false;
         if (priceFilter === 'UP_TO_100' && price > 100) return false;
         if (priceFilter === 'UP_TO_200' && price > 200) return false;
-        if (affordableOnly && price > myCoins) return false;
         if (teammatesOnly && !isSpecialPlayerTeammate(player, specialCard)) return false;
         if (searchTokens.length > 0) {
           for (const token of searchTokens) {
@@ -298,17 +298,17 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     clubFilter,
     nationFilter,
     priceFilter,
-    affordableOnly,
-    myCoins,
     teammatesOnly,
     specialCard,
     searchQuery,
     sortOrder,
   ]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PLAYERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+
   useEffect(() => {
-    setShowBackToTop(false);
-    setScrollTop(0);
+    setCurrentPage(1);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -319,43 +319,34 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     clubFilter,
     nationFilter,
     priceFilter,
-    affordableOnly,
     teammatesOnly,
     searchQuery,
     sortOrder,
   ]);
 
   useEffect(() => {
-    if (!open) return;
-    const root = scrollContainerRef.current;
-    if (!root) return;
-    const measure = () => {
-      setViewport({ width: root.clientWidth, height: root.clientHeight });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, [open, filteredItems.length]);
-
-  const columnCount = getVirtualCardColumnCount(viewport.width);
-  const slotWidth = Math.max(
-    72,
-    (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount
-  );
-  const columnWidth = fitVirtualCardColumnWidth(viewport.width, viewport.height, columnCount, GRID_GAP);
-  const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
-  const rowCount = Math.max(1, Math.ceil(filteredItems.length / columnCount));
-  const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - 2);
-  const endRow = Math.min(rowCount, Math.ceil((scrollTop + Math.max(viewport.height, rowHeight)) / rowHeight) + 2);
-  const virtualItems: Array<{ item: IndexedAuctionEntry; index: number }> = [];
-  for (let row = startRow; row < endRow; row++) {
-    for (let col = 0; col < columnCount; col++) {
-      const index = row * columnCount + col;
-      if (index >= filteredItems.length) break;
-      virtualItems.push({ item: filteredItems[index], index });
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
     }
-  }
+  }, [currentPage, totalPages]);
+
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [safePage]);
+
+  const pageOffset = (safePage - 1) * PLAYERS_PER_PAGE;
+  const pageItems = useMemo(
+    () => filteredItems.slice(pageOffset, pageOffset + PLAYERS_PER_PAGE),
+    [filteredItems, pageOffset]
+  );
+  const pageStart = filteredItems.length === 0 ? 0 : pageOffset + 1;
+  const pageEnd = Math.min(filteredItems.length, pageOffset + pageItems.length);
+  const paginationSlots = useMemo(
+    () => getPaginationSlots(safePage, totalPages),
+    [safePage, totalPages]
+  );
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -363,7 +354,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     clubFilter !== 'ALL' ||
     nationFilter !== 'ALL' ||
     priceFilter !== 'ALL' ||
-    affordableOnly ||
     teammatesOnly ||
     searchQuery.trim().length > 0;
 
@@ -373,7 +363,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     setClubFilter('ALL');
     setNationFilter('ALL');
     setPriceFilter('ALL');
-    setAffordableOnly(false);
     setTeammatesOnly(false);
     setSearchQuery('');
     setSortOrder('PRICE_ASC');
@@ -389,76 +378,49 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Pick Player for Auction Bid"
-      onClick={onClose}
-      className="sb-modal-backdrop z-[85] bg-[#01081C]/85 backdrop-blur-md"
+    <Modal
+      open={open}
+      onClose={onClose}
+      ariaLabel="Pick Player for Auction Bid"
+      size="xl"
+      zLayer="overlay"
+      closeOnEscape={false}
+      panelClassName="sb-picker-modal border-2 border-[#3B82F6]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99 shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
+      bodyClassName="flex flex-col overflow-hidden"
     >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="sb-picker-modal relative z-10 sb-modal-panel-90 animate-overlay-pop rounded-2xl border-2 border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98 text-white shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
-      >
         {/* COMPACT SINGLE-LINE TOP HEADER */}
-        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#3B82F6]/50 bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
               <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight">
-                Pick a Player to Start Bidding
-              </h2>
-              <p className="hidden sm:block font-mono text-[11px] text-sky-200/80 truncate leading-tight">
-                {isMyTurn
-                  ? 'Pick any player at min bid · Rivals get 10s each to raise or pass'
-                  : 'Browse pool · Wait for your turn to nominate a player'}
-              </p>
-            </div>
+            <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight truncate">
+              Pick a Player to Start Bidding
+            </h2>
           </div>
 
-          {/* Center Pool Switcher */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[#2563EB]/55 bg-[#030D28] p-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('MARKET');
+          {/* Conditional Pool Switcher — shown only when Open Discard has players or is active */}
+          {(discardMarket.length > 0 || activeTab === 'DISCARD') && (
+            <Tabs
+              ariaLabel="Auction Pool Source"
+              variant="segmented"
+              value={activeTab}
+              onChange={(next) => {
+                setActiveTab(next);
                 setSelectedListing(null);
               }}
-              className={`h-8 px-3 sm:px-4 rounded-lg font-display text-xs sm:text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'MARKET'
-                  ? 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6] text-white shadow-[0_0_14px_rgba(37,99,235,0.45)]'
-                  : 'text-sky-200 hover:text-white'
-              }`}
-            >
-              Position Pool ({marketPlayers.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('DISCARD');
-                setSelectedListing(null);
-              }}
-              className={`h-8 px-3 sm:px-4 rounded-lg font-display text-xs sm:text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'DISCARD'
-                  ? 'bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white shadow-[0_0_14px_rgba(225,29,56,0.45)]'
-                  : 'text-sky-200 hover:text-white'
-              }`}
-            >
-              Open Discard ({discardMarket.length})
-            </button>
-          </div>
+              items={[
+                { id: 'MARKET' as const, label: `Position Pool (${marketPlayers.length})` },
+                { id: 'DISCARD' as const, label: `Open Discard (${discardMarket.length})` },
+              ]}
+            />
+          )}
 
           {/* Right Coin Balance + Close */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-amber-400/70 bg-gradient-to-r from-amber-500/20 via-yellow-500/12 to-amber-500/20 shadow-[0_0_14px_rgba(250,204,21,0.18)] whitespace-nowrap shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] shadow-[0_0_14px_rgba(250,204,21,0.16)] whitespace-nowrap shrink-0">
               <GoldenCoinIcon className="w-4 h-4" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200/80 hidden sm:inline">
-                Balance
-              </span>
-              <span className="font-display text-sm sm:text-base font-black text-amber-300 tabular-nums">
+              <span className="font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
                 {myCoins.toLocaleString()} Coins
               </span>
             </div>
@@ -508,35 +470,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 </kbd>
               )}
             </div>
-
-            {/* Live Match Count */}
-            <div
-              aria-live="polite"
-              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${
-                hasActiveFilters
-                  ? 'border-sky-400/60 bg-sky-500/15 text-sky-100'
-                  : 'border-[#2563EB]/45 bg-[#051438] text-sky-200/90'
-              }`}
-            >
-              <span>{filteredItems.length}</span>
-              <span className="text-sky-300/70">/ {currentItems.length}</span>
-              <span className="hidden md:inline text-sky-300/80">players</span>
-            </div>
-
-            {/* Affordable Quick Filter */}
-            <button
-              type="button"
-              onClick={() => setAffordableOnly((prev) => !prev)}
-              aria-pressed={affordableOnly}
-              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                affordableOnly
-                  ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
-                  : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white hover:border-[#60A5FA]/70'
-              }`}
-            >
-              <Check className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Can Afford</span>
-            </button>
 
             {/* Hot Teammates Quick Filter */}
             <button
@@ -679,21 +612,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             </div>
           </div>
 
-          {/* GENEROUS SMOOTH-SCROLLING PLAYER CARDS GRID */}
-          <div className="relative flex-1 min-h-0 rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
+          {/* PAGINATED 20-PLAYER CARDS GRID */}
+          <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
             <div
               ref={scrollContainerRef}
-              onScroll={(e) => {
-                const top = e.currentTarget.scrollTop;
-                setScrollTop((prev) =>
-                  Math.floor(prev / rowHeight) === Math.floor(top / rowHeight) ? prev : top
-                );
-                const shouldShow = top > 220;
-                if (shouldShow !== showBackToTop) {
-                  setShowBackToTop(shouldShow);
-                }
-              }}
-              className="absolute inset-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
             >
               {filteredItems.length === 0 ? (
                 <div className="h-full min-h-[200px] flex flex-col items-center justify-center gap-3 text-center px-4">
@@ -714,11 +637,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="relative w-full" style={{ height: rowCount * rowHeight }}>
-                  {virtualItems.map(({ item, index }) => {
-                    const { source, player, price } = item;
-                    const row = Math.floor(index / columnCount);
-                    const col = index % columnCount;
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
+                  {pageItems.map(({ source, player, price }) => {
                     const affordable = myCoins >= price;
                     const isHotTm = isSpecialPlayerTeammate(player, specialCard);
                     const isDup = isPlayerDuplicate(source, player);
@@ -747,14 +667,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
                             : `${player.name} — Min Bid ${price}C`
                         }
-                        style={{
-                          position: 'absolute',
-                          top: row * rowHeight,
-                          left: col * (slotWidth + GRID_GAP) + Math.max(0, (slotWidth - columnWidth) / 2),
-                          width: columnWidth,
-                          height: rowHeight - 8,
-                        }}
-                        className={`flex flex-col items-center gap-1 rounded-xl p-1.5 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                        className={`relative w-[114px] flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                           disabled
                             ? 'border-white/10 bg-[#04102E]/60 opacity-50 cursor-not-allowed'
                             : isSelected
@@ -762,7 +675,12 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464] cursor-pointer'
                         }`}
                       >
-                        <div className="w-full min-h-0 flex-1">
+                        {isSelected && (
+                          <div className="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.75)]">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </div>
+                        )}
+                        <div className="w-[100px] h-[150px] shrink-0 [&>div]:w-[100px] [&>div]:h-[150px] [&>div]:aspect-auto">
                           <PlayerTradingCard
                             card={player}
                             compact
@@ -773,17 +691,17 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                           />
                         </div>
                         <div
-                          className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
+                          className={`w-full rounded-md border px-1 py-0.5 flex items-center justify-center gap-1 ${
                             isSelected
                               ? 'border-amber-300 bg-amber-400/20'
                               : 'border-amber-400/55 bg-[#030C24]'
                           }`}
                         >
-                          <GoldenCoinIcon className="w-3 h-3" />
-                          <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
+                          <GoldenCoinIcon className="w-3 h-3 shrink-0" />
+                          <span className="font-display text-xs font-extrabold text-amber-300 tabular-nums leading-tight">
                             {price}
                           </span>
-                          <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
+                          <span className="font-mono text-[9px] font-bold text-amber-200/85 leading-tight">
                             {isDup ? 'OWNED' : affordable ? 'MIN' : 'LOW'}
                           </span>
                         </div>
@@ -794,48 +712,83 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               )}
             </div>
 
-            {/* Quick Back-to-Top Floating Button */}
-            {showBackToTop && (
-              <button
-                type="button"
-                onClick={() => {
-                  scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                aria-label="Scroll back to top"
-                className="absolute bottom-3 right-5 z-20 h-8 px-3 rounded-full border border-[#60A5FA]/70 bg-[#08205A]/95 hover:bg-[#2563EB] text-xs font-mono font-bold text-white shadow-[0_6px_18px_rgba(0,0,0,0.65)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <ArrowUp className="w-3.5 h-3.5 text-amber-300" />
-                <span>Top</span>
-              </button>
+            {/* Compact Pagination Bar (20 players per page) */}
+            {filteredItems.length > 0 && (
+              <div className="shrink-0 border-t border-[#2563EB]/40 bg-[#041030]/95 px-3 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold text-sky-200/90 tabular-nums">
+                  Showing {pageStart}–{pageEnd} of {filteredItems.length}
+                </span>
+
+                <nav aria-label="Player pool pagination" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    aria-label="Previous page"
+                    className="h-7 px-2 rounded-lg border border-[#2563EB]/50 bg-[#061844] text-sky-100 hover:bg-[#0D2E78] hover:border-[#60A5FA] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Prev</span>
+                  </button>
+
+                  {paginationSlots.map((slot, idx) =>
+                    slot === 'ellipsis' ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="px-1 font-mono text-[11px] text-sky-300/60 select-none"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setCurrentPage(slot)}
+                        aria-label={`Page ${slot}`}
+                        aria-current={slot === safePage ? 'page' : undefined}
+                        className={`min-w-7 h-7 px-1.5 rounded-lg border font-mono text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
+                          slot === safePage
+                            ? 'border-[#60A5FA] bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.45)]'
+                            : 'border-[#2563EB]/40 bg-[#061844] text-sky-200 hover:text-white hover:bg-[#0A2464]'
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                    aria-label="Next page"
+                    className="h-7 px-2 rounded-lg border border-[#2563EB]/50 bg-[#061844] text-sky-100 hover:bg-[#0D2E78] hover:border-[#60A5FA] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <span className="hidden sm:inline">Next</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </nav>
+              </div>
             )}
           </div>
 
           {/* COMPACT BOTTOM START-BID CONFIRMATION BAR */}
-          <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/50 border-t-amber-400/55 bg-[#041033] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
             {selectedListing ? (
               <>
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#0A2563] border border-[#3B82F6]/60 font-mono text-xs font-extrabold text-sky-200 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#2563EB] font-display text-xs font-extrabold text-white tracking-wide shrink-0 shadow-sm">
                     {selectedListing.player.position === 'ATK'
                       ? 'ATT'
                       : selectedListing.player.position}
                   </span>
-                  <div className="min-w-0">
-                    <div className="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2 truncate">
-                      <span className="truncate">{selectedListing.player.name}</span>
-                      {isSpecialPlayerTeammate(selectedListing.player, specialCard) && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/25 border border-sky-300/60 font-mono text-[10px] font-bold text-sky-200 shrink-0">
-                          <Sparkles className="w-3 h-3" />
-                          HOT TEAMMATE
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
-                      {selectedListing.player.club} · {selectedListing.player.nationality} · Opening Bid{' '}
-                      <strong className="text-amber-300 tabular-nums">
-                        {selectedListing.price} Coins
-                      </strong>
-                    </div>
+                  <div className="font-display text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2 min-w-0 truncate">
+                    <span className="truncate">{selectedListing.player.name}</span>
+                    {isSpecialPlayerTeammate(selectedListing.player, specialCard) && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#3A2A06] border border-[#F59E0B] font-mono text-[10px] font-extrabold text-[#FEF08A] shrink-0">
+                        HOT TEAMMATE
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -850,18 +803,19 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                       Insufficient Coins
                     </span>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="gold"
+                    size="md"
                     disabled={!canStartBid}
                     onClick={() => {
                       if (!selectedListing) return;
                       onNominatePlayer(selectedListing.source, selectedListing.player.athleteId);
                     }}
-                    className="h-10 sm:h-11 px-6 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-slate-950 font-display text-sm sm:text-base font-black uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_6px_20px_rgba(250,204,21,0.32)] inline-flex items-center gap-2 whitespace-nowrap"
+                    leftIcon={<Gavel className="w-4 h-4" />}
+                    className="uppercase tracking-wider"
                   >
-                    <Gavel className="w-4 h-4" />
-                    <span>Start Bid ({selectedListing.price} Coins)</span>
-                  </button>
+                    Start Bid ({selectedListing.price} Coins)
+                  </Button>
                 </div>
               </>
             ) : (
@@ -871,18 +825,13 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     ? 'Click any footballer above to nominate for auction — click again or press Start Bid.'
                     : 'Browsing pool — you can bring up a player for bid on your turn.'}
                 </span>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="h-9 px-5 rounded-xl border border-[#3B82F6]/60 bg-[#0A225A] text-sm font-bold text-white hover:bg-[#12337E] cursor-pointer shrink-0"
-                >
+                <Button variant="secondary" size="sm" onClick={onClose}>
                   Close
-                </button>
+                </Button>
               </div>
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

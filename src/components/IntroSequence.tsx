@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { playGameUpChime } from '../utils/soundFx';
 import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { MULTIPLAYER_ONLY_LAUNCH } from '../config/launchMode';
 
 export type IntroStage = 'INTRO_STUDIO' | 'INTRO_SQUADBREAK';
 
@@ -233,6 +234,18 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
                 </motion.span>
               </div>
 
+              {/* Multiplayer Launch Sub-Brand */}
+              {MULTIPLAYER_ONLY_LAUNCH && (
+                <motion.div
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.64, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-[clamp(0.3rem,1.2dvh,0.55rem)] font-display font-extrabold text-[clamp(0.95rem,2.8dvh,1.35rem)] uppercase tracking-[0.34em] bg-gradient-to-b from-[#FFF3B8] via-[#F5B841] to-[#C97918] bg-clip-text text-transparent drop-shadow-[0_4px_16px_rgba(245,184,65,0.35)]"
+                >
+                  MULTIPLAYER
+                </motion.div>
+              )}
+
               {/* Kinetic crimson-blue strike accent */}
               <motion.div
                 aria-hidden="true"
@@ -249,7 +262,9 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
                 transition={{ delay: 0.86, duration: 0.5 }}
                 className="mt-[clamp(0.45rem,1.8dvh,1rem)] text-[clamp(0.8125rem,2.4dvh,1rem)] font-medium text-slate-200 max-w-md"
               >
-                Tactical Sports Card Arena
+                {MULTIPLAYER_ONLY_LAUNCH
+                  ? 'Live 2–6 Player Tactical Soccer Card Arena'
+                  : 'Tactical Sports Card Arena'}
               </motion.p>
 
               {/* Tap to Continue prompt */}

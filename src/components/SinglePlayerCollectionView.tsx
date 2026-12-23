@@ -8,10 +8,8 @@ import {
   Lock,
   RotateCcw,
   Sparkles,
-  X,
   Zap,
 } from 'lucide-react';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 import {
   GAME_MODE_LEAGUES,
   POWER_CARD_PLACEHOLDERS,
@@ -39,6 +37,7 @@ import type { GameSettings } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { PowerTradingCard } from './PowerTradingCard';
+import { Button, IconButton, Modal, Tabs } from './ui';
 
 export type CollectionCategoryTab = 'PLAYER' | 'POWER' | 'SUPER';
 
@@ -170,15 +169,6 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
     const t = window.setTimeout(() => setNotice(null), 2800);
     return () => window.clearTimeout(t);
   }, [notice]);
-
-  useEffect(() => {
-    if (!lockedInspect) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLockedInspect(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lockedInspect]);
 
   // Build deduplicated master player catalog
   const playerCatalog = useMemo(() => {
@@ -594,52 +584,33 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
             className="sb-challenge-panel-enter shrink-0 flex flex-wrap items-center justify-between gap-2"
             style={{ animationDelay: '50ms' }}
           >
-            <div
-              role="tablist"
-              aria-label="Card collection categories"
-              className="flex items-center gap-2 overflow-x-auto"
-            >
-              {(
-                [
-                  { id: 'PLAYER', label: 'Player Cards' },
-                  { id: 'POWER', label: 'Power Cards' },
-                  { id: 'SUPER', label: 'Super Cards' },
-                ] as const
-              ).map((tab) => {
-                const active = categoryTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    role="tab"
-                    aria-selected={active}
-                    type="button"
-                    onClick={() => {
-                      playCardPlace(settings.soundEnabled);
-                      setCategoryTab(tab.id);
-                    }}
-                    className={`h-9 sm:h-10 px-4 sm:px-6 rounded-xl border font-display text-xs sm:text-sm font-bold tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'border-[#E11D38] bg-gradient-to-b from-[#E11D38] to-[#A10D24] text-white shadow-[0_8px_20px_rgba(200,16,46,0.45),inset_0_1px_0_rgba(255,210,220,0.28)]'
-                        : 'border-[#2563EB]/45 bg-[#051438]/88 text-[#BFDBFE] hover:text-white hover:border-[#3B82F6] hover:bg-[#081F56]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <Tabs
+              ariaLabel="Card collection categories"
+              variant="segmented"
+              value={categoryTab}
+              onChange={(next) => {
+                playCardPlace(settings.soundEnabled);
+                setCategoryTab(next);
+              }}
+              items={[
+                { id: 'PLAYER' as CollectionCategoryTab, label: 'Player Cards' },
+                { id: 'POWER' as CollectionCategoryTab, label: 'Power Cards' },
+                { id: 'SUPER' as CollectionCategoryTab, label: 'Super Cards' },
+              ]}
+            />
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
+              leftIcon={<ArrowLeftRight className="w-3.5 h-3.5 text-[#60A5FA]" />}
               onClick={() => {
                 playCardPlace(settings.soundEnabled);
                 onOpenExchange();
               }}
-              className="group inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-4 sm:px-5 rounded-xl border border-[#2563EB]/55 bg-[#081F56]/90 hover:border-[#E11D38]/75 hover:bg-[#0B2D78] text-[#E2ECFF] hover:text-white font-display text-xs sm:text-[13px] font-bold uppercase tracking-[0.07em] transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-[0_8px_20px_rgba(0,0,0,0.3)]"
+              className="uppercase tracking-[0.07em] text-xs"
             >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-[#60A5FA] group-hover:text-rose-400 transition-colors shrink-0" />
-              <span>Card Exchange</span>
-            </button>
+              Card Exchange
+            </Button>
           </div>
 
           {/* Optional Feedback Notice */}
@@ -830,13 +801,9 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
                     </p>
                   </div>
                   {hasActiveFilters && (
-                    <button
-                      type="button"
-                      onClick={handleResetFilters}
-                      className="h-9 px-4 rounded-xl border border-[#3B82F6] bg-[#1D4ED8] hover:bg-[#2563EB] text-xs font-display font-bold text-white cursor-pointer transition-colors"
-                    >
+                    <Button variant="primary" size="sm" onClick={handleResetFilters}>
                       Reset Filters
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -999,43 +966,35 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
 
               {/* BOTTOM PAGINATION BAR */}
               <div className="shrink-0 pt-1 flex items-center justify-center gap-4">
-                <button
-                  type="button"
+                <IconButton
+                  label="Previous page"
+                  variant="secondary"
+                  size="sm"
                   disabled={safePage <= 1}
                   onClick={() => {
                     playCardPlace(settings.soundEnabled);
                     setPage((p) => Math.max(1, p - 1));
                   }}
-                  aria-label="Previous page"
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-all ${
-                    safePage <= 1
-                      ? 'border-white/5 text-slate-600 cursor-not-allowed'
-                      : 'border-[#2563EB]/55 bg-[#051438]/88 text-[#93C5FD] hover:text-white hover:border-[#60A5FA] cursor-pointer'
-                  }`}
                 >
                   <ChevronLeft className="w-4 h-4" />
-                </button>
+                </IconButton>
 
                 <span className="font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] text-[#E2ECFF] tabular-nums">
                   Page {safePage} / {totalPages}
                 </span>
 
-                <button
-                  type="button"
+                <IconButton
+                  label="Next page"
+                  variant="secondary"
+                  size="sm"
                   disabled={safePage >= totalPages}
                   onClick={() => {
                     playCardPlace(settings.soundEnabled);
                     setPage((p) => Math.min(totalPages, p + 1));
                   }}
-                  aria-label="Next page"
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-all ${
-                    safePage >= totalPages
-                      ? 'border-white/5 text-slate-600 cursor-not-allowed'
-                      : 'border-[#2563EB]/55 bg-[#051438]/88 text-[#93C5FD] hover:text-white hover:border-[#60A5FA] cursor-pointer'
-                  }`}
                 >
                   <ChevronRight className="w-4 h-4" />
-                </button>
+                </IconButton>
               </div>
             </section>
           </div>
@@ -1044,83 +1003,59 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
 
       {/* LOCKED CARD DETAILS MODAL */}
       {lockedInspect && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={lockedInspect.title}
-          onClick={() => setLockedInspect(null)}
-          className="sb-modal-backdrop z-[85] bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`relative z-10 sb-modal-panel animate-overlay-pop max-w-md rounded-2xl border bg-[#051438]/95 text-white shadow-2xl overflow-hidden ${
-              lockedInspect.accent === 'gold' ? 'border-[#C6A241]/80' : 'border-[#2563EB]/70'
-            }`}
-          >
-            <div className="px-5 py-3.5 border-b border-white/10 bg-[#081F56] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#93C5FD]">
-                  <Lock className="w-3 h-3 text-[#ECC953]" />
-                  <span>Not Yet Owned</span>
-                </div>
-                <h3 className="font-display text-lg font-extrabold text-white truncate">
-                  {lockedInspect.title}
-                </h3>
-                <p className="text-xs text-[#BFDBFE] truncate">{lockedInspect.subtitle}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLockedInspect(null)}
-                aria-label="Close card preview"
-                className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                {lockedInspect.details.map((row) => (
-                  <div
-                    key={row.label}
-                    className="rounded-xl border border-[#2563EB]/40 bg-[#041033] px-3 py-2"
-                  >
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#93C5FD]">
-                      {row.label}
-                    </div>
-                    <div className="text-xs sm:text-sm font-semibold text-white mt-0.5 truncate">
-                      {row.value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-[#CBD5E1] leading-relaxed">{lockedInspect.unlockHint}</p>
-            </div>
-
-            <div className="px-5 py-3 border-t border-white/10 bg-black/25 flex items-center justify-end gap-2">
+        <Modal
+          ariaLabel={lockedInspect.title}
+          size="sm"
+          zLayer="overlay"
+          onClose={() => setLockedInspect(null)}
+          panelClassName={
+            lockedInspect.accent === 'gold' ? 'border-[#C6A241]/80' : 'border-[#2563EB]/70'
+          }
+          title={lockedInspect.title}
+          subtitle={
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3 h-3 text-[#ECC953]" />
+              <span>{lockedInspect.subtitle}</span>
+            </span>
+          }
+          bodyClassName="p-5 space-y-3.5"
+          footer={
+            <div className="flex items-center justify-end gap-2">
               {lockedInspect.accent === 'gold' && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => {
                     setLockedInspect(null);
                     onOpenExchange();
                   }}
-                  className="h-9 px-4 rounded-lg border border-[#3B82F6] bg-[#1D4ED8] hover:bg-[#2563EB] text-white font-display text-xs font-extrabold cursor-pointer"
                 >
                   Open Card Exchange
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => setLockedInspect(null)}
-                className="h-9 px-4 rounded-lg bg-[#C8102E] hover:bg-[#E11D38] text-white font-display text-xs font-extrabold cursor-pointer"
-              >
+              <Button variant="danger" size="sm" onClick={() => setLockedInspect(null)}>
                 Close
-              </button>
+              </Button>
             </div>
+          }
+        >
+          <div className="grid grid-cols-2 gap-2.5">
+            {lockedInspect.details.map((row) => (
+              <div
+                key={row.label}
+                className="rounded-xl border border-[#2563EB]/40 bg-[#041033] px-3 py-2"
+              >
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[#93C5FD]">
+                  {row.label}
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-white mt-0.5 truncate">
+                  {row.value}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+          <p className="text-xs text-[#CBD5E1] leading-relaxed">{lockedInspect.unlockHint}</p>
+        </Modal>
       )}
     </div>
   );

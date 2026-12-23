@@ -23,7 +23,6 @@ import {
   Volume2,
   VolumeX,
   Wand2,
-  X,
 } from 'lucide-react';
 import {
   NBA_GAME_MODES,
@@ -56,7 +55,7 @@ import {
   tryExitBrowserFullscreen,
 } from '../utils/gameSettings';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal, Tabs } from './ui';
 
 interface NbaTacticalSandboxProps {
   initialPracticeMode?: boolean;
@@ -828,91 +827,75 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
     });
   }, [selectedMode, mySlots, legendPosFilter]);
 
-  const renderNbaRulesModal = () =>
-    showRulesModal ? (
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
-      >
-        <StadiumBackdropLayer variant="crimson-blue" imageSrc={RED_BLUE_COURT_BG} opacityClass="opacity-35" />
-        <div className="relative z-10 sb-modal-panel-75 rounded-2xl border border-blue-400/40 bg-[#081224]/95 text-white shadow-2xl">
-          <div className="shrink-0 flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-2.5 bg-[#050C18]">
-            <div className="font-display text-base sm:text-lg font-extrabold text-white">
-              NBA Starting 5 · {activeModeConfig.name} Rules
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowRulesModal(false)}
-              className="p-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+  const renderNbaRulesModal = () => (
+    <Modal
+      open={showRulesModal}
+      onClose={() => setShowRulesModal(false)}
+      ariaLabel={`NBA Starting 5 · ${activeModeConfig.name} Rules`}
+      title={`NBA Starting 5 · ${activeModeConfig.name} Rules`}
+      size="lg"
+      zLayer="overlay"
+      bodyClassName="p-3.5 sm:p-4 space-y-2.5 text-xs text-slate-300 leading-snug"
+      footer={
+        <Button
+          variant="secondary"
+          size="full"
+          onClick={() => setShowRulesModal(false)}
+        >
+          Close Rules
+        </Button>
+      }
+    >
+      <div>
+        <span className="font-bold text-white">Finish Game Requirement:</span> Always finish your turn with 5 cards and a legal PG–SG–SF–PF–C lineup (or active EliteMax).{' '}
+        {selectedMode === 'ALL_STAR' ? (
+          <span className="font-bold text-amber-300">
+            In All-Star Mode, unlock the All-Stars Card (3+ All-Star players) to finish the game!
+          </span>
+        ) : (
+          <span className="font-bold text-amber-300">
+            In {activeModeConfig.name}, unlock at least 2 glowing Power Cards to finish the game!
+          </span>
+        )}
+      </div>
+      <div>
+        <span className="font-bold text-amber-300">Rarity Points:</span> Bronze (1P) · Silver (3P) · Gold (5P) · Elite (7P) · Retired Legend Only (10P). Every card displays its EAST/WEST Conference badge.
+      </div>
+      <div>
+        <span className="font-bold text-sky-300">Featured Player 2X:</span> All teammates from the Featured Player&apos;s franchise ({featuredPlayer?.team ?? 'Selected Star'}) double their card points!
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+        <div className="rounded-lg border border-sky-400/30 bg-black/40 p-2">
+          <div className="font-bold text-sky-300">Teammate Card (+10 PTS Extra)</div>
+          <div>1+ player from the Hot Player&apos;s team → +10 extra points.</div>
+        </div>
+        <div className="rounded-lg border border-rose-400/30 bg-black/40 p-2">
+          <div className="font-bold text-rose-300">Chemistry Card (+20 PTS)</div>
+          <div>3+ players from the same NBA team → activate for +20 bonus points.</div>
+        </div>
+        {selectedMode === 'REGULAR' && (
+          <div className="rounded-lg border border-blue-400/30 bg-black/40 p-2">
+            <div className="font-bold text-blue-300">Conference Card (+12P + 10P Extra)</div>
+            <div>4/5 players from same conference → +12P synergy + 10P extra card.</div>
           </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-2.5 text-xs text-slate-300 leading-snug">
-            <div>
-              <span className="font-bold text-white">Finish Game Requirement:</span> Always finish your turn with 5 cards and a legal PG–SG–SF–PF–C lineup (or active EliteMax).{' '}
-              {selectedMode === 'ALL_STAR' ? (
-                <span className="font-bold text-amber-300">
-                  In All-Star Mode, unlock the All-Stars Card (3+ All-Star players) to finish the game!
-                </span>
-              ) : (
-                <span className="font-bold text-amber-300">
-                  In {activeModeConfig.name}, unlock at least 2 glowing Power Cards to finish the game!
-                </span>
-              )}
-            </div>
-            <div>
-              <span className="font-bold text-amber-300">Rarity Points:</span> Bronze (1P) · Silver (3P) · Gold (5P) · Elite (7P) · Retired Legend Only (10P). Every card displays its EAST/WEST Conference badge.
-            </div>
-            <div>
-              <span className="font-bold text-sky-300">Featured Player 2X:</span> All teammates from the Featured Player&apos;s franchise ({featuredPlayer?.team ?? 'Selected Star'}) double their card points!
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-              <div className="rounded-lg border border-sky-400/30 bg-black/40 p-2">
-                <div className="font-bold text-sky-300">Teammate Card (+10 PTS Extra)</div>
-                <div>1+ player from the Hot Player&apos;s team → +10 extra points.</div>
-              </div>
-              <div className="rounded-lg border border-rose-400/30 bg-black/40 p-2">
-                <div className="font-bold text-rose-300">Chemistry Card (+20 PTS)</div>
-                <div>3+ players from the same NBA team → activate for +20 bonus points.</div>
-              </div>
-              {selectedMode === 'REGULAR' && (
-                <div className="rounded-lg border border-blue-400/30 bg-black/40 p-2">
-                  <div className="font-bold text-blue-300">Conference Card (+12P + 10P Extra)</div>
-                  <div>4/5 players from same conference → +12P synergy + 10P extra card.</div>
-                </div>
-              )}
-              {selectedMode === 'ALL_STAR' && (
-                <div className="rounded-lg border border-amber-400/40 bg-amber-950/30 p-2">
-                  <div className="font-bold text-amber-300">All-Stars Card (3+ All-Stars)</div>
-                  <div>Hold 3+ All-Stars to unlock finishing All-Star Mode (+10 PTS extra).</div>
-                </div>
-              )}
-              <div className="rounded-lg border border-purple-400/35 bg-purple-950/30 p-2">
-                <div className="font-bold text-purple-300">EliteMax Card (+10 PTS + Waive)</div>
-                <div>3+ Elite/Legend players → +10 PTS &amp; waives legal position requirement!</div>
-              </div>
-              <div className="rounded-lg border border-amber-400/30 bg-black/40 p-2">
-                <div className="font-bold text-amber-300">Legendary Card (10P Legend)</div>
-                <div>3+ players from the same NBA team → trade 1 card for a 10P Retired Legend.</div>
-              </div>
-            </div>
+        )}
+        {selectedMode === 'ALL_STAR' && (
+          <div className="rounded-lg border border-amber-400/40 bg-amber-950/30 p-2">
+            <div className="font-bold text-amber-300">All-Stars Card (3+ All-Stars)</div>
+            <div>Hold 3+ All-Stars to unlock finishing All-Star Mode (+10 PTS extra).</div>
           </div>
-
-          <div className="shrink-0 px-4 pb-3.5 pt-2 border-t border-white/10">
-            <button
-              type="button"
-              onClick={() => setShowRulesModal(false)}
-              className="w-full py-2 rounded-xl bg-white text-slate-950 font-display text-xs font-extrabold hover:bg-slate-100 cursor-pointer"
-            >
-              Close Rules
-            </button>
-          </div>
+        )}
+        <div className="rounded-lg border border-purple-400/35 bg-purple-950/30 p-2">
+          <div className="font-bold text-purple-300">EliteMax Card (+10 PTS + Waive)</div>
+          <div>3+ Elite/Legend players → +10 PTS &amp; waives legal position requirement!</div>
+        </div>
+        <div className="rounded-lg border border-amber-400/30 bg-black/40 p-2">
+          <div className="font-bold text-amber-300">Legendary Card (10P Legend)</div>
+          <div>3+ players from the same NBA team → trade 1 card for a 10P Retired Legend.</div>
         </div>
       </div>
-    ) : null;
+    </Modal>
+  );
 
   /* ==========================================================================
    * SCREEN 1: NBA 4-MODE SELECTOR (Regular, East, West, All-Star)
@@ -2040,157 +2023,128 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
       {/* =====================================================================
        * MODAL 1: LEGENDARY POWER CARD 2-STEP EXCHANGE (Select Legend -> Select Slot)
        * ===================================================================== */}
-      {legendModalStep !== 'CLOSED' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" imageSrc={RED_BLUE_COURT_BG} opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel-75 rounded-2xl border border-amber-400/50 bg-[#081224]/95 text-white shadow-2xl">
-            <div className="shrink-0 flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-2.5 bg-[#050C18]">
-              <div>
-                <div className="font-mono text-[10.5px] text-amber-300 font-bold">
-                  LEGENDARY POWER CARD · RETIRED NBA LEGENDS ONLY (10 PTS)
-                </div>
-                <h3 className="font-display text-base sm:text-lg font-extrabold text-white leading-tight">
-                  {legendModalStep === 'PICK_LEGEND'
-                    ? 'Step 1: Select a Retired NBA Legend (10 PTS)'
-                    : `Step 2: Choose Which Card to Replace with ${pendingLegendCard?.name}`}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setLegendModalStep('CLOSED');
-                  setPendingLegendCard(null);
-                }}
-                className="p-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        open={legendModalStep !== 'CLOSED'}
+        onClose={() => {
+          setLegendModalStep('CLOSED');
+          setPendingLegendCard(null);
+        }}
+        ariaLabel="Legendary Power Card Exchange"
+        size="lg"
+        zLayer="overlay"
+        title={
+          legendModalStep === 'PICK_LEGEND'
+            ? 'Step 1: Select a Retired NBA Legend (10 PTS)'
+            : `Step 2: Choose Which Card to Replace with ${pendingLegendCard?.name}`
+        }
+        subtitle="LEGENDARY POWER CARD · RETIRED NBA LEGENDS ONLY (10 PTS)"
+        panelClassName="border-amber-400/50"
+        bodyClassName="p-3.5 sm:p-4"
+      >
+        {legendModalStep === 'PICK_LEGEND' ? (
+          <div className="space-y-3">
+            <Tabs
+              ariaLabel="Filter NBA Legends by position"
+              value={legendPosFilter}
+              onChange={(pos) => setLegendPosFilter(pos)}
+              items={(['ALL', ...NBA_POSITIONS] as const).map((pos) => ({
+                id: pos,
+                label: pos,
+              }))}
+            />
 
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
-              {legendModalStep === 'PICK_LEGEND' ? (
-                <div className="space-y-3">
-                  {/* Position Filter Bar */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(['ALL', ...NBA_POSITIONS] as const).map((pos) => (
-                      <button
-                        key={pos}
-                        type="button"
-                        onClick={() => setLegendPosFilter(pos)}
-                        className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer transition-colors ${
-                          legendPosFilter === pos
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                        }`}
-                      >
-                        {pos}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                    {availableLegends.map((leg) => (
-                      <div key={leg.id} className="max-w-[120px] w-full mx-auto">
-                        <NbaJerseyTradingCard
-                          card={leg}
-                          compact
-                          onClick={() => {
-                            setPendingLegendCard(leg);
-                            setLegendModalStep('PICK_SLOT');
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+              {availableLegends.map((leg) => (
+                <div key={leg.id} className="max-w-[120px] w-full mx-auto">
+                  <NbaJerseyTradingCard
+                    card={leg}
+                    compact
+                    onClick={() => {
+                      setPendingLegendCard(leg);
+                      setLegendModalStep('PICK_SLOT');
+                    }}
+                  />
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                    {NBA_POSITIONS.map((pos) => {
-                      const card = mySlots[pos];
-                      if (!card) return null;
-                      return (
-                        <div key={pos} className="space-y-1 max-w-[128px] w-full mx-auto">
-                          <div className="text-center font-mono text-[10px] text-amber-300 font-bold">
-                            Replace {pos}
-                          </div>
-                          <NbaJerseyTradingCard
-                            card={card}
-                            courtSize
-                            highlightSwap
-                            isAllStarBoosted={
-                              selectedMode === 'ALL_STAR' && card.isAllStar && !card.isClassicLegend
-                            }
-                            actionHint="REPLACE"
-                            onClick={() => handleConfirmLegendReplace(pos)}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLegendModalStep('PICK_LEGEND')}
-                    className="text-xs font-mono text-slate-300 hover:text-white underline cursor-pointer"
-                  >
-                    ← Back to Legend Selection
-                  </button>
-                </div>
-              )}
+              ))}
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+              {NBA_POSITIONS.map((pos) => {
+                const card = mySlots[pos];
+                if (!card) return null;
+                return (
+                  <div key={pos} className="space-y-1 max-w-[128px] w-full mx-auto">
+                    <div className="text-center font-mono text-[10px] text-amber-300 font-bold">
+                      Replace {pos}
+                    </div>
+                    <NbaJerseyTradingCard
+                      card={card}
+                      courtSize
+                      highlightSwap
+                      isAllStarBoosted={
+                        selectedMode === 'ALL_STAR' && card.isAllStar && !card.isClassicLegend
+                      }
+                      actionHint="REPLACE"
+                      onClick={() => handleConfirmLegendReplace(pos)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setLegendModalStep('PICK_LEGEND')}
+            >
+              ← Back to Legend Selection
+            </Button>
+          </div>
+        )}
+      </Modal>
 
       {/* =====================================================================
        * MODAL 2: FEATURED PLAYER SPOTLIGHT
        * ===================================================================== */}
-      {showFeaturedModal && featuredPlayer && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" imageSrc={RED_BLUE_COURT_BG} opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-sm rounded-2xl border border-amber-400/50 bg-[#081224]/95 text-white p-4 space-y-3 shadow-2xl text-center overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-300">
-                <Star className="w-4 h-4 fill-current" />
-                <span>FEATURED PLAYER · 2X TEAMMATES</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowFeaturedModal(false)}
-                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="max-w-[154px] mx-auto">
-              <NbaJerseyTradingCard
-                card={featuredPlayer}
-                isFeatured
-                isAllStarBoosted={selectedMode === 'ALL_STAR' && featuredPlayer.isAllStar}
-              />
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Every player from <span className="font-bold text-white">{featuredPlayer.team}</span>{' '}
-              (including <span className="font-bold text-amber-300">{featuredPlayer.name}</span>) earns{' '}
-              <span className="font-bold text-sky-300">2X card points</span> in your Starting 5!
-            </p>
-            <button
-              type="button"
+      {featuredPlayer && (
+        <Modal
+          open={showFeaturedModal}
+          onClose={() => setShowFeaturedModal(false)}
+          ariaLabel="Featured Player Spotlight"
+          size="sm"
+          zLayer="overlay"
+          title={
+            <span className="inline-flex items-center gap-1.5 text-amber-300">
+              <Star className="w-4 h-4 fill-current shrink-0" />
+              <span>Featured Player · 2X Teammates</span>
+            </span>
+          }
+          panelClassName="border-amber-400/50"
+          bodyClassName="p-4 space-y-3 text-center"
+          footer={
+            <Button
+              variant="gold"
+              size="full"
               onClick={() => setShowFeaturedModal(false)}
-              className="w-full py-2 rounded-xl bg-amber-400 text-slate-950 font-display text-xs font-extrabold hover:bg-amber-300 cursor-pointer"
             >
               Got It
-            </button>
+            </Button>
+          }
+        >
+          <div className="max-w-[154px] mx-auto">
+            <NbaJerseyTradingCard
+              card={featuredPlayer}
+              isFeatured
+              isAllStarBoosted={selectedMode === 'ALL_STAR' && featuredPlayer.isAllStar}
+            />
           </div>
-        </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Every player from <span className="font-bold text-white">{featuredPlayer.team}</span>{' '}
+            (including <span className="font-bold text-amber-300">{featuredPlayer.name}</span>) earns{' '}
+            <span className="font-bold text-sky-300">2X card points</span> in your Starting 5!
+          </p>
+        </Modal>
       )}
 
       {/* =====================================================================
@@ -2201,200 +2155,166 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
       {/* =====================================================================
        * MODAL 4: CHAMPIONSHIP RESULTS SCOREBOARD (Reveals All Hidden Opponents!)
        * ===================================================================== */}
-      {showVictoryModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="sb-modal-backdrop z-50 bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" imageSrc={RED_BLUE_COURT_BG} opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-2xl rounded-2xl border border-amber-400/50 bg-[#081224]/95 text-white shadow-2xl">
-            <div className="shrink-0 flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-3 bg-[#050C18]">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shrink-0">
-                  <Trophy className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-display text-lg font-extrabold text-white leading-tight">
-                    Final Buzzer · {activeModeConfig.name}
-                  </h3>
-                  <p className="text-[11px] text-amber-200">
-                    {callerSeat === 0
-                      ? 'You called Final Buzzer (+15 PTS Bonus)! Opponents’ Starting 5 lineups are now revealed.'
-                      : callerSeat !== null
-                      ? `${bots.find((b) => b.seatIndex === callerSeat)?.name} called Final Buzzer! Click any manager on the top bar to view their Starting 5.`
-                      : 'Shared deck exhausted — final lineups revealed!'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowVictoryModal(false)}
-                className="p-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 cursor-pointer"
+      <Modal
+        open={showVictoryModal}
+        onClose={() => setShowVictoryModal(false)}
+        ariaLabel="Final Buzzer Championship Scoreboard"
+        size="lg"
+        zLayer="overlay"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
+            <span>Final Buzzer · {activeModeConfig.name}</span>
+          </span>
+        }
+        subtitle={
+          callerSeat === 0
+            ? 'You called Final Buzzer (+15 PTS Bonus)! Opponents’ Starting 5 lineups are now revealed.'
+            : callerSeat !== null
+            ? `${bots.find((b) => b.seatIndex === callerSeat)?.name} called Final Buzzer! Click any manager on the top bar to view their Starting 5.`
+            : 'Shared deck exhausted — final lineups revealed!'
+        }
+        panelClassName="border-amber-400/50"
+        bodyClassName="p-4 sm:p-5 space-y-4"
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowVictoryModal(false)}
+            >
+              Inspect Opponents&apos; Courts
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setIsFullscreenUi(false);
+                  setScreen('MODE_SELECT');
+                }}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
-              {(() => {
-                const allRows = [
-                  {
-                    seatIndex: 0,
-                    name: 'You (Starting 5)',
-                    score: myScore,
-                  },
-                  ...bots.map((b) => ({
-                    seatIndex: b.seatIndex,
-                    name: b.name,
-                    score: scoreNbaLineup(b.slots, {
-                      mode: selectedMode,
-                      featuredPlayer,
-                      powerBonusPts: b.powerBonusPts,
-                      usedTeammatePower: b.usedTeammatePower,
-                      usedChemistryPower: b.usedChemistryPower,
-                      usedConferencePower: b.usedConferencePower,
-                      usedEliteMaxPower: b.usedEliteMaxPower,
-                      usedAllStarPower: b.usedAllStarPower,
-                      usedLegendTeams: b.usedLegendTeams,
-                      isCaller: callerSeat === b.seatIndex,
-                      endedByBuzzerBeater: phase === 'ENDED_BUZZER_BEATER',
-                    }),
-                  })),
-                ].sort((a, b) => b.score.totalScore - a.score.totalScore);
-
-                return (
-                  <div className="rounded-xl border border-white/10 bg-black/45 overflow-x-auto font-mono text-xs">
-                    <table className="w-full text-left">
-                      <thead className="bg-black/60 text-slate-400 border-b border-white/10">
-                        <tr>
-                          <th className="p-2.5">Rank &amp; Manager</th>
-                          <th className="p-2.5">Lineup</th>
-                          <th className="p-2.5">2X / Power</th>
-                          <th className="p-2.5 text-right">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/10">
-                        {allRows.map((row, idx) => (
-                          <tr
-                            key={row.seatIndex}
-                            className={idx === 0 ? 'bg-amber-950/35 font-bold' : ''}
-                          >
-                            <td className="p-2.5 text-white flex items-center gap-2">
-                              {idx === 0 ? (
-                                <Crown className="w-4 h-4 text-amber-400 shrink-0" />
-                              ) : (
-                                <span className="text-slate-400 w-4 text-center">{idx + 1}</span>
-                              )}
-                              <span>{row.name}</span>
-                            </td>
-                            <td className="p-2.5 text-slate-300">
-                              {row.score.isLegalLineup
-                                ? 'Legal 5/5'
-                                : row.score.eliteMaxUsed
-                                ? 'EliteMax'
-                                : `${row.score.legalPositionCount}/5 Pos`}
-                            </td>
-                            <td className="p-2.5 text-sky-300 tabular-nums">
-                              +
-                              {row.score.featuredMultiplierBonus +
-                                row.score.powerCardBonus +
-                                row.score.conferenceSynergyBonus +
-                                row.score.allStarModeBonus}
-                              P
-                            </td>
-                            <td className="p-2.5 text-right text-base text-amber-400 font-display font-extrabold tabular-nums">
-                              {row.score.totalScore} PTS
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              })()}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowVictoryModal(false)}
-                  className="py-2 px-4 rounded-xl border border-white/20 bg-white/5 text-white font-display text-xs font-bold hover:bg-white/10 cursor-pointer"
-                >
-                  Inspect Opponents’ Courts
-                </button>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFullscreenUi(false);
-                      setScreen('MODE_SELECT');
-                    }}
-                    className="py-2 px-4 rounded-xl border border-white/20 bg-white/10 text-white font-display text-xs font-bold hover:bg-white/20 cursor-pointer"
-                  >
-                    Change Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startNewMatch(selectedMode)}
-                    className="py-2 px-5 rounded-xl bg-gradient-to-b from-[#E11D38] to-[#B10E27] text-white font-display text-xs font-extrabold hover:brightness-110 cursor-pointer shadow-md"
-                  >
-                    Play Again
-                  </button>
-                </div>
-              </div>
+                Change Mode
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => startNewMatch(selectedMode)}
+              >
+                Play Again
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        }
+      >
+        {(() => {
+          const allRows = [
+            {
+              seatIndex: 0,
+              name: 'You (Starting 5)',
+              score: myScore,
+            },
+            ...bots.map((b) => ({
+              seatIndex: b.seatIndex,
+              name: b.name,
+              score: scoreNbaLineup(b.slots, {
+                mode: selectedMode,
+                featuredPlayer,
+                powerBonusPts: b.powerBonusPts,
+                usedTeammatePower: b.usedTeammatePower,
+                usedChemistryPower: b.usedChemistryPower,
+                usedConferencePower: b.usedConferencePower,
+                usedEliteMaxPower: b.usedEliteMaxPower,
+                usedAllStarPower: b.usedAllStarPower,
+                usedLegendTeams: b.usedLegendTeams,
+                isCaller: callerSeat === b.seatIndex,
+                endedByBuzzerBeater: phase === 'ENDED_BUZZER_BEATER',
+              }),
+            })),
+          ].sort((a, b) => b.score.totalScore - a.score.totalScore);
 
-      {showPracticeTipModal && initialPracticeMode && !showFeaturedModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Basketball Practice Tutorial"
-          className="sb-modal-backdrop z-[72] bg-[#020A22]/85 backdrop-blur-md"
-        >
-          <StadiumBackdropLayer variant="crimson-blue" imageSrc={RED_BLUE_COURT_BG} opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-md rounded-2xl border-2 border-sky-400/65 bg-[#081224]/95 text-white shadow-2xl">
-            <div className="px-4 py-3 border-b border-white/10 bg-[#050C18] flex items-center justify-between gap-3">
-              <div>
-                <div className="font-mono text-[10px] font-bold text-sky-300 uppercase">
-                  NBA Practice Guide · 0 XP
-                </div>
-                <h3 className="font-display text-base font-extrabold text-white">
-                  How to Play Starting 5
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPracticeTipModal(false)}
-                aria-label="Close Tutorial"
-                className="w-8 h-8 rounded-lg border border-white/20 bg-white/10 text-white hover:bg-rose-500/80 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          return (
+            <div className="rounded-xl border border-white/10 bg-black/45 overflow-x-auto font-mono text-xs">
+              <table className="w-full text-left">
+                <thead className="bg-black/60 text-slate-400 border-b border-white/10">
+                  <tr>
+                    <th className="p-2.5">Rank &amp; Manager</th>
+                    <th className="p-2.5">Lineup</th>
+                    <th className="p-2.5">2X / Power</th>
+                    <th className="p-2.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {allRows.map((row, idx) => (
+                    <tr
+                      key={row.seatIndex}
+                      className={idx === 0 ? 'bg-amber-950/35 font-bold' : ''}
+                    >
+                      <td className="p-2.5 text-white flex items-center gap-2">
+                        {idx === 0 ? (
+                          <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+                        ) : (
+                          <span className="text-slate-400 w-4 text-center">{idx + 1}</span>
+                        )}
+                        <span>{row.name}</span>
+                      </td>
+                      <td className="p-2.5 text-slate-300">
+                        {row.score.isLegalLineup
+                          ? 'Legal 5/5'
+                          : row.score.eliteMaxUsed
+                          ? 'EliteMax'
+                          : `${row.score.legalPositionCount}/5 Pos`}
+                      </td>
+                      <td className="p-2.5 text-sky-300 tabular-nums">
+                        +
+                        {row.score.featuredMultiplierBonus +
+                          row.score.powerCardBonus +
+                          row.score.conferenceSynergyBonus +
+                          row.score.allStarModeBonus}
+                        P
+                      </td>
+                      <td className="p-2.5 text-right text-base text-amber-400 font-display font-extrabold tabular-nums">
+                        {row.score.totalScore} PTS
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="p-4 space-y-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
-              <p>
-                <strong>1. Draw &amp; Swap:</strong> Draw a card or take the open Discard card, then click a court position (PG–C) to swap it in or Throw it.
-              </p>
-              <p>
-                <strong>2. 2X Franchise Teammates:</strong> Players sharing the Featured Star&apos;s team score <strong>2X points</strong>.
-              </p>
-              <p>
-                <strong>3. Power &amp; Buzzer:</strong> Unlock 2+ Power Cards (or 3 All-Stars) and build a legal PG–SG–SF–PF–C lineup to call Final Buzzer!
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowPracticeTipModal(false)}
-                className="w-full h-10 mt-2 rounded-xl bg-sky-400 text-slate-950 font-display text-sm font-extrabold hover:bg-sky-300 cursor-pointer"
-              >
-                Got It — Tip Off
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
+      </Modal>
+
+      <Modal
+        open={showPracticeTipModal && Boolean(initialPracticeMode) && !showFeaturedModal}
+        onClose={() => setShowPracticeTipModal(false)}
+        ariaLabel="Basketball Practice Tutorial"
+        size="sm"
+        zLayer="overlay"
+        title="How to Play Starting 5"
+        subtitle="NBA Practice Guide · 0 XP"
+        panelClassName="border-2 border-sky-400/65"
+        bodyClassName="p-4 space-y-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed"
+        footer={
+          <Button
+            variant="primary"
+            size="full"
+            onClick={() => setShowPracticeTipModal(false)}
+          >
+            Got It — Tip Off
+          </Button>
+        }
+      >
+        <p>
+          <strong>1. Draw &amp; Swap:</strong> Draw a card or take the open Discard card, then click a court position (PG–C) to swap it in or Throw it.
+        </p>
+        <p>
+          <strong>2. 2X Franchise Teammates:</strong> Players sharing the Featured Star&apos;s team score <strong>2X points</strong>.
+        </p>
+        <p>
+          <strong>3. Power &amp; Buzzer:</strong> Unlock 2+ Power Cards (or 3 All-Stars) and build a legal PG–SG–SF–PF–C lineup to call Final Buzzer!
+        </p>
+      </Modal>
       </div>
     </GameViewport>
   );

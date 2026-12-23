@@ -81,8 +81,8 @@ import {
   GameSettings,
   isBrowserFullscreenActive,
   subscribeBrowserFullscreen,
+  toggleBrowserFullscreen,
   tryEnterBrowserFullscreen,
-  tryExitBrowserFullscreen,
 } from '../utils/gameSettings';
 import { getManagerRank, recordCareerMatch } from '../utils/careerProfile';
 import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgression';
@@ -113,7 +113,7 @@ import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
 import { RulebookModal } from './RulebookModal';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal, Tabs } from './ui';
 
 interface MultiplayerArenaProps {
   room: MultiplayerRoomSnapshot;
@@ -476,11 +476,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
   const handleToggleFullscreen = () => {
     setIsOverlayMode(true);
-    if (isBrowserFullscreenActive()) {
-      tryExitBrowserFullscreen(true);
-    } else {
-      tryEnterBrowserFullscreen(true);
-    }
+    void toggleBrowserFullscreen();
   };
 
   const handleCopyInvite = async () => {
@@ -1200,7 +1196,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     const pitchStageNode = (
       <div
         ref={soccerPitchStageRef}
-        className="sb-pitch-stage relative z-10 h-full min-h-0 flex flex-col rounded-xl border-2 border-[#2563EB]/75 bg-[#04140E] shadow-[0_12px_36px_rgba(2,10,36,0.75)] overflow-hidden"
+        className="sb-pitch-stage relative z-10 h-full min-h-0 flex flex-col rounded-t-xl rounded-b-none border-2 border-b-0 border-[#2563EB]/75 bg-[#04140E] shadow-[0_12px_36px_rgba(2,10,36,0.75)] overflow-hidden"
       >
         {/* Floodlit Night Stadium Pitch Centered Directly on Squad XI */}
         <div
@@ -1236,8 +1232,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           style={{
             paddingLeft: 10,
             paddingRight: 10,
-            paddingTop: 22,
-            paddingBottom: 12,
+            paddingTop: 18,
+            paddingBottom: 4,
           }}
         >
           <div
@@ -1502,16 +1498,16 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             {/* Left Intel Column (Full Height) */}
             {intelSidebarNode}
 
-            {/* Center Column: [Night Stadium Pitch] above aligned [POWER CARDS Strip] */}
-            <div className="min-w-0 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
-              <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            {/* Center Column: [Night Stadium Pitch] flush above [POWER CARDS Strip] */}
+            <div className="min-w-0 h-full min-h-0 grid grid-rows-[minmax(0,78fr)_minmax(0,22fr)] gap-0 overflow-hidden">
+              <div className="relative h-full min-h-0 flex flex-col overflow-hidden">
                 {pitchStageNode}
               </div>
 
-              {/* Bottom-Center: POWER CARDS Strip Aligned 1-to-1 With Stadium Arena Pitch */}
-              <div className="h-[clamp(104px,15.5dvh,124px)] shrink-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3.5 py-1.5 flex items-center gap-3 overflow-hidden">
-                <div className="shrink-0 flex flex-col justify-center items-start min-w-[132px] gap-1">
-                  <span className="rounded-lg bg-gradient-to-r from-[#DC2626] to-[#E11D38] text-white px-3 py-1.5 font-display text-xs font-extrabold uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5">
+              {/* Bottom-Center: POWER CARDS Strip Flush Against Squad With Exact Regular Player Card Size */}
+              <div className="h-full min-h-0 rounded-b-xl rounded-t-none border-2 border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3 py-1 flex items-center gap-2.5 overflow-hidden">
+                <div className="shrink-0 flex flex-col justify-center items-start min-w-[116px] gap-1">
+                  <span className="rounded-lg bg-gradient-to-r from-[#DC2626] to-[#E11D38] text-white px-2.5 py-1 font-display text-xs font-extrabold uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     <span>POWER CARD</span>
                   </span>
@@ -1529,38 +1525,49 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   </button>
                 </div>
 
-                <div className="flex-1 min-w-0 flex flex-nowrap items-center justify-start gap-2.5 overflow-x-auto sb-horiz-scroll py-0.5">
-                  {allowedPowerIds.map((pid) => {
-                    const ev = myLiveScore.powerEvals[pid];
-                    return (
-                      <div
-                        key={pid}
-                        onMouseEnter={prefetchSpecPowerActivationModal}
-                        onFocusCapture={prefetchSpecPowerActivationModal}
-                        className="w-[74px] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
-                      >
-                        <SpecPowerTradingCard
-                          powerId={pid}
-                          runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
-                          progressText={ev?.progressText}
-                          compact
-                          onClick={() => handleOpenSpecPower(pid)}
-                        />
-                      </div>
-                    );
-                  })}
+                <div className="flex-1 min-w-0 h-full min-h-0 flex items-center overflow-x-auto sb-horiz-scroll">
+                  <div className="w-max mx-auto flex flex-nowrap items-center gap-2">
+                    {allowedPowerIds.map((pid) => {
+                      const ev = myLiveScore.powerEvals[pid];
+                      return (
+                        <div
+                          key={pid}
+                          onMouseEnter={prefetchSpecPowerActivationModal}
+                          onFocusCapture={prefetchSpecPowerActivationModal}
+                          style={{
+                            width: `${soccerPitchCardMetrics.cardWidth}px`,
+                            flexShrink: 0,
+                          }}
+                          className="shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
+                        >
+                          <SpecPowerTradingCard
+                            powerId={pid}
+                            runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
+                            progressText={ev?.progressText}
+                            compact
+                            matchPlayerAspect
+                            onClick={() => handleOpenSpecPower(pid)}
+                          />
+                        </div>
+                      );
+                    })}
 
-                  {Array.from({ length: emptyPowerSlotCount }, (_, idx) => (
-                    <button
-                      key={`empty-slot-${idx}`}
-                      type="button"
-                      onClick={() => setShowPowerModal(true)}
-                      title="View Mystery Mode Power Cards"
-                      className="w-[74px] aspect-[2/3] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
-                    >
-                      +
-                    </button>
-                  ))}
+                    {Array.from({ length: emptyPowerSlotCount }, (_, idx) => (
+                      <button
+                        key={`empty-slot-${idx}`}
+                        type="button"
+                        onClick={() => setShowPowerModal(true)}
+                        title="View Mystery Mode Power Cards"
+                        style={{
+                          width: `${soccerPitchCardMetrics.cardWidth}px`,
+                          flexShrink: 0,
+                        }}
+                        className="aspect-[5/7] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
+                      >
+                        +
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1587,7 +1594,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 <div className="p-2.5">
                   <div className="grid grid-cols-2 gap-x-5 gap-y-2.5 place-items-center">
                     {POSITIONS.map((pos) => (
-                      <div key={pos} className="sb-deck-card w-[116px]">
+                      <div key={pos} className="sb-deck-card w-[var(--sb-deck-card-max)]">
                         <PositionDeckStack
                           position={pos}
                           remaining={sm.deckCounts[pos]}
@@ -1661,7 +1668,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                                 }
                               : undefined
                           }
-                          cardInnerStyle={{ height: '200px', width: '130px' }}
                         />
                       </div>
                     </div>
@@ -1725,7 +1731,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                                 }
                               : undefined
                           }
-                          cardInnerStyle={{ height: '200px', width: '130px' }}
                         />
                       </div>
                     </div>
@@ -1755,7 +1760,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                     </div>
 
                     <div className="relative z-10 sb-featured-card-slot">
-                      <div className="w-[130px] h-[200px] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5">
+                      <div className="w-[var(--sb-drawn-card-max)] aspect-[5/7] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5">
                         <Sparkles className="w-5 h-5 text-sky-300/75" />
                         <span className="font-display text-xs font-extrabold uppercase tracking-wider text-white/85">
                           Open Slot
@@ -1994,85 +1999,70 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         </ArenaIntelDrawer>
 
         {/* MYSTERY MODE POWER CARDS MODAL (7 Mode Power Cards) */}
-        {showPowerModal && (
-          <div className="sb-modal-backdrop z-[75] bg-[#020A22]/85 backdrop-blur-md">
-            <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-            <div className="relative z-10 sb-modal-panel animate-overlay-pop max-w-5xl rounded-2xl border border-[#2563EB]/75 bg-gradient-to-b from-[#071844]/95 via-[#061847]/95 to-[#040E2C]/98 text-white shadow-[0_24px_64px_rgba(2,10,36,0.85)]">
-              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/15 bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#9F1239] flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg border border-white/25 bg-[#071844]/55 flex items-center justify-center text-amber-300 shrink-0">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[10.5px] font-semibold text-white/90 truncate">
-                      {activeModeDef.title} ·{' '}
-                      {activeModeDef.maxActivations >= 99
-                        ? `${myPowerState.activationHistory.length} Used · +${myLiveScore.directBonusPoints}/${activeModeDef.maxDirectBonus} Bonus PTS`
-                        : `${myPowerState.activationsUsed}/${activeModeDef.maxActivations} Activations · +${myLiveScore.directBonusPoints}/${activeModeDef.maxDirectBonus} Bonus PTS`}
-                    </div>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-white truncate leading-tight">
-                      {allowedPowerIds.length} Mystery Mode Power Cards
-                    </h2>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowPowerModal(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/25 bg-[#071844]/65 text-xs font-semibold text-white hover:bg-[#0A225A] cursor-pointer shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Close</span>
-                </button>
+        <Modal
+          open={showPowerModal}
+          onClose={() => setShowPowerModal(false)}
+          ariaLabel="Mystery Mode Power Cards"
+          size="lg"
+          zLayer="overlay"
+          title={
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg border border-white/25 bg-[#C8102E]/40 flex items-center justify-center text-amber-300 shrink-0">
+                <Zap className="w-4 h-4" />
               </div>
-
-              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3">
-                <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-sky-100 font-semibold">
-                    {isMyDraw && !isEnded
-                      ? 'Your Draw Turn: Click any Ready Power Card to activate before or after revealing your Hot Player.'
-                      : 'Inspecting Mystery Mode Power Cards (activate on your Draw turn).'}
-                  </span>
-                  <span className="font-mono text-[11px] text-amber-300 font-bold">
-                    {myPowerState.activationHistory.length} Activated This Match
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                  {allowedPowerIds
-                    .map((pid) => POWER_CARD_BY_ID[pid])
-                    .filter((p): p is NonNullable<typeof p> => Boolean(p))
-                    .map((pDef) => {
-                      const ev = myLiveScore.powerEvals[pDef.id];
-                      return (
-                        <div
-                          key={pDef.id}
-                          onMouseEnter={prefetchSpecPowerActivationModal}
-                          onFocusCapture={prefetchSpecPowerActivationModal}
-                          className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
-                        >
-                          <div className="w-[74px]">
-                            <SpecPowerTradingCard
-                              powerId={pDef.id}
-                              runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
-                              progressText={ev?.progressText}
-                              onClick={() => handleOpenSpecPower(pDef.id)}
-                            />
-                          </div>
-                          <div className="text-[10px] font-bold text-white truncate w-full">
-                            {pDef.title}
-                          </div>
-                          <div className="text-[9.5px] text-slate-300 leading-tight line-clamp-2">
-                            {pDef.activationCondition} → {pDef.effectDescription}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
+              <span className="truncate">{allowedPowerIds.length} Mystery Mode Power Cards</span>
             </div>
+          }
+          subtitle={`${activeModeDef.title} · ${
+            activeModeDef.maxActivations >= 99
+              ? `${myPowerState.activationHistory.length} Used · +${myLiveScore.directBonusPoints}/${activeModeDef.maxDirectBonus} Bonus PTS`
+              : `${myPowerState.activationsUsed}/${activeModeDef.maxActivations} Activations · +${myLiveScore.directBonusPoints}/${activeModeDef.maxDirectBonus} Bonus PTS`
+          }`}
+          bodyClassName="p-3.5 sm:p-4 space-y-3"
+        >
+          <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-sky-100 font-semibold">
+              {isMyDraw && !isEnded
+                ? 'Your Draw Turn: Click any Ready Power Card to activate before or after revealing your Hot Player.'
+                : 'Inspecting Mystery Mode Power Cards (activate on your Draw turn).'}
+            </span>
+            <span className="font-mono text-[11px] text-amber-300 font-bold">
+              {myPowerState.activationHistory.length} Activated This Match
+            </span>
           </div>
-        )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
+            {allowedPowerIds
+              .map((pid) => POWER_CARD_BY_ID[pid])
+              .filter((p): p is NonNullable<typeof p> => Boolean(p))
+              .map((pDef) => {
+                const ev = myLiveScore.powerEvals[pDef.id];
+                return (
+                  <div
+                    key={pDef.id}
+                    onMouseEnter={prefetchSpecPowerActivationModal}
+                    onFocusCapture={prefetchSpecPowerActivationModal}
+                    className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
+                  >
+                    <div className="w-[clamp(64px,8dvh,84px)]">
+                      <SpecPowerTradingCard
+                        powerId={pDef.id}
+                        runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
+                        progressText={ev?.progressText}
+                        onClick={() => handleOpenSpecPower(pDef.id)}
+                      />
+                    </div>
+                    <div className="text-[10px] font-bold text-white truncate w-full">
+                      {pDef.title}
+                    </div>
+                    <div className="text-[9.5px] text-slate-300 leading-tight line-clamp-2">
+                      {pDef.activationCondition} → {pDef.effectDescription}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </Modal>
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL */}
         {selectingPowerId && myLiveScore.powerEvals[selectingPowerId] && (() => {
@@ -2192,45 +2182,41 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
         {/* HOT PLAYER UNLOCK REVEAL ANIMATION MODAL */}
         {hotPlayerRevealModalCard && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Hot Player Revealed"
-            onClick={() => setHotPlayerRevealModalCard(null)}
-            className="sb-modal-backdrop z-[78] bg-[#020A22]/85 backdrop-blur-md"
+          <Modal
+            open
+            onClose={() => setHotPlayerRevealModalCard(null)}
+            ariaLabel="Hot Player Revealed"
+            size="sm"
+            zLayer="overlay"
+            panelClassName="border-2 border-amber-300/80 bg-gradient-to-b from-[#0C2566]/95 via-[#051438]/95 to-[#020B24]/98"
+            bodyClassName="p-6 text-center space-y-4"
           >
-            <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative z-10 animate-formation-hero w-full max-w-md rounded-3xl border-2 border-amber-300/80 bg-gradient-to-b from-[#0C2566]/95 via-[#051438]/95 to-[#020B24]/98 p-6 text-center space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.8),0_0_45px_rgba(37,99,235,0.35)]"
-            >
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-400/50 bg-blue-500/20 font-mono text-[11px] font-bold text-blue-200 uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>5+ Gold+ Achieved · Hot Player Unlocked!</span>
-              </div>
-              <div className="w-[172px] mx-auto">
-                <SpecialHeroCard card={hotPlayerRevealModalCard} />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-display text-2xl font-extrabold text-white">
-                  {hotPlayerRevealModalCard.name}
-                </h3>
-                <p className="font-mono text-xs font-bold text-blue-300">
-                  {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
-                </p>
-                <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                  Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHotPlayerRevealModalCard(null)}
-                className="w-full h-11 rounded-xl bg-amber-400 text-slate-950 font-display text-sm font-extrabold hover:bg-amber-300 transition-colors cursor-pointer"
-              >
-                Continue Match
-              </button>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-400/50 bg-blue-500/20 font-mono text-[11px] font-bold text-blue-200 uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>5+ Gold+ Achieved · Hot Player Unlocked!</span>
             </div>
-          </div>
+            <div className="w-[172px] mx-auto">
+              <SpecialHeroCard card={hotPlayerRevealModalCard} />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-display text-2xl font-extrabold text-white">
+                {hotPlayerRevealModalCard.name}
+              </h3>
+              <p className="font-mono text-xs font-bold text-blue-300">
+                {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
+              </p>
+              <p className="text-xs text-slate-300 leading-relaxed pt-1">
+                Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
+              </p>
+            </div>
+            <Button
+              variant="gold"
+              size="full"
+              onClick={() => setHotPlayerRevealModalCard(null)}
+            >
+              Continue Match
+            </Button>
+          </Modal>
         )}
 
         {/* SHARED WIDESCREEN VICTORY & RESULTS OVERLAY (100% Single Player Parity + Room Leaderboard) */}
@@ -2985,155 +2971,130 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       </div>
 
       {/* NBA LEGEND TRADE MODAL (Full Canonical Pool + Position Filter + Owned Duplicate Guard) */}
-      {nbaLegendModal && (
-        <div role="dialog" aria-modal="true" className="sb-modal-backdrop z-[75] bg-[#020A22]/85 backdrop-blur-md">
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel-75 rounded-2xl border border-amber-400/40 bg-[#081224]/95 text-white shadow-2xl">
-            <div className="shrink-0 flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-2.5 bg-[#050C18]">
-              <div>
-                <div className="font-mono text-[10.5px] text-amber-300 font-bold">
-                  LEGENDARY POWER CARD · RETIRED NBA LEGENDS ONLY (10 PTS)
-                </div>
-                <h3 className="font-display text-base sm:text-lg font-extrabold text-white leading-tight">
-                  {pendingNbaLegend
-                    ? `Select Starting 5 Spot for ${pendingNbaLegend.name}`
-                    : `Sign a Retired NBA Legend (${nbaUnusedLegendTeams.join(', ')})`}
-                </h3>
+      <Modal
+        open={nbaLegendModal}
+        onClose={() => {
+          setNbaLegendModal(false);
+          setPendingNbaLegend(null);
+          setNbaLegendPosFilter('ALL');
+        }}
+        ariaLabel="NBA Legend Trade"
+        size="lg"
+        zLayer="overlay"
+        panelClassName="border-amber-400/40 bg-[#081224]/95"
+        title={
+          pendingNbaLegend
+            ? `Select Starting 5 Spot for ${pendingNbaLegend.name}`
+            : `Sign a Retired NBA Legend (${nbaUnusedLegendTeams.join(', ')})`
+        }
+        subtitle="LEGENDARY POWER CARD · RETIRED NBA LEGENDS ONLY (10 PTS)"
+        bodyClassName="p-3.5 sm:p-4"
+      >
+        {!pendingNbaLegend ? (
+          <div className="space-y-3">
+            <Tabs
+              ariaLabel="Filter NBA Legends by position"
+              variant="segmented"
+              value={nbaLegendPosFilter}
+              onChange={setNbaLegendPosFilter}
+              items={(['ALL', ...NBA_POSITIONS] as const).map((pos) => ({
+                id: pos,
+                label: pos,
+              }))}
+            />
+
+            {availableNbaLegends.length > 0 ? (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                {availableNbaLegends.map((leg) => (
+                  <div key={leg.id} className="max-w-[120px] w-full mx-auto">
+                    <NbaJerseyTradingCard
+                      card={leg}
+                      compact
+                      onClick={() => setPendingNbaLegend(leg)}
+                    />
+                  </div>
+                ))}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setNbaLegendModal(false);
-                  setPendingNbaLegend(null);
-                  setNbaLegendPosFilter('ALL');
-                }}
-                className="p-2 rounded-lg border border-white/15 bg-white/5 text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
-              {!pendingNbaLegend ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(['ALL', ...NBA_POSITIONS] as const).map((pos) => (
-                      <button
-                        key={pos}
-                        type="button"
-                        onClick={() => setNbaLegendPosFilter(pos)}
-                        className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer transition-colors ${
-                          nbaLegendPosFilter === pos
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                        }`}
-                      >
-                        {pos}
-                      </button>
-                    ))}
-                  </div>
-
-                  {availableNbaLegends.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                      {availableNbaLegends.map((leg) => (
-                        <div key={leg.id} className="max-w-[120px] w-full mx-auto">
-                          <NbaJerseyTradingCard
-                            card={leg}
-                            compact
-                            onClick={() => setPendingNbaLegend(leg)}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-white/10 bg-black/25 p-6 text-center text-xs text-slate-300">
-                      No available {nbaLegendPosFilter} Legends left. Choose another position tab above.
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                    {NBA_POSITIONS.map((pos) => {
-                      const slotCard = nm.mySlots[pos];
-                      if (!slotCard) return null;
-                      return (
-                        <div key={pos} className="space-y-1 max-w-[128px] w-full mx-auto">
-                          <div className="text-center font-mono text-[10px] font-bold text-amber-300">
-                            Replace {pos}
-                          </div>
-                          <NbaJerseyTradingCard
-                            card={slotCard}
-                            courtSize
-                            highlightSwap
-                            isAllStarBoosted={
-                              nm.mode === 'ALL_STAR' && slotCard.isAllStar && !slotCard.isClassicLegend
-                            }
-                            actionHint={`SIGN ${pos}`}
-                            onClick={() => {
-                              playCardPlace(settings.soundEnabled);
-                              sendWs({
-                                type: 'NBA_LEGEND_TRADE',
-                                legendId: pendingNbaLegend.id,
-                                position: pos,
-                              });
-                              setPendingNbaLegend(null);
-                              setNbaLegendModal(false);
-                              setNbaLegendPosFilter('ALL');
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingNbaLegend(null)}
-                    className="text-xs font-mono text-slate-300 hover:text-white underline cursor-pointer"
-                  >
-                    ← Back to Legend Selection
-                  </button>
-                </div>
-              )}
-            </div>
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-black/25 p-6 text-center text-xs text-slate-300">
+                No available {nbaLegendPosFilter} Legends left. Choose another position tab above.
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+              {NBA_POSITIONS.map((pos) => {
+                const slotCard = nm.mySlots[pos];
+                if (!slotCard) return null;
+                return (
+                  <div key={pos} className="space-y-1 max-w-[128px] w-full mx-auto">
+                    <div className="text-center font-mono text-[10px] font-bold text-amber-300">
+                      Replace {pos}
+                    </div>
+                    <NbaJerseyTradingCard
+                      card={slotCard}
+                      courtSize
+                      highlightSwap
+                      isAllStarBoosted={
+                        nm.mode === 'ALL_STAR' && slotCard.isAllStar && !slotCard.isClassicLegend
+                      }
+                      actionHint={`SIGN ${pos}`}
+                      onClick={() => {
+                        playCardPlace(settings.soundEnabled);
+                        sendWs({
+                          type: 'NBA_LEGEND_TRADE',
+                          legendId: pendingNbaLegend.id,
+                          position: pos,
+                        });
+                        setPendingNbaLegend(null);
+                        setNbaLegendModal(false);
+                        setNbaLegendPosFilter('ALL');
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setPendingNbaLegend(null)}>
+              ← Back to Legend Selection
+            </Button>
+          </div>
+        )}
+      </Modal>
 
       {/* NBA FEATURED PLAYER SPOTLIGHT MODAL */}
-      {showNbaFeaturedModal && nm.featuredPlayer && (
-        <div role="dialog" aria-modal="true" className="sb-modal-backdrop z-[75] bg-[#020A22]/85 backdrop-blur-md">
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-sm rounded-2xl border border-amber-400/50 bg-[#081224]/95 text-white p-4 space-y-3 shadow-2xl text-center overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-300">
-                <Star className="w-4 h-4 fill-current" />
-                <span>FEATURED PLAYER · 2X TEAMMATES</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNbaFeaturedModal(false)}
-                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      {nm.featuredPlayer && (
+        <Modal
+          open={showNbaFeaturedModal}
+          onClose={() => setShowNbaFeaturedModal(false)}
+          ariaLabel="Featured NBA Player"
+          size="sm"
+          zLayer="overlay"
+          panelClassName="border-amber-400/50 bg-[#081224]/95"
+          title={
+            <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-300">
+              <Star className="w-4 h-4 fill-current shrink-0" />
+              <span>FEATURED PLAYER · 2X TEAMMATES</span>
             </div>
-            <div className="max-w-[154px] mx-auto">
-              <NbaJerseyTradingCard
-                card={nm.featuredPlayer}
-                isFeatured
-                isAllStarBoosted={
-                  nm.mode === 'ALL_STAR' && nm.featuredPlayer.isAllStar && !nm.featuredPlayer.isClassicLegend
-                }
-              />
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Every <span className="font-bold text-amber-300">{nm.featuredPlayer.team}</span> teammate in
-              your Starting 5 scores <span className="font-bold text-white">2X points</span>! Sign
-              at least one to unlock the <span className="font-bold text-sky-300">Teammate Power Card (+10 PTS)</span>.
-            </p>
+          }
+          bodyClassName="p-4 space-y-3 text-center"
+        >
+          <div className="max-w-[154px] mx-auto">
+            <NbaJerseyTradingCard
+              card={nm.featuredPlayer}
+              isFeatured
+              isAllStarBoosted={
+                nm.mode === 'ALL_STAR' && nm.featuredPlayer.isAllStar && !nm.featuredPlayer.isClassicLegend
+              }
+            />
           </div>
-        </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Every <span className="font-bold text-amber-300">{nm.featuredPlayer.team}</span> teammate in
+            your Starting 5 scores <span className="font-bold text-white">2X points</span>! Sign
+            at least one to unlock the <span className="font-bold text-sky-300">Teammate Power Card (+10 PTS)</span>.
+          </p>
+        </Modal>
       )}
 
       {renderMenuAndResultsModals({
@@ -3230,213 +3191,230 @@ function renderMenuAndResultsModals(params: {
   return (
     <>
       {/* THREE-BAR ROOM MENU MODAL */}
-      {showMenuModal && (
-        <div className="sb-modal-backdrop z-[80] bg-[#020A22]/85 backdrop-blur-md">
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-md overflow-y-auto rounded-2xl border border-blue-400/35 bg-[#051438]/95 p-4 sm:p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="min-w-0">
-                <h3 className="font-display text-lg font-extrabold text-white truncate">
-                  {room.roomName} · {room.code}
-                </h3>
-                <p className="text-xs text-slate-300 truncate">
-                  Match #{room.matchNumber || 1} · {activeRuleLabels.join(' · ')} · {leagueInfo}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMenuModal(false)}
-                className="p-2 rounded-lg border border-white/15 bg-white/5 text-white cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        open={showMenuModal}
+        onClose={() => setShowMenuModal(false)}
+        ariaLabel="Room Menu"
+        title={`${room.roomName} · ${room.code}`}
+        subtitle={`Match #${room.matchNumber || 1} · ${activeRuleLabels.join(' · ')} · ${leagueInfo}`}
+        size="sm"
+        zLayer="overlay"
+        bodyClassName="p-4 sm:p-5"
+      >
+        <div className="space-y-2">
+          {onOpenRulebook && (
+            <Button
+              variant="secondary"
+              size="full"
+              onClick={() => {
+                setShowMenuModal(false);
+                onOpenRulebook();
+              }}
+              leftIcon={<BookOpen className="w-4 h-4 text-sky-300" />}
+            >
+              Open Official Rulebook
+            </Button>
+          )}
 
-            <div className="space-y-2">
-              {onOpenRulebook && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    onOpenRulebook();
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 hover:bg-sky-500/25 cursor-pointer"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  <span>Open Official Rulebook</span>
-                </button>
-              )}
+          <Button
+            variant="chip"
+            size="full"
+            active={copiedLink}
+            onClick={handleCopyInvite}
+            leftIcon={copiedLink ? <Check className="w-4 h-4 text-blue-300" /> : <Copy className="w-4 h-4" />}
+          >
+            {copiedLink ? 'Invite Link Copied!' : `Copy Invite Link (?room=${room.code})`}
+          </Button>
 
-              <button
-                type="button"
-                onClick={handleCopyInvite}
-                className="w-full py-2.5 px-4 rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 hover:bg-amber-500/25 cursor-pointer"
-              >
-                {copiedLink ? <Check className="w-4 h-4 text-blue-300" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedLink ? 'Invite Link Copied!' : `Copy Invite Link (?room=${room.code})`}</span>
-              </button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setShowMenuModal(false);
+                onOpenProfile();
+              }}
+              leftIcon={<User className="w-4 h-4 text-amber-300" />}
+            >
+              Profile
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-fullscreen-toggle="true"
+              onClick={handleToggleFullscreen}
+              leftIcon={isOverlayMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            >
+              {isOverlayMode ? 'Exit Fullscreen' : 'Fullscreen'}
+            </Button>
+          </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    onOpenProfile();
-                  }}
-                  className="py-2.5 px-3 rounded-xl border border-amber-300/35 bg-amber-400/10 text-xs font-bold text-amber-100 flex items-center justify-center gap-2 hover:bg-amber-400/20 cursor-pointer"
-                >
-                  <User className="w-4 h-4 text-amber-300" />
-                  <span>Profile</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleToggleFullscreen}
-                  className="py-2.5 px-3 rounded-xl border border-blue-400/40 bg-blue-600/20 text-xs font-bold text-blue-200 flex items-center justify-center gap-2 hover:bg-blue-600/30 cursor-pointer"
-                >
-                  {isOverlayMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                  <span>{isOverlayMode ? 'Exit Fullscreen' : 'Fullscreen'}</span>
-                </button>
-              </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+              leftIcon={
+                settings.soundEnabled ? (
+                  <Volume2 className="w-4 h-4 text-blue-300" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-slate-400" />
+                )
+              }
+            >
+              {settings.soundEnabled ? 'SFX On' : 'SFX Muted'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowMenuModal(false);
+                onOpenSettings();
+              }}
+              leftIcon={<Settings className="w-4 h-4 text-sky-300" />}
+            >
+              Settings
+            </Button>
+          </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-                  className="py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white flex items-center justify-center gap-2 hover:bg-white/10 cursor-pointer"
-                >
-                  {settings.soundEnabled ? <Volume2 className="w-4 h-4 text-blue-300" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-                  <span>{settings.soundEnabled ? 'SFX On' : 'SFX Muted'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    onOpenSettings();
-                  }}
-                  className="py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white flex items-center justify-center gap-2 hover:bg-white/10 cursor-pointer"
-                >
-                  <Settings className="w-4 h-4 text-sky-300" />
-                  <span>Settings</span>
-                </button>
-              </div>
+          {isEnded && room.isHost && (
+            <Button
+              variant="gold"
+              size="full"
+              onClick={() => {
+                setShowMenuModal(false);
+                sendWs({ type: 'REMATCH' });
+              }}
+              leftIcon={<Play className="w-4 h-4 fill-current" />}
+            >
+              Instant Rematch
+            </Button>
+          )}
 
-              {isEnded && room.isHost && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    sendWs({ type: 'REMATCH' });
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-amber-400 text-slate-950 font-display text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-amber-300 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>Instant Rematch</span>
-                </button>
-              )}
+          {room.isHost && isDevUiEnabled() && (
+            <Button
+              variant="primary"
+              size="full"
+              onClick={() => {
+                setShowMenuModal(false);
+                sendWs({ type: 'RETURN_TO_LOBBY' });
+              }}
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+            >
+              Return Room to Lobby
+            </Button>
+          )}
 
-              {room.isHost && isDevUiEnabled() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    sendWs({ type: 'RETURN_TO_LOBBY' });
-                  }}
-                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 border border-blue-400/50 text-white font-display text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-blue-500 cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Return Room to Lobby</span>
-                </button>
-              )}
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    onLeaveRoom();
-                  }}
-                  className="py-2.5 px-3 rounded-xl border border-rose-400/40 bg-rose-950/40 text-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-900/50 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Leave Room</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenuModal(false);
-                    onReturnHome();
-                  }}
-                  className="py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-white/10 cursor-pointer"
-                >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>Home</span>
-                </button>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setShowMenuModal(false);
+                onLeaveRoom();
+              }}
+              leftIcon={<LogOut className="w-3.5 h-3.5" />}
+            >
+              Leave Room
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowMenuModal(false);
+                onReturnHome();
+              }}
+              leftIcon={<Home className="w-3.5 h-3.5" />}
+            >
+              Home
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* POST-MATCH RESULTS, ROOM LEADERBOARD & REMATCH MODAL */}
-      {isEnded && showResultsModal && room.match && (
-        <div className="sb-modal-backdrop z-[78] bg-[#020A22]/85 backdrop-blur-md">
-          <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-          <div className="relative z-10 sb-modal-panel max-w-2xl overflow-y-auto rounded-2xl border border-blue-400/40 bg-[#051438]/95 p-4 sm:p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Trophy className="w-6 h-6 text-amber-300 shrink-0" />
-                <div className="min-w-0">
-                  <h3 className="font-display text-xl font-extrabold text-white truncate">
-                    {room.match.winnerSeat === room.mySeatIndex
-                      ? 'Victory! You Won the Match'
-                      : `${
-                          rankedSeats[0]?.displayName ?? 'Opponent'
-                        } Wins Match #${room.matchNumber || 1}`}
-                  </h3>
-                  <p className="text-xs text-slate-300 truncate">
-                    {room.roomName} ·{' '}
-                    {room.match.kind === 'soccer' && room.match.finishReason
-                      ? `${room.match.finishReason} · Click Inspect to view any XI.`
-                      : 'All opponent squads revealed — click Inspect to view any lineup.'}
-                  </p>
-                </div>
+      {isEnded && room.match && (
+        <Modal
+          open={showResultsModal}
+          onClose={() => setShowResultsModal(false)}
+          ariaLabel="Match Results and Room Leaderboard"
+          size="md"
+          zLayer="overlay"
+          title={
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
+              <span className="truncate">
+                {room.match.winnerSeat === room.mySeatIndex
+                  ? 'Victory! You Won the Match'
+                  : `${rankedSeats[0]?.displayName ?? 'Opponent'} Wins Match #${room.matchNumber || 1}`}
+              </span>
+            </div>
+          }
+          subtitle={`${room.roomName} · ${
+            room.match.kind === 'soccer' && room.match.finishReason
+              ? `${room.match.finishReason} · Click Inspect to view any XI.`
+              : 'All opponent squads revealed — click Inspect to view any lineup.'
+          }`}
+          bodyClassName="p-4 sm:p-5 space-y-4"
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <Button variant="ghost" size="sm" onClick={onLeaveRoom}>
+                Leave Room
+              </Button>
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                {room.isHost ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => sendWs({ type: 'RETURN_TO_LOBBY' })}
+                      leftIcon={<Users className="w-4 h-4" />}
+                    >
+                      Lobby
+                    </Button>
+                    <Button
+                      variant="gold"
+                      size="sm"
+                      onClick={() => sendWs({ type: 'REMATCH' })}
+                      leftIcon={<RotateCcw className="w-4 h-4" />}
+                    >
+                      Rematch{room.rematchVotes.length > 0 ? ` (${room.rematchVotes.length} Ready)` : ''}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant={myRematchVoted ? 'primary' : 'gold'}
+                    size="sm"
+                    onClick={() => sendWs({ type: 'REMATCH' })}
+                    leftIcon={<RotateCcw className="w-4 h-4" />}
+                  >
+                    {myRematchVoted ? 'Ready for Rematch' : 'Vote Rematch'}
+                  </Button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setShowResultsModal(false)}
-                className="p-2 rounded-lg border border-white/15 bg-white/5 text-white cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
-
-            {/* Segmented Tab Switcher: Match Results | Room Leaderboard */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-blue-400/25 bg-[#020B24]/65 p-1">
-              <button
-                type="button"
-                onClick={() => setResultsTab('match')}
-                className={`h-9 rounded-lg font-display text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  resultsTab === 'match'
-                    ? 'bg-gradient-to-b from-[#E11D38] to-[#B10E27] text-white'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                <span>Match #{room.matchNumber || 1} Results</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setResultsTab('leaderboard')}
-                className={`h-9 rounded-lg font-display text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  resultsTab === 'leaderboard'
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Trophy className="w-3.5 h-3.5 shrink-0" />
-                <span>Room Leaderboard</span>
-              </button>
-            </div>
+          }
+        >
+          {/* Segmented Tab Switcher: Match Results | Room Leaderboard */}
+          <Tabs
+            ariaLabel="Results View"
+            variant="segmented"
+            value={resultsTab}
+            onChange={setResultsTab}
+            className="w-full grid grid-cols-2"
+            items={[
+              {
+                id: 'match' as const,
+                label: `Match #${room.matchNumber || 1} Results`,
+                icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" />,
+              },
+              {
+                id: 'leaderboard' as const,
+                label: 'Room Leaderboard',
+                icon: <Trophy className="w-3.5 h-3.5 shrink-0" />,
+              },
+            ]}
+          />
 
             {resultsTab === 'match' ? (
               <>
@@ -3581,54 +3559,7 @@ function renderMenuAndResultsModals(params: {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
-              <button
-                type="button"
-                onClick={onLeaveRoom}
-                className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-slate-200 hover:bg-white/10 cursor-pointer"
-              >
-                Leave Room
-              </button>
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
-                {room.isHost ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => sendWs({ type: 'RETURN_TO_LOBBY' })}
-                      className="px-4 py-2.5 rounded-xl border border-blue-400/40 bg-blue-600/20 text-blue-200 font-display text-xs font-bold flex items-center gap-1.5 hover:bg-blue-600/30 cursor-pointer"
-                    >
-                      <Users className="w-4 h-4" />
-                      <span>Lobby</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => sendWs({ type: 'REMATCH' })}
-                      className="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display text-xs font-extrabold flex items-center gap-1.5 hover:bg-amber-300 cursor-pointer shadow-lg"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      <span>
-                        Rematch{room.rematchVotes.length > 0 ? ` (${room.rematchVotes.length} Ready)` : ''}
-                      </span>
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => sendWs({ type: 'REMATCH' })}
-                    className={`px-5 py-2.5 rounded-xl font-display text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-                      myRematchVoted
-                        ? 'bg-blue-600 text-white hover:bg-blue-500'
-                        : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                    }`}
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>{myRematchVoted ? 'Ready for Rematch' : 'Vote Rematch'}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );

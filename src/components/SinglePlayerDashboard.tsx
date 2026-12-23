@@ -10,12 +10,10 @@ import {
   Play,
   Repeat,
   RotateCcw,
-  Search,
   Shield,
   Star,
   Trophy,
   User,
-  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -79,6 +77,7 @@ import { PowerTradingCard, SpecPowerTradingCard } from './PowerTradingCard';
 import { GameModeCollectionModal } from './GameModeCollectionModal';
 import { SupabaseAccountCard } from './SupabaseAccountCard';
 import { pushCloudSinglePlayerProfile } from '../lib/supabase';
+import { Button, Modal, SearchBar, Tabs } from './ui';
 
 const PROFILE_STADIUM_BG = '/assets/aistudio/image_c83a11fa.png';
 
@@ -1207,71 +1206,59 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
 
               {/* Sub-view Switcher & Filters */}
               <div className="rounded-2xl border border-white/12 bg-[#051438]/90 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'OWNED', label: `Owned (${ownedEntries.length})` },
-                        { id: 'SPECIAL_EDITIONS', label: 'Special Editions' },
-                        { id: 'MISSING', label: 'Missing Catalog' },
-                        { id: 'CLUBS_COUNTRIES', label: 'Club & Country Sets' },
-                      ] as const
-                    ).map((sub) => (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => setCollectionView(sub.id)}
-                        className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                          collectionView === sub.id
-                            ? 'bg-[#C8102E] text-white'
-                            : 'border border-white/15 bg-black/30 text-slate-200 hover:bg-white/10'
-                        }`}
-                      >
-                        {sub.label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <Tabs
+                    ariaLabel="Collection view"
+                    variant="segmented"
+                    value={collectionView}
+                    onChange={setCollectionView}
+                    items={[
+                      { id: 'OWNED' as const, label: `Owned (${ownedEntries.length})` },
+                      { id: 'SPECIAL_EDITIONS' as const, label: 'Special Editions' },
+                      { id: 'MISSING' as const, label: 'Missing Catalog' },
+                      { id: 'CLUBS_COUNTRIES' as const, label: 'Club & Country Sets' },
+                    ]}
+                  />
 
                   {collectionView !== 'CLUBS_COUNTRIES' && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={collectionSearch}
-                          onChange={(e) => setCollectionSearch(e.target.value)}
-                          placeholder="Search player, club, nation"
-                          className="h-8 pl-8 pr-3 rounded-lg border border-white/15 bg-black/40 text-xs text-white focus:outline-none focus:border-blue-400 w-44 sm:w-52"
-                        />
-                      </div>
+                    <div className="flex-1 min-w-[240px] max-w-xl">
+                      <SearchBar
+                        value={collectionSearch}
+                        onChange={setCollectionSearch}
+                        placeholder="Search player, club, nation..."
+                        ariaLabel="Search collection"
+                        filters={
+                          <>
+                            <select
+                              value={collectionLeagueFilter}
+                              onChange={(e) => setCollectionLeagueFilter(e.target.value)}
+                              aria-label="Filter by league"
+                              className="min-h-[var(--sb-btn-h-md)] px-2.5 rounded-[var(--radius-control)] border border-blue-400/35 bg-[#041033]/90 text-xs text-white focus:outline-none focus:border-blue-300"
+                            >
+                              <option value="ALL">All Leagues</option>
+                              {GAME_MODE_LEAGUES.map((l) => (
+                                <option key={l.name} value={l.name}>
+                                  {l.name}
+                                </option>
+                              ))}
+                            </select>
 
-                      <select
-                        value={collectionLeagueFilter}
-                        onChange={(e) => setCollectionLeagueFilter(e.target.value)}
-                        aria-label="Filter by league"
-                        className="h-8 px-2.5 rounded-lg border border-white/15 bg-black/40 text-xs text-white focus:outline-none focus:border-blue-400"
-                      >
-                        <option value="ALL">All Leagues</option>
-                        {GAME_MODE_LEAGUES.map((l) => (
-                          <option key={l.name} value={l.name}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        value={collectionTierFilter}
-                        onChange={(e) => setCollectionTierFilter(e.target.value)}
-                        aria-label="Filter by rank"
-                        className="h-8 px-2.5 rounded-lg border border-white/15 bg-black/40 text-xs text-white focus:outline-none focus:border-blue-400"
-                      >
-                        <option value="ALL">All Ranks</option>
-                        <option value="LEGEND">Legend (10P)</option>
-                        <option value="ELITE">Elite (7P)</option>
-                        <option value="GOLD">Gold (5P)</option>
-                        <option value="SILVER">Silver (3P)</option>
-                        <option value="BRONZE">Bronze (2P)</option>
-                      </select>
+                            <select
+                              value={collectionTierFilter}
+                              onChange={(e) => setCollectionTierFilter(e.target.value)}
+                              aria-label="Filter by rank"
+                              className="min-h-[var(--sb-btn-h-md)] px-2.5 rounded-[var(--radius-control)] border border-blue-400/35 bg-[#041033]/90 text-xs text-white focus:outline-none focus:border-blue-300"
+                            >
+                              <option value="ALL">All Ranks</option>
+                              <option value="LEGEND">Legend (10P)</option>
+                              <option value="ELITE">Elite (7P)</option>
+                              <option value="GOLD">Gold (5P)</option>
+                              <option value="SILVER">Silver (3P)</option>
+                              <option value="BRONZE">Bronze (2P)</option>
+                            </select>
+                          </>
+                        }
+                      />
                     </div>
                   )}
                 </div>
@@ -1479,18 +1466,14 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
                               Claimed
                             </span>
                           ) : (
-                            <button
-                              type="button"
+                            <Button
+                              variant={check.eligible ? 'danger' : 'ghost'}
+                              size="sm"
                               disabled={!check.eligible}
                               onClick={() => handleExecuteExchange(recipe.id)}
-                              className={`h-9 px-4 rounded-lg font-display text-xs font-extrabold transition-colors ${
-                                check.eligible
-                                  ? 'bg-[#C8102E] text-white hover:bg-[#E11D38] cursor-pointer shadow-md'
-                                  : 'bg-white/10 text-slate-400 cursor-not-allowed'
-                              }`}
                             >
                               Complete Exchange
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -1506,171 +1489,160 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
 
       {/* EDIT PROFILE MODAL */}
       {showEditProfileModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-[#2563EB]/55 bg-[#051438] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4 text-[#ECC953]" />
-                <h2 className="font-display text-base font-extrabold uppercase tracking-wider text-white">
-                  Edit Profile
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEditProfileModal(false)}
-                aria-label="Close Edit Profile"
-                className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/15 flex items-center justify-center cursor-pointer"
+        <Modal
+          ariaLabel="Edit Profile"
+          size="md"
+          zLayer="overlay"
+          onClose={() => setShowEditProfileModal(false)}
+          title={
+            <span className="inline-flex items-center gap-2 uppercase tracking-wider">
+              <User className="w-4 h-4 text-[#ECC953]" />
+              <span>Edit Profile</span>
+            </span>
+          }
+          bodyClassName="p-5 space-y-4"
+        >
+          {/* Manager Name */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="sp-manager-name"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]"
+            >
+              Manager Name
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="sp-manager-name"
+                type="text"
+                maxLength={24}
+                value={profileNameDraft}
+                onChange={(e) => setProfileNameDraft(e.target.value)}
+                className="flex-1 min-h-[var(--sb-btn-h-md)] px-3 rounded-[var(--radius-control)] border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
+                placeholder="Enter manager name"
+              />
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={profileNameSaved ? <Check className="w-3.5 h-3.5" /> : undefined}
+                onClick={handleSaveProfileName}
               >
-                <X className="w-4 h-4" />
-              </button>
+                {profileNameSaved ? 'Saved' : 'Save'}
+              </Button>
             </div>
+          </div>
 
-            {/* Manager Name */}
+          {/* Favorite Club */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="sp-favorite-club"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]"
+            >
+              Favorite Club
+            </label>
+            <select
+              id="sp-favorite-club"
+              value={favoriteClubDisplay}
+              onChange={(e) => {
+                playCardPlace(settings.soundEnabled);
+                onUpdateSettings?.({ favoriteClub: e.target.value });
+              }}
+              className="w-full min-h-[var(--sb-btn-h-md)] px-3 rounded-[var(--radius-control)] border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
+            >
+              {FAVORITE_CLUB_OPTIONS.map((club) => (
+                <option key={club} value={club}>
+                  {club}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Profile Crest */}
+          <div className="space-y-2">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]">
+              Profile Crest
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+              {AVATAR_PRESETS.map((preset) => {
+                const unlocked = spState.unlockedAvatars.includes(preset.id);
+                const active = spState.selectedAvatarId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={!unlocked}
+                    title={unlocked ? preset.label : `${preset.label} (Locked)`}
+                    onClick={() => {
+                      if (!unlocked) return;
+                      playCardPlace(settings.soundEnabled);
+                      selectProfileAvatar(preset.id);
+                    }}
+                    className={`rounded-xl border p-2 flex flex-col items-center gap-1 transition-all ${
+                      active
+                        ? 'border-[#E11D38] bg-[#2A0914]'
+                        : unlocked
+                        ? 'border-[#2563EB]/45 bg-[#041033] hover:border-[#3B82F6] cursor-pointer'
+                        : 'border-white/10 bg-black/30 opacity-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <span
+                      className={`w-9 h-9 rounded-full bg-gradient-to-br ${preset.accentClass} flex items-center justify-center font-display text-xs font-black text-white`}
+                    >
+                      {unlocked ? preset.initials : <Lock className="w-3.5 h-3.5" />}
+                    </span>
+                    <span className="text-[10px] text-[#E2ECFF] truncate w-full text-center">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Career Title */}
+          {spState.unlockedTitles.length > 1 && (
             <div className="space-y-1.5">
               <label
-                htmlFor="sp-manager-name"
+                htmlFor="sp-career-title"
                 className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]"
               >
-                Manager Name
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="sp-manager-name"
-                  type="text"
-                  maxLength={24}
-                  value={profileNameDraft}
-                  onChange={(e) => setProfileNameDraft(e.target.value)}
-                  className="flex-1 h-10 px-3 rounded-xl border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
-                  placeholder="Enter manager name"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveProfileName}
-                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-600 text-white font-display text-xs font-extrabold hover:bg-blue-500 cursor-pointer whitespace-nowrap"
-                >
-                  {profileNameSaved ? <Check className="w-3.5 h-3.5" /> : null}
-                  <span>{profileNameSaved ? 'Saved' : 'Save'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Favorite Club */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="sp-favorite-club"
-                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]"
-              >
-                Favorite Club
+                Career Title
               </label>
               <select
-                id="sp-favorite-club"
-                value={favoriteClubDisplay}
+                id="sp-career-title"
+                value={spState.selectedTitle}
                 onChange={(e) => {
                   playCardPlace(settings.soundEnabled);
-                  onUpdateSettings?.({ favoriteClub: e.target.value });
+                  selectProfileTitle(e.target.value);
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
+                className="w-full min-h-[var(--sb-btn-h-md)] px-3 rounded-[var(--radius-control)] border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
               >
-                {FAVORITE_CLUB_OPTIONS.map((club) => (
-                  <option key={club} value={club}>
-                    {club}
+                {spState.unlockedTitles.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
                   </option>
                 ))}
               </select>
             </div>
+          )}
 
-            {/* Profile Crest */}
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]">
-                Profile Crest
-              </div>
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                {AVATAR_PRESETS.map((preset) => {
-                  const unlocked = spState.unlockedAvatars.includes(preset.id);
-                  const active = spState.selectedAvatarId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      disabled={!unlocked}
-                      title={unlocked ? preset.label : `${preset.label} (Locked)`}
-                      onClick={() => {
-                        if (!unlocked) return;
-                        playCardPlace(settings.soundEnabled);
-                        selectProfileAvatar(preset.id);
-                      }}
-                      className={`rounded-xl border p-2 flex flex-col items-center gap-1 transition-all ${
-                        active
-                          ? 'border-[#E11D38] bg-[#2A0914]'
-                          : unlocked
-                          ? 'border-[#2563EB]/45 bg-[#041033] hover:border-[#3B82F6] cursor-pointer'
-                          : 'border-white/10 bg-black/30 opacity-50 cursor-not-allowed'
-                      }`}
-                    >
-                      <span
-                        className={`w-9 h-9 rounded-full bg-gradient-to-br ${preset.accentClass} flex items-center justify-center font-display text-xs font-black text-white`}
-                      >
-                        {unlocked ? preset.initials : <Lock className="w-3.5 h-3.5" />}
-                      </span>
-                      <span className="text-[10px] text-[#E2ECFF] truncate w-full text-center">
-                        {preset.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {/* Cloud Account Sync */}
+          <SupabaseAccountCard />
 
-            {/* Career Title */}
-            {spState.unlockedTitles.length > 1 && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="sp-career-title"
-                  className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#93C5FD]"
-                >
-                  Career Title
-                </label>
-                <select
-                  id="sp-career-title"
-                  value={spState.selectedTitle}
-                  onChange={(e) => {
-                    playCardPlace(settings.soundEnabled);
-                    selectProfileTitle(e.target.value);
-                  }}
-                  className="w-full h-10 px-3 rounded-xl border border-[#2563EB]/45 bg-[#041033] text-sm text-white focus:outline-none focus:border-[#E11D38]"
-                >
-                  {spState.unlockedTitles.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Cloud Account Sync */}
-            <SupabaseAccountCard />
-
-            {/* Reset Career */}
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-3">
-              <span className="text-xs text-[#93C5FD]">
-                Reset Single Player level and stats
-              </span>
-              <button
-                type="button"
-                onClick={handleResetSinglePlayerCareer}
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
-                  confirmCareerReset
-                    ? 'border-rose-400 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                    : 'border-white/15 bg-black/30 text-slate-300 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{confirmCareerReset ? 'Confirm Reset' : 'Reset Career'}</span>
-              </button>
-            </div>
+          {/* Reset Career */}
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-3">
+            <span className="text-xs text-[#93C5FD]">
+              Reset Single Player level and stats
+            </span>
+            <Button
+              variant={confirmCareerReset ? 'danger' : 'ghost'}
+              size="sm"
+              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={handleResetSinglePlayerCareer}
+            >
+              {confirmCareerReset ? 'Confirm Reset' : 'Reset Career'}
+            </Button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* GAME MODES PROGRESS & 11-MODE MASTERY COLLECTION MODAL */}

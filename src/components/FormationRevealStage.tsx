@@ -5,6 +5,7 @@ import { getFormationVisualRows } from '../hooks/useAdaptiveArena';
 import { DeckCardBack } from './DeckCardBack';
 import { warmLeagueCatalog } from '../data/gddData';
 import { preloadArenaAssets } from '../utils/arenaAssetPreload';
+import { Button } from './ui';
 
 interface FormationRevealStageProps {
   league: string;
@@ -71,7 +72,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
       aria-label="Formation"
       className={
         asOverlay
-          ? 'fixed inset-0 z-[72] w-full h-full flex flex-col bg-[#020A24] overflow-hidden select-none'
+          ? 'fixed inset-0 z-[var(--sb-z-modal)] w-full h-full flex flex-col bg-[#020A24] overflow-hidden select-none'
           : 'relative flex-1 min-h-0 w-full h-full flex flex-col bg-[#020A24] overflow-hidden select-none'
       }
     >
@@ -88,14 +89,15 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
 
       {/* Optional Compact Top-Left Back Control (Solo Flow) */}
       {onBack && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={onBack}
-          className="absolute top-3 left-3 sm:top-5 sm:left-6 z-20 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#3B82F6]/40 bg-[#041238]/80 text-xs font-semibold text-blue-100 hover:bg-[#0B2362] hover:border-[#60A5FA]/70 transition-colors cursor-pointer whitespace-nowrap"
+          leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+          className="absolute top-3 left-3 sm:top-5 sm:left-6 z-20"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back</span>
-        </button>
+          Back
+        </Button>
       )}
 
       {/* Main Viewport-Fitted Layout */}
@@ -217,14 +219,17 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
                   ))}
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="lg"
                   onClick={onKickoff}
-                  className="w-full h-[clamp(44px,7.6dvh,68px)] mt-[clamp(2px,0.6dvh,8px)] rounded-[16px] bg-gradient-to-b from-[#2096FF] via-[#0D75FF] to-[#0055E6] border-[1.5px] border-[#7DD3FC]/85 text-white font-display text-[clamp(1rem,min(1.85vw,3dvh),1.75rem)] font-black uppercase tracking-[0.08em] inline-flex items-center justify-center gap-3 shadow-[0_12px_34px_rgba(13,117,255,0.48),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                  leftIcon={
+                    <Play className="w-[clamp(18px,min(1.9vw,3dvh),26px)] h-[clamp(18px,min(1.9vw,3dvh),26px)] fill-current shrink-0" />
+                  }
+                  className="w-full h-[clamp(44px,7.6dvh,68px)] mt-[clamp(2px,0.6dvh,8px)] rounded-[16px] text-[clamp(1rem,min(1.85vw,3dvh),1.75rem)] font-black uppercase tracking-[0.08em]"
                 >
-                  <Play className="w-[clamp(18px,min(1.9vw,3dvh),26px)] h-[clamp(18px,min(1.9vw,3dvh),26px)] fill-current shrink-0" />
-                  <span>{ctaLabel}</span>
-                </button>
+                  {ctaLabel}
+                </Button>
               </div>
 
               {/* CENTER VERTICAL DIVIDER */}

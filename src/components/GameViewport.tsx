@@ -231,31 +231,34 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       ro.observe(stageEl);
     }
 
+    // Secondary delayed pass after mobile orientation or browser fullscreen animation settles
+    const onViewportTransitionSettled = () => {
+      scheduleMeasure();
+      window.setTimeout(scheduleMeasure, 160);
+      window.setTimeout(scheduleMeasure, 380);
+    };
+
     const vv = window.visualViewport;
     window.addEventListener('resize', scheduleMeasure, { passive: true });
-    window.addEventListener('orientationchange', scheduleMeasure, { passive: true });
-    document.addEventListener('fullscreenchange', scheduleMeasure);
-    document.addEventListener('webkitfullscreenchange', scheduleMeasure as EventListener);
+    window.addEventListener('orientationchange', onViewportTransitionSettled, { passive: true });
+    document.addEventListener('fullscreenchange', onViewportTransitionSettled);
+    document.addEventListener('webkitfullscreenchange', onViewportTransitionSettled as EventListener);
+    document.addEventListener('mozfullscreenchange', onViewportTransitionSettled as EventListener);
+    document.addEventListener('MSFullscreenChange', onViewportTransitionSettled as EventListener);
     if (vv) {
       vv.addEventListener('resize', scheduleMeasure, { passive: true });
       vv.addEventListener('scroll', scheduleMeasure, { passive: true });
     }
 
-    // Secondary delayed pass after mobile orientation animation settles
-    const onOrientationSettled = () => {
-      window.setTimeout(scheduleMeasure, 180);
-      window.setTimeout(scheduleMeasure, 420);
-    };
-    window.addEventListener('orientationchange', onOrientationSettled, { passive: true });
-
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
-      window.removeEventListener('orientationchange', scheduleMeasure);
-      window.removeEventListener('orientationchange', onOrientationSettled);
-      document.removeEventListener('fullscreenchange', scheduleMeasure);
-      document.removeEventListener('webkitfullscreenchange', scheduleMeasure as EventListener);
+      window.removeEventListener('orientationchange', onViewportTransitionSettled);
+      document.removeEventListener('fullscreenchange', onViewportTransitionSettled);
+      document.removeEventListener('webkitfullscreenchange', onViewportTransitionSettled as EventListener);
+      document.removeEventListener('mozfullscreenchange', onViewportTransitionSettled as EventListener);
+      document.removeEventListener('MSFullscreenChange', onViewportTransitionSettled as EventListener);
       if (vv) {
         vv.removeEventListener('resize', scheduleMeasure);
         vv.removeEventListener('scroll', scheduleMeasure);

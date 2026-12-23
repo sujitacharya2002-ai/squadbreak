@@ -1,6 +1,4 @@
-import React, { useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import React from 'react';
 import {
   ContinentRegion,
   PlayerCard,
@@ -9,7 +7,8 @@ import {
 } from '../data/gddData';
 import { CountryFlag } from './CountryFlag';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
-import { useGameCanvas, useGameCanvasPortalTarget } from './GameViewport';
+import { useGameCanvas } from './GameViewport';
+import { Button, Modal } from './ui';
 
 const CONTINENT_LABEL: Record<ContinentRegion, string> = {
   AFRICA: 'Africa',
@@ -65,19 +64,7 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
   onAction,
   onClose,
 }) => {
-  const portalTarget = useGameCanvasPortalTarget();
   const { inGameCanvas } = useGameCanvas();
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const statLabels =
     card.position === 'GK'
@@ -96,53 +83,56 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
     ? 'text-amber-300'
     : TIER_TEXT[tierKey] ?? 'text-blue-200';
 
-  const modal = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${card.name} player info`}
-      onClick={onClose}
-      className="sb-modal-backdrop z-[95] bg-black/70 backdrop-blur-sm"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`sb-modal-panel animate-overlay-pop ${
-          inGameCanvas ? 'max-w-[560px]' : 'max-w-[460px]'
-        } rounded-2xl border ${borderClass} bg-[#051438]/96 text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-y-auto`}
-      >
-        {/* Top Bar: Name + Clean Unboxed Metadata + Close */}
-        <div className="px-4 py-3 border-b border-blue-400/20 bg-[#041033] flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <h3 className="font-display text-lg font-extrabold text-white truncate">
-                {card.name}
-              </h3>
-              <span className="font-mono text-xs font-bold text-slate-400 shrink-0 tabular-nums">
-                #{shirtNumber}
-              </span>
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-mono text-slate-300 tabular-nums">
-              <span className={`font-bold ${tierTextClass}`}>
-                {isSpecialMatch ? `Special ${tierLabel}` : tierLabel}
-              </span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span className="text-white font-bold">{displayPoints} PTS</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>OVR {card.fifaRating}</span>
-              <span aria-hidden="true" className="text-slate-500">·</span>
-              <span>{posCode}</span>
-            </div>
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel={`${card.name} player info`}
+      size="sm"
+      zLayer="priority"
+      showBackdropArt={false}
+      panelClassName={`${inGameCanvas ? '!max-w-[560px]' : '!max-w-[460px]'} ${borderClass} bg-[#051438]/96 shadow-[0_24px_70px_rgba(0,0,0,0.85)]`}
+      title={
+        <span className="flex items-baseline gap-2 min-w-0">
+          <span className="truncate">{card.name}</span>
+          <span className="font-mono text-xs font-bold text-slate-400 shrink-0 tabular-nums">
+            #{shirtNumber}
+          </span>
+        </span>
+      }
+      subtitle={
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] font-mono text-slate-300 tabular-nums">
+          <span className={`font-bold ${tierTextClass}`}>
+            {isSpecialMatch ? `Special ${tierLabel}` : tierLabel}
+          </span>
+          <span aria-hidden="true" className="text-slate-500">·</span>
+          <span className="text-white font-bold">{displayPoints} PTS</span>
+          <span aria-hidden="true" className="text-slate-500">·</span>
+          <span>OVR {card.fifaRating}</span>
+          <span aria-hidden="true" className="text-slate-500">·</span>
+          <span>{posCode}</span>
+        </span>
+      }
+      footer={
+        actionLabel && onAction ? (
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onAction();
+              }}
+            >
+              {actionLabel}
+            </Button>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close player info"
-            className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-slate-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        ) : undefined
+      }
+    >
 
         {/* Center Square Content: Card Visual + Structured Player Dossier */}
         <div
@@ -259,31 +249,6 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
           )}
         </div>
 
-        {/* Optional Quick Action Footer (e.g., Pick Card / Swap Here) */}
-        {actionLabel && onAction && (
-          <div className="px-4 py-2.5 border-t border-blue-400/20 bg-[#041033] flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 px-3.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onAction();
-              }}
-              className="h-9 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-extrabold transition-colors cursor-pointer shadow-md"
-            >
-              {actionLabel}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+    </Modal>
   );
-
-  return portalTarget ? createPortal(modal, portalTarget) : modal;
 };

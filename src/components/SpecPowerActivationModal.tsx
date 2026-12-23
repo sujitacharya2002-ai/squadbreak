@@ -1,16 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  ArrowUp,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Flame,
   RotateCcw,
   Search,
-  Sparkles,
   User,
   X,
   Zap,
@@ -20,7 +19,6 @@ import type { GameModeDefinition } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import {
   getAllEligibleLegendsForPool,
-  previewTradeImpact,
   shouldRestrictLegendsToSelectedLeagueForPower,
   type MatchPowerState,
   type MatchUnavailablePool,
@@ -35,15 +33,14 @@ import {
   emptyLegendCatalog,
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
-import { fitVirtualCardColumnWidth, getVirtualCardColumnCount } from '../utils/marketGridLayout';
+import { getPaginationSlots, PLAYERS_PER_PAGE } from '../utils/marketGridLayout';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import {
   AUCTION_POWER_CARD_ART,
   SPEC_POWER_THEMES,
   SpecPowerTradingCard,
 } from './PowerTradingCard';
-import { useGameCanvasPortalTarget } from './GameViewport';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Button, Modal } from './ui';
 
 interface SpecPowerActivationModalProps {
   powerId: PowerCardId;
@@ -84,8 +81,6 @@ const POSITION_BUTTONS: Array<{ key: PositionFilter; label: string }> = [
   { key: 'ATK', label: 'ATT' },
 ];
 
-const GRID_GAP = 10;
-
 const formatPosLabel = (pos: Position) => (pos === 'ATK' ? 'ATT' : pos);
 
 export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> = ({
@@ -93,8 +88,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   evaluation,
   mode,
   league,
-  pitchSlots,
-  formation,
   specialCard,
   powerState,
   pitchCards,
@@ -106,13 +99,18 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const def = POWER_CARD_BY_ID[powerId];
   const powerTheme = SPEC_POWER_THEMES[powerId];
   const isTrade = def.category === 'TRADE';
-  const isBalancedMode = mode.id === 'mode-balance';
   const koThreshold = mode.koThreshold ?? 100;
   const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
     mode,
     league,
     powerId
   );
+  const tradeRuleSummary =
+    powerId === 'LEGEND_TRADE'
+      ? `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · once per club per match · the other 2 stay · outgoing player goes to Open Discard`
+      : powerId === 'COUNTRYMEN'
+      ? `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · once per nation per match · the other 2 stay · outgoing player goes to Open Discard`
+      : `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · ${def.effectDescription}`;
 
   const unusedGroups = useMemo(
     () => evaluation.tradeGroups.filter((g) => !g.alreadyUsedThisGroup),
@@ -199,14 +197,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [sortOrder, setSortOrder] = useState<LegendSortOrder>('RATING_DESC');
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>('');
-  const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Keyboard ergonomics: `/` focuses search, `Escape` clears search or closes modal
+  // Keyboard ergonomics: `/` focuses search, ArrowLeft/ArrowRight flip pages, `Escape` clears search or closes modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -218,6 +214,18 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       if (isTrade && e.key === '/' && !isInputFocused) {
         e.preventDefault();
         searchInputRef.current?.focus();
+        return;
+      }
+
+      if (isTrade && !isInputFocused && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentPage((prev) => Math.max(1, prev - 1));
+        return;
+      }
+
+      if (isTrade && !isInputFocused && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentPage((prev) => prev + 1);
         return;
       }
 
@@ -276,53 +284,39 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     sortOrder,
   ]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredLegends.length / PLAYERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+
   useEffect(() => {
-    setShowBackToTop(false);
-    setScrollTop(0);
+    setCurrentPage(1);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [posFilter, clubFilter, nationFilter, teammatesOnly, legendSearch, sortOrder]);
 
   useEffect(() => {
-    if (!isTrade) return;
-    const root = scrollContainerRef.current;
-    if (!root) return;
-    const measure = () => {
-      setViewport({ width: root.clientWidth, height: root.clientHeight });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, [isTrade, isModalActivatable, allEligibleOutgoingEntries.length, filteredLegends.length]);
-
-  const columnCount = getVirtualCardColumnCount(viewport.width);
-  const slotWidth = Math.max(
-    72,
-    (Math.max(viewport.width, 320) - 24 - GRID_GAP * (columnCount - 1)) / columnCount
-  );
-  const columnWidth = fitVirtualCardColumnWidth(
-    viewport.width,
-    viewport.height,
-    columnCount,
-    GRID_GAP
-  );
-  const rowHeight = Math.round(columnWidth * (7 / 5) + 36);
-  const rowCount = Math.max(1, Math.ceil(filteredLegends.length / columnCount));
-  const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - 2);
-  const endRow = Math.min(
-    rowCount,
-    Math.ceil((scrollTop + Math.max(viewport.height, rowHeight)) / rowHeight) + 2
-  );
-  const virtualLegends: Array<{ leg: (typeof filteredLegends)[number]; index: number }> = [];
-  for (let row = startRow; row < endRow; row++) {
-    for (let col = 0; col < columnCount; col++) {
-      const index = row * columnCount + col;
-      if (index >= filteredLegends.length) break;
-      virtualLegends.push({ leg: filteredLegends[index], index });
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
     }
-  }
+  }, [currentPage, totalPages]);
+
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [safePage]);
+
+  const pageOffset = (safePage - 1) * PLAYERS_PER_PAGE;
+  const pageLegends = useMemo(
+    () => filteredLegends.slice(pageOffset, pageOffset + PLAYERS_PER_PAGE),
+    [filteredLegends, pageOffset]
+  );
+  const pageStart = filteredLegends.length === 0 ? 0 : pageOffset + 1;
+  const pageEnd = Math.min(filteredLegends.length, pageOffset + pageLegends.length);
+  const paginationSlots = useMemo(
+    () => getPaginationSlots(safePage, totalPages),
+    [safePage, totalPages]
+  );
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -383,19 +377,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     }
   };
 
-  const impact = useMemo(() => {
-    if (!selectedOutEntry || !chosenLegend) return null;
-    return previewTradeImpact(
-      pitchSlots,
-      formation,
-      mode,
-      specialCard,
-      powerState,
-      selectedOutEntry.slotKey,
-      chosenLegend
-    );
-  }, [selectedOutEntry, chosenLegend, pitchSlots, formation, mode, specialCard, powerState]);
-
   const remainingActivations = Math.max(0, mode.maxActivations - powerState.activationsUsed);
   const remainingBonusCap = Math.max(0, mode.maxDirectBonus - powerState.directBonusPointsTotal);
 
@@ -405,49 +386,37 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     powerId === 'SAVANNAH' ||
     powerId === 'RISING_SUN';
 
-  const portalTarget = useGameCanvasPortalTarget();
-
-  const modal = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Activate ${def.title}`}
-      onClick={onCancel}
-      className="sb-modal-backdrop z-[90] bg-[#01081C]/85 backdrop-blur-md"
+  return (
+    <Modal
+      open
+      onClose={onCancel}
+      ariaLabel={`Activate ${def.title}`}
+      size={isTrade ? 'xl' : 'md'}
+      zLayer="overlay"
+      closeOnEscape={false}
+      panelClassName={`border-2 ${
+        isTrade
+          ? 'sb-picker-modal border-[#EAB308]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99'
+          : 'max-w-2xl border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98'
+      } shadow-[0_28px_90px_rgba(0,0,0,0.92)]`}
+      bodyClassName="flex flex-col overflow-hidden"
     >
-      <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={`relative z-10 animate-overlay-pop rounded-2xl border-2 border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98 text-white shadow-[0_28px_90px_rgba(0,0,0,0.92)] ${
-          isTrade ? 'sb-picker-modal sb-modal-panel-90' : 'sb-modal-panel max-w-2xl'
-        }`}
-      >
         {/* Top Header */}
         {isTrade ? (
-          <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2 border-b border-[#2563EB]/45 bg-gradient-to-r from-[#061844] via-[#08205A] to-[#061844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+          <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-amber-300/60 bg-gradient-to-r from-[#8A5A06] via-[#C9970F] to-[#8A5A06] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#FDE047] bg-[#3A2A06] flex items-center justify-center text-[#FDE047] shrink-0 shadow">
                 <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight">
-                  {def.title} — Pick a Legend to Trade
-                </h2>
-                <p className="hidden sm:block font-mono text-[11px] text-sky-200/80 truncate leading-tight">
-                  {restrictToSelectedLeague ? `${league} Legends` : 'All League Legends'}
-                  {isBalancedMode && powerId === 'LEGEND_TRADE' ? ' · Once per club' : ''}
-                  {specialCard ? ` · Hot Club: ${specialCard.club}` : ''}
-                </p>
-              </div>
+              <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
+                Legend Trade · {def.title}
+              </h2>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-amber-400/70 bg-gradient-to-r from-amber-500/20 via-yellow-500/12 to-amber-500/20 shadow-[0_0_14px_rgba(250,204,21,0.18)] whitespace-nowrap shrink-0">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200/80 hidden sm:inline">
-                  Eligible
-                </span>
-                <span className="font-display text-sm sm:text-base font-black text-amber-300 tabular-nums">
-                  {allEligibleOutgoingEntries.length} Teammates
+              <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#FDE047] bg-[#3A2A06] shadow-sm whitespace-nowrap shrink-0">
+                <span className="font-mono text-[11px] font-extrabold text-[#FEF08A] tabular-nums">
+                  Legends: {allTradableLegends.length} Left
                 </span>
               </div>
 
@@ -455,7 +424,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 type="button"
                 onClick={onCancel}
                 aria-label="Close modal"
-                className="w-8 h-8 rounded-xl border border-[#3B82F6]/60 bg-[#0A225A] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="w-8 h-8 rounded-xl border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -597,25 +566,22 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={onCancel}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl border border-white/15 bg-white/5 text-sm font-bold text-slate-200 hover:bg-white/12 cursor-pointer transition-colors"
-              >
+              <Button variant="ghost" size="md" onClick={onCancel}>
                 Cancel (No Cost)
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="gold"
+                size="lg"
                 disabled={!isModalActivatable}
                 onClick={() => onConfirmBonus(powerId)}
-                className="min-h-[46px] px-7 py-2.5 rounded-xl font-display text-base font-black uppercase tracking-wide text-slate-950 hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_6px_24px_rgba(250,204,21,0.35),inset_0_1px_0_rgba(255,255,255,0.55)] inline-flex items-center gap-2 transition-all"
+                leftIcon={<Zap className="w-4 h-4 fill-current" />}
+                className="uppercase tracking-wide shadow-[0_6px_24px_rgba(250,204,21,0.35),inset_0_1px_0_rgba(255,255,255,0.55)]"
                 style={{
                   background: `linear-gradient(135deg, ${powerTheme.footerStops[0]} 0%, ${powerTheme.footerStops[1]} 100%)`,
                 }}
               >
-                <Zap className="w-4 h-4 fill-current" />
-                <span>Claim +{evaluation.effectiveBonusPoints} PTS Return</span>
-              </button>
+                Claim +{evaluation.effectiveBonusPoints} PTS Return
+              </Button>
             </div>
           </div>
         ) : !isModalActivatable || allEligibleOutgoingEntries.length === 0 ? (
@@ -643,19 +609,21 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       : evaluation.disabledReason ?? `No eligible ${def.title} available right now.`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  className="min-h-[44px] px-6 py-2.5 rounded-xl border border-white/20 bg-white/10 text-sm font-bold text-white hover:bg-white/15 cursor-pointer"
-                >
+                <Button variant="secondary" size="md" onClick={onCancel}>
                   Close
-                </button>
+                </Button>
               </div>
             );
           })()
         ) : (
           /* PICK-A-PLAYER STYLE LEGEND TRADE GALLERY + COMPACT BOTTOM TRADE DOCK */
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
+            {/* TRADE RULE SUMMARY BANNER */}
+            <div className="sb-picker-footer-hint shrink-0 rounded-xl border border-[#EAB308]/70 bg-[#3A2A06]/55 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[#FEF08A]">
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#FDE047] shrink-0" />
+              <span className="truncate">{tradeRuleSummary}</span>
+            </div>
+
             {/* FILTER BAR ROW 1: SEARCH + LIVE COUNT + HOT TEAMMATES + RESET */}
             <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
               <div className="relative flex-1 min-w-[min(220px,100%)]">
@@ -686,20 +654,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     /
                   </kbd>
                 )}
-              </div>
-
-              {/* Live Match Count */}
-              <div
-                aria-live="polite"
-                className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${
-                  hasActiveFilters
-                    ? 'border-sky-400/60 bg-sky-500/15 text-sky-100'
-                    : 'border-[#2563EB]/45 bg-[#051438] text-sky-200/90'
-                }`}
-              >
-                <span>{filteredLegends.length}</span>
-                <span className="text-sky-300/70">/ {allTradableLegends.length}</span>
-                <span className="hidden md:inline text-sky-300/80">legends</span>
               </div>
 
               {/* Hot Teammates Quick Filter */}
@@ -808,21 +762,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               </div>
             </div>
 
-            {/* GENEROUS SMOOTH-SCROLLING LEGEND CARDS GRID */}
-            <div className="relative flex-1 min-h-0 rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
+            {/* PAGINATED 20-LEGEND CARDS GRID */}
+            <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
               <div
                 ref={scrollContainerRef}
-                onScroll={(e) => {
-                  const top = e.currentTarget.scrollTop;
-                  setScrollTop((prev) =>
-                    Math.floor(prev / rowHeight) === Math.floor(top / rowHeight) ? prev : top
-                  );
-                  const shouldShow = top > 220;
-                  if (shouldShow !== showBackToTop) {
-                    setShowBackToTop(shouldShow);
-                  }
-                }}
-                className="absolute inset-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
               >
                 {filteredLegends.length === 0 ? (
                   <div className="h-full min-h-[200px] flex flex-col items-center justify-center gap-3 text-center px-4">
@@ -841,10 +785,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     )}
                   </div>
                 ) : (
-                  <div className="relative w-full" style={{ height: rowCount * rowHeight }}>
-                    {virtualLegends.map(({ leg, index }) => {
-                      const row = Math.floor(index / columnCount);
-                      const col = index % columnCount;
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
+                    {pageLegends.map((leg) => {
                       const isSel = selectedLegendId === leg.athleteId;
                       const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);
                       const legPts = getSinglePlayerCardBasePoints(leg, specialCard?.athleteId);
@@ -854,14 +796,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           type="button"
                           onClick={() => handleSelectLegend(leg)}
                           title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P)`}
-                          style={{
-                            position: 'absolute',
-                            top: row * rowHeight,
-                            left: col * (slotWidth + GRID_GAP) + Math.max(0, (slotWidth - columnWidth) / 2),
-                            width: columnWidth,
-                            height: rowHeight - 8,
-                          }}
-                          className={`flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                          className={`relative w-[114px] flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                             isSel
                               ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
                               : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464]'
@@ -873,7 +808,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                             </div>
                           )}
 
-                          <div className="w-full min-h-0 flex-1">
+                          <div className="w-[100px] h-[150px] shrink-0 [&>div]:w-[100px] [&>div]:h-[150px] [&>div]:aspect-auto">
                             <PlayerTradingCard
                               card={leg}
                               compact
@@ -885,16 +820,16 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           </div>
 
                           <div
-                            className={`w-full rounded-md border px-1.5 py-0.5 flex items-center justify-center gap-1 ${
+                            className={`w-full rounded-md border px-1 py-0.5 flex items-center justify-center gap-1 ${
                               isSel
                                 ? 'border-amber-300 bg-amber-400/20'
                                 : 'border-amber-400/55 bg-[#030C24]'
                             }`}
                           >
-                            <span className="font-display text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums leading-tight">
+                            <span className="font-display text-xs font-extrabold text-amber-300 tabular-nums leading-tight">
                               {legPts}P
                             </span>
-                            <span className="font-mono text-[9px] sm:text-[10px] font-bold text-amber-200/85 leading-tight">
+                            <span className="font-mono text-[9px] font-bold text-amber-200/85 leading-tight">
                               LEGEND
                             </span>
                           </div>
@@ -905,25 +840,69 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 )}
               </div>
 
-              {/* Quick Back-to-Top Floating Button */}
-              {showBackToTop && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  aria-label="Scroll back to top"
-                  className="absolute bottom-3 right-5 z-20 h-8 px-3 rounded-full border border-[#60A5FA]/70 bg-[#08205A]/95 hover:bg-[#2563EB] text-xs font-mono font-bold text-white shadow-[0_6px_18px_rgba(0,0,0,0.65)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <ArrowUp className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Top</span>
-                </button>
+              {/* Compact Pagination Bar (20 legends per page) */}
+              {filteredLegends.length > 0 && (
+                <div className="shrink-0 border-t border-[#EAB308]/35 bg-[#041030]/95 px-3 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-bold text-amber-100/90 tabular-nums">
+                    Showing {pageStart}–{pageEnd} of {filteredLegends.length}
+                  </span>
+
+                  <nav aria-label="Legend trade pagination" className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                      aria-label="Previous page"
+                      className="h-7 px-2 rounded-lg border border-[#EAB308]/45 bg-[#061844] text-amber-100 hover:bg-[#3A2A06]/70 hover:border-[#FDE047] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Prev</span>
+                    </button>
+
+                    {paginationSlots.map((slot, idx) =>
+                      slot === 'ellipsis' ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="px-1 font-mono text-[11px] text-amber-200/60 select-none"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setCurrentPage(slot)}
+                          aria-label={`Page ${slot}`}
+                          aria-current={slot === safePage ? 'page' : undefined}
+                          className={`min-w-7 h-7 px-1.5 rounded-lg border font-mono text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
+                            slot === safePage
+                              ? 'border-[#FDE047] bg-[#FACC15] text-[#3A2304] shadow-[0_0_10px_rgba(250,204,21,0.4)]'
+                              : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white hover:border-[#EAB308]/60 hover:bg-[#0A2464]'
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                      aria-label="Next page"
+                      className="h-7 px-2 rounded-lg border border-[#EAB308]/45 bg-[#061844] text-amber-100 hover:bg-[#3A2A06]/70 hover:border-[#FDE047] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span className="hidden sm:inline">Next</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </nav>
+                </div>
               )}
             </div>
 
             {/* COMPACT BOTTOM TRADE CONFIRMATION BAR */}
-            <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/60 bg-[#051640] px-4 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
-              {/* Left Legend Info + Live Trade Impact */}
+            <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#EAB308]/60 bg-[#041033] px-4 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+              {/* Left Trade Preview: Mini Cards + Single-Line Player Swap Readout */}
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 {chosenLegend ? (
                   <>
@@ -932,14 +911,14 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       aria-label="Selected trade preview"
                     >
                       {selectedOutEntry && (
-                        <div className="w-11 sm:w-14">
+                        <div className="w-11 sm:w-12">
                           <PlayerTradingCard card={selectedOutEntry.card} disableInspect />
                         </div>
                       )}
                       {selectedOutEntry && (
-                        <ArrowLeftRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        <ArrowLeftRight className="w-4 h-4 text-[#FDE047] shrink-0" />
                       )}
-                      <div className="w-11 sm:w-14">
+                      <div className="w-11 sm:w-12">
                         <PlayerTradingCard
                           card={chosenLegend}
                           disableInspect
@@ -947,57 +926,20 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                         />
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#0A2563] border border-[#3B82F6]/60 font-mono text-xs font-extrabold text-sky-200 shrink-0">
-                      {formatPosLabel(chosenLegend.position)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-display text-sm sm:text-base font-extrabold text-white flex items-center gap-2 truncate">
-                        {impact && selectedOutEntry ? (
-                          <>
-                            <span className="truncate">
-                              {selectedOutEntry.card.name} →{' '}
-                              <span className="text-amber-300">{chosenLegend.name}</span>
-                            </span>
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-[11px] sm:text-xs font-extrabold tabular-nums shrink-0 ${
-                                impact.pointDelta >= 0
-                                  ? 'border-amber-300/70 bg-gradient-to-r from-amber-400/25 to-yellow-500/20 text-amber-200 shadow-[0_0_12px_rgba(250,204,21,0.2)]'
-                                  : 'border-rose-400/60 bg-rose-500/15 text-rose-200'
-                              }`}
-                            >
-                              {impact.pointDelta >= 0 ? `+${impact.pointDelta}` : impact.pointDelta} PTS Return
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="truncate text-amber-300">{chosenLegend.name}</span>
-                            {isSpecialPlayerTeammate(chosenLegend, specialCard) && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/25 border border-sky-300/60 font-mono text-[10px] font-bold text-sky-200 shrink-0">
-                                <Sparkles className="w-3 h-3" />
-                                HOT TEAMMATE
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </div>
-                      <div className="font-mono text-[11px] sm:text-xs text-sky-200/90 truncate">
-                        {chosenLegend.club} · {chosenLegend.nationality}
-                        {impact?.willTrigger100KO && (
-                          <span className="font-bold text-amber-300">
-                            {' '}
-                            · Triggers {koThreshold}-Pt Knockout!
+
+                    <div className="font-display text-sm sm:text-lg font-extrabold tracking-tight uppercase flex items-center gap-1.5 min-w-0 truncate">
+                      {selectedOutEntry ? (
+                        <>
+                          <span className="truncate text-white">
+                            {selectedOutEntry.card.name} →
                           </span>
-                        )}
-                        {impact && !impact.willTrigger100KO && impact.willCompleteAllObjectives && (
-                          <span className="font-bold text-sky-300"> · Unlocks Final Whistle!</span>
-                        )}
-                        {impact && impact.objectivesBroken.length > 0 && (
-                          <span className="font-semibold text-rose-300">
-                            {' '}
-                            · Breaks {impact.objectivesBroken.join(', ')}
+                          <span className="truncate text-[#FDE047]">
+                            {chosenLegend.name}
                           </span>
-                        )}
-                      </div>
+                        </>
+                      ) : (
+                        <span className="truncate text-[#FDE047]">{chosenLegend.name}</span>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -1012,17 +954,17 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 )}
               </div>
 
-              {/* Right Controls: Outgoing Player Select + Confirm / Close */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 ml-auto">
-                <div className="relative min-w-[min(180px,100%)] sm:min-w-[230px] lg:min-w-[290px] flex-1 sm:flex-none">
-                  <User className="w-4 h-4 text-sky-300/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {/* Right Controls: Outgoing Player Select + Confirm Trade */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 ml-auto">
+                <div className="relative min-w-[min(180px,100%)] sm:min-w-[240px] lg:min-w-[300px] flex-1 sm:flex-none">
+                  <User className="w-4 h-4 text-[#93C5FD] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
                     aria-label="Select Player to Trade"
                     value={selectedOutEntry?.slotKey ?? ''}
                     onChange={(e) => handleSelectOutgoingDropdown(e.target.value)}
-                    className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm font-semibold text-white appearance-none focus:outline-none focus:border-[#60A5FA] cursor-pointer"
+                    className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#3B82F6]/60 bg-[#051438] text-xs sm:text-sm font-bold text-white appearance-none focus:outline-none focus:border-[#60A5FA] cursor-pointer"
                   >
-                    <option value="" className="bg-[#041133] text-slate-300">
+                    <option value="" className="bg-[#051438] text-slate-300">
                       Select Player to Trade
                     </option>
                     {compatibleOutgoingEntries.map((entry) => {
@@ -1034,7 +976,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                         <option
                           key={entry.slotKey}
                           value={entry.slotKey}
-                          className="bg-[#041133] text-white"
+                          className="bg-[#051438] text-white"
                         >
                           {entry.card.name} · {entry.card.club} ({formatPosLabel(entry.card.position)} ·{' '}
                           {pts}P)
@@ -1042,11 +984,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       );
                     })}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-sky-300/80 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-4 h-4 text-[#93C5FD] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="gold"
+                  size="md"
                   disabled={!selectedOutEntry || !chosenLegend}
                   onClick={() => {
                     if (selectedOutEntry && chosenLegend) {
@@ -1058,26 +1001,15 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       );
                     }
                   }}
-                  className="h-10 px-5 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-slate-950 font-display text-xs sm:text-sm font-black uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_6px_20px_rgba(250,204,21,0.32)] inline-flex items-center gap-1.5 whitespace-nowrap"
+                  leftIcon={<ArrowLeftRight className="w-4 h-4" />}
+                  className="uppercase tracking-wider"
                 >
-                  <ArrowLeftRight className="w-4 h-4" />
-                  <span>Confirm Player</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  className="h-10 px-4 rounded-xl border border-[#3B82F6]/60 bg-[#0A225A] text-xs sm:text-sm font-bold text-white hover:bg-[#12337E] cursor-pointer shrink-0"
-                >
-                  Close
-                </button>
+                  Confirm Trade
+                </Button>
               </div>
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
-
-  return portalTarget ? createPortal(modal, portalTarget) : modal;
 };

@@ -27,3 +27,23 @@ export function fitVirtualCardColumnWidth(
   }
   return raw;
 }
+
+/** Fixed number of player/legend cards displayed per page in picker modals. */
+export const PLAYERS_PER_PAGE = 20;
+
+export type PaginationSlot = number | 'ellipsis';
+
+/** Build a compact, stable list of page numbers with ellipsis gaps. */
+export function getPaginationSlots(currentPage: number, totalPages: number): PaginationSlot[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  if (currentPage <= 3) {
+    return [1, 2, 3, 4, 'ellipsis', totalPages];
+  }
+  if (currentPage >= totalPages - 2) {
+    return [1, 'ellipsis', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+  }
+  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages];
+}
+

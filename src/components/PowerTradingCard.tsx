@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { PowerCardKind } from '../data/gddData';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import type { PowerRuntimeStatus } from '../engine/powerCardEngine';
@@ -1359,6 +1359,19 @@ export const PowerTradingCard: React.FC<PowerTradingCardProps> = ({
   return cardBody;
 };
 
+export type SpecPowerCrestKind =
+  | 'crown'
+  | 'diamond'
+  | 'nodes'
+  | 'globe'
+  | 'bolt'
+  | 'wingstar'
+  | 'stars'
+  | 'eagle'
+  | 'sun'
+  | 'horizon'
+  | 'trophy';
+
 export interface SpecPowerTheme {
   outerStops: [string, string, string];
   interiorStops: [string, string, string];
@@ -1367,130 +1380,340 @@ export interface SpecPowerTheme {
   accentStroke: string;
   titleColor: string;
   subColor: string;
+  beamLeftColor: string;
+  beamRightColor: string;
+  plaqueFill: string;
+  crestKind: SpecPowerCrestKind;
   glowClass: string;
 }
 
 export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
   LEGEND_TRADE: {
-    outerStops: ['#FFFDF0', '#EAB308', '#8F6009'],
-    interiorStops: ['#78350F', '#361904', '#160A01'],
+    outerStops: ['#FFF9D6', '#EAB308', '#854D0E'],
+    interiorStops: ['#0C1E4E', '#050E29', '#020718'],
     footerStops: ['#FEF08A', '#CA8A04'],
     footerText: '#2B1904',
-    accentStroke: '#FDE047',
-    titleColor: '#FEF9C3',
+    accentStroke: '#FACC15',
+    titleColor: '#FEF3C7',
     subColor: '#FDE68A',
-    glowClass: 'from-amber-400/80 via-yellow-200/90 to-amber-500/80',
+    beamLeftColor: 'rgba(225, 29, 72, 0.34)',
+    beamRightColor: 'rgba(37, 99, 235, 0.38)',
+    plaqueFill: 'rgba(4, 12, 36, 0.94)',
+    crestKind: 'crown',
+    glowClass: 'from-amber-400/85 via-yellow-200/90 to-amber-500/85',
   },
   GOLDMAN: {
     outerStops: ['#FEF3C7', '#F59E0B', '#78350F'],
-    interiorStops: ['#92400E', '#451A03', '#1C0A01'],
+    interiorStops: ['#2A1805', '#0D0C1D', '#030614'],
     footerStops: ['#FDE68A', '#D97706'],
     footerText: '#271102',
-    accentStroke: '#FCD34D',
+    accentStroke: '#FBBF24',
     titleColor: '#FEF08A',
-    subColor: '#FEF3C7',
+    subColor: '#FDE68A',
+    beamLeftColor: 'rgba(245, 158, 11, 0.32)',
+    beamRightColor: 'rgba(220, 38, 38, 0.28)',
+    plaqueFill: 'rgba(14, 10, 4, 0.94)',
+    crestKind: 'diamond',
     glowClass: 'from-yellow-400/85 via-amber-200/95 to-orange-500/80',
   },
   CHEMISTRY: {
-    outerStops: ['#D1FAE5', '#10B981', '#064E3B'],
-    interiorStops: ['#065F46', '#042F2E', '#021716'],
+    outerStops: ['#D1FAE5', '#10B981', '#065F46'],
+    interiorStops: ['#063B36', '#041C24', '#020B14'],
     footerStops: ['#6EE7B7', '#059669'],
     footerText: '#022C22',
     accentStroke: '#34D399',
-    titleColor: '#D1FAE5',
+    titleColor: '#ECFDF5',
     subColor: '#A7F3D0',
+    beamLeftColor: 'rgba(16, 185, 129, 0.32)',
+    beamRightColor: 'rgba(59, 130, 246, 0.30)',
+    plaqueFill: 'rgba(3, 20, 22, 0.94)',
+    crestKind: 'nodes',
     glowClass: 'from-emerald-400/85 via-teal-200/95 to-emerald-600/80',
   },
   COUNTRYMEN: {
-    outerStops: ['#E0F2FE', '#0284C7', '#0C1A3B'],
-    interiorStops: ['#075985', '#0C234B', '#040B1D'],
+    outerStops: ['#E0F2FE', '#38BDF8', '#1E3A8A'],
+    interiorStops: ['#0A2E5C', '#071534', '#020818'],
     footerStops: ['#7DD3FC', '#0284C7'],
     footerText: '#061A30',
-    accentStroke: '#38BDF8',
-    titleColor: '#E0F2FE',
+    accentStroke: '#60A5FA',
+    titleColor: '#F0F9FF',
     subColor: '#BAE6FD',
+    beamLeftColor: 'rgba(56, 189, 248, 0.34)',
+    beamRightColor: 'rgba(239, 68, 68, 0.28)',
+    plaqueFill: 'rgba(4, 15, 38, 0.94)',
+    crestKind: 'globe',
     glowClass: 'from-sky-400/85 via-cyan-200/95 to-blue-500/85',
   },
   ELITE_SQUAD: {
-    outerStops: ['#F5D0FE', '#9333EA', '#3B0764'],
-    interiorStops: ['#6B21A8', '#290945', '#0D031A'],
+    outerStops: ['#F5D0FE', '#A855F7', '#4C1D95'],
+    interiorStops: ['#2E1065', '#150833', '#060314'],
     footerStops: ['#F0ABFC', '#9333EA'],
     footerText: '#1E0533',
     accentStroke: '#E879F9',
-    titleColor: '#FAE8FF',
+    titleColor: '#FDF4FF',
     subColor: '#F5D0FE',
+    beamLeftColor: 'rgba(217, 70, 239, 0.32)',
+    beamRightColor: 'rgba(59, 130, 246, 0.34)',
+    plaqueFill: 'rgba(18, 6, 38, 0.94)',
+    crestKind: 'bolt',
     glowClass: 'from-purple-500/85 via-fuchsia-200/95 to-violet-600/85',
   },
   TEN_PLUS: {
-    outerStops: ['#CFFAFE', '#06B6D4', '#164E63'],
-    interiorStops: ['#155E75', '#083344', '#03151D'],
+    outerStops: ['#ECFEFF', '#22D3EE', '#0E7490'],
+    interiorStops: ['#083344', '#061830', '#020918'],
     footerStops: ['#67E8F9', '#0891B2'],
     footerText: '#042029',
     accentStroke: '#22D3EE',
     titleColor: '#ECFEFF',
     subColor: '#A5F3FC',
+    beamLeftColor: 'rgba(34, 211, 238, 0.34)',
+    beamRightColor: 'rgba(225, 29, 72, 0.28)',
+    plaqueFill: 'rgba(4, 18, 34, 0.94)',
+    crestKind: 'wingstar',
     glowClass: 'from-cyan-400/85 via-sky-200/95 to-teal-500/85',
   },
   EURO_GLORY: {
-    outerStops: ['#DBEAFE', '#2563EB', '#172554'],
-    interiorStops: ['#1E3A8A', '#0E1C4D', '#050A21'],
+    outerStops: ['#FEF08A', '#3B82F6', '#172554'],
+    interiorStops: ['#172554', '#0A1436', '#03081C'],
     footerStops: ['#FDE047', '#2563EB'],
     footerText: '#071330',
     accentStroke: '#93C5FD',
-    titleColor: '#FEF08A',
+    titleColor: '#FEF9C3',
     subColor: '#DBEAFE',
+    beamLeftColor: 'rgba(59, 130, 246, 0.34)',
+    beamRightColor: 'rgba(250, 204, 21, 0.30)',
+    plaqueFill: 'rgba(5, 13, 38, 0.94)',
+    crestKind: 'stars',
     glowClass: 'from-blue-500/85 via-amber-200/90 to-indigo-600/85',
   },
   AMERICAN_CAPTAIN: {
-    outerStops: ['#FEE2E2', '#DC2626', '#1E3A8A'],
-    interiorStops: ['#1E3A8A', '#450A0A', '#140610'],
+    outerStops: ['#FEF08A', '#EF4444', '#1E3A8A'],
+    interiorStops: ['#1E3A8A', '#3B0A1A', '#04081A'],
     footerStops: ['#FDE68A', '#DC2626'],
     footerText: '#24060A',
     accentStroke: '#FCA5A5',
     titleColor: '#FEF3C7',
-    subColor: '#DBEAFE',
+    subColor: '#FDE68A',
+    beamLeftColor: 'rgba(239, 68, 68, 0.35)',
+    beamRightColor: 'rgba(37, 99, 235, 0.35)',
+    plaqueFill: 'rgba(14, 9, 28, 0.94)',
+    crestKind: 'eagle',
     glowClass: 'from-red-500/85 via-amber-200/95 to-blue-600/85',
   },
   SAVANNAH: {
     outerStops: ['#FEF08A', '#EA580C', '#14532D'],
-    interiorStops: ['#9A3412', '#3B1606', '#081F12'],
+    interiorStops: ['#431407', '#1E1B08', '#05150C'],
     footerStops: ['#FDE047', '#EA580C'],
     footerText: '#230C02',
     accentStroke: '#FB923C',
     titleColor: '#FDE68A',
     subColor: '#FFEDD5',
+    beamLeftColor: 'rgba(249, 115, 22, 0.34)',
+    beamRightColor: 'rgba(16, 185, 129, 0.30)',
+    plaqueFill: 'rgba(18, 11, 5, 0.94)',
+    crestKind: 'sun',
     glowClass: 'from-orange-500/85 via-amber-200/95 to-emerald-500/85',
   },
   RISING_SUN: {
-    outerStops: ['#FFE4E6', '#E11D48', '#7F1D1D'],
-    interiorStops: ['#9F1239', '#450A19', '#190308'],
+    outerStops: ['#FFE4E6', '#E11D48', '#881337'],
+    interiorStops: ['#4C0519', '#240512', '#0B030A'],
     footerStops: ['#FDE68A', '#E11D48'],
     footerText: '#2B040D',
     accentStroke: '#FDA4AF',
     titleColor: '#FFE4E6',
     subColor: '#FEF3C7',
+    beamLeftColor: 'rgba(244, 63, 94, 0.36)',
+    beamRightColor: 'rgba(245, 158, 11, 0.30)',
+    plaqueFill: 'rgba(26, 5, 14, 0.94)',
+    crestKind: 'horizon',
     glowClass: 'from-rose-500/85 via-amber-200/95 to-red-600/85',
   },
   WORLD_CHAMPIONS: {
-    outerStops: ['#FEF9C3', '#EAB308', '#065F46'],
-    interiorStops: ['#713F12', '#1B3B2B', '#051A10'],
+    outerStops: ['#FEF9C3', '#EAB308', '#047857'],
+    interiorStops: ['#064E3B', '#082026', '#020B12'],
     footerStops: ['#FEF08A', '#D97706'],
     footerText: '#1F1202',
     accentStroke: '#FACC15',
     titleColor: '#FEF9C3',
     subColor: '#FDE68A',
+    beamLeftColor: 'rgba(16, 185, 129, 0.34)',
+    beamRightColor: 'rgba(234, 179, 8, 0.34)',
+    plaqueFill: 'rgba(4, 20, 18, 0.94)',
+    crestKind: 'trophy',
     glowClass: 'from-yellow-400/90 via-amber-100/95 to-emerald-500/85',
   },
 };
 
-export const AUCTION_POWER_CARD_ART: Partial<Record<PowerCardId, string>> = {
+export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   LEGEND_TRADE: '/src/assets/images/power_legend_trade_1797570214546.jpg',
+  GOLDMAN: '/src/assets/images/power_goldman_art_1797661424201.jpg',
+  CHEMISTRY: '/src/assets/images/power_chemistry_art_1797661426456.jpg',
   COUNTRYMEN: '/src/assets/images/power_countrymen_1797570216472.jpg',
   ELITE_SQUAD: '/src/assets/images/power_elite_squad_1797570217875.jpg',
-  RISING_SUN: '/src/assets/images/power_rising_sun_1797570217579.jpg',
-  SAVANNAH: '/src/assets/images/power_savannah_1797570217164.jpg',
+  TEN_PLUS: '/src/assets/images/power_ten_plus_art_1797661425526.jpg',
   EURO_GLORY: '/src/assets/images/power_euro_glory_1797570217603.jpg',
+  AMERICAN_CAPTAIN: '/src/assets/images/power_panamerica_art_1797661427872.jpg',
+  SAVANNAH: '/src/assets/images/power_savannah_1797570217164.jpg',
+  RISING_SUN: '/src/assets/images/power_rising_sun_1797570217579.jpg',
+  WORLD_CHAMPIONS: '/src/assets/images/power_world_champions_art_1797661428257.jpg',
 };
+
+const SpecMiniCrest: React.FC<{ kind: SpecPowerCrestKind; color: string }> = ({
+  kind,
+  color,
+}) => {
+  switch (kind) {
+    case 'crown':
+      return (
+        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
+          <path d="M2 14L4 5L8.5 9.5L12 3L15.5 9.5L20 5L22 14H2ZM3 15.5H21V17H3V15.5Z" fill={color} />
+        </svg>
+      );
+    case 'diamond':
+      return (
+        <svg viewBox="0 0 20 18" className="w-[clamp(8px,11cqw,13px)] h-[clamp(7px,9.5cqw,11px)] shrink-0" aria-hidden="true">
+          <path d="M5 2H15L19 7L10 17L1 7L5 2Z" fill={color} />
+        </svg>
+      );
+    case 'nodes':
+      return (
+        <svg viewBox="0 0 22 18" className="w-[clamp(9px,12cqw,14px)] h-[clamp(7px,9.5cqw,11px)] shrink-0" aria-hidden="true">
+          <path d="M11 3L18 9L11 15L4 9L11 3Z" fill="none" stroke={color} strokeWidth="2" />
+          <circle cx="11" cy="3" r="2.3" fill={color} />
+          <circle cx="18" cy="9" r="2.3" fill={color} />
+          <circle cx="11" cy="15" r="2.3" fill={color} />
+          <circle cx="4" cy="9" r="2.3" fill={color} />
+        </svg>
+      );
+    case 'globe':
+      return (
+        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.5" fill="none" stroke={color} strokeWidth="1.9" />
+          <ellipse cx="10" cy="10" rx="3.5" ry="7.5" fill="none" stroke={color} strokeWidth="1.5" />
+          <line x1="2.5" y1="10" x2="17.5" y2="10" stroke={color} strokeWidth="1.5" />
+        </svg>
+      );
+    case 'bolt':
+      return (
+        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
+          <path d="M11.5 1.5L4 11H10L8.5 18.5L16 9H10L11.5 1.5Z" fill={color} />
+        </svg>
+      );
+    case 'wingstar':
+      return (
+        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
+          <path d="M12 2L14 7H19L15 10.2L16.5 15L12 12L7.5 15L9 10.2L5 7H10L12 2Z" fill={color} />
+          <path d="M1 5L5.5 8L3 11M23 5L18.5 8L21 11" stroke={color} strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'stars':
+      return (
+        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
+          <circle cx="12" cy="9" r="6.2" fill="none" stroke={color} strokeWidth="1.4" strokeDasharray="2.2 2.4" />
+          <path d="M12 5L13 7.6H15.8L13.5 9.2L14.3 11.8L12 10.2L9.7 11.8L10.5 9.2L8.2 7.6H11L12 5Z" fill={color} />
+        </svg>
+      );
+    case 'eagle':
+      return (
+        <svg viewBox="0 0 24 18" className="w-[clamp(10px,13cqw,16px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
+          <path d="M2 5L8 8L12 3L16 8L22 5L18 12L12 16L6 12L2 5Z" fill={color} />
+        </svg>
+      );
+    case 'sun':
+      return (
+        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
+          <circle cx="10" cy="10" r="4.2" fill={color} />
+          <path d="M10 1.5V4M10 16V18.5M1.5 10H4M16 10H18.5M4 4L5.8 5.8M14.2 14.2L16 16M16 4L14.2 5.8M5.8 14.2L4 16" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'horizon':
+      return (
+        <svg viewBox="0 0 24 16" className="w-[clamp(10px,13cqw,15px)] h-[clamp(7px,9cqw,10px)] shrink-0" aria-hidden="true">
+          <path d="M5 12A7 7 0 0 1 19 12H5Z" fill={color} />
+          <path d="M2 14H22M12 1.5V3.8M5.5 4.2L7 6M18.5 4.2L17 6" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'trophy':
+      return (
+        <svg viewBox="0 0 22 20" className="w-[clamp(9px,11.5cqw,14px)] h-[clamp(8px,10.5cqw,12px)] shrink-0" aria-hidden="true">
+          <path d="M6 3H16V8.5C16 11.4 13.8 13.5 11 13.5C8.2 13.5 6 11.4 6 8.5V3Z" fill={color} />
+          <path d="M6 4.5H3.5C3.5 7.5 4.5 9 6 9.5M16 4.5H18.5C18.5 7.5 17.5 9 16 9.5" fill="none" stroke={color} strokeWidth="1.6" />
+          <path d="M11 13.5V16.5M7.5 17.5H14.5" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+  }
+};
+
+const SpecFallbackEmblem: React.FC<{
+  powerId: PowerCardId;
+  theme: SpecPowerTheme;
+  uid: string;
+}> = ({ powerId, theme, uid }) => (
+  <svg
+    viewBox="0 0 240 320"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 w-full h-full"
+  >
+    <defs>
+      <radialGradient id={`ac-bg-${uid}`} cx="50%" cy="46%" r="64%">
+        <stop offset="0%" stopColor={theme.interiorStops[0]} />
+        <stop offset="55%" stopColor={theme.interiorStops[1]} />
+        <stop offset="100%" stopColor={theme.interiorStops[2]} />
+      </radialGradient>
+      <radialGradient id={`ac-glow-${uid}`} cx="50%" cy="45%" r="45%">
+        <stop offset="0%" stopColor={theme.accentStroke} stopOpacity="0.55" />
+        <stop offset="100%" stopColor={theme.interiorStops[2]} stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`ac-metal-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor={theme.outerStops[0]} />
+        <stop offset="50%" stopColor={theme.outerStops[1]} />
+        <stop offset="100%" stopColor={theme.outerStops[2]} />
+      </linearGradient>
+    </defs>
+    <rect width="240" height="320" fill={`url(#ac-bg-${uid})`} />
+    <g opacity="0.22" fill={theme.titleColor}>
+      <polygon points="120,145 0,20 48,20" />
+      <polygon points="120,145 240,20 192,20" />
+      <polygon points="120,145 92,0 148,0" />
+    </g>
+    <circle cx="120" cy="145" r="88" fill={`url(#ac-glow-${uid})`} />
+    <g transform="translate(120, 145)">
+      <polygon
+        points="0,-54 48,-27 48,27 0,54 -48,27 -48,-27"
+        fill="#040D24"
+        fillOpacity="0.88"
+        stroke={`url(#ac-metal-${uid})`}
+        strokeWidth="3.5"
+      />
+      <polygon
+        points="0,-40 35,-20 35,20 0,40 -35,20 -35,-20"
+        fill="none"
+        stroke={theme.accentStroke}
+        strokeOpacity="0.55"
+        strokeWidth="1.5"
+      />
+      {powerId === 'TEN_PLUS' ? (
+        <text
+          x="0"
+          y="10"
+          textAnchor="middle"
+          fill={theme.titleColor}
+          style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '30px' }}
+        >
+          10+
+        </text>
+      ) : (
+        <polygon
+          points="0,-24 7,-7 25,-7 10,4 16,22 0,11 -16,22 -10,4 -25,-7 -7,-7"
+          fill={theme.titleColor}
+          stroke={theme.accentStroke}
+          strokeWidth="1.6"
+        />
+      )}
+    </g>
+  </svg>
+);
 
 export interface SpecPowerTradingCardProps {
   powerId: PowerCardId;
@@ -1502,6 +1725,7 @@ export interface SpecPowerTradingCardProps {
   glowMode?: 'ready' | 'activated';
   backgroundImage?: string;
   auctionWide?: boolean;
+  matchPlayerAspect?: boolean;
   onClick?: () => void;
 }
 
@@ -1511,15 +1735,23 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
   progressText,
   bonusBadgeOverride: _bonusBadgeOverride,
   tooltip,
-  compact = false,
+  compact: _compact = false,
   glowMode = 'ready',
   backgroundImage,
   auctionWide = false,
+  matchPlayerAspect = false,
   onClick,
 }) => {
   const uid = useId().replace(/:/g, '');
   const def = POWER_CARD_BY_ID[powerId];
   const theme = SPEC_POWER_THEMES[powerId];
+
+  const resolvedArt = backgroundImage ?? AUCTION_POWER_CARD_ART[powerId];
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedArt]);
 
   const isReady = runtimeStatus === 'READY';
   const isSelecting = runtimeStatus === 'SELECTING';
@@ -1535,494 +1767,222 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
     `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`;
 
   const titleText = def.title.toUpperCase();
+  const isWorldChamps = powerId === 'WORLD_CHAMPIONS';
 
-  if (auctionWide) {
-    const resolvedArt = backgroundImage ?? AUCTION_POWER_CARD_ART[powerId];
-    const borderColor = shouldGlow
-      ? '#FEF08A'
-      : isSelecting
-      ? '#22D3EE'
-      : isUsed
-      ? '#34D399'
-      : isReady
-      ? '#FDE047'
-      : theme.accentStroke;
+  const frameRimStops: [string, string, string] = isSelecting
+    ? ['#A5F3FC', '#22D3EE', '#0E7490']
+    : isUsed
+    ? ['#A7F3D0', '#10B981', '#065F46']
+    : theme.outerStops;
 
-    const wideTitleFontSize =
-      titleText.length <= 8
-        ? 'clamp(8px, min(14.5cqw, 10.5cqh), 15px)'
-        : titleText.length <= 10
-        ? 'clamp(7px, min(11.6cqw, 8.8cqh), 13.5px)'
-        : 'clamp(6.5px, min(10.8cqw, 8cqh), 12.5px)';
+  const plaqueStroke = isSelecting
+    ? '#22D3EE'
+    : isUsed
+    ? '#34D399'
+    : theme.accentStroke;
 
-    const wideContent = (
-      <div
-        title={resolvedTooltip}
-        className={`group relative w-full h-full select-none rounded-xl transition-all duration-150 ${
-          isUnavailable || isRestricted || isNoTrade ? 'opacity-70 saturate-[0.8]' : ''
-        } ${isUsed && glowMode !== 'activated' ? 'opacity-85' : ''} ${
-          onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
-        }`}
-      >
-        {shouldGlow && (
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute -inset-1 z-0 rounded-xl bg-gradient-to-tr ${theme.glowClass} blur-[6px] opacity-90`}
-          />
-        )}
-        {isSelecting && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-1 z-0 rounded-xl bg-cyan-400/80 blur-sm"
-          />
-        )}
+  const titleFontSize = isWorldChamps
+    ? 'clamp(6px, min(11.4cqw, 7.6cqh), 13.5px)'
+    : titleText.length <= 4
+    ? 'clamp(9px, min(18cqw, 11.5cqh), 22px)'
+    : titleText.length <= 8
+    ? 'clamp(7.2px, min(14.6cqw, 9.6cqh), 17.5px)'
+    : titleText.length <= 9
+    ? 'clamp(6.8px, min(13cqw, 8.8cqh), 16px)'
+    : 'clamp(6.4px, min(12cqw, 8.2cqh), 14.5px)';
 
-        <div
-          className="relative z-10 w-full h-full rounded-xl overflow-hidden flex flex-col justify-between shadow-[0_6px_18px_rgba(2,8,28,0.8)]"
-          style={{
-            containerType: 'size',
-            border: `2px solid ${borderColor}`,
-            background: `linear-gradient(155deg, ${theme.interiorStops[0]} 0%, ${theme.interiorStops[1]} 55%, ${theme.interiorStops[2]} 100%)`,
-          }}
-        >
-          {/* Unique Full-Bleed Power Card Back Artwork or Bespoke SVG Emblem */}
-          {resolvedArt ? (
-            <img
-              src={resolvedArt}
-              alt={`${def.title} power card artwork`}
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <svg
-              viewBox="0 0 240 240"
-              preserveAspectRatio="xMidYMid slice"
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 w-full h-full transition-transform duration-300 group-hover:scale-105"
-            >
-              <defs>
-                <radialGradient id={`ac-bg-${uid}`} cx="50%" cy="46%" r="62%">
-                  <stop offset="0%" stopColor={theme.interiorStops[0]} stopOpacity="0.98" />
-                  <stop offset="52%" stopColor={theme.interiorStops[1]} stopOpacity="0.96" />
-                  <stop offset="100%" stopColor={theme.interiorStops[2]} stopOpacity="1" />
-                </radialGradient>
-                <radialGradient id={`ac-glow-${uid}`} cx="50%" cy="46%" r="48%">
-                  <stop offset="0%" stopColor={theme.footerStops[0]} stopOpacity="0.72" />
-                  <stop offset="55%" stopColor={theme.accentStroke} stopOpacity="0.25" />
-                  <stop offset="100%" stopColor={theme.interiorStops[2]} stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id={`ac-metal-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor={theme.outerStops[0]} />
-                  <stop offset="50%" stopColor={theme.outerStops[1]} />
-                  <stop offset="100%" stopColor={theme.outerStops[2]} />
-                </linearGradient>
-              </defs>
-              <rect width="240" height="240" fill={`url(#ac-bg-${uid})`} />
-              {/* Radiating Stadium Spotlight Beams */}
-              <g opacity="0.22" fill={theme.titleColor}>
-                <polygon points="120,112 0,0 44,0" />
-                <polygon points="120,112 240,0 196,0" />
-                <polygon points="120,112 92,0 148,0" />
-                <polygon points="120,112 0,94 0,134" />
-                <polygon points="120,112 240,94 240,134" />
-              </g>
-              <circle cx="120" cy="112" r="88" fill={`url(#ac-glow-${uid})`} />
-
-              {powerId === 'GOLDMAN' && (
-                <g transform="translate(120, 110)">
-                  <polygon
-                    points="0,-54 46,-26 46,26 0,54 -46,26 -46,-26"
-                    fill="#1E0C02"
-                    stroke={`url(#ac-metal-${uid})`}
-                    strokeWidth="4"
-                  />
-                  <polygon points="-28,18 -18,-12 18,-12 28,18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
-                  <polygon points="-18,-10 -8,-28 8,-28 18,-10" fill="#FDE047" stroke="#FFFBEB" strokeWidth="1.8" />
-                </g>
-              )}
-
-              {powerId === 'CHEMISTRY' && (
-                <g transform="translate(120, 110)">
-                  <circle cx="0" cy="0" r="52" fill="#021F1D" stroke={`url(#ac-metal-${uid})`} strokeWidth="3.5" />
-                  <line x1="-22" y1="-16" x2="22" y2="-16" stroke="#6EE7B7" strokeWidth="3" />
-                  <line x1="-22" y1="-16" x2="-22" y2="20" stroke="#6EE7B7" strokeWidth="3" />
-                  <line x1="22" y1="-16" x2="22" y2="20" stroke="#6EE7B7" strokeWidth="3" />
-                  <line x1="-22" y1="20" x2="22" y2="20" stroke="#6EE7B7" strokeWidth="3" />
-                  <line x1="-22" y1="-16" x2="22" y2="20" stroke="#34D399" strokeWidth="2.2" />
-                  <line x1="22" y1="-16" x2="-22" y2="20" stroke="#34D399" strokeWidth="2.2" />
-                  <circle cx="-22" cy="-16" r="9" fill="#10B981" stroke="#ECFDF5" strokeWidth="2" />
-                  <circle cx="22" cy="-16" r="9" fill="#10B981" stroke="#ECFDF5" strokeWidth="2" />
-                  <circle cx="-22" cy="20" r="9" fill="#10B981" stroke="#ECFDF5" strokeWidth="2" />
-                  <circle cx="22" cy="20" r="9" fill="#10B981" stroke="#ECFDF5" strokeWidth="2" />
-                </g>
-              )}
-
-              {powerId === 'TEN_PLUS' && (
-                <g transform="translate(120, 110)">
-                  <polygon
-                    points="0,-54 44,-34 54,12 24,48 -24,48 -54,12 -44,-34"
-                    fill="#041F29"
-                    stroke={`url(#ac-metal-${uid})`}
-                    strokeWidth="3.5"
-                  />
-                  <polygon
-                    points="0,-38 30,-24 38,8 16,34 -16,34 -38,8 -30,-24"
-                    fill="#083344"
-                    stroke="#67E8F9"
-                    strokeWidth="1.5"
-                  />
-                  <polygon
-                    points="0,-20 6,-5 22,-5 9,5 14,20 0,11 -14,20 -9,5 -22,-5 -6,-5"
-                    fill="#67E8F9"
-                    stroke="#ECFEFF"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              )}
-
-              {powerId === 'WORLD_CHAMPIONS' && (
-                <g transform="translate(120, 110)">
-                  <circle cx="0" cy="0" r="52" fill="#062116" stroke={`url(#ac-metal-${uid})`} strokeWidth="3.8" />
-                  <circle cx="0" cy="-2" r="36" fill="none" stroke="#FACC15" strokeWidth="2" strokeOpacity="0.85" />
-                  <ellipse cx="0" cy="-2" rx="18" ry="36" fill="none" stroke="#34D399" strokeWidth="1.8" strokeOpacity="0.85" />
-                  <line x1="-36" y1="-2" x2="36" y2="-2" stroke="#34D399" strokeWidth="1.8" strokeOpacity="0.85" />
-                  <path d="M -12 -18 H 12 L 8 4 L 0 12 L -8 4 Z" fill="#FDE047" stroke="#FEF9C3" strokeWidth="1.5" />
-                  <rect x="-10" y="13" width="20" height="7" rx="2" fill="#CA8A04" stroke="#FEF08A" strokeWidth="1.2" />
-                </g>
-              )}
-
-              {powerId !== 'GOLDMAN' &&
-                powerId !== 'CHEMISTRY' &&
-                powerId !== 'TEN_PLUS' &&
-                powerId !== 'WORLD_CHAMPIONS' && (
-                  <g transform="translate(120, 110)">
-                    <circle cx="0" cy="0" r="54" fill="#B91C1C" stroke="#FECACA" strokeWidth="2.6" />
-                    <circle cx="0" cy="0" r="42" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.8" />
-                    <circle cx="0" cy="0" r="30" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1.8" />
-                    <circle cx="0" cy="0" r="20" fill="#1E3A8A" stroke="#93C5FD" strokeWidth="2" />
-                    <polygon
-                      points="0,-16 4.8,-4.5 17,-3.5 7.5,4.5 10.5,16.5 0,10 -10.5,16.5 -7.5,4.5 -17,-3.5 -4.8,-4.5"
-                      fill="#FFFFFF"
-                      stroke="#FDE047"
-                      strokeWidth="1.2"
-                    />
-                  </g>
-                )}
-
-              <g fill="#FEF08A" opacity="0.85">
-                <circle cx="38" cy="54" r="2.2" />
-                <circle cx="204" cy="48" r="2.4" />
-                <circle cx="52" cy="164" r="2" />
-                <circle cx="194" cy="160" r="2.2" />
-              </g>
-            </svg>
-          )}
-
-          {/* Subtle Top & Bottom Scrims Keeping Center Artwork Sharp */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,8,24,0.82)_0%,rgba(2,8,24,0.10)_22%,rgba(2,8,24,0.14)_62%,rgba(2,8,24,0.92)_82%,rgba(2,8,24,0.98)_100%)]"
-          />
-
-          {/* Top Header Inside Card: POWER CARD */}
-          <div className="relative z-10 w-full px-[clamp(4px,5cqw,8px)] pt-[clamp(3px,3.2cqh,6px)] pb-[clamp(2.5px,2.5cqh,4px)] bg-[#030A1E]/80 border-b border-white/15 flex items-center justify-center">
-            <span
-              className="font-mono font-extrabold uppercase tracking-[0.14em] leading-none whitespace-nowrap"
-              style={{
-                color: theme.subColor,
-                fontSize: 'clamp(5.5px, min(7.8cqw, 5.5cqh), 9.5px)',
-              }}
-            >
-              POWER CARD
-            </span>
-          </div>
-
-          {/* Bottom Nameplate Inside Card: Card Name Only (Fits Cleanly Without Ellipsis) */}
-          <div className="relative z-10 mx-[clamp(3px,4cqw,6px)] mb-[clamp(3px,3.5cqh,6px)] rounded-lg border border-white/20 bg-[#030A1E]/90 backdrop-blur-[2px] px-[clamp(4px,4.5cqw,8px)] py-[clamp(4px,4cqh,7px)] flex flex-col items-center justify-center text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.75)]">
-            <div
-              aria-hidden="true"
-              className="w-2/3 h-[1.5px] rounded-full opacity-80 mb-[clamp(2px,2cqh,4px)]"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${theme.accentStroke}, transparent)`,
-              }}
-            />
-            <div
-              className="w-full font-display font-black uppercase tracking-tight leading-[1.06] break-words drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
-              style={{
-                color: theme.titleColor,
-                fontSize: wideTitleFontSize,
-              }}
-            >
-              {def.title}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-
-    if (onClick) {
-      return (
-        <button
-          type="button"
-          onClick={onClick}
-          className="w-full h-full min-w-0 overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-xl"
-        >
-          {wideContent}
-        </button>
-      );
-    }
-
-    return wideContent;
-  }
-
-  const isMultiLineTitle = titleText.length > 11 && titleText.includes(' ');
-  const multiLineParts = isMultiLineTitle ? titleText.split(' ') : [];
-  const singleTitleFontSize =
-    titleText.length <= 8 ? 27 : titleText.length <= 10 ? 22.5 : 19.5;
-  const titleEstWidth = titleText.length * singleTitleFontSize * 0.62;
-  const titleTextLength = !isMultiLineTitle && titleEstWidth > 168 ? 168 : undefined;
-
-  const footerFill = isUsed
-    ? '#10B981'
-    : isUnavailable || isRestricted || isNoTrade
-    ? '#1E293B'
-    : `url(#sp-ftr-${uid})`;
-
-  const innerContent = (
+  const cardShell = (
     <div
       title={resolvedTooltip}
-      className={`relative w-full aspect-[2/3] select-none transition-all duration-150 ${
-        isUnavailable || isRestricted || isNoTrade ? 'opacity-65 saturate-75' : ''
-      } ${isUsed && glowMode !== 'activated' ? 'opacity-80' : ''} ${
-        onClick ? 'cursor-pointer hover:-translate-y-1' : ''
+      className={`group relative select-none transition-all duration-150 ${
+        auctionWide
+          ? 'w-full h-full'
+          : matchPlayerAspect
+          ? 'w-full aspect-[5/7]'
+          : 'w-full aspect-[2/3]'
+      } ${
+        isUnavailable || isRestricted || isNoTrade ? 'opacity-65 saturate-[0.75]' : ''
+      } ${isUsed && glowMode !== 'activated' ? 'opacity-85' : ''} ${
+        onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
       }`}
     >
+      {/* Active / Ready / Selecting Outer Aura */}
       {shouldGlow && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute -inset-1 z-0 rounded-2xl bg-gradient-to-tr ${theme.glowClass} blur-md opacity-90`}
+          className={`pointer-events-none absolute -inset-1 z-0 rounded-[14px] bg-gradient-to-tr ${theme.glowClass} blur-[6px] opacity-85`}
         />
       )}
       {isSelecting && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-1 z-0 rounded-2xl bg-cyan-400/80 blur-sm"
+          className="pointer-events-none absolute -inset-1 z-0 rounded-[14px] bg-cyan-400/80 blur-sm"
         />
       )}
 
-      <svg viewBox="0 0 220 330" className="relative z-10 w-full h-full pointer-events-none">
-        <defs>
-          <linearGradient id={`sp-outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={theme.outerStops[0]} />
-            <stop offset="52%" stopColor={theme.outerStops[1]} />
-            <stop offset="100%" stopColor={theme.outerStops[2]} />
-          </linearGradient>
-          <linearGradient id={`sp-int-${uid}`} x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stopColor={theme.interiorStops[0]} />
-            <stop offset="55%" stopColor={theme.interiorStops[1]} />
-            <stop offset="100%" stopColor={theme.interiorStops[2]} />
-          </linearGradient>
-          <linearGradient id={`sp-ftr-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={theme.footerStops[0]} />
-            <stop offset="100%" stopColor={theme.footerStops[1]} />
-          </linearGradient>
-          <linearGradient id={`sp-sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset="48%" stopColor="#FFFFFF" stopOpacity="0.22" />
-            <stop offset="62%" stopColor="#FFFFFF" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        <path
-          d={FACETED_OUTER_PATH}
-          fill={`url(#sp-outer-${uid})`}
-          stroke={
-            shouldGlow
-              ? '#FEF08A'
-              : isSelecting
-              ? '#22D3EE'
-              : isUsed
-              ? '#34D399'
-              : isReady
-              ? '#FDE047'
-              : theme.accentStroke
-          }
-          strokeWidth={shouldGlow || isSelecting || isReady ? '3.5' : '2'}
+      {/* Metallic Double-Bevel Outer Frame */}
+      <div
+        className="relative z-10 w-full h-full rounded-[12px] p-[2.5px] shadow-[0_8px_20px_rgba(2,8,28,0.85)]"
+        style={{
+          background: `linear-gradient(145deg, ${frameRimStops[0]} 0%, ${frameRimStops[1]} 48%, ${frameRimStops[2]} 100%)`,
+        }}
+      >
+        {/* Top & Bottom Rim Hot-Spot Glints */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-[2px] rounded-full bg-white/80 blur-[0.8px]"
         />
-        <path d={FACETED_INNER_PATH} fill={`url(#sp-int-${uid})`} />
-        <path d="M 16 14 H 146 L 62 152 H 16 Z" fill={`url(#sp-sheen-${uid})`} />
-        <path
-          d={FACETED_INNER_PATH}
-          fill="none"
-          stroke={theme.accentStroke}
-          strokeOpacity="0.65"
-          strokeWidth="1.8"
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-1/3 h-[2px] rounded-full bg-white/75 blur-[0.8px]"
         />
 
-        {/* Sculpted Header Plaque Inside Top of Card */}
-        <path
-          d="M 32 18 H 188 L 178 40 H 42 Z"
-          fill="#030A18"
-          fillOpacity="0.9"
-          stroke={theme.accentStroke}
-          strokeOpacity="0.7"
-          strokeWidth="1.3"
-        />
-        <text
-          x="110"
-          y="33"
-          textAnchor="middle"
-          fill={theme.subColor}
+        {/* Inner Dark Navy Card Face with Hairline Bevel */}
+        <div
+          className="relative w-full h-full rounded-[10px] overflow-hidden flex flex-col justify-between bg-[#030B22]"
           style={{
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 800,
-            fontSize: '11px',
-            letterSpacing: '0.16em',
+            containerType: 'size',
+            boxShadow: `inset 0 0 0 1px ${plaqueStroke}88`,
           }}
         >
-          POWER CARD
-        </text>
-
-        {/* Center Hexagonal Crest */}
-        <g transform="translate(110, 122) scale(0.95)">
-          <polygon
-            points="0,-58 54,-29 54,29 0,58 -54,29 -54,-29"
-            fill="#071310"
-            fillOpacity="0.88"
-            stroke={theme.accentStroke}
-            strokeWidth="4"
-          />
-          <polygon
-            points="0,-45 41,-22.5 41,22.5 0,45 -41,22.5 -41,-22.5"
-            fill="none"
-            stroke={theme.titleColor}
-            strokeOpacity="0.55"
-            strokeWidth="1.5"
-          />
-          {def.category === 'TRADE' ? (
-            <path
-              d="M -22 -14 H 16 L 8 -24 M 22 14 H -16 L -8 24"
-              fill="none"
-              stroke={theme.titleColor}
-              strokeWidth="4.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {/* Card Artwork or Fallback Emblem */}
+          {resolvedArt && !imgFailed ? (
+            <img
+              src={resolvedArt}
+              alt={`${def.title} power card artwork`}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.07] transition-transform duration-300 group-hover:scale-[1.12]"
             />
-          ) : powerId === 'TEN_PLUS' ? (
-            <text
-              x="0"
-              y="12"
-              textAnchor="middle"
-              fill={theme.titleColor}
-              style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '34px' }}
-            >
-              10+
-            </text>
-          ) : powerId === 'CHEMISTRY' ? (
-            <g>
-              <line x1="-16" y1="-12" x2="16" y2="-12" stroke={theme.titleColor} strokeWidth="3" />
-              <line x1="-16" y1="-12" x2="0" y2="18" stroke={theme.titleColor} strokeWidth="3" />
-              <line x1="16" y1="-12" x2="0" y2="18" stroke={theme.titleColor} strokeWidth="3" />
-              <circle cx="-16" cy="-12" r="7" fill={theme.accentStroke} stroke="#FFFFFF" strokeWidth="1.5" />
-              <circle cx="16" cy="-12" r="7" fill={theme.accentStroke} stroke="#FFFFFF" strokeWidth="1.5" />
-              <circle cx="0" cy="18" r="7" fill={theme.accentStroke} stroke="#FFFFFF" strokeWidth="1.5" />
-            </g>
-          ) : powerId === 'WORLD_CHAMPIONS' ? (
-            <g>
-              <path d="M -14 -20 H 14 L 9 4 L 0 13 L -9 4 Z" fill={theme.titleColor} stroke={theme.accentStroke} strokeWidth="1.6" />
-              <rect x="-11" y="15" width="22" height="7" rx="2" fill={theme.accentStroke} />
-            </g>
           ) : (
-            <polygon
-              points="0,-25 6.8,-7.8 25,-7.8 10.4,3.6 15.8,21.5 0,11 -15.8,21.5 -10.4,3.6 -25,-7.8 -6.8,-7.8"
-              fill={theme.titleColor}
-              stroke={theme.accentStroke}
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
+            <SpecFallbackEmblem powerId={powerId} theme={theme} uid={uid} />
           )}
-        </g>
 
-        {/* Sculpted Nameplate Inside Card With Card Name Only */}
-        <path
-          d="M 24 202 H 196 L 204 210 V 288 L 196 296 H 24 L 16 288 V 210 Z"
-          fill="#030A18"
-          fillOpacity="0.94"
-          stroke={theme.accentStroke}
-          strokeOpacity="0.72"
-          strokeWidth="1.5"
-        />
-        <line
-          x1="36"
-          y1="208"
-          x2="184"
-          y2="208"
-          stroke={theme.titleColor}
-          strokeOpacity="0.45"
-          strokeWidth="1.2"
-        />
-
-        {isMultiLineTitle && multiLineParts.length >= 2 ? (
-          <>
-            <text
-              x="110"
-              y="244"
-              textAnchor="middle"
-              fill={theme.titleColor}
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: compact ? '20px' : '22px',
-                letterSpacing: '0.02em',
-              }}
-            >
-              {multiLineParts[0]}
-            </text>
-            <text
-              x="110"
-              y="273"
-              textAnchor="middle"
-              fill={theme.titleColor}
-              textLength={multiLineParts.slice(1).join(' ').length > 9 ? 166 : undefined}
-              lengthAdjust={multiLineParts.slice(1).join(' ').length > 9 ? 'spacingAndGlyphs' : undefined}
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: compact ? '20px' : '22px',
-                letterSpacing: '0.02em',
-              }}
-            >
-              {multiLineParts.slice(1).join(' ')}
-            </text>
-          </>
-        ) : (
-          <text
-            x="110"
-            y="258"
-            textAnchor="middle"
-            fill={theme.titleColor}
-            textLength={titleTextLength}
-            lengthAdjust={titleTextLength ? 'spacingAndGlyphs' : undefined}
+          {/* Diagonal Stadium Color Flares (Red/Blue & Card-Specific Streaks) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 mix-blend-screen opacity-75"
             style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 800,
-              fontSize: `${compact ? singleTitleFontSize - 1 : singleTitleFontSize}px`,
-              letterSpacing: '0.02em',
+              background: `radial-gradient(ellipse 68% 42% at 6% 62%, ${theme.beamLeftColor} 0%, transparent 72%), radial-gradient(ellipse 68% 42% at 94% 58%, ${theme.beamRightColor} 0%, transparent 72%)`,
             }}
-          >
-            {titleText}
-          </text>
-        )}
+          />
 
-        {/* Clean Metallic Accent Bottom Trapezoid */}
-        <path
-          d={FOOTER_TRAPEZOID_PATH}
-          fill={footerFill}
-          stroke={isUsed ? '#6EE7B7' : theme.accentStroke}
-          strokeWidth="1.2"
-        />
-      </svg>
+          {/* Top & Bottom Dark-Navy Contrast Scrims Keeping Center Emblem Luminous */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,9,28,0.88)_0%,rgba(2,9,28,0.18)_20%,rgba(2,9,28,0.04)_52%,rgba(2,9,28,0.55)_74%,rgba(2,9,28,0.96)_90%,rgba(2,9,28,0.99)_100%)]"
+          />
+
+          {/* Inner Metallic Hairline Inset */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[2px] rounded-[8px]"
+            style={{ border: `1px solid ${plaqueStroke}44` }}
+          />
+
+          {/* Top Header Inside Card: — POWER CARD — */}
+          <div className="relative z-10 w-full px-[clamp(5px,6cqw,10px)] pt-[clamp(4px,3.6cqh,8px)] pb-[clamp(2px,1.5cqh,4px)] flex items-center justify-center gap-[clamp(3px,3.5cqw,7px)]">
+            <span
+              aria-hidden="true"
+              className="flex-1 h-[1px] max-w-[18%]"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${theme.subColor})`,
+              }}
+            />
+            <span
+              className="font-display font-extrabold uppercase tracking-[0.14em] leading-none whitespace-nowrap drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
+              style={{
+                color: theme.subColor,
+                fontSize: 'clamp(5.2px, min(7.6cqw, 5.2cqh), 9.5px)',
+              }}
+            >
+              POWER CARD
+            </span>
+            <span
+              aria-hidden="true"
+              className="flex-1 h-[1px] max-w-[18%]"
+              style={{
+                background: `linear-gradient(90deg, ${theme.subColor}, transparent)`,
+              }}
+            />
+          </div>
+
+          {/* Bottom Sculpted Chamfered Nameplate With Card-Specific Crest & Card Name */}
+          <div className="relative z-10 mx-[clamp(4px,5cqw,8px)] mb-[clamp(4px,3.8cqh,8px)] px-[clamp(4px,5cqw,9px)] pt-[clamp(3px,2.4cqh,6px)] pb-[clamp(4px,3.4cqh,7px)] flex flex-col items-center justify-center text-center">
+            {/* Crisp SVG Chamfered Octagon Plaque */}
+            <svg
+              viewBox="0 0 200 72"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
+            >
+              <defs>
+                <linearGradient id={`plaque-rim-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={frameRimStops[0]} />
+                  <stop offset="50%" stopColor={frameRimStops[1]} />
+                  <stop offset="100%" stopColor={frameRimStops[2]} />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 16 2 H 184 L 198 18 V 54 L 184 70 H 16 L 2 54 V 18 Z"
+                fill={theme.plaqueFill}
+                stroke={`url(#plaque-rim-${uid})`}
+                strokeWidth="3.2"
+              />
+              <path
+                d="M 18 5.5 H 182 L 194.5 19.5 V 52.5 L 182 66.5 H 18 L 5.5 52.5 V 19.5 Z"
+                fill="none"
+                stroke={plaqueStroke}
+                strokeOpacity="0.45"
+                strokeWidth="1.1"
+              />
+            </svg>
+
+            {/* Centered Mini Crest Divider (Unique Per Card) */}
+            <div className="relative z-10 w-3/4 flex items-center justify-center gap-[clamp(3px,3cqw,6px)] mb-[clamp(1px,1.2cqh,3px)]">
+              <span
+                aria-hidden="true"
+                className="flex-1 h-[1px]"
+                style={{
+                  background: `linear-gradient(90deg, transparent, ${plaqueStroke})`,
+                }}
+              />
+              <SpecMiniCrest kind={theme.crestKind} color={theme.subColor} />
+              <span
+                aria-hidden="true"
+                className="flex-1 h-[1px]"
+                style={{
+                  background: `linear-gradient(90deg, ${plaqueStroke}, transparent)`,
+                }}
+              />
+            </div>
+
+            {/* Card Title */}
+            {isWorldChamps ? (
+              <div
+                className="relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.03] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+                style={{
+                  color: theme.titleColor,
+                  fontSize: titleFontSize,
+                }}
+              >
+                <div>WORLD</div>
+                <div>CHAMPIONS</div>
+              </div>
+            ) : (
+              <div
+                className="relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.06] whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+                style={{
+                  color: theme.titleColor,
+                  fontSize: titleFontSize,
+                }}
+              >
+                {titleText}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 
@@ -2031,12 +1991,14 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
       <button
         type="button"
         onClick={onClick}
-        className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-xl"
+        className={`${
+          auctionWide ? 'w-full h-full min-w-0 overflow-hidden' : 'w-full'
+        } text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-[12px]`}
       >
-        {innerContent}
+        {cardShell}
       </button>
     );
   }
 
-  return innerContent;
+  return cardShell;
 });

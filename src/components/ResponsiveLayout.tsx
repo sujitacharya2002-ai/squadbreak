@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { classifyArenaLayout, type ArenaLayoutMode } from '../hooks/useAdaptiveArena';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
+import { Modal } from './ui/Modal';
 
 export type BreakpointTier = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'ultrawide';
 
@@ -138,24 +138,27 @@ interface ModalShellProps {
 export const ModalShell: React.FC<ModalShellProps> = ({
   children,
   ariaLabel,
-  zIndexClass = 'z-[80]',
+  zIndexClass,
   maxWidthClass = 'max-w-2xl',
   panelClassName = '',
   onBackdropClick,
-}) => (
-  <div
-    role="dialog"
-    aria-modal="true"
-    aria-label={ariaLabel}
-    onClick={onBackdropClick}
-    className={`sb-modal-backdrop ${zIndexClass} bg-[#020A22]/85 backdrop-blur-md`}
-  >
-    <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className={`relative z-10 animate-overlay-pop sb-modal-panel ${maxWidthClass} ${panelClassName}`}
+}) => {
+  const zLayer =
+    zIndexClass?.includes('90') || zIndexClass?.includes('92') || zIndexClass?.includes('95')
+      ? 'priority'
+      : zIndexClass?.includes('80') || zIndexClass?.includes('85')
+      ? 'overlay'
+      : 'base';
+
+  return (
+    <Modal
+      ariaLabel={ariaLabel}
+      zLayer={zLayer}
+      onClose={onBackdropClick}
+      closeOnEscape={Boolean(onBackdropClick)}
+      panelClassName={`${maxWidthClass} ${panelClassName}`}
     >
       {children}
-    </div>
-  </div>
-);
+    </Modal>
+  );
+};
