@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowRight,
   BookOpen,
   Coins,
   Flag,
@@ -36,7 +35,6 @@ export type MultiplayerSoccerRulesModeId = 'mode-mystery' | 'mode-auction';
 
 interface MultiplayerModeRulesModalProps {
   modeId: MultiplayerSoccerRulesModeId;
-  stage: 'PRE_MATCH' | 'IN_MATCH';
   league: LeagueName;
   playerCount: number;
   auctionConfig?: AuctionModeConfig;
@@ -104,7 +102,6 @@ const AUCTION_RULE_STEPS: ModeRuleStep[] = [
 
 export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps> = ({
   modeId,
-  stage,
   league,
   playerCount,
   auctionConfig,
@@ -122,16 +119,13 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
   const minInc = AUCTION_BID_INCREMENT;
   const modeDef = isAuction ? AUCTION_MODE_DEF : MYSTERY_MODE_DEF;
   const ruleSteps = isAuction ? AUCTION_RULE_STEPS : MYSTERY_RULE_STEPS;
-  const allowDismiss = stage === 'IN_MATCH';
 
   return (
     <Modal
       ariaLabel={`${modeDef.title} Rules`}
       size="xl"
       zLayer="base"
-      onClose={allowDismiss ? (onClose ?? onContinue) : undefined}
-      closeOnBackdrop={allowDismiss}
-      closeOnEscape={allowDismiss}
+      onClose={onClose ?? onContinue}
       panelClassName="sb-rules-modal border-2 border-[#2B6EFF]/80"
       bodyClassName="sb-rules-body p-3.5 lg:p-7 space-y-4 lg:space-y-6 flex flex-col justify-between"
       title={
@@ -150,27 +144,20 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
           </span>
         </span>
       }
-      subtitle={`${league} · ${playerCount} Players · ${
-        stage === 'PRE_MATCH' ? 'Step 1 of 2 · Match Rules' : 'Mode Rules'
-      }`}
+      subtitle={`${league} · ${playerCount} Players · Mode Rules`}
       footer={
         <div className="sb-rules-footer flex items-center justify-between gap-3">
           <div className="hidden sm:block text-sm text-slate-200">
-            {stage === 'PRE_MATCH'
-              ? isAuction
-                ? 'Next: Reveal your randomized locked Auction formation, then enter the Arena.'
-                : 'Next: Draw your randomized Starting XI formation card, then enter the Arena.'
-              : `${modeDef.title} · ${league}`}
+            {modeDef.title} · {league}
           </div>
 
           <Button
             variant="primary"
             size="lg"
-            rightIcon={stage === 'PRE_MATCH' ? <ArrowRight className="w-5 h-5" /> : undefined}
             onClick={onContinue}
             className="w-full sm:w-auto sm:min-w-[240px] ml-auto"
           >
-            {stage === 'PRE_MATCH' ? 'Continue to Formation' : 'Back to Match'}
+            Back to Match
           </Button>
         </div>
       }
@@ -240,12 +227,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               <span>Hot Player Unlock</span>
             </div>
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1">
-              {stage === 'IN_MATCH'
-                ? `${goldPlusCount}/${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold+`
-                : `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold / Higher`}
+              {`${goldPlusCount}/${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold+`}
             </div>
             <div className="text-xs sm:text-sm text-slate-300 mt-1">
-              {stage === 'IN_MATCH' && hotPlayerUnlocked
+              {hotPlayerUnlocked
                 ? 'Hot Player Unlocked!'
                 : 'Reveals hidden Hot Player'}
             </div>
@@ -257,7 +242,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               <span>Hot Club Teammates</span>
             </div>
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1">
-              {stage === 'IN_MATCH' && hotPlayerUnlocked
+              {hotPlayerUnlocked
                 ? `${teammatesCount}/${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Clubmates`
                 : `${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Required`}
             </div>
@@ -287,9 +272,7 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               <span>Win / Knockout</span>
             </div>
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1">
-              {stage === 'IN_MATCH'
-                ? `${squadPoints}/${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`
-                : `${MODE_SCORING_RULES.MYSTERY.koThreshold} PTS KO`}
+              {`${squadPoints}/${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`}
             </div>
             <div className="text-xs sm:text-sm text-slate-200 mt-1">
               +{MODE_SCORING_RULES.MYSTERY.callerBonus}P Caller · Rivals -

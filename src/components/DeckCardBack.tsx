@@ -583,6 +583,7 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
         type="button"
         onClick={onClick}
         disabled={disabled}
+        aria-label={tooltip}
         className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-xl disabled:cursor-not-allowed"
       >
         {innerCard}

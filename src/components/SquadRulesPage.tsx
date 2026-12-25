@@ -1,0 +1,133 @@
+import React from 'react';
+import { Gavel, Layers, Play, Star, Zap } from 'lucide-react';
+import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
+import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { Stage, place } from './ui';
+
+const ART = '/assets/squadbreak';
+const TEAMMATES = TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
+
+const WhistleIcon: React.FC<{ color: string }> = ({ color }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9" cy="14" r="5" />
+    <path d="M9 9h12v4h-7M6 4v2M10 3v2" />
+  </svg>
+);
+
+interface RuleStep {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+}
+
+function auctionSteps(targetPoints: number): RuleStep[] {
+  return [
+    { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
+    {
+      icon: <Zap color="#38BDF8" />,
+      title: 'Bid or pass',
+      text: `You get ${AUCTION_BID_TURN_SECONDS} seconds. Win the bid and the player joins you.`,
+    },
+    {
+      icon: <Star color="#C9A2FF" />,
+      title: `Collect ${TEAMMATES} teammates`,
+      text: 'They must play for the same club as the Hot Player.',
+    },
+    {
+      icon: <WhistleIcon color="#2EE8B5" />,
+      title: 'Blow the final whistle',
+      text: `Do it at ${targetPoints} points or more, and earn ${MODE_SCORING_RULES.AUCTION.callerBonus} bonus points.`,
+    },
+  ];
+}
+
+const MYSTERY = MODE_SCORING_RULES.MYSTERY;
+const MYSTERY_STEPS: RuleStep[] = [
+  { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: 'Swap it into your eleven, or throw it on the discard pile.' },
+  {
+    icon: <Zap color="#38BDF8" />,
+    title: 'Reveal the Hot Player',
+    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards to see who it is.`,
+  },
+  {
+    icon: <Star color="#C9A2FF" />,
+    title: `Collect ${TEAMMATES} teammates`,
+    text: 'They must play for the same club as the Hot Player.',
+  },
+  {
+    icon: <WhistleIcon color="#2EE8B5" />,
+    title: 'Blow the final whistle',
+    text: `Earn ${MYSTERY.callerBonus} bonus points, or win at once with ${MYSTERY.koThreshold} points.`,
+  },
+];
+
+const CARD_VALUES = [
+  { img: 'card-bronze', label: 'Bronze card', points: CARD_TIER_RULES.BRONZE.points, color: '#F0A06A' },
+  { img: 'card-ngumoha', label: 'Silver card', points: CARD_TIER_RULES.SILVER.points, color: '#D3DCEB' },
+  { img: 'card-oyarzabal', label: 'Gold card', points: CARD_TIER_RULES.GOLD.points, color: '#FFD23F' },
+  { img: 'card-yamal', label: 'Elite card', points: CARD_TIER_RULES.ELITE.points, color: '#C9A2FF' },
+];
+
+interface SquadRulesPageProps {
+  mode: 'auction' | 'mystery';
+  league: string;
+  targetPoints?: number;
+  onKickoff: () => void;
+}
+
+/** Last page before the arena: how to win, and what each card is worth. */
+export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
+  mode,
+  league,
+  targetPoints = MODE_SCORING_RULES.AUCTION.winningPointsTarget,
+  onKickoff,
+}) => {
+  const steps = mode === 'auction' ? auctionSteps(targetPoints) : MYSTERY_STEPS;
+  return (
+    <Stage overlay label="Squad rules" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
+      <p className="sbp-b sbp-kicker" style={place([64, 196, 500, undefined, 24], [24, 110, 300, undefined, 13])}>
+        {mode === 'auction' ? 'Auction Mode' : 'Mystery Mode'}, {league}
+      </p>
+      <h1 className="sbp-b sbp-title !leading-none" style={place([64, 230, 500, undefined, 112], [24, 132, 300, undefined, 56])}>
+        SQUAD
+        <br />
+        RULES
+      </h1>
+      <button
+        type="button"
+        autoFocus
+        className="sbp-b sbp-gold"
+        style={place([64, 480, 432, 72, 25], [24, 264, 280, 56, 19])}
+        onClick={onKickoff}
+      >
+        <Play fill="currentColor" />
+        KICKOFF
+      </button>
+
+      <div aria-hidden="true" className="sbp-b sbp-panel sbp-rules" style={place([576, 56, 640, 608], [332, 14, 496, 362])} />
+      {steps.map((step, i) => (
+        <div
+          key={step.title}
+          className="sbp-b sbp-step"
+          style={place([608, 84 + 94 * i, 576, 70, 27], [348, 28 + 58 * i, 464, 48, 19])}
+        >
+          {step.icon}
+          <div>
+            <strong>{step.title}</strong>
+            <small>{step.text}</small>
+          </div>
+        </div>
+      ))}
+      <div className="sbp-b sbp-worth" style={place([608, 478, 652, undefined, 24], [348, 270, 468, undefined, 28])}>
+        {CARD_VALUES.map((card) => (
+          <div key={card.img}>
+            <img src={`${ART}/${card.img}.webp`} alt={card.label} />
+            <p style={{ color: card.color }}>
+              {card.points} <small>{card.points === 1 ? 'point' : 'points'}</small>
+            </p>
+          </div>
+        ))}
+      </div>
+    </Stage>
+  );
+};

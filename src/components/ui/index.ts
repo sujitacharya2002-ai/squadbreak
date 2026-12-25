@@ -6,3 +6,4 @@ export { Panel, PanelHeader, type PanelHeaderProps, type PanelProps, type PanelT
 export { SearchBar, type SearchBarProps } from './SearchBar';
 export { PlayerCard, PowerCard, type PlayerCardProps, type PowerCardProps } from './Cards';
 export { CardGrid, type CardGridProps } from './CardGrid';
+export { Stage, place } from './Stage';

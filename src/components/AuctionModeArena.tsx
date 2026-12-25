@@ -100,6 +100,7 @@ import {
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
 import { DeckCardBack } from './DeckCardBack';
+import { SquadRulesPage } from './SquadRulesPage';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
 import { RulebookModal } from './RulebookModal';
 import { Button, Modal } from './ui';
@@ -492,7 +493,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         }
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        setPreMatchStage('RULES');
+        setPreMatchStage('FORMATION');
       }
     } else {
       setPreMatchStage('NONE');
@@ -1138,6 +1139,37 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       ? room.seats.find((s) => s.seatIndex === activeLot.winnerSeatIndex)?.displayName ?? 'Manager'
       : '';
 
+  const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
+  /** Tap to pick a player to auction. Phones show it beside the power cards, larger screens in the right column. */
+  const pickDeck = (
+    <div className="relative" onMouseEnter={prefetchAuctionMarketModal} onFocusCapture={prefetchAuctionMarketModal}>
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-3 rounded-2xl bg-gradient-to-tr from-cyan-400/55 via-blue-500/45 to-amber-300/45 blur-xl ${
+          isPickAllowed ? 'animate-pulse' : 'opacity-0'
+        }`}
+      />
+      <DeckCardBack
+        variant="PICK"
+        count={totalMarketDeckCount}
+        subtitle="AUCTION PICK"
+        footerText={totalMarketDeckCount === 0 ? 'EMPTY' : isPickAllowed ? 'PICK' : activeLot ? 'BIDDING' : 'WAIT'}
+        stackDepth
+        glow={isPickAllowed}
+        dimmed={!isPickAllowed}
+        disabled={!isPickAllowed}
+        tooltip={
+          isPickAllowed
+            ? 'Pick a player to auction'
+            : activeLot
+            ? 'Finish the live bidding first'
+            : `Wait for your turn (${totalMarketDeckCount} players left)`
+        }
+        onClick={handleOpenAuctionPickDeck}
+      />
+    </div>
+  );
+
   return (
     <GameViewport
       backdropImage="/assets/aistudio/image_c83a11fa.png"
@@ -1153,18 +1185,18 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
           <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">
             {/* Left: Emblem + Auction Mode / League */}
-            <div className="flex items-center gap-[clamp(6px,0.55vw,10px)] min-w-0 relative z-10">
+            <div className="sb-auction-topbar-info flex items-center gap-[clamp(6px,0.55vw,10px)] min-w-0 relative z-10">
               <span className="inline-flex items-center justify-center w-[clamp(20px,2.7dvh,28px)] h-[clamp(20px,2.7dvh,28px)] rounded-lg bg-[#0A2563] border border-[#3B82F6]/80 text-white shrink-0 shadow-sm">
                 <Shield className="w-[clamp(11px,1.5dvh,15px)] h-[clamp(11px,1.5dvh,15px)] text-white" />
               </span>
               <span className="font-display text-[clamp(11px,1.1vw,17px)] font-extrabold tracking-tight truncate leading-none">
                 <span className="text-white">Auction Mode</span>{' '}
-                <span className="text-[#93C5FD]">/ {sm.league}</span>
+                <span className="text-[#FF3B5C]">/ {sm.league}</span>
               </span>
             </div>
 
             {/* Center: Current Game Status & Active Turn / Live Bidding Pill */}
-            <div className="flex items-center justify-center min-w-0 max-w-[42vw] relative z-10">
+            <div className="sb-auction-topbar-info flex items-center justify-center min-w-0 max-w-[42vw] relative z-10">
               <span
                 className={`inline-flex items-center gap-1.5 px-[clamp(8px,0.9vw,14px)] py-[clamp(2px,0.38dvh,5px)] rounded-full border font-mono text-[clamp(11px,0.84vw,14px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm ${
                   timerPaused && isLiveBidding
@@ -1276,9 +1308,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               const tabClasses = p.isEliminated
                 ? 'border-rose-500/60 bg-gradient-to-r from-[#3B0A18]/90 via-[#571024]/90 to-[#3B0A18]/90 text-rose-200/80 line-through opacity-80'
                 : p.isInspected
-                ? 'border-[#BFDBFE] bg-[#1E3A8A] text-white'
+                ? 'border-amber-300 bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
                 : p.isActiveTurn
-                ? 'border-[#93C5FD] bg-[#2563EB] text-white'
+                ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
                 : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE] hover:border-[#60A5FA]/90';
 
               const seatCoins = sm.seatSummaries.find((seat) => seat.seatIndex === p.id)?.coins ?? 0;
@@ -1420,7 +1452,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               ============================================================== */}
           <aside className="sb-auction-left">
             {/* A. SQUAD POINTS (Clean Points-Only Readout — Figma Artboard 1) */}
-            <div className="min-w-0 min-h-[clamp(38px,8.5dvh,96px)] rounded-xl border border-[#2563EB]/40 bg-[#071948] px-[clamp(8px,0.75vw,12px)] py-[clamp(6px,1dvh,12px)] flex flex-col items-center justify-center gap-1 relative overflow-hidden">
+            <div className="min-w-0 min-h-[clamp(38px,8.5dvh,96px)] rounded-xl border border-[#E11D38]/75 bg-gradient-to-br from-[#4A1033] via-[#0B2A70] to-[#071948] px-[clamp(8px,0.75vw,12px)] py-[clamp(6px,1dvh,12px)] flex flex-col items-center justify-center gap-1 relative overflow-hidden">
               {inspectedRevealed && (
                 <div className="relative z-10 font-mono text-[clamp(11px,0.84vw,14px)] font-bold uppercase tracking-wider text-sky-200 truncate max-w-full">
                   {inspectedSeatInfo?.displayName ?? 'Opponent'} · {displayedFormation.code}
@@ -1447,7 +1479,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* B. AUCTION OBJECTIVES (Blue Header + Required Bars + Bonus Footer) */}
             <div className="min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-[#0C2A6B]/80 border-b border-[#3B82F6]/30 px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,0.84vw,14px)] font-extrabold tracking-wider uppercase text-white truncate">
                   OBJECTIVES
                 </span>
@@ -1536,7 +1568,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* C. HOT PLAYER (Crimson Header + Gold REVEALED Badge + Centered Card) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] to-[#E11D38] px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,0.84vw,14px)] font-extrabold uppercase tracking-wider text-white truncate">
                   HOT PLAYER
                 </span>
@@ -1563,7 +1595,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* D. HOT TEAMMATES (Blue Header + Checkmarked Rows + Helper Hint) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-[#0C2A6B]/80 border-b border-[#3B82F6]/30 px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,0.7vw,10px)] py-[clamp(3px,0.45dvh,6px)] flex items-center justify-between gap-1">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,0.84vw,14px)] font-extrabold tracking-wider uppercase text-white truncate">
                   <span className="sb-auction-compact-hide-xs">HOT </span>TEAMMATES
                 </span>
@@ -1892,6 +1924,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* B. POWER CARDS (22% of Center Column Height, Flush Against Squad, Full-Width Clean Tray — Figma Artboard 1) */}
             <div className="h-full min-h-0 min-w-0 rounded-b-xl rounded-t-none border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,0.7vw,12px)] py-[clamp(4px,0.5dvh,7px)] flex items-center overflow-hidden">
+              <div className="sb-auction-deck-dock">{pickDeck}</div>
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                 <div className="w-max mx-auto flex flex-nowrap items-center gap-[clamp(5px,0.55vw,10px)]">
                   {MYSTERY_POWER_CARDS.map((pid) => {
@@ -1966,21 +1999,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             </div>
           </section>
 
-          {/* ==============================================================
-              RIGHT COLUMN (27%): 27.5% PLAYER'S DECK | 60.5% LIVE BIDDING | 12% FINAL WHISTLE
-              ============================================================== */}
-          <aside
-            className={`sb-auction-right sb-dock-stage ${
-              activeLot
-                ? 'sb-auction-right--live-lot'
-                : auctionState.discardMarket.length === 0
-                ? 'sb-auction-right--idle'
-                : ''
-            }`}
-          >
-            {/* A. PLAYER'S DECK (hidden while a player is being auctioned) */}
+          {/* RIGHT COLUMN (27%): PLAYER'S DECK | LIVE BIDDING | FINAL WHISTLE */}
+          <aside className="sb-auction-right sb-dock-stage">
+            {/* A. PLAYER'S DECK (lit on your pick turn, dimmed while a player is being auctioned) */}
             <div className="sb-auction-deck-panel h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-[#0C2A6B]/80 border-b border-[#3B82F6]/30 px-[clamp(7px,0.7vw,12px)] py-[clamp(3px,0.42dvh,6px)] flex items-center justify-between gap-1.5">
+              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,0.7vw,12px)] py-[clamp(3px,0.42dvh,6px)] flex items-center justify-between gap-1.5">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,0.84vw,14px)] font-extrabold uppercase tracking-wider text-white truncate">
                   PLAYER&apos;S DECK
                 </span>
@@ -1997,81 +2020,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </span>
               </div>
 
-              {(() => {
-                const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
-                const deckHint = isEnded
-                  ? 'Match finished'
-                  : amEliminated
-                  ? 'Spectating'
-                  : activeLot
-                  ? 'Finish the live bid first'
-                  : `Wait for ${regularTurnManagerName}`;
-                return (
-                  <div className="sb-auction-deck-body flex-1 min-h-0 px-[clamp(6px,0.65vw,10px)] pt-[clamp(4px,0.55dvh,8px)] pb-[clamp(4px,0.45dvh,6px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col overflow-hidden">
-                    <div className="sb-auction-card-stage flex-1 min-h-0">
-                      <div className="sb-auction-card-fit-pick relative flex items-center justify-center">
-                        <div
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute -inset-3 rounded-2xl bg-gradient-to-tr from-cyan-400/55 via-blue-500/45 to-amber-300/45 blur-xl transition-opacity duration-300 ${
-                            isPickAllowed ? 'opacity-100 animate-pulse' : 'opacity-40'
-                          }`}
-                        />
-                        <div
-                          className="relative z-10 w-full"
-                          onMouseEnter={prefetchAuctionMarketModal}
-                          onFocusCapture={prefetchAuctionMarketModal}
-                        >
-                          <DeckCardBack
-                            variant="PICK"
-                            count={totalMarketDeckCount}
-                            subtitle="AUCTION PICK"
-                            footerText={
-                              totalMarketDeckCount === 0
-                                ? 'EMPTY'
-                                : isPickAllowed
-                                ? 'PICK'
-                                : 'LOCKED'
-                            }
-                            stackDepth
-                            glow
-                            dimmed={!isPickAllowed}
-                            disabled={!isPickAllowed}
-                            tooltip={
-                              isPickAllowed
-                                ? 'Open the Pick a Player for Bidding page to nominate any GK, DEF, MID, or ATT'
-                                : activeLot
-                                ? 'Finish the live bidding round first'
-                                : `Available on your turn (${totalMarketDeckCount} players remaining)`
-                            }
-                            onClick={handleOpenAuctionPickDeck}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 pt-1 flex items-center justify-between gap-2 font-mono text-[clamp(11px,0.84vw,14px)] leading-none">
-                      <span className="font-bold text-sky-100/90 tabular-nums shrink-0">
-                        {totalMarketDeckCount} players left
-                      </span>
-                      {!isPickAllowed && (
-                        <span className="text-[#93C5FD] truncate text-right">{deckHint}</span>
-                      )}
-                    </div>
-                    {isPickAllowed && (
-                      <button
-                        type="button"
-                        onClick={handleOpenAuctionPickDeck}
-                        onMouseEnter={prefetchAuctionMarketModal}
-                        onFocus={prefetchAuctionMarketModal}
-                        className="sb-auction-bid-cta mt-1.5 shrink-0 w-full h-[clamp(34px,5.4dvh,50px)] rounded-lg bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] font-display text-[clamp(12px,1.05vw,16px)] font-black flex items-center justify-center gap-1.5 hover:brightness-105 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                      >
-                        <Gavel className="w-4 h-4 shrink-0" />
-                        <span>Pick a player</span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
+              <div className="flex-1 min-h-0 px-[clamp(6px,0.65vw,10px)] pt-[clamp(4px,0.55dvh,8px)] pb-[clamp(4px,0.45dvh,6px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col overflow-hidden">
+                <div className="sb-auction-card-stage flex-1 min-h-0">
+                  <div className="sb-auction-card-fit-pick">{pickDeck}</div>
+                </div>
+                <div className="shrink-0 pt-1 text-center font-mono text-[clamp(11px,0.84vw,14px)] font-bold leading-none text-sky-100 tabular-nums">
+                  {totalMarketDeckCount} players left
+                </div>
+              </div>
             </div>
 
             {/* B. LIVE BIDDING + BIDDER STATUS */}
@@ -2116,22 +2072,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   }`}
                 >
                   {/* Top Header Bar: LIVE BIDDING + Amber Timer Pill */}
-                  <div
-                    className={`sb-auction-panel-hdr shrink-0 px-[clamp(7px,0.7vw,12px)] py-[clamp(3px,0.42dvh,6px)] flex items-center justify-between gap-2 border-b ${
-                      isLiveBidding
-                        ? 'bg-[#4A3405] border-[#F59E0B]/60'
-                        : 'bg-[#0C2A6B]/80 border-[#3B82F6]/30'
-                    }`}
-                  >
+                  <div className="sb-auction-panel-hdr shrink-0 px-[clamp(7px,0.7vw,12px)] py-[clamp(3px,0.42dvh,6px)] flex items-center justify-between gap-2 bg-gradient-to-r from-[#C8102E] to-[#E11D38]">
                     <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,0.84vw,14px)] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5 truncate">
-                      {showcaseCard ? (
-                        <Gavel className="w-4 h-4 text-[#FCD34D] shrink-0" />
-                      ) : (
-                        <Users className="w-4 h-4 text-[#93C5FD] shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {activeLot ? 'LIVE BIDDING' : firstDiscard ? 'OPEN DISCARD' : 'MANAGERS'}
-                      </span>
+                      <Gavel className="w-4 h-4 text-[#FCD34D] shrink-0" />
+                      <span className="truncate">{firstDiscard && !activeLot ? 'OPEN DISCARD' : 'LIVE BIDDING'}</span>
                     </span>
 
                     {isLiveBidding ? (
@@ -2161,11 +2105,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   {/* Body: Tight Upper 46%/54% Split Above Full-Width 2-Column Bidder Status */}
                   <div className="flex-1 min-h-0 p-[clamp(5px,0.6vw,9px)] flex flex-col gap-[clamp(5px,0.65dvh,8px)] overflow-hidden">
                     {/* UPPER SPLIT: 46% AUCTION CARD SPOTLIGHT | 54% BIDDING CONTROLS */}
-                    {showcaseCard && (
                     <div className="sb-auction-bidding-split flex-1 min-h-0 items-stretch">
                       {/* LEFT (46%): Spotlight Auction Player Card */}
                       <div className="min-w-0 min-h-0 rounded-xl border border-[#2563EB]/45 bg-[radial-gradient(circle_at_50%_46%,rgba(37,99,235,0.22)_0%,rgba(2,10,34,0.8)_76%)] p-[clamp(4px,0.45dvh,6px)] flex flex-col items-center justify-center gap-1 overflow-hidden">
                         <div className="sb-auction-card-stage flex-1 min-h-0">
+                          {showcaseCard ? (
                             <div className="sb-auction-card-fit-lot flex flex-col items-center">
                               <div className="relative z-10 w-full">
                                 <PlayerTradingCard
@@ -2183,7 +2127,16 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 className="relative z-0 -mt-1.5 w-[84%] h-[clamp(5px,0.85dvh,9px)] rounded-full border border-sky-300/75 bg-[radial-gradient(ellipse_at_50%_50%,rgba(56,189,248,0.5)_0%,rgba(37,99,235,0.22)_70%,transparent_100%)] shadow-[0_0_12px_rgba(56,189,248,0.6)] shrink-0"
                               />
                             </div>
+                          ) : (
+                            <div className="sb-auction-card-fit-lot aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
+                              <Gavel className="w-[clamp(16px,2.6dvh,28px)] h-[clamp(16px,2.6dvh,28px)] text-sky-300" />
+                              <span className="font-display text-[clamp(11px,0.9vw,15px)] font-bold text-sky-100 leading-tight">
+                                No player yet
+                              </span>
+                            </div>
+                          )}
                         </div>
+                        {showcaseCard && (
                           <div className="sb-auction-compact-hide-xs shrink-0 w-full rounded-md border border-[#2563EB]/35 bg-[#020A22]/80 px-1.5 py-0.5 text-center font-mono text-[clamp(11px,0.84vw,14px)] font-bold uppercase tracking-wider text-sky-200 truncate">
                             {activeLot
                               ? activeLot.excludedSeatIndex !== null
@@ -2191,6 +2144,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 : 'Active Lot'
                               : 'Open Discard'}
                           </div>
+                        )}
                       </div>
 
                       {/* RIGHT (54%): Current Bid | Min Bid, Proportional Stepper, Quick Bids, Place Bid + Pass */}
@@ -2234,7 +2188,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 ? 'No bids yet'
                                 : firstDiscard
                                 ? 'Ready to bid'
-                                : 'Pick from deck'}
+                                : isPickAllowed
+                                ? 'Tap the deck'
+                                : 'Waiting'}
                             </span>
                           </div>
                           <AuctionTimerBar
@@ -2431,21 +2387,29 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 PASS
                               </button>
                             </div>
-                          ) : null}
+                          ) : (
+                            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-1.5">
+                              {['PLACE BID', 'PASS'].map((label) => (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  disabled
+                                  className="sb-auction-bid-cta h-[clamp(34px,6dvh,56px)] px-2 rounded-lg border border-white/15 bg-white/10 font-display text-[clamp(12px,1.05vw,16px)] font-black text-white/45 cursor-not-allowed whitespace-nowrap"
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
-                    )}
 
                     {/* LOWER SECTION INSIDE LIVE BIDDING: 2-COLUMN BIDDER STATUS PILL GRID */}
                     <div
-                      className={`sb-auction-bidder-box shrink-0 ${
-                        showcaseCard
-                          ? 'max-h-[42%] border-t border-[#2563EB]/45 pt-[clamp(5px,0.6dvh,8px)]'
-                          : ''
-                      } flex flex-col gap-[clamp(4px,0.5dvh,6px)] overflow-hidden`}
+                      className="sb-auction-bidder-box shrink-0 max-h-[42%] border-t border-[#2563EB]/45 pt-[clamp(5px,0.6dvh,8px)] flex flex-col gap-[clamp(4px,0.5dvh,6px)] overflow-hidden"
                     >
-                      <div className={`shrink-0 items-center justify-between gap-1.5 ${showcaseCard ? 'flex' : 'hidden'}`}>
+                      <div className="shrink-0 flex items-center justify-between gap-1.5">
                         <span className="inline-flex items-center gap-1.5 font-display text-[clamp(11px,0.84vw,14px)] font-extrabold uppercase text-white tracking-wider">
                           <Users className="w-[clamp(10px,1.2dvh,12px)] h-[clamp(10px,1.2dvh,12px)] text-[#60A5FA] shrink-0" />
                           <span>BIDDER STATUS</span>
@@ -2584,7 +2548,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   className={`relative w-full h-full px-[clamp(6px,0.8vw,16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,0.3dvh,4px)] transition-all overflow-hidden ${
                     canCallFinalWhistle
                       ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.42)]'
-                      : 'bg-[#071948] border border-[#2563EB]/40 text-[#BFDBFE] cursor-not-allowed'
+                      : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
                   }`}
                 >
                   {canCallFinalWhistle && (
@@ -2604,7 +2568,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </div>
                   <span
                     className={`relative z-10 font-mono text-[clamp(11px,0.84vw,14px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
-                      canCallFinalWhistle ? 'text-[#3A2304]/80' : 'text-[#93C5FD]'
+                      canCallFinalWhistle ? 'text-[#3A2304]/80' : 'text-[#FFD9DF]'
                     }`}
                   >
                     {canCallFinalWhistle
@@ -2688,22 +2652,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           );
         })()}
 
-        {/* STAGE 1: SELECTED MODE RULES OVERLAY (Auction Mode Only) */}
-        {preMatchStage === 'RULES' && (
-          <MultiplayerModeRulesModal
-            modeId="mode-auction"
-            stage="PRE_MATCH"
-            league={sm.league}
-            playerCount={sm.seatSummaries.length}
-            auctionConfig={auctionState.config}
-            onContinue={() => {
-              playCardPlace(settings.soundEnabled);
-              setPreMatchStage('FORMATION');
-            }}
-          />
-        )}
-
-        {/* STAGE 2: FULL-PAGE RANDOMIZED LOCKED FORMATION DECK REVEAL */}
+        {/* STAGE 1: DRAW YOUR FORMATION */}
         {preMatchStage === 'FORMATION' && (
           <FormationRevealStage
             asOverlay
@@ -2713,8 +2662,21 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             revealed={formationRevealed}
             isDrawing={isDrawingFormation}
             deckCount={FORMATIONS.length}
-            ctaLabel="KICKOFF"
+            ctaLabel="START"
             onDraw={handleDrawAuctionFormation}
+            onKickoff={() => {
+              playCardPlace(settings.soundEnabled);
+              setPreMatchStage('RULES');
+            }}
+          />
+        )}
+
+        {/* STAGE 2: SQUAD RULES, THEN THE MATCH */}
+        {preMatchStage === 'RULES' && (
+          <SquadRulesPage
+            mode="auction"
+            league={sm.league}
+            targetPoints={auctionState.config.winningPointsTarget}
             onKickoff={() => {
               playCardPlace(settings.soundEnabled);
               setPreMatchStage('NONE');
@@ -2726,7 +2688,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {showAuctionRulesOverlay && (
           <MultiplayerModeRulesModal
             modeId="mode-auction"
-            stage="IN_MATCH"
             league={sm.league}
             playerCount={sm.seatSummaries.length}
             auctionConfig={auctionState.config}

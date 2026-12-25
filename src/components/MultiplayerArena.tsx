@@ -111,6 +111,7 @@ import {
 import { AuctionModeArena } from './AuctionModeArena';
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
+import { SquadRulesPage } from './SquadRulesPage';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
 import { RulebookModal } from './RulebookModal';
 import { Button, Modal, Tabs } from './ui';
@@ -306,7 +307,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         setHasEnteredArena(false);
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        setPreMatchStage('RULES');
+        setPreMatchStage('FORMATION');
         setShowMatchIntro(false);
         setShowMysteryRulesModal(false);
       }
@@ -2099,25 +2100,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           );
         })()}
 
-        {/* STAGE 1: SELECTED MODE RULES OVERLAY (Mystery Mode Only) */}
-        {preMatchStage === 'RULES' && (
-          <MultiplayerModeRulesModal
-            modeId="mode-mystery"
-            stage="PRE_MATCH"
-            league={sm.league}
-            playerCount={sm.seatSummaries.length}
-            hotPlayerUnlocked={isHotRevealed}
-            goldPlusCount={myLiveScore.metrics.goldOrHigherCount}
-            teammatesCount={myLiveScore.metrics.specialTeammatesCount}
-            squadPoints={mySquadPoints}
-            onContinue={() => {
-              playCardPlace(settings.soundEnabled);
-              setPreMatchStage('FORMATION');
-            }}
-          />
-        )}
-
-        {/* STAGE 2: CENTERED FORMATION DECK REVEAL */}
+        {/* STAGE 1: DRAW YOUR FORMATION */}
         {preMatchStage === 'FORMATION' && (() => {
           const myFrm = resolveFormation(sm.myFormationId);
           return (
@@ -2129,21 +2112,33 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               revealed={formationRevealed}
               isDrawing={isDrawingFormation}
               deckCount={FORMATIONS.length}
-              ctaLabel="KICKOFF"
+              ctaLabel="START"
               onDraw={handleDrawMultiplayerFormation}
               onKickoff={() => {
                 playCardPlace(settings.soundEnabled);
-                if (sm.specialCard && isHotRevealed) {
-                  setPreMatchStage('SPECIAL');
-                } else {
-                  setPreMatchStage('NONE');
-                  setShowMatchIntro(false);
-                  setHasEnteredArena(true);
-                }
+                setPreMatchStage('RULES');
               }}
             />
           );
         })()}
+
+        {/* STAGE 2: SQUAD RULES */}
+        {preMatchStage === 'RULES' && (
+          <SquadRulesPage
+            mode="mystery"
+            league={sm.league}
+            onKickoff={() => {
+              playCardPlace(settings.soundEnabled);
+              if (sm.specialCard && isHotRevealed) {
+                setPreMatchStage('SPECIAL');
+              } else {
+                setPreMatchStage('NONE');
+                setShowMatchIntro(false);
+                setHasEnteredArena(true);
+              }
+            }}
+          />
+        )}
 
         {/* STAGE 3: HOT PLAYER, RULES & POWER CHART OVERLAY (Shown when unlocked & reopened) */}
         {(preMatchStage === 'SPECIAL' || showMatchIntro) && sm.specialCard && isHotRevealed && (
@@ -2168,7 +2163,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {showMysteryRulesModal && (
           <MultiplayerModeRulesModal
             modeId="mode-mystery"
-            stage="IN_MATCH"
             league={sm.league}
             playerCount={sm.seatSummaries.length}
             hotPlayerUnlocked={isHotRevealed}

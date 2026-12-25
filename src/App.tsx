@@ -13,7 +13,6 @@ import {
   Settings,
   Target,
   User,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { MULTIPLAYER_ONLY_LAUNCH } from './config/launchMode';
@@ -22,6 +21,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookModal } from './components/RulebookModal';
 import { type DashboardTab } from './components/SinglePlayerDashboard';
+import { HomePage } from './components/HomePage';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { IntroSequence } from './components/IntroSequence';
@@ -144,35 +144,11 @@ function extractRoomCodeInput(raw: string): string {
   return trimmed.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
 }
 
-interface HomeSavedRoom {
-  code: string;
-  roomName: string;
-  displayName: string;
-  isHost: boolean;
-}
-
-function loadRecentMultiplayerRooms(): HomeSavedRoom[] {
-  try {
-    const raw = localStorage.getItem('squadbreak_saved_rooms_v1');
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((r) => r && typeof r.code === 'string' && r.code.length === 6)
-      .slice(0, 4);
-  } catch {
-    return [];
-  }
-}
-
 export default function App() {
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
     getInitialRoomCodeFromUrl()
   );
   const [joinCodeInput, setJoinCodeInput] = useState<string>('');
-  const [recentRooms, setRecentRooms] = useState<HomeSavedRoom[]>(() =>
-    loadRecentMultiplayerRooms()
-  );
   const [resumeSoloAuction, setResumeSoloAuction] = useState(() =>
     MULTIPLAYER_ONLY_LAUNCH || getInitialRoomCodeFromUrl() ? null : loadSoloAuctionResume()
   );
@@ -424,7 +400,6 @@ export default function App() {
     setStartPracticeRound(false);
     setNbaPracticeMode(false);
     setIsMatchPlaying(false);
-    setRecentRooms(loadRecentMultiplayerRooms());
     setActiveView('HOME');
   };
 
@@ -474,8 +449,28 @@ export default function App() {
         />
       )}
 
-      {/* HOME: SQUADBREAK MULTIPLAYER LAUNCH HUB (or 4-Sport Hub when MULTIPLAYER_ONLY_LAUNCH is false) */}
-      {activeView === 'HOME' && (
+      {/* HOME: SquadBreak Multiplayer */}
+      {MULTIPLAYER_ONLY_LAUNCH && activeView === 'HOME' && (
+        <HomePage
+          managerName={career.managerName}
+          level={rank.level}
+          notice={hubNotice}
+          joinCode={joinCodeInput}
+          canJoin={extractRoomCodeInput(joinCodeInput).length === 6}
+          onJoinCodeChange={setJoinCodeInput}
+          onCreateRoom={handleCreateMultiplayerRoom}
+          onJoinRoom={() => handleJoinMultiplayerRoom(joinCodeInput)}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenRulebook={() => setShowRulebook(true)}
+          onOpenSettings={() => setShowSettings(true)}
+          fullscreen={
+            fullscreenSupported ? { active: isBrowserFs, onToggle: handleToggleGlobalFullscreen } : null
+          }
+        />
+      )}
+
+      {/* HOME: 4-SPORT HUB (only when MULTIPLAYER_ONLY_LAUNCH is false) */}
+      {!MULTIPLAYER_ONLY_LAUNCH && activeView === 'HOME' && (
         <PageShell locked className="justify-between">
           <AppHeader
             bordered={false}
@@ -574,132 +569,7 @@ export default function App() {
             </div>
           )}
 
-          {MULTIPLAYER_ONLY_LAUNCH ? (
-            <section className="flex-1 min-h-0 flex flex-col justify-center items-center py-1 sm:py-2">
-              <div className="w-full max-w-5xl h-full max-h-[min(78dvh,560px)] grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 items-stretch">
-                {/* 1. CREATE ROOM (HOST PRIVATE LOBBY) */}
-                <button
-                  type="button"
-                  onClick={handleCreateMultiplayerRoom}
-                  className="sb-hub-card group rounded-2xl overflow-hidden border-2 border-[#3B82F6]/80 bg-[#051438]/92 shadow-[0_20px_56px_rgba(37,99,235,0.34)] hover:border-amber-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
-                >
-                  <div className="sb-hub-card-media bg-gradient-to-br from-[#0E317D] via-[#051438] to-[#2B0814]">
-                    <img
-                      src={BAR_ROOM_SOCCER}
-                      alt="Create a private SquadBreak Multiplayer room"
-                      referrerPolicy="no-referrer"
-                      className="h-[300px] w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-24 bg-gradient-to-t from-[#051438] via-[#051438]/75 to-transparent"
-                    />
-                  </div>
-                  <div className="sb-hub-card-footer bg-gradient-to-r from-[#051438] via-[#081C4C] to-[#1D0B28] border-t border-blue-400/25">
-                    <div className="min-w-0">
-                      <div className="sb-hub-card-kicker font-mono font-bold text-amber-300 flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">Mystery &amp; Auction · Invite Code &amp; Link</span>
-                      </div>
-                      <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
-                        Create Room
-                      </h2>
-                    </div>
-                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-b from-[#E11D38] to-[#9F1239] border border-rose-300/60 text-white shadow-lg shrink-0 transition-transform group-hover:translate-x-0.5">
-                      <ArrowRight className="w-5 h-5" />
-                    </span>
-                  </div>
-                </button>
-
-                {/* 2. JOIN ROOM BY CODE / LINK OR REJOIN SAVED ROOMS */}
-                <div className="sb-hub-card rounded-2xl overflow-hidden border-2 border-[#E11D38]/70 bg-gradient-to-b from-[#071844]/95 via-[#051336]/96 to-[#030B22]/98 shadow-[0_20px_56px_rgba(225,29,56,0.22)] p-4 sm:p-6 justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
-                      <UserPlus className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>Join Friends Live</span>
-                    </div>
-                    <h2 className="sb-hub-card-title font-display font-extrabold text-white">
-                      Join Room
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                      Enter a 6-character room code or paste an invite link to jump straight into a live SquadBreak Multiplayer lobby.
-                    </p>
-                  </div>
-
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleJoinMultiplayerRoom(joinCodeInput);
-                    }}
-                    className="space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={joinCodeInput}
-                        onChange={(e) => setJoinCodeInput(e.target.value)}
-                        placeholder="Room Code (e.g. X7K9M2) or Invite Link"
-                        aria-label="Room Code or Invite Link"
-                        className="flex-1 min-w-0 h-11 rounded-xl border border-blue-400/45 bg-[#020A22]/95 px-3.5 font-mono text-sm font-bold text-white tracking-wider placeholder:text-slate-400/80 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-300"
-                      />
-                      <Button
-                        type="submit"
-                        variant="gold"
-                        size="md"
-                        disabled={extractRoomCodeInput(joinCodeInput).length !== 6}
-                        rightIcon={<ArrowRight className="w-4 h-4" />}
-                        className="shrink-0"
-                      >
-                        Join Room
-                      </Button>
-                    </div>
-                  </form>
-
-                  <div className="space-y-2 pt-1 border-t border-blue-400/20">
-                    {recentRooms.length > 0 ? (
-                      <>
-                        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                          Recent Rooms
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                          {recentRooms.map((saved) => (
-                            <button
-                              key={saved.code}
-                              type="button"
-                              onClick={() => handleJoinMultiplayerRoom(saved.code)}
-                              className="rounded-xl border border-blue-400/35 bg-[#061846]/85 hover:border-amber-300/75 hover:bg-[#0B2564] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-display text-xs font-bold text-white truncate">
-                                  {saved.roomName}
-                                </div>
-                                <div className="font-mono text-[10px] text-sky-200/85 truncate">
-                                  {saved.code} · {saved.displayName}
-                                </div>
-                              </div>
-                              <span className="font-mono text-[10px] font-bold text-amber-300 shrink-0">
-                                Rejoin
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex items-center justify-between gap-2 text-xs text-slate-300/90">
-                        <span className="font-mono text-[11px] text-sky-200/85">
-                          2–5 Players · Real-Time Sync · Live Bidding
-                        </span>
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
-                          11-Card XI
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-          ) : (
-            /* BACKED UP: 4 Clickable Sports Cards — Single horizontal row in landscape/desktop, balanced 2x2 in portrait */
+            {/* 4 clickable sports cards: one row in landscape, 2x2 in portrait */}
             <section className="flex-1 min-h-0 flex flex-col justify-center py-0.5 sm:py-1">
               <div className="sb-hub-grid-4">
                 {/* 1. SOCCER */}
@@ -827,7 +697,6 @@ export default function App() {
                 </button>
               </div>
             </section>
-          )}
         </PageShell>
       )}
 

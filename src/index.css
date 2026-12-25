@@ -1521,12 +1521,10 @@
   overflow: hidden;
 }
 
-/* Right Column (27%): Player's Deck | Live Bidding | Final Whistle.
-   The default split is for an open discard; --idle and --live-lot give the space to the one thing to act on. */
+/* Right Column (27%): Player's Deck | Live Bidding | Final Whistle, all always visible */
 .sb-auction-right {
   display: grid;
-  --sb-whistle-h: clamp(40px, 8dvh, 76px);
-  grid-template-rows: minmax(0, 30fr) minmax(0, 62fr) var(--sb-whistle-h);
+  grid-template-rows: minmax(0, 28fr) minmax(0, 62fr) clamp(40px, 8dvh, 76px);
   gap: clamp(4px, 0.65dvh, 6px);
   min-width: 0;
   min-height: 0;
@@ -1534,15 +1532,8 @@
   overflow: hidden;
 }
 
-.sb-auction-right--idle {
-  grid-template-rows: minmax(0, 1fr) max-content var(--sb-whistle-h);
-}
-
-.sb-auction-right--live-lot {
-  grid-template-rows: minmax(0, 1fr) var(--sb-whistle-h);
-}
-
-.sb-auction-right--live-lot .sb-auction-deck-panel {
+/* The deck's phone position, beside the power cards */
+.sb-auction-deck-dock {
   display: none;
 }
 
@@ -1713,18 +1704,47 @@
 }
 
 @media (max-height: 450px) {
+  /* Coins and menu share one row with the manager tabs, which already show whose turn it is */
+  .sb-auction-arena {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .sb-auction-topbar-info {
+    display: none;
+  }
+
+  .sb-auction-topbar-wrap {
+    grid-area: 1 / 2;
+    padding: 4px 8px 4px 0;
+  }
+
   .sb-auction-topbar {
-    height: 36px;
+    display: flex;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .sb-auction-topbar button {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .sb-auction-participants-wrap {
+    grid-area: 1 / 1;
+    padding: 4px 8px;
   }
 
   .sb-auction-participant-tab {
-    height: 26px;
-    font-size: 11px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .sb-auction-grid {
+    grid-column: 1 / -1;
   }
 
   .sb-auction-left {
@@ -1732,26 +1752,22 @@
     grid-template-rows: auto auto minmax(0, 1fr) 80px;
   }
 
+  /* The deck sits beside the power cards, so bidding gets the whole column */
   .sb-auction-right {
     gap: 3px;
+    grid-template-rows: minmax(0, 1fr) 40px;
   }
 
-  .sb-auction-right {
-    --sb-whistle-h: 38px;
-  }
-
-  /* The leader strip already names the top bidder, so the bid controls get this height */
-  .sb-auction-right:not(.sb-auction-right--idle) .sb-auction-bidder-box {
+  .sb-auction-deck-panel,
+  .sb-auction-bidder-box {
     display: none;
   }
 
-  /* Turn order is already in the top bar and the tabs */
-  .sb-auction-right--idle {
-    grid-template-rows: minmax(0, 1fr) var(--sb-whistle-h);
-  }
-
-  .sb-auction-right--idle .sb-auction-bidding-panel {
-    display: none;
+  .sb-auction-deck-dock {
+    display: block;
+    flex: none;
+    width: 52px;
+    margin-right: 6px;
   }
 
   .sb-auction-bidding-split {
@@ -1768,7 +1784,7 @@
   }
 
   .sb-auction-power-slot {
-    width: 49px !important;
+    width: 52px !important;
   }
 
   .sb-auction-power-slot .sb-spec-power-kicker {
@@ -1801,12 +1817,7 @@
 
   .sb-auction-bid-cta {
     height: 36px !important;
-  }
-
-  .sb-auction-bidder-box {
-    max-height: 34% !important;
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
+    padding-inline: 4px !important;
   }
 }
 
