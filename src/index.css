@@ -1491,11 +1491,6 @@ html:where([data-screen='phone']) {
   top: calc(2.6% + 48px);
 }
 
-/* The deck's phone position, beside the power cards */
-.sb-auction-deck-dock {
-  display: none;
-}
-
 /* Live Bidding Upper Split: 46% Auction Card | 54% Bidding Controls */
 .sb-auction-bidding-split {
   display: grid;
@@ -1613,6 +1608,7 @@ html:where([data-screen='phone']) {
 
 /* Power Cards Horizontal Strip (Matches Regular 5:7 Pitch Player Card Size, Full-Width Tray) */
 .sb-auction-power-scroll {
+  container-type: size;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -1641,7 +1637,7 @@ html:where([data-screen='phone']) {
 }
 
 .sb-auction-power-slot {
-  width: 78px;
+  width: min(78px, calc(94cqh * 5 / 7));
   flex-shrink: 1;
   min-width: 0;
 }
@@ -1693,162 +1689,8 @@ html:where([data-screen='phone']) {
   background: rgba(250, 204, 21, 0.7);
 }
 
-/* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
-:where(html[data-screen='phone']) .sb-auction-topbar-wrap {
-  padding: 4px 8px 3px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-participants-wrap {
-  padding: 0 8px 4px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-panel-hdr {
-  padding-top: 2px !important;
-  padding-bottom: 2px !important;
-  padding-left: 6px !important;
-  padding-right: 6px !important;
-}
-
-:where(html[data-screen='phone']) .sb-auction-panel-hdr-title {
-  font-size: 11px !important;
-  letter-spacing: 0.02em !important;
-}
-
-:where(html[data-screen='phone']) .sb-auction-panel-hdr-meta {
-  font-size: 11px !important;
-}
-
-:where(html[data-screen='phone']) .sb-auction-compact-hide-xs {
-  display: none !important;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bidder-box {
-  max-height: 36% !important;
-}
-
-/* Coins and menu share one row with the manager tabs, which already show whose turn it is */
-:where(html[data-screen='phone']) .sb-auction-arena {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-:where(html[data-screen='phone']) .sb-auction-topbar-info {
-  display: none;
-}
-
-:where(html[data-screen='phone']) .sb-auction-topbar-wrap {
-  grid-area: 1 / 2;
-  padding: 4px 8px 4px 0;
-}
-
-:where(html[data-screen='phone']) .sb-auction-topbar {
-  display: flex;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-:where(html[data-screen='phone']) .sb-auction-topbar button {
-  width: 34px;
-  height: 34px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-participants-wrap {
-  grid-area: 1 / 1;
-  padding: 4px 8px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-participant-tab {
-  height: 34px;
-  font-size: 12px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-grid {
-  grid-column: 1 / -1;
-}
-
-:where(html[data-screen='phone']) .sb-auction-left {
-  gap: 3px;
-  grid-template-rows: auto auto minmax(0, 1fr) 80px;
-}
-
 /* The deck sits beside the power cards, so bidding gets the whole column */
-:where(html[data-screen='phone']) .sb-auction-right {
-  gap: 3px;
-  grid-template-rows: minmax(0, 1fr) 40px;
-}
-
 /* Mystery Mode keeps its decks in the column, in one row */
-:where(html[data-screen='phone']) .sb-mystery-right {
-  grid-template-rows: 98px minmax(0, 1fr) 40px;
-}
-:where(html[data-screen='phone']) .sb-mystery-decks {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
-}
-:where(html[data-screen='phone']) .sb-auction-deck-panel {
-  display: none;
-}
-
-:where(html[data-screen='phone']) .sb-auction-formation-tag {
-  font-size: 12px;
-  padding: 4px 6px;
-  left: calc(2.25% + 4px);
-  top: calc(2.6% + 4px);
-}
-
-:where(html[data-screen='phone']) .sb-auction-formation-tag--below-banner {
-  top: calc(2.6% + 32px);
-}
-
-:where(html[data-screen='phone']) .sb-auction-deck-dock {
-  display: block;
-  flex: none;
-  width: 52px;
-  margin-right: 6px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bidding-split {
-  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
-}
-
-:where(html[data-screen='phone']) .sb-auction-won-banner {
-  min-height: 28px;
-  padding-block: 2px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-center {
-  grid-template-rows: minmax(0, 1fr) 82px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-power-slot {
-  width: 52px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bid-readout {
-  height: 38px;
-  padding-block: 3px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bid-row,
-:where(html[data-screen='phone']) .sb-auction-bid-step {
-  height: 32px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bid-chip {
-  height: 28px !important;
-  font-size: 11px !important;
-}
-
-:where(html[data-screen='phone']) .sb-auction-bid-cta {
-  height: 36px !important;
-  padding-inline: 4px !important;
-}
-
 .sb-picker-filter-toggle {
   display: none;
 }
@@ -2079,17 +1921,6 @@ html:where([data-screen='phone']) {
   font-size: 56px !important;
 }
 
-:where(html[data-screen='phone']) .sb-auction-grid {
-  grid-template-columns: minmax(104px, 15fr) minmax(0, 58fr) minmax(164px, 27fr);
-  gap: 6px;
-  padding: 0 6px 6px;
-}
-
-:where(html[data-screen='phone']) .sb-auction-power-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
 :where(html[data-screen='phone']) .sb-picker-selects {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
@@ -2262,4 +2093,67 @@ html[data-screen='phone'] .sb-results-page {
 /* Hot Player page on a phone: same two columns as the desktop, scaled */
 html[data-screen='phone'] .sb-intro-grid {
   zoom: 0.72;
+}
+
+/* Match arenas on a phone: exactly the big-screen layout, drawn smaller with a larger text floor */
+html[data-screen='phone'] .sb-auction-arena {
+  zoom: 0.72;
+  --vw: 15.5px;
+  --vh: 5.6px;
+}
+
+html[data-screen='phone'] .sb-auction-topbar {
+  height: 32px;
+}
+
+/* Small to look at, still easy to tap */
+html[data-screen='phone'] .sb-auction-topbar button {
+  position: relative;
+  width: 27px;
+  height: 27px;
+}
+
+html[data-screen='phone'] .sb-auction-topbar button::after {
+  content: '';
+  position: absolute;
+  inset: -9px -5px;
+}
+
+html[data-screen='phone'] .sb-auction-right:not(.sb-mystery-right) {
+  grid-template-rows: minmax(0, 22fr) minmax(0, 70fr) 44px;
+}
+
+html[data-screen='phone'] .sb-auction-bidding-split {
+  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+}
+
+html[data-screen='phone'] .sb-auction-bid-readout {
+  height: 36px;
+  padding-block: 2px;
+}
+
+html[data-screen='phone'] .sb-auction-bid-row,
+html[data-screen='phone'] .sb-auction-bid-step {
+  height: 32px;
+}
+
+html[data-screen='phone'] .sb-auction-bid-min-value {
+  font-size: 23px;
+}
+
+html[data-screen='phone'] .sb-auction-bid-input {
+  font-size: 16px;
+}
+
+html[data-screen='phone'] .sb-auction-bid-cta {
+  height: 33px;
+}
+
+html[data-screen='phone'] :is(.sb-auction-bid-go, .sb-auction-bid-pass) {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+html[data-screen='phone'] .sb-auction-bid-go svg {
+  display: none;
 }

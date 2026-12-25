@@ -1231,13 +1231,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <span className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FDE047] tabular-nums leading-none">
                   {auctionState.myCoins.toLocaleString()}
                 </span>
-                <span className="sb-auction-compact-hide-xs font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FDE047]/90 leading-none">
+                <span className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FDE047]/90 leading-none">
                   Coins
                 </span>
               </div>
 
               {isDevUiEnabled() && (
-                <div className="sb-auction-compact-hide-xs">
+                <div>
                   <CanvasInspectToggleButton tone="stadium" />
                 </div>
               )}
@@ -1322,7 +1322,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </span>
                   {p.subtitle && !isEnded && (
                     <span
-                      className={`sb-auction-compact-hide-xs font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold tabular-nums shrink-0 ${
+                      className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold tabular-nums shrink-0 ${
                         isHighlighted ? 'text-[#FEF08A]' : 'text-[#93C5FD]'
                       }`}
                     >
@@ -1530,7 +1530,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
 
                 <div title="Bonus points for having 4 or 5 Hot Player teammates"
-                  className="sb-auction-compact-hide-xs border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]">
+                  className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]">
                   <span className="text-sky-200/85 font-semibold truncate">
                     {TEAMMATE_SYNERGY_RULES.bonusThreshold}: +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}: +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
                   </span>
@@ -1580,7 +1580,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider uppercase text-white truncate">
-                  <span className="sb-auction-compact-hide-xs">HOT </span>TEAMMATES
+                  HOT TEAMMATES
                 </span>
                 <span
                   className={`sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tabular-nums shrink-0 ${
@@ -1609,7 +1609,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       ))}
                     </div>
                     {displayedScore.metrics.specialTeammatesCount < 3 && (
-                      <div className="sb-auction-compact-hide-xs shrink-0 text-[clamp(11px,calc(0.84*var(--vw)),14px)] text-[#9FB6E3] leading-tight pt-0.5">
+                      <div className="shrink-0 text-[clamp(11px,calc(0.84*var(--vw)),14px)] text-[#9FB6E3] leading-tight pt-0.5">
                         Need {3 - displayedScore.metrics.specialTeammatesCount} more{' '}
                         {sm.specialCard?.club ?? 'Hot Club'} teammate
                         {3 - displayedScore.metrics.specialTeammatesCount === 1 ? '' : 's'}
@@ -1707,7 +1707,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         {activeHoveredSwapPreview.delta}P)
                       </span>
                     )}
-                    <span className="sb-auction-compact-hide-xs font-mono text-[12px] font-extrabold uppercase whitespace-nowrap">
+                    <span className="font-mono text-[12px] font-extrabold uppercase whitespace-nowrap">
                       Replaced → Discard Bid
                     </span>
                   </div>
@@ -1879,7 +1879,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* B. POWER CARDS (22% of Center Column Height, Flush Against Squad, Full-Width Clean Tray — Figma Artboard 1) */}
             <div className="h-full min-h-0 min-w-0 rounded-b-xl rounded-t-none border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
-              <div className="sb-auction-deck-dock">{pickDeck}</div>
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                 <div className="sb-auction-power-row flex flex-nowrap items-center">
                   {MYSTERY_POWER_CARDS.map((pid) => {
@@ -2110,7 +2109,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           </button>
 
                           <div className="sb-auction-bid-amount flex-1 min-w-0 rounded-lg border border-[#3B82F6] bg-[#030E2C] px-1.5 flex items-center justify-center gap-1.5">
-                            <GoldenCoinIcon className="sb-auction-compact-hide-xs w-[clamp(14px,calc(2.6*var(--vh)),24px)] h-[clamp(14px,calc(2.6*var(--vh)),24px)] shrink-0" />
+                            <GoldenCoinIcon className="w-[clamp(14px,calc(2.6*var(--vh)),24px)] h-[clamp(14px,calc(2.6*var(--vh)),24px)] shrink-0" />
                             <input
                               type="number"
                               aria-label="Bid amount in coins"
@@ -2220,7 +2219,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                       : 'bg-white/10 text-white/40 cursor-not-allowed'
                                   }`}
                                 >
-                                  <Gavel className="sb-auction-compact-hide-xs w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
+                                  <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
                                   <span className="truncate">
                                     {!isMyBidTurn
                                       ? isHighestBidder
@@ -2264,7 +2263,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 }
                                 className="sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] uppercase flex items-center justify-center gap-1 shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
                               >
-                                <Gavel className="sb-auction-compact-hide-xs w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
+                                <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
                                 <span className="truncate">
                                   {canUsePositionDecks
                                     ? `BID (${firstDiscard.minPrice}C)`

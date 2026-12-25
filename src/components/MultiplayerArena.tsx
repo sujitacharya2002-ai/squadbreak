@@ -848,7 +848,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {(isBalancedMode || isMysteryMode) && (
           <div
             title="Bonus points for having 4 or 5 Hot Player teammates"
-            className="sb-auction-compact-hide-xs border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]"
+            className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]"
           >
             <span className="text-sky-200/85 font-semibold truncate">4: +10P · 5: +20P</span>
             <span
@@ -899,7 +899,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       <ArenaPanel
         title={
           <>
-            <span className="sb-auction-compact-hide-xs">HOT </span>TEAMMATES
+            HOT TEAMMATES
           </>
         }
         meta={teammatesLocked ? <Lock aria-label="Locked" className="w-[1em] h-[1em]" /> : `${teammateCount}/3`}
@@ -1175,7 +1175,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
               <div className="flex items-center justify-end gap-[clamp(5px,calc(0.5*var(--vw)),8px)] min-w-0">
                 {isDevUiEnabled() && (
-                  <div className="sb-auction-compact-hide-xs">
+                  <div>
                     <CanvasInspectToggleButton tone="stadium" />
                   </div>
                 )}
