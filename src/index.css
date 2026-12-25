@@ -5,6 +5,7 @@
   --font-display: "Outfit", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-bid: "Merriweather", Georgia, serif;
 
   /* Centralized Red / Navy / Blue / Gold Palette */
   --color-bg-base: #02081e;
@@ -1549,12 +1550,12 @@
 .sb-auction-formation-tag {
   position: absolute;
   z-index: 20;
-  left: calc(2.25% + 8px);
-  top: calc(2.6% + 8px);
+  left: calc(2.25% + 18px);
+  top: calc(2.6% + 10px);
 }
 
 .sb-auction-formation-tag--below-banner {
-  top: calc(2.6% + 46px);
+  top: calc(2.6% + 48px);
 }
 
 /* The deck's phone position, beside the power cards */
@@ -1570,6 +1571,72 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Bid controls: minimum, amount, quick raises, bid and pass */
+.sb-auction-bid-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  height: clamp(44px, 9.4dvh, 102px);
+  padding-block: 5px;
+  color: #dbeafe;
+  font-family: var(--font-bid);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sb-auction-bid-min-label,
+.sb-auction-bid-min-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22em;
+  min-width: 0;
+}
+
+.sb-auction-bid-min-label {
+  border-right: 1px solid rgba(234, 179, 8, 0.45);
+  font-size: clamp(13px, 1.25vw, 24px);
+}
+
+.sb-auction-bid-min-value {
+  font-size: clamp(18px, 1.9vw, 38px);
+}
+
+.sb-auction-bid-row {
+  height: clamp(38px, 8.6dvh, 96px);
+}
+
+.sb-auction-bid-step {
+  width: clamp(28px, 2.5vw, 48px);
+  height: clamp(32px, 5dvh, 54px);
+}
+
+.sb-auction-bid-amount {
+  height: 100%;
+}
+
+.sb-auction-bid-input {
+  font-family: var(--font-bid);
+  font-size: clamp(14px, 1.5vw, 30px);
+  font-weight: 700;
+}
+
+.sb-auction-bid-cta {
+  height: clamp(36px, 8.2dvh, 90px);
+}
+
+.sb-auction-bid-go {
+  font-family: var(--font-mono);
+  font-size: clamp(12px, 1.09vw, 21px);
+  font-weight: 600;
+}
+
+.sb-auction-bid-pass {
+  font-family: var(--font-display);
+  font-size: clamp(12px, 1.09vw, 21px);
+  font-weight: 800;
 }
 
 /* 2-Column Bidder Status Pill Grid (Figma Artboard 1) */
@@ -1632,6 +1699,13 @@
 .sb-auction-power-scroll::-webkit-scrollbar-thumb {
   background: rgba(59, 130, 246, 0.45);
   border-radius: 9999px;
+}
+
+.sb-auction-power-row {
+  width: max-content;
+  min-width: 100%;
+  justify-content: space-evenly;
+  gap: clamp(5px, 0.55vw, 10px);
 }
 
 .sb-auction-power-slot {
@@ -1816,12 +1890,13 @@
   }
 
   .sb-auction-bid-readout {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
+    height: 38px;
+    padding-block: 3px;
   }
 
-  .sb-auction-bid-stepper {
-    height: 32px !important;
+  .sb-auction-bid-row,
+  .sb-auction-bid-step {
+    height: 32px;
   }
 
   .sb-auction-bid-chip {
