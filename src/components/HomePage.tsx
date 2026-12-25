@@ -8,9 +8,9 @@ const LOGO = `${ART}/logo.webp`;
 
 /** Card fan, back to front. left/top/width are percentages of the fan box. */
 const FAN = [
-  { src: `${ART}/card-ngumoha.webp`, alt: 'Rio Ngumoha, Silver card', left: 0, top: 29, width: 22.5, turn: -13 },
+  { src: `${ART}/card-karl.webp`, alt: 'Lennart Karl, Silver card', left: 0, top: 29, width: 22.5, turn: -13 },
   { src: `${ART}/card-oyarzabal.webp`, alt: 'Mikel Oyarzabal, Gold card', left: 77.5, top: 29, width: 22.5, turn: 13 },
-  { src: `${ART}/card-sesko.webp`, alt: 'Benjamin Šeško, Gold card', left: 11.4, top: 16, width: 29.6, turn: -6 },
+  { src: `${ART}/card-palmer.webp`, alt: 'Cole Palmer, Gold card', left: 11.4, top: 16, width: 29.6, turn: -6 },
   { src: `${ART}/card-yamal.webp`, alt: 'Lamine Yamal, Elite card', left: 59, top: 16, width: 29.6, turn: 6 },
   { src: `${ART}/card-haaland.webp`, alt: 'Erling Haaland, Hot Player card', left: 29.6, top: 0, width: 40.8, turn: 0 },
 ] as const;
@@ -50,7 +50,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     className="sbp-home"
     header={
       <header className="sbp-topbar">
-        <img src={LOGO} alt="SquadBreak" />
+        <div className="sbp-brand">
+          <img src={LOGO} alt="SquadBreak" />
+          <span>Multiplayer</span>
+        </div>
         <nav aria-label="Main" className="sbp-nav">
           <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
             <User />
@@ -98,14 +101,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       ))}
     </div>
 
-    <h1 className="sbp-b sbp-title" style={place([64, 200, 520, undefined, 58], [24, 104, 390, undefined, 32])}>
-      Draft your eleven.
+    <h1 className="sbp-b sbp-title" style={place([49, 244, 520, undefined, 58], [24, 144, 390, undefined, 32])}>
+      Draft your eleven
       <br />
-      Beat your friends.
+      Beat your friends
     </h1>
-    <p className="sbp-b sbp-body" style={place([64, 339, 480, undefined, 17], [24, 181, 384, undefined, 14])}>
-      Host a private room for 2 to 5 managers, or let AI fill the empty seats.
-    </p>
     <button
       type="button"
       className="sbp-b sbp-gold !justify-between px-[1em]"
