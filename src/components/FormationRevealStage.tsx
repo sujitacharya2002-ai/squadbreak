@@ -27,24 +27,30 @@ const ART = '/assets/squadbreak';
 const POSITIONS: ReadonlyArray<{ key: Position; label: string; color: string }> = [
   { key: 'GK', label: 'GK', color: '#FACC15' },
   { key: 'DEF', label: 'DEF', color: '#38BDF8' },
-  { key: 'MID', label: 'MID', color: '#B983FF' },
+  { key: 'MID', label: 'MID', color: '#B8743C' },
   { key: 'ATK', label: 'ATT', color: '#FF7A93' },
 ];
 const COLOR_BY_POSITION = Object.fromEntries(POSITIONS.map((p) => [p.key, p.color])) as Record<Position, string>;
 
-/** The pitch photo is 964x720; shirts follow its perspective, so rows get wider and larger toward the goal. */
-const PITCH = { width: 964, height: 720, centerX: 482, topRowY: 236, goalRowY: 578 };
+/** The pitch photo is 964x720; shirts follow its perspective, so rows get wider and larger toward the goal.
+ *  Every formation fills the same band (first shirt's collar to the keeper's hem), which the left panel lines up with. */
+const PITCH = { width: 964, height: 720, centerX: 482, bandTop: 203, bandBottom: 621 };
+/** Shirt outline above and below its row line, as a share of the shirt size. */
+const COLLAR = 0.415;
+const HEM = 0.425;
 
 function layoutShirts(formation: FormationSpec) {
   const rows = getFormationVisualRows(formation);
-  const rowGap = (PITCH.goalRowY - PITCH.topRowY) / Math.max(1, rows.length - 1);
+  const maxSize = ((PITCH.bandBottom - PITCH.bandTop) / rows.length) * 1.02;
+  const topRowY = PITCH.bandTop + Math.min(76, maxSize) * COLLAR;
+  const goalRowY = PITCH.bandBottom - Math.min(100, maxSize) * HEM;
   return rows.flatMap((row, rowIndex) => {
     const depth = rowIndex / Math.max(1, rows.length - 1);
-    const y = PITCH.topRowY + (PITCH.goalRowY - PITCH.topRowY) * (0.9 * depth + 0.1 * depth * depth);
+    const y = topRowY + (goalRowY - topRowY) * (0.9 * depth + 0.1 * depth * depth);
     const count = row.indices.length;
-    const halfWidth = 150 + (y - PITCH.topRowY) * 0.69;
+    const halfWidth = 150 + (y - topRowY) * 0.69;
     const spacing = count > 1 ? Math.min(200, (halfWidth * 2) / (count - 1)) : 0;
-    const size = Math.min(76 + 24 * depth, rowGap * 1.02, spacing ? spacing * 0.94 : Infinity);
+    const size = Math.min(76 + 24 * depth, maxSize, spacing ? spacing * 0.94 : Infinity);
     return row.indices.map((slot, i) => ({
       key: `${row.key}-${slot}`,
       label: row.label,
@@ -147,7 +153,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
 
   return (
     <Stage key={revealKey} overlay={asOverlay} label="Your formation">
-      <div className="sbp-b sbp-pitch" style={place([386, 0, 964, 720], [322, 0, 522, 390])}>
+      <div className="sbp-b sbp-pitch" style={place([386, 0, 964, 720], [242, -60, 602, 450])}>
         <img src={`${ART}/pitch-night.jpg`} alt="" />
         {layoutShirts(formation).map((shirt) => (
           <span
@@ -177,26 +183,26 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
       </div>
 
       {backButton}
-      <p className="sbp-b sbp-kicker" style={place([64, 124, 460, undefined, 17], [24, 26, 300, undefined, 13])}>
+      <p className="sbp-b sbp-kicker" style={place([64, 200, 460, undefined, 17], [24, 64, 300, undefined, 13])}>
         {kicker}
       </p>
       <h1
         className="sbp-b sbp-title !leading-none whitespace-nowrap"
         style={
           formation.code.length > 5
-            ? place([64, 160, 460, undefined, 104], [24, 54, 300, undefined, 62])
-            : place([64, 152, 460, undefined, 128], [24, 46, 300, undefined, 76])
+            ? place([64, 238, 460, undefined, 104], [24, 90, 300, undefined, 62])
+            : place([64, 230, 460, undefined, 128], [24, 82, 300, undefined, 76])
         }
       >
         {formation.code}
       </h1>
       <p
         className="sbp-b sbp-label text-[#C3D3F5]"
-        style={place([64, 286, 420, undefined, 20], [24, 124, 290, undefined, 18])}
+        style={place([64, 366, 420, undefined, 20], [24, 160, 290, undefined, 18])}
       >
         {formation.name}
       </p>
-      <div className="sbp-b sbp-row" style={place([64, 344, 400, 88, 14], [24, 162, 268, 60, 12])}>
+      <div className="sbp-b sbp-row" style={place([64, 430, 400, 88, 14], [24, 198, 268, 60, 12])}>
         {POSITIONS.map(({ key, label, color }) => (
           <div key={key} className="sbp-box sbp-count">
             <b style={{ color }}>{formation.slots[key]}</b>
@@ -208,7 +214,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
         type="button"
         autoFocus
         className="sbp-b sbp-gold"
-        style={place([64, 460, 400, 72, 25], [24, 236, 268, 56, 19])}
+        style={place([64, 549, 400, 72, 25], [24, 272, 268, 56, 19])}
         onClick={onKickoff}
       >
         <Play fill="currentColor" />
