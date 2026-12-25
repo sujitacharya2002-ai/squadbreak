@@ -221,6 +221,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
+  const hotCardStageRef = useRef<HTMLDivElement | null>(null);
+  const [hotCardWidth, setHotCardWidth] = useState<number>(0);
   // Always render the full 1920x1080 3-column broadcast arena inside GameViewport
   const showThreeColDesktop = true;
 
@@ -296,6 +298,28 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     minCardWidth: 26,
     maxCardWidth: 164,
   });
+
+  useEffect(() => {
+    const stage = hotCardStageRef.current;
+    if (!stage) return;
+    const syncHotCardWidth = (w: number, h: number) => {
+      if (w > 0 && h > 0) {
+        // Exact match to `.sb-auction-card-fit-hot`: width = min(82cqw, calc(92cqh * 5 / 7))
+        const nextW = Math.round(Math.min(w * 0.82, (h * 0.92 * 5) / 7) * 10) / 10;
+        setHotCardWidth((prev) => (Math.abs(prev - nextW) > 0.25 ? nextW : prev));
+      }
+    };
+    const rect = stage.getBoundingClientRect();
+    syncHotCardWidth(rect.width, rect.height);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        syncHotCardWidth(entry.contentRect.width, entry.contentRect.height);
+      }
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [room.status, room.match?.kind, soccerModeKey]);
 
   useEffect(() => {
     return () => {
@@ -1549,7 +1573,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         onExitToMenu={onLeaveRoom}
         exitLabel="Leave Match"
       >
-        <div className="sb-auction-arena relative text-slate-100">
+        <div
+          className="sb-auction-arena relative text-slate-100"
+          style={
+            hotCardWidth > 0
+              ? ({ '--sb-hot-card-w': `${hotCardWidth}px` } as React.CSSProperties)
+              : undefined
+          }
+        >
 
           {/* ROW 1: COMPACT FULL-WIDTH TOP NAVIGATION BAR (1:1 Auction Mode) */}
           <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
@@ -1852,7 +1883,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 </div>
 
                 <div className="flex-1 min-h-0 p-[clamp(4px,0.6dvh,8px)] bg-[radial-gradient(circle_at_50%_50%,rgba(251,146,60,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden">
-                  <div className="sb-auction-card-stage">
+                  <div ref={hotCardStageRef} className="sb-auction-card-stage">
                     {sm.specialCard && isHotRevealed ? (
                       <div className="sb-auction-card-fit-hot hover:scale-[1.03] transition-transform duration-150">
                         <SpecialHeroCard
@@ -2517,7 +2548,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               league={sm.league}
               pitchSlots={sm.myPitchSlots}
               formation={myFormationSpec}
-              specialCard={sm.specialCard}
+              specialCard={effectiveSpecialCard}
               powerState={myPowerState}
               pitchCards={myCards}
               unavailablePool={matchUnavailablePool}

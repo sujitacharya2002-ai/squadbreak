@@ -155,7 +155,8 @@ export function scoreSinglePlayerSquad(params: {
         metrics,
         powerState,
         selectingPowerId,
-        unavailablePool
+        unavailablePool,
+        effectiveSpecialCard
       );
 
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
@@ -875,7 +876,14 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     addCard(specialCard);
     for (const d of currentDiscard) addCard(d);
     for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
-      for (const c of currentDecks[pos]) addCard(c);
+      for (const c of currentDecks[pos]) {
+        if (
+          !isLegendCard(c) &&
+          !(visibleSpecialForBot && isSpecialPlayerTeammate(c, visibleSpecialForBot))
+        ) {
+          addCard(c);
+        }
+      }
     }
     return { athleteIds: ids, normalizedNames: names };
   };
@@ -934,7 +942,8 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       metrics,
       candidatePowerState,
       null,
-      tradePool
+      tradePool,
+      visibleSpecialForBot
     );
 
     const tradeIds: PowerCardId[] = [
@@ -971,7 +980,11 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
             entry.card,
             league,
             metrics.cards,
-            { restrictToSelectedLeague: restrictForPower, unavailablePool: tradePool }
+            {
+              restrictToSelectedLeague: restrictForPower,
+              unavailablePool: tradePool,
+              specialCard: visibleSpecialForBot,
+            }
           );
 
           for (const leg of candidates) {
@@ -1287,7 +1300,8 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     metricsAfterSwap,
     powerState,
     null,
-    tradeUnavailablePool
+    tradeUnavailablePool,
+    visibleSpecialForBot
   );
 
   // First check beneficial Bonus Power Cards (for modes that have them)
@@ -1348,6 +1362,14 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       );
       if (!tradeRes.ok) break;
 
+      const claimedNorm = bestTrade.legend.name.trim().toLowerCase();
+      for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
+        decks[pos] = decks[pos].filter(
+          (c) =>
+            c.athleteId !== bestTrade.legend.athleteId &&
+            c.name.trim().toLowerCase() !== claimedNorm
+        );
+      }
       if (tradeRes.displacedCard) discardPile.push(tradeRes.displacedCard);
       pitchSlots = tradeRes.nextPitchSlots;
       powerState = tradeRes.nextPowerState;

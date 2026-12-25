@@ -565,7 +565,11 @@ function buildAdaptedRulesForMode(def: GameModeDefinition): AdaptedGameModeRules
               entry.card,
               league,
               score.metrics.cards,
-              { restrictToSelectedLeague: restrictForPower, unavailablePool: tradeUnavailablePool }
+              {
+                restrictToSelectedLeague: restrictForPower,
+                unavailablePool: tradeUnavailablePool,
+                specialCard,
+              }
             );
             for (const leg of matchingLegends) {
               actions.push({

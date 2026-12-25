@@ -1533,9 +1533,9 @@
   overflow: hidden;
 }
 
-/* Mystery Mode Open Discard / Drawn card sizing + action button */
+/* Mystery Mode Open Discard / Drawn card sizing (synced to Hot Player card width) + action button */
 .sb-mystery-card-fit-drawn {
-  width: min(84cqw, calc(96cqh * 5 / 7));
+  width: min(var(--sb-hot-card-w, 160px), 84cqw, calc(96cqh * 5 / 7));
   max-width: 100%;
   flex-shrink: 0;
 }

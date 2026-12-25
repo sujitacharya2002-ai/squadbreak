@@ -53,7 +53,7 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
     unlockDescription: 'Available immediately at Level 1 (Balanced Mode)',
     activationCondition: '3+ club teammates',
     effectDescription:
-      'Select 1 of the 3 same-club teammates and trade for an available Legend (10 PTS) from the selected league. Once per club per match; the other 2 stay.',
+      'Select 1 of the 3 same-club teammates and trade for an available Legend (10 PTS) or Hot Player teammate. Once per club per match; the other 2 stay.',
     baseBonusPoints: 0,
     maxUsesPerMatch: 99,
     badgeCode: 'TRADE',
@@ -105,7 +105,7 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
     unlockDescription: 'Unlocked by mastering Country Mode (7 wins + 4 Chemistry uses)',
     activationCondition: '3+ teammates of same country (Legends count as input)',
     effectDescription:
-      'Trade 1 player from that nationality for any eligible Legend (10 PTS) from any club or country (1x per country per match).',
+      'Trade 1 player from that nationality for any eligible Legend (10 PTS) or Hot Player teammate (1x per country per match).',
     baseBonusPoints: 0,
     maxUsesPerMatch: 3,
     oncePerCountry: true,

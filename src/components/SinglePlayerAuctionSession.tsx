@@ -61,6 +61,7 @@ import type {
 import type { GameSettings } from '../utils/gameSettings';
 import { AuctionModeArena } from './AuctionModeArena';
 import { stabilizeMarketListings } from '../utils/auctionMarketIndex';
+import { CARTOON_BOT_NAMES } from '../utils/botNames';
 import {
   clearSoloAuctionResume,
   loadSoloAuctionResume,
@@ -85,14 +86,7 @@ export interface SinglePlayerAuctionSessionProps {
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
 
-const SP_AUCTION_BOT_NAMES = [
-  'Marco Rossi',
-  'Liam Vance',
-  'Mateo Silva',
-  'Kenji Sato',
-  'Amara Diallo',
-  'Noah Lindqvist',
-];
+const SP_AUCTION_BOT_NAMES = [...CARTOON_BOT_NAMES];
 
 interface LocalSeatMatchState {
   formationId: string;
@@ -150,7 +144,14 @@ function buildLocalUnavailablePool(
   for (const d of state.discardMarket) {
     cards.push(d.player);
   }
-  return buildUnavailablePool(cards);
+  const pool = buildUnavailablePool(cards);
+  for (const id of state.retiredAthleteIds) {
+    pool.athleteIds.add(id);
+  }
+  for (const name of state.retiredNames) {
+    pool.normalizedNames.add(name);
+  }
+  return pool;
 }
 
 function isCardRetiredOrOwned(state: LocalAuctionMatchState, card: PlayerCard): boolean {
@@ -1363,7 +1364,7 @@ function applyLocalAuctionAction(
       target,
       next.league,
       ownCards,
-      { restrictToSelectedLeague, unavailablePool: tradePool }
+      { restrictToSelectedLeague, unavailablePool: tradePool, specialCard: next.specialCard }
     );
     const chosenLegend = eligibleLegends.find(
       (l) => l.variantId === msg.legendId || l.athleteId === msg.legendId
@@ -1371,7 +1372,7 @@ function applyLocalAuctionAction(
     if (!chosenLegend) {
       return {
         next: prev,
-        error: 'Selected Legend is no longer available or does not match position/league rules.',
+        error: 'Selected player is no longer available or does not match position/league rules.',
       };
     }
 
@@ -1398,6 +1399,7 @@ function applyLocalAuctionAction(
       pitchSlots: tradeRes.nextPitchSlots,
       powerState: tradeRes.nextPowerState,
     };
+    const chosenNormName = chosenLegend.name.trim().toLowerCase();
     if (tradeRes.displacedCard) {
       delete next.ownershipByAthleteId[tradeRes.displacedCard.athleteId];
       for (const pos of POSITIONS) {
@@ -1405,8 +1407,16 @@ function applyLocalAuctionAction(
           (c) => c.athleteId !== tradeRes.displacedCard!.athleteId
         );
       }
-      // Cards exchanged for a Legend via Power Card are permanently discarded from the game (never sent to discard bidding)
+      // Cards exchanged via Trade Power Cards are permanently discarded from the game (never sent to discard bidding)
       retireCard(next, tradeRes.displacedCard);
+    }
+    // Strip the claimed Legend or Hot Player teammate from auction decks so it cannot be nominated again
+    for (const pos of POSITIONS) {
+      next.auctionDecks[pos] = next.auctionDecks[pos].filter(
+        (c) =>
+          c.athleteId !== chosenLegend.athleteId &&
+          c.name.trim().toLowerCase() !== chosenNormName
+      );
     }
     next.ownershipByAthleteId[chosenLegend.athleteId] = seatIndex;
 
@@ -1430,6 +1440,7 @@ function applyLocalAuctionAction(
           next.league
         ),
         unavailablePool: updatedPool,
+        specialCard: next.specialCard,
       }
     );
     if (remainingLegends.length === 0) {
@@ -1437,7 +1448,7 @@ function applyLocalAuctionAction(
         ? next.league
         : 'Match';
       next.logs = [
-        `All ${scopeLabel} Legend cards for exchange are now finished!`,
+        `All ${scopeLabel} Legend & Hot Teammate cards for exchange are now finished!`,
         ...next.logs,
       ].slice(0, 14);
     }

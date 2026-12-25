@@ -1,5 +1,5 @@
 import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
-import { getLeagueLegends } from '../data/gddData.ts';
+import { getLeagueCatalog, getLeagueLegends } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import {
   POWER_CARDS_REGISTRY,
@@ -13,6 +13,7 @@ import {
   getSinglePlayerCardBasePoints,
   isLegendCard,
   isPlayerUnder23,
+  isSpecialPlayerTeammate,
   isVerifiedEuroWinner,
   isVerifiedWorldCupWinner,
 } from '../data/playerMetadata.ts';
@@ -197,6 +198,7 @@ export function getAllEligibleLegendsForPool(
   options?: {
     restrictToSelectedLeague?: boolean;
     unavailablePool?: MatchUnavailablePool | null;
+    specialCard?: PlayerCard | null;
   }
 ): PlayerCard[] {
   const basePool = getSortedBaseLegendPool(league, Boolean(options?.restrictToSelectedLeague));
@@ -212,14 +214,40 @@ export function getAllEligibleLegendsForPool(
     ownedIds.add(c.athleteId);
     ownedNames.add(c.name.trim().toLowerCase());
   }
+  if (options?.specialCard) {
+    ownedIds.add(options.specialCard.athleteId);
+    ownedNames.add(options.specialCard.name.trim().toLowerCase());
+  }
   if (options?.unavailablePool) {
     for (const id of options.unavailablePool.athleteIds) ownedIds.add(id);
     for (const nm of options.unavailablePool.normalizedNames) ownedNames.add(nm);
   }
 
-  return basePool.filter(
+  const eligibleLegends = basePool.filter(
     (leg) => !ownedIds.has(leg.athleteId) && !ownedNames.has(leg.name.trim().toLowerCase())
   );
+
+  if (!options?.specialCard) {
+    return eligibleLegends;
+  }
+
+  // Also include available teammates of the revealed Hot Player (non-Legend & Legend)
+  const seenIds = new Set<string>(eligibleLegends.map((c) => c.athleteId));
+  const seenNames = new Set<string>(eligibleLegends.map((c) => c.name.trim().toLowerCase()));
+  const catalogSource = getLeagueCatalog(league, false);
+  const eligibleTeammates = catalogSource
+    .filter((card) => {
+      if (!isSpecialPlayerTeammate(card, options.specialCard)) return false;
+      const norm = card.name.trim().toLowerCase();
+      if (ownedIds.has(card.athleteId) || ownedNames.has(norm)) return false;
+      if (seenIds.has(card.athleteId) || seenNames.has(norm)) return false;
+      seenIds.add(card.athleteId);
+      seenNames.add(norm);
+      return true;
+    })
+    .sort((a, b) => b.fifaRating - a.fifaRating || a.name.localeCompare(b.name));
+
+  return [...eligibleLegends, ...eligibleTeammates];
 }
 
 export function findTradeGroupsForPower(
@@ -271,6 +299,7 @@ export function getMatchingLegendsForReplacement(
   options?: {
     restrictToSelectedLeague?: boolean;
     unavailablePool?: MatchUnavailablePool | null;
+    specialCard?: PlayerCard | null;
   }
 ): PlayerCard[] {
   const pool = getAllEligibleLegendsForPool(league, pitchCards, [], options);
@@ -292,7 +321,8 @@ export function evaluateAllPowerCards(
   metrics: SquadMetrics,
   powerState: MatchPowerState,
   selectingCardId?: PowerCardId | null,
-  unavailablePool?: MatchUnavailablePool | null
+  unavailablePool?: MatchUnavailablePool | null,
+  specialCard?: PlayerCard | null
 ): Record<PowerCardId, PowerCardEvaluation> {
   const limits = getEffectiveModeLimits(mode);
   const overrides = getTemporaryMatchOverrides();
@@ -310,7 +340,11 @@ export function evaluateAllPowerCards(
     const accruedBonus = powerState.bonusPointsByCard[def.id] ?? 0;
     const isAllowedInMode = allowedSet.has(def.id);
     const restrictForCard = shouldRestrictLegendsToSelectedLeagueForPower(mode, league, def.id);
-    const cardLegendOptions = { restrictToSelectedLeague: restrictForCard, unavailablePool };
+    const cardLegendOptions = {
+      restrictToSelectedLeague: restrictForCard,
+      unavailablePool,
+      specialCard,
+    };
 
     let conditionMet = false;
     let progressText = '';
@@ -673,7 +707,15 @@ export function executeLegendaryTradePower(
   }
 
   const metrics = evaluateSquadMetrics(pitchSlots, formation, specialCard);
-  const evals = evaluateAllPowerCards(mode, league, metrics, powerState, null, unavailablePool);
+  const evals = evaluateAllPowerCards(
+    mode,
+    league,
+    metrics,
+    powerState,
+    null,
+    unavailablePool,
+    specialCard
+  );
   const cardEval = evals[powerId];
   if (!cardEval || cardEval.status !== 'READY') {
     return {
@@ -718,7 +760,7 @@ export function executeLegendaryTradePower(
     replacedCard,
     league,
     metrics.cards,
-    { restrictToSelectedLeague, unavailablePool }
+    { restrictToSelectedLeague, unavailablePool, specialCard }
   );
   if (!eligible.some((l) => l.athleteId === incomingLegend.athleteId)) {
     return {

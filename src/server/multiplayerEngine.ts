@@ -23,7 +23,8 @@ import {
   POWER_CARD_BY_ID,
   type PowerCardId,
 } from '../data/powerCardsRegistry.ts';
-import { getCardRarityKey, isLegendCard } from '../data/playerMetadata.ts';
+import { getCardRarityKey, isLegendCard, isSpecialPlayerTeammate } from '../data/playerMetadata.ts';
+import { CARTOON_BOT_NAMES } from '../utils/botNames.ts';
 import {
   evaluateSquadMetrics,
   extractSlotPositionFromKey,
@@ -1187,19 +1188,7 @@ export class MultiplayerRoomManager {
     const finalSeats: InternalSeat[] = humans.map((s, idx) => ({ ...s, seatIndex: idx }));
 
     if (room.config.fillWithBots) {
-      const botPool =
-        room.config.sport === 'nba'
-          ? shuffle(['Celtics GM', 'Lakers GM', 'Thunder GM', 'Bucks GM', 'Nuggets GM', 'Heat GM'])
-          : shuffle([
-              'Marco Rossi',
-              'Liam Vance',
-              'Mateo Silva',
-              'Kenji Sato',
-              'Amara Diallo',
-              'Noah Lindqvist',
-              'Diego Cruz',
-              'Tariq Nasser',
-            ]);
+      const botPool = shuffle([...CARTOON_BOT_NAMES]);
       let bIdx = 0;
       while (finalSeats.length < room.config.maxPlayers) {
         const seatIndex = finalSeats.length;
@@ -1748,13 +1737,19 @@ export class MultiplayerRoomManager {
       if (otherSm.drawnCard) cards.push(otherSm.drawnCard);
     }
     if (includeDecksAndDiscard) {
-      cards.push(
-        ...match.decks.GK,
-        ...match.decks.DEF,
-        ...match.decks.MID,
-        ...match.decks.ATK,
-        ...match.discardPile
-      );
+      for (const pos of POSITIONS) {
+        for (const c of match.decks[pos]) {
+          // Leave un-drawn Legends and revealed Hot Player teammates tradable via Clubside / Countrymen
+          // (when claimed via trade, they are immediately removed from match.decks to prevent duplicates).
+          if (
+            !isLegendCard(c) &&
+            !(includeSpecialCard && match.specialCard && isSpecialPlayerTeammate(c, match.specialCard))
+          ) {
+            cards.push(c);
+          }
+        }
+      }
+      cards.push(...match.discardPile);
       if (match.auctionData) {
         if (match.auctionData.activeLot) {
           cards.push(match.auctionData.activeLot.player);
@@ -1764,7 +1759,16 @@ export class MultiplayerRoomManager {
         }
       }
     }
-    return buildUnavailablePool(cards);
+    const pool = buildUnavailablePool(cards);
+    if (match.auctionData) {
+      for (const id of match.auctionData.retiredAthleteIds) {
+        pool.athleteIds.add(id);
+      }
+      for (const name of match.auctionData.retiredNames) {
+        pool.normalizedNames.add(name);
+      }
+    }
+    return pool;
   }
 
   private isAuctionCardRetiredOrOwned(
@@ -2726,7 +2730,15 @@ export class MultiplayerRoomManager {
       const target = sm.pitchSlots[msg.slotKey];
       if (!target) return 'Invalid pitch slot selected for trade.';
 
-      const tradeUnavailablePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+      const effectiveSpecial =
+        modeDef.id === 'mode-mystery' && !sm.hotPlayerRevealed ? null : match.specialCard;
+      const tradeUnavailablePool = this.buildSoccerUnavailablePool(
+        room,
+        match,
+        seatIndex,
+        true,
+        Boolean(effectiveSpecial)
+      );
       const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
         modeDef,
         match.league,
@@ -2739,13 +2751,17 @@ export class MultiplayerRoomManager {
         target,
         match.league,
         ownCards,
-        { restrictToSelectedLeague, unavailablePool: tradeUnavailablePool }
+        {
+          restrictToSelectedLeague,
+          unavailablePool: tradeUnavailablePool,
+          specialCard: effectiveSpecial,
+        }
       );
       const chosenLegend = eligibleLegends.find(
         (l) => l.variantId === msg.legendId || l.athleteId === msg.legendId
       );
       if (!chosenLegend) {
-        return 'Selected Legend is no longer available or does not match position/league rules.';
+        return 'Selected player is no longer available or does not match position/league rules.';
       }
 
       const tradeRes = executeLegendaryTradePower(
@@ -2757,7 +2773,7 @@ export class MultiplayerRoomManager {
         match.league,
         sm.pitchSlots,
         frm,
-        match.specialCard,
+        effectiveSpecial,
         powerState,
         match.turnNumber,
         tradeUnavailablePool
@@ -2768,6 +2784,7 @@ export class MultiplayerRoomManager {
       sm.powerState = tradeRes.nextPowerState;
       sm.usedLegendClubs = tradeRes.nextPowerState.usedTradeKeysByCard.LEGEND_TRADE ?? [];
 
+      const chosenNormName = chosenLegend.name.trim().toLowerCase();
       if (modeDef.id === 'mode-auction' && match.auctionData) {
         const auc = match.auctionData;
         if (tradeRes.displacedCard) {
@@ -2777,12 +2794,30 @@ export class MultiplayerRoomManager {
               (c) => c.athleteId !== tradeRes.displacedCard!.athleteId
             );
           }
-          // Cards exchanged via Legend Trade Power Cards are discarded permanently from the game (never sent to discard bidding)
+          // Cards exchanged via Trade Power Cards are discarded permanently from the game (never sent to discard bidding)
           this.retireAuctionCard(auc, tradeRes.displacedCard);
         }
+        // Strip the claimed Legend or Hot Player teammate from auction decks so it cannot be nominated again
+        for (const pos of POSITIONS) {
+          auc.auctionDecks[pos] = auc.auctionDecks[pos].filter(
+            (c) =>
+              c.athleteId !== chosenLegend.athleteId &&
+              c.name.trim().toLowerCase() !== chosenNormName
+          );
+        }
         auc.ownershipByAthleteId[chosenLegend.athleteId] = seatIndex;
-      } else if (tradeRes.displacedCard) {
-        match.discardPile.push(tradeRes.displacedCard);
+      } else {
+        // Strip the claimed Legend or Hot Player teammate from Mystery/Classic decks so no duplicate can be drawn
+        for (const pos of POSITIONS) {
+          match.decks[pos] = match.decks[pos].filter(
+            (c) =>
+              c.athleteId !== chosenLegend.athleteId &&
+              c.name.trim().toLowerCase() !== chosenNormName
+          );
+        }
+        if (tradeRes.displacedCard) {
+          match.discardPile.push(tradeRes.displacedCard);
+        }
       }
 
       this.recordSoccerTelemetry(room, match, seatIndex, 'EXECUTE_TRADE_POWER', {
@@ -2812,13 +2847,14 @@ export class MultiplayerRoomManager {
               match.league
             ),
             unavailablePool: updatedPool,
+            specialCard: match.specialCard,
           }
         );
         if (remainingLegends.length === 0) {
           const scopeLabel = shouldRestrictLegendsToSelectedLeague(modeDef, match.league)
             ? match.league
             : 'Match';
-          match.logs.unshift(`All ${scopeLabel} Legend cards for exchange are now finished!`);
+          match.logs.unshift(`All ${scopeLabel} Legend & Hot Teammate cards for exchange are now finished!`);
         }
       }
       match.logs = match.logs.slice(0, 14);
