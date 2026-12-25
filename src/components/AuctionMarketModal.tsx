@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Flame,
   Gavel,
   RotateCcw,
@@ -14,7 +12,6 @@ import {
 import type { PlayerCard, Position } from '../data/gddData';
 import { isSpecialPlayerTeammate } from '../data/playerMetadata';
 import { indexAuctionListings, normalizeSearchText } from '../utils/auctionMarketIndex';
-import { getPaginationSlots, PLAYERS_PER_PAGE } from '../utils/marketGridLayout';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import { PlayerTradingCard } from './PlayerTradingCard';
@@ -92,7 +89,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const [sortOrder, setSortOrder] = useState<SortOrder>('PRICE_ASC');
 
   const [selectedListing, setSelectedListing] = useState<SelectedListingState | null>(null);
-  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -108,7 +104,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     setPriceFilter('ALL');
     setTeammatesOnly(false);
     setSearchQuery('');
-    setCurrentPage(1);
     if (initialSelectedAthleteId) {
       if (initialTab === 'DISCARD') {
         const foundD = discardMarket.find((d) => d.player.athleteId === initialSelectedAthleteId);
@@ -138,7 +133,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     }
   }, [marketPlayers, discardMarket, selectedListing]);
 
-  // Keyboard ergonomics: `/` focuses search, ArrowLeft/ArrowRight flip pages, `Escape` clears search or closes modal
+  // Keyboard ergonomics: `/` focuses search, `Escape` clears search or closes modal
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -151,18 +146,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
       if (e.key === '/' && !isInputFocused) {
         e.preventDefault();
         searchInputRef.current?.focus();
-        return;
-      }
-
-      if (!isInputFocused && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setCurrentPage((prev) => Math.max(1, prev - 1));
-        return;
-      }
-
-      if (!isInputFocused && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setCurrentPage((prev) => prev + 1);
         return;
       }
 
@@ -306,11 +289,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     sortOrder,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PLAYERS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-
   useEffect(() => {
-    setCurrentPage(1);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -325,30 +304,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     searchQuery,
     sortOrder,
   ]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [safePage]);
-
-  const pageOffset = (safePage - 1) * PLAYERS_PER_PAGE;
-  const pageItems = useMemo(
-    () => filteredItems.slice(pageOffset, pageOffset + PLAYERS_PER_PAGE),
-    [filteredItems, pageOffset]
-  );
-  const pageStart = filteredItems.length === 0 ? 0 : pageOffset + 1;
-  const pageEnd = Math.min(filteredItems.length, pageOffset + pageItems.length);
-  const paginationSlots = useMemo(
-    () => getPaginationSlots(safePage, totalPages),
-    [safePage, totalPages]
-  );
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -633,7 +588,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             </div>
           </div>
 
-          {/* PAGINATED 20-PLAYER CARDS GRID */}
+          {/* SCROLLABLE PLAYER CARDS GRID */}
           <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
             <div
               ref={scrollContainerRef}
@@ -659,7 +614,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
-                  {pageItems.map(({ source, player, price }) => {
+                  {filteredItems.map(({ source, player, price }) => {
                     const affordable = myCoins >= price;
                     const isHotTm = isSpecialPlayerTeammate(player, specialCard);
                     const isDup = isPlayerDuplicate(source, player);
@@ -732,65 +687,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Compact Pagination Bar (20 players per page) */}
-            {filteredItems.length > 0 && (
-              <div className="shrink-0 border-t border-[#2563EB]/40 bg-[#041030]/95 px-3 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold text-sky-200/90 tabular-nums">
-                  Showing {pageStart}–{pageEnd} of {filteredItems.length}
-                </span>
-
-                <nav aria-label="Player pool pagination" className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                    aria-label="Previous page"
-                    className="h-7 px-2 rounded-lg border border-[#2563EB]/50 bg-[#061844] text-sky-100 hover:bg-[#0D2E78] hover:border-[#60A5FA] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Prev</span>
-                  </button>
-
-                  {paginationSlots.map((slot, idx) =>
-                    slot === 'ellipsis' ? (
-                      <span
-                        key={`ellipsis-${idx}`}
-                        className="px-1 font-mono text-[11px] text-sky-300/60 select-none"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => setCurrentPage(slot)}
-                        aria-label={`Page ${slot}`}
-                        aria-current={slot === safePage ? 'page' : undefined}
-                        className={`min-w-7 h-7 px-1.5 rounded-lg border font-mono text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
-                          slot === safePage
-                            ? 'border-[#60A5FA] bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.45)]'
-                            : 'border-[#2563EB]/40 bg-[#061844] text-sky-200 hover:text-white hover:bg-[#0A2464]'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    )
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                    aria-label="Next page"
-                    className="h-7 px-2 rounded-lg border border-[#2563EB]/50 bg-[#061844] text-sky-100 hover:bg-[#0D2E78] hover:border-[#60A5FA] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </nav>
-              </div>
-            )}
           </div>
 
           {/* COMPACT BOTTOM START-BID CONFIRMATION BAR */}

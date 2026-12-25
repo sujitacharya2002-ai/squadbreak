@@ -11,6 +11,7 @@ export type PowerCardId =
   | 'AMERICAN_CAPTAIN'
   | 'SAVANNAH'
   | 'RISING_SUN'
+  | 'VIKINGS'
   | 'WORLD_CHAMPIONS';
 
 export type PowerCardCategory = 'BONUS' | 'TRADE';
@@ -220,8 +221,26 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
     gradientClass: 'from-rose-500/20 to-red-800/10 border-rose-400/50',
   },
   {
-    id: 'WORLD_CHAMPIONS',
+    id: 'VIKINGS',
     order: 11,
+    title: 'Vikings',
+    shortLabel: 'Vikings',
+    category: 'BONUS',
+    firstAvailableLevel: 1,
+    unlockSourceModeId: 'STARTER',
+    unlockDescription: 'Available in Mystery Mode & Auction Mode',
+    activationCondition: '3+ Nordic players (DK, FI, IS, NO, SE, AX, FO, GL)',
+    effectDescription:
+      'Adds +10 Points to your match score while fielding 3+ Nordic players (Denmark, Finland, Iceland, Norway, Sweden, Åland, Faroe Islands, or Greenland). Usable once per match.',
+    baseBonusPoints: 10,
+    maxUsesPerMatch: 1,
+    badgeCode: '+10 PTS',
+    accentColor: '#22D3EE',
+    gradientClass: 'from-cyan-500/25 to-sky-900/20 border-cyan-300/60',
+  },
+  {
+    id: 'WORLD_CHAMPIONS',
+    order: 12,
     title: 'World Champions',
     shortLabel: 'World Champs',
     category: 'BONUS',

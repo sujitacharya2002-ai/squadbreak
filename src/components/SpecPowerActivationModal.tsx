@@ -4,8 +4,6 @@ import {
   ArrowLeftRight,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Crown,
   Flame,
   RotateCcw,
@@ -34,7 +32,6 @@ import {
   emptyLegendCatalog,
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
-import { getPaginationSlots, PLAYERS_PER_PAGE } from '../utils/marketGridLayout';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import {
   AUCTION_POWER_CARD_ART,
@@ -199,12 +196,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [sortOrder, setSortOrder] = useState<LegendSortOrder>('RATING_DESC');
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>('');
-  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Keyboard ergonomics: `/` focuses search, ArrowLeft/ArrowRight flip pages, `Escape` clears search or closes modal
+  // Keyboard ergonomics: `/` focuses search, `Escape` clears search or closes modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -216,18 +212,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       if (isTrade && e.key === '/' && !isInputFocused) {
         e.preventDefault();
         searchInputRef.current?.focus();
-        return;
-      }
-
-      if (isTrade && !isInputFocused && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setCurrentPage((prev) => Math.max(1, prev - 1));
-        return;
-      }
-
-      if (isTrade && !isInputFocused && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setCurrentPage((prev) => prev + 1);
         return;
       }
 
@@ -286,39 +270,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     sortOrder,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredLegends.length / PLAYERS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-
   useEffect(() => {
-    setCurrentPage(1);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [posFilter, clubFilter, nationFilter, teammatesOnly, legendSearch, sortOrder]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [safePage]);
-
-  const pageOffset = (safePage - 1) * PLAYERS_PER_PAGE;
-  const pageLegends = useMemo(
-    () => filteredLegends.slice(pageOffset, pageOffset + PLAYERS_PER_PAGE),
-    [filteredLegends, pageOffset]
-  );
-  const pageStart = filteredLegends.length === 0 ? 0 : pageOffset + 1;
-  const pageEnd = Math.min(filteredLegends.length, pageOffset + pageLegends.length);
-  const paginationSlots = useMemo(
-    () => getPaginationSlots(safePage, totalPages),
-    [safePage, totalPages]
-  );
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -386,7 +342,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     powerId === 'EURO_GLORY' ||
     powerId === 'AMERICAN_CAPTAIN' ||
     powerId === 'SAVANNAH' ||
-    powerId === 'RISING_SUN';
+    powerId === 'RISING_SUN' ||
+    powerId === 'VIKINGS';
 
   return (
     <Modal
@@ -783,7 +740,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               </div>
             </div>
 
-            {/* PAGINATED 20-LEGEND CARDS GRID */}
+            {/* SCROLLABLE LEGEND CARDS GRID */}
             <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
               <div
                 ref={scrollContainerRef}
@@ -807,7 +764,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   </div>
                 ) : (
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
-                    {pageLegends.map((leg) => {
+                    {filteredLegends.map((leg) => {
                       const isSel = selectedLegendId === leg.athleteId;
                       const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);
                       const legPts = getSinglePlayerCardBasePoints(leg, specialCard?.athleteId);
@@ -860,65 +817,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   </div>
                 )}
               </div>
-
-              {/* Compact Pagination Bar (20 legends per page) */}
-              {filteredLegends.length > 0 && (
-                <div className="shrink-0 border-t border-[#EAB308]/35 bg-[#041030]/95 px-3 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-amber-100/90 tabular-nums">
-                    Showing {pageStart}–{pageEnd} of {filteredLegends.length}
-                  </span>
-
-                  <nav aria-label="Legend trade pagination" className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={safePage <= 1}
-                      onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                      aria-label="Previous page"
-                      className="h-7 px-2 rounded-lg border border-[#EAB308]/45 bg-[#061844] text-amber-100 hover:bg-[#3A2A06]/70 hover:border-[#FDE047] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Prev</span>
-                    </button>
-
-                    {paginationSlots.map((slot, idx) =>
-                      slot === 'ellipsis' ? (
-                        <span
-                          key={`ellipsis-${idx}`}
-                          className="px-1 font-mono text-[11px] text-amber-200/60 select-none"
-                        >
-                          …
-                        </span>
-                      ) : (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => setCurrentPage(slot)}
-                          aria-label={`Page ${slot}`}
-                          aria-current={slot === safePage ? 'page' : undefined}
-                          className={`min-w-7 h-7 px-1.5 rounded-lg border font-mono text-[11px] font-extrabold tabular-nums transition-colors cursor-pointer ${
-                            slot === safePage
-                              ? 'border-[#FDE047] bg-[#FACC15] text-[#3A2304] shadow-[0_0_10px_rgba(250,204,21,0.4)]'
-                              : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white hover:border-[#EAB308]/60 hover:bg-[#0A2464]'
-                          }`}
-                        >
-                          {slot}
-                        </button>
-                      )
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={safePage >= totalPages}
-                      onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                      aria-label="Next page"
-                      className="h-7 px-2 rounded-lg border border-[#EAB308]/45 bg-[#061844] text-amber-100 hover:bg-[#3A2A06]/70 hover:border-[#FDE047] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <span className="hidden sm:inline">Next</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </nav>
-                </div>
-              )}
             </div>
 
             {/* COMPACT BOTTOM TRADE CONFIRMATION BAR */}

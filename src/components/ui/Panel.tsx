@@ -23,7 +23,7 @@ export const Panel: React.FC<PanelProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-[var(--radius-panel)] border backdrop-blur-md ${TONE_CLASSES[tone]} ${
+      className={`rounded-[var(--sb-radius-panel)] border backdrop-blur-md ${TONE_CLASSES[tone]} ${
         padded ? 'p-[var(--sb-panel-pad)]' : ''
       } ${className}`}
       {...rest}
@@ -48,19 +48,19 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({
 }) => {
   return (
     <div
-      className={`flex items-center justify-between gap-2 pb-2 border-b border-blue-400/20 ${className}`}
+      className={`flex items-center justify-between gap-[var(--sb-gap-sm)] pb-[var(--sb-gap-sm)] border-b border-blue-400/20 ${className}`}
     >
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="font-display font-extrabold text-xs sm:text-sm tracking-wide text-white truncate">
+      <div className="flex items-center gap-[var(--sb-gap-sm)] min-w-0">
+        <span className="sb-heading-section tracking-wide text-white truncate">
           {title}
         </span>
         {meta && (
-          <span className="font-mono text-[11px] tabular-nums text-blue-300 shrink-0">
+          <span className="font-mono text-[length:var(--sb-text-secondary)] tabular-nums text-blue-300 shrink-0">
             {meta}
           </span>
         )}
       </div>
-      {right && <div className="flex items-center gap-1.5 shrink-0">{right}</div>}
+      {right && <div className="flex items-center gap-[var(--sb-gap-sm)] shrink-0">{right}</div>}
     </div>
   );
 };

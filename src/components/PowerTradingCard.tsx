@@ -1528,6 +1528,20 @@ export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
     crestKind: 'horizon',
     glowClass: 'from-rose-500/85 via-amber-200/95 to-red-600/85',
   },
+  VIKINGS: {
+    outerStops: ['#CFFAFE', '#06B6D4', '#0C4A6E'],
+    interiorStops: ['#083344', '#061B2E', '#020814'],
+    footerStops: ['#A5F3FC', '#0284C7'],
+    footerText: '#041C2B',
+    accentStroke: '#67E8F9',
+    titleColor: '#ECFEFF',
+    subColor: '#BAE6FD',
+    beamLeftColor: 'rgba(34, 211, 238, 0.36)',
+    beamRightColor: 'rgba(52, 211, 153, 0.30)',
+    plaqueFill: 'rgba(4, 18, 34, 0.94)',
+    crestKind: 'stars',
+    glowClass: 'from-cyan-400/90 via-sky-200/95 to-emerald-400/85',
+  },
   WORLD_CHAMPIONS: {
     outerStops: ['#FEF9C3', '#EAB308', '#047857'],
     interiorStops: ['#064E3B', '#082026', '#020B12'],
@@ -1555,6 +1569,7 @@ export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   AMERICAN_CAPTAIN: '/src/assets/images/power_panamerica_art_1797661427872.jpg',
   SAVANNAH: '/src/assets/images/power_savannah_1797570217164.jpg',
   RISING_SUN: '/src/assets/images/power_rising_sun_1797570217579.jpg',
+  VIKINGS: '/src/assets/images/power_vikings_art_1798188952751.jpg',
   WORLD_CHAMPIONS: '/src/assets/images/power_world_champions_art_1797661428257.jpg',
 };
 

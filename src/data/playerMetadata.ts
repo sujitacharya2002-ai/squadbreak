@@ -41,6 +41,10 @@ const NATIONALITY_ALIAS_MAP: Record<string, string> = {
   'st lucia': 'Saint Lucia',
   'trinidad & tobago': 'Trinidad and Tobago',
   'netherlands antilles': 'Curaçao',
+  aland: 'Åland',
+  'aland islands': 'Åland',
+  'åland islands': 'Åland',
+  'the faroe islands': 'Faroe Islands',
 };
 
 export function normalizeNationalityName(nationality: string | undefined | null): string {
@@ -55,16 +59,38 @@ export function normalizeNationalityKey(nationality: string | undefined | null):
 }
 
 const EUROPE_NATIONS = new Set<string>([
+  'åland', 'aland', 'åland islands', 'aland islands',
   'albania', 'andorra', 'armenia', 'austria', 'azerbaijan', 'belarus', 'belgium',
   'bosnia and herzegovina', 'bosnia herzegovina', 'bulgaria', 'croatia', 'cyprus', 'czech republic', 'czechia',
-  'denmark', 'england', 'estonia', 'faroe islands', 'finland', 'france', 'fyr macedonia', 'georgia',
-  'germany', 'greece', 'holland', 'netherlands', 'hungary', 'iceland', 'ireland',
+  'denmark', 'england', 'estonia', 'faroe islands', 'the faroe islands', 'finland', 'france', 'fyr macedonia', 'georgia',
+  'germany', 'greece', 'greenland', 'holland', 'netherlands', 'hungary', 'iceland', 'ireland',
   'republic of ireland', 'israel', 'italy', 'kazakhstan', 'kosovo', 'latvia',
   'liechtenstein', 'lithuania', 'luxembourg', 'luxemburg', 'malta', 'moldova', 'montenegro',
   'north macedonia', 'northern ireland', 'norway', 'poland', 'portugal', 'romania',
   'russia', 'scotland', 'serbia', 'slovakia', 'slovenia', 'spain', 'sweden',
   'switzerland', 'turkey', 'türkiye', 'ukraine', 'wales',
 ]);
+
+// 5 sovereign Nordic countries + 3 autonomous territories (Vikings power card)
+const NORDIC_NATIONS = new Set<string>([
+  'denmark',
+  'finland',
+  'iceland',
+  'norway',
+  'sweden',
+  'åland',
+  'aland',
+  'åland islands',
+  'aland islands',
+  'faroe islands',
+  'the faroe islands',
+  'greenland',
+]);
+
+export function isNordicNationality(nationality: string | undefined | null): boolean {
+  const key = normalizeNationalityKey(nationality);
+  return Boolean(key && NORDIC_NATIONS.has(key));
+}
 
 // Includes North America, Central America, Caribbean & South America per specification
 const AMERICAS_NATIONS = new Set<string>([

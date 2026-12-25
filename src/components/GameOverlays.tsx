@@ -977,7 +977,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
         </div>
 
         {/* 3 Vertical Sidebar Navigation Buttons */}
-        <nav className="flex md:flex-col gap-3" aria-label="Post-match navigation">
+        <nav className="flex md:flex-col gap-[var(--sb-gap-sm)]" aria-label="Post-match navigation">
           {navItems.map((item) => {
             const isActive = item.id !== 'INSPECT_PITCH' && activeTab === item.id;
             return (
@@ -991,7 +991,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                     setActiveTab(item.id);
                   }
                 }}
-                className={`flex-1 md:flex-none flex items-center gap-3 px-4 py-3.5 rounded-xl text-left font-display text-base font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                className={`flex-1 md:flex-none flex items-center gap-[var(--sb-gap-sm)] h-[var(--sb-btn-h-md)] px-[var(--sb-btn-px-md)] rounded-[var(--sb-radius)] text-left font-display text-[var(--sb-text-btn)] font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'bg-gradient-to-r from-[#E11D38] via-[#DC2626] to-[#B91C1C] border border-rose-300/90 text-white shadow-[0_0_26px_rgba(225,29,56,0.68),inset_0_1px_0_rgba(255,255,255,0.28)]'
                     : 'bg-gradient-to-r from-[#0A2568]/95 to-[#061642]/95 border border-[#3B82F6]/65 text-slate-100 hover:border-sky-300/85 hover:text-white shadow-[0_0_14px_rgba(37,99,235,0.25)]'
@@ -1193,26 +1193,26 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                     </div>
                   )}
 
-                  {/* Centered Pill-Shaped Primary & Secondary Action Buttons */}
-                  <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-3.5 sm:gap-4">
+                  {/* Centered Primary & Secondary Action Buttons */}
+                  <div className="mt-[var(--sb-gap-lg)] flex flex-wrap items-center justify-center gap-[var(--sb-gap)]">
                     <button
                       type="button"
                       onClick={onRegame}
-                      className="inline-flex items-center justify-center gap-2.5 min-h-[50px] sm:min-h-[54px] min-w-[205px] px-8 py-3 rounded-full border border-rose-300/80 bg-gradient-to-b from-[#FF2A4D] via-[#E11D38] to-[#9F1239] text-white font-display text-lg sm:text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(225,29,56,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] min-w-[180px] px-[var(--sb-btn-px-lg)] rounded-full border border-rose-300/80 bg-gradient-to-b from-[#FF2A4D] via-[#E11D38] to-[#9F1239] text-white font-display text-[var(--sb-text-btn)] font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(225,29,56,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
                     >
-                      <RotateCcw className="w-5 h-5 stroke-[2.6]" />
+                      <RotateCcw className="sb-icon-md stroke-[2.5]" />
                       <span>{primaryActionLabel}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={onNextMatch}
-                      className="inline-flex items-center justify-center gap-2.5 min-h-[50px] sm:min-h-[54px] min-w-[225px] px-7 py-3 rounded-full border border-sky-300/80 bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white font-display text-lg sm:text-xl font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(37,99,235,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] min-w-[190px] px-[var(--sb-btn-px-lg)] rounded-full border border-sky-300/80 bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white font-display text-[var(--sb-text-btn)] font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(37,99,235,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
                     >
                       {isSecondaryHome ? (
-                        <Home className="w-5 h-5 stroke-[2.4]" />
+                        <Home className="sb-icon-md stroke-[2.4]" />
                       ) : (
-                        <Settings className="w-5 h-5 stroke-[2.4]" />
+                        <Settings className="sb-icon-md stroke-[2.4]" />
                       )}
                       <span>{secondaryActionLabel}</span>
                     </button>
@@ -1226,9 +1226,9 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                             nextLevelSpec.recommendedModeId
                           )
                         }
-                        className="inline-flex items-center justify-center gap-2 min-h-[50px] sm:min-h-[54px] px-6 py-3 rounded-full border border-amber-300/70 bg-amber-500/20 text-amber-200 font-display text-base sm:text-lg font-extrabold hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_0_22px_rgba(250,204,21,0.28)]"
+                        className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] px-[var(--sb-btn-px-lg)] rounded-full border border-amber-300/70 bg-amber-500/20 text-amber-200 font-display text-[var(--sb-text-btn)] font-extrabold hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_0_22px_rgba(250,204,21,0.28)]"
                       >
-                        <Play className="w-4 h-4 fill-current" />
+                        <Play className="sb-icon-sm fill-current" />
                         <span>Next Challenge</span>
                       </button>
                     )}
