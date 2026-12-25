@@ -305,10 +305,8 @@ export function runHeadlessMatch(config: SimulationMatchConfig): SimulationMatch
     for (const c of leagueBase) {
       clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1);
     }
-    const marqueeCandidates = leagueBase
-      .filter((c) => (clubFreq.get(c.club) ?? 0) >= 8)
-      .slice(0, 36);
-    const specialPool = marqueeCandidates.length > 0 ? marqueeCandidates : leagueBase;
+    const eligibleSpecial = leagueBase.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+    const specialPool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueBase;
     specialCard = specialPool[Math.floor(rng() * specialPool.length)] ?? leagueBase[0];
 
     if (!specialCard) {

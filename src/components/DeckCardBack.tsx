@@ -146,6 +146,8 @@ interface DeckCardBackProps {
   count?: number;
   subtitle?: string;
   footerText?: string;
+  edgeLabel?: string;
+  subCaption?: string;
   stackDepth?: boolean;
   interactive?: boolean;
   disabled?: boolean;
@@ -160,6 +162,8 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
   count,
   subtitle,
   footerText,
+  edgeLabel,
+  subCaption,
   stackDepth = true,
   interactive = false,
   disabled = false,
@@ -522,7 +526,7 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
               letterSpacing: '0.16em',
             }}
           >
-            {variant === 'HIDDEN' ? 'FACE DOWN' : variant === 'PICK' ? 'AUCTION POOL' : 'DECK'}
+            {subCaption ?? (variant === 'HIDDEN' ? 'FACE DOWN' : variant === 'PICK' ? 'AUCTION POOL' : 'DECK')}
           </text>
         </g>
 
@@ -548,7 +552,7 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
               letterSpacing: '0.14em',
             }}
           >
-            {theme.edgeLabel}
+            {edgeLabel ?? theme.edgeLabel}
           </text>
         </g>
 

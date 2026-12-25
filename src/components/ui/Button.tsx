@@ -30,10 +30,10 @@ const ACTIVE_CHIP_CLASSES =
   'border-amber-300/85 bg-[#12337E] text-[#FEF08A] shadow-[0_0_12px_rgba(253,224,71,0.28)]';
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[var(--sb-btn-h-sm)] px-3 text-xs gap-1.5',
-  md: 'min-h-[var(--sb-btn-h-md)] px-4 text-sm gap-2',
-  lg: 'min-h-[var(--sb-btn-h-lg)] px-5 text-sm sm:text-base gap-2',
-  full: 'w-full min-h-[var(--sb-btn-h-md)] px-4 text-sm gap-2',
+  sm: 'h-[var(--sb-btn-h-sm)] px-[var(--sb-btn-px-sm)] text-[length:var(--sb-text-btn-sm)] gap-[var(--sb-gap-sm)]',
+  md: 'h-[var(--sb-btn-h-md)] px-[var(--sb-btn-px-md)] text-[length:var(--sb-text-btn)] gap-[var(--sb-gap-sm)]',
+  lg: 'h-[var(--sb-btn-h-lg)] px-[var(--sb-btn-px-lg)] text-[length:var(--sb-text-btn)] gap-[var(--sb-gap)]',
+  full: 'w-full h-[var(--sb-btn-h-lg)] px-[var(--sb-btn-px-lg)] text-[length:var(--sb-text-btn)] gap-[var(--sb-gap)]',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -62,12 +62,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         disabled={disabled}
-        className={`inline-flex items-center justify-center font-display font-bold tracking-wide rounded-[var(--radius-control)] whitespace-nowrap shrink-0 select-none transition-all duration-[var(--duration-fast)] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#02081E] cursor-pointer disabled:opacity-45 disabled:pointer-events-none active:scale-[0.98] ${variantStyles} ${SIZE_CLASSES[size]} ${className}`}
+        className={`inline-flex items-center justify-center font-display font-bold leading-none tracking-wide rounded-[var(--sb-radius)] whitespace-nowrap shrink-0 select-none transition-all duration-[var(--duration-fast)] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#02081E] cursor-pointer disabled:opacity-45 disabled:pointer-events-none active:scale-[0.98] ${variantStyles} ${SIZE_CLASSES[size]} ${className}`}
         {...rest}
       >
-        {leftIcon && <span className="shrink-0 inline-flex items-center">{leftIcon}</span>}
+        {leftIcon && (
+          <span className="shrink-0 inline-flex items-center justify-center [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]">
+            {leftIcon}
+          </span>
+        )}
         {children}
-        {rightIcon && <span className="shrink-0 inline-flex items-center">{rightIcon}</span>}
+        {rightIcon && (
+          <span className="shrink-0 inline-flex items-center justify-center [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]">
+            {rightIcon}
+          </span>
+        )}
       </button>
     );
   }
@@ -82,9 +90,9 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 }
 
 const ICON_SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'w-8 h-8 min-w-[var(--sb-btn-h-sm)] min-h-[var(--sb-btn-h-sm)]',
-  md: 'w-10 h-10 min-w-[var(--sb-btn-h-md)] min-h-[var(--sb-btn-h-md)]',
-  lg: 'w-12 h-12 min-w-[var(--sb-btn-h-lg)] min-h-[var(--sb-btn-h-lg)]',
+  sm: 'w-[var(--sb-btn-h-sm)] h-[var(--sb-btn-h-sm)] [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]',
+  md: 'w-[var(--sb-btn-h-md)] h-[var(--sb-btn-h-md)] [&>svg]:w-[var(--sb-icon-md)] [&>svg]:h-[var(--sb-icon-md)]',
+  lg: 'w-[var(--sb-btn-h-lg)] h-[var(--sb-btn-h-lg)] [&>svg]:w-[var(--sb-icon-lg)] [&>svg]:h-[var(--sb-icon-lg)]',
 };
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
@@ -112,7 +120,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
         type={type}
         aria-label={label}
         title={rest.title ?? label}
-        className={`inline-flex items-center justify-center rounded-[var(--radius-control)] shrink-0 select-none transition-all duration-[var(--duration-fast)] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#02081E] cursor-pointer disabled:opacity-45 disabled:pointer-events-none active:scale-[0.97] ${variantStyles} ${ICON_SIZE_CLASSES[size]} ${className}`}
+        className={`inline-flex items-center justify-center rounded-[var(--sb-radius)] shrink-0 select-none transition-all duration-[var(--duration-fast)] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#02081E] cursor-pointer disabled:opacity-45 disabled:pointer-events-none active:scale-[0.97] ${variantStyles} ${ICON_SIZE_CLASSES[size]} ${className}`}
         {...rest}
       >
         {children}

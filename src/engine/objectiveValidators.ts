@@ -5,6 +5,7 @@ import {
   getPlayerContinent,
   getSinglePlayerCardBasePoints,
   isLegendCard,
+  isNordicNationality,
   isPlayerUnder23,
   isSpecialPlayerTeammate,
   isVerifiedEuroWinner,
@@ -45,6 +46,7 @@ export interface SquadMetrics {
   americasCount: number;
   africaCount: number;
   asiaCount: number;
+  nordicCount: number;
   worldCupWinnerCount: number;
   euroWinnerCount: number;
   uclWinnerCount: number;
@@ -153,6 +155,7 @@ export function evaluateSquadMetrics(
   let americasCount = 0;
   let africaCount = 0;
   let asiaCount = 0;
+  let nordicCount = 0;
   let worldCupWinnerCount = 0;
   let euroWinnerCount = 0;
   let uclWinnerCount = 0;
@@ -193,6 +196,7 @@ export function evaluateSquadMetrics(
     else if (cont === 'AMERICAS') americasCount += 1;
     else if (cont === 'AFRICA') africaCount += 1;
     else if (cont === 'ASIA') asiaCount += 1;
+    if (isNordicNationality(c.nationality)) nordicCount += 1;
 
     if (isVerifiedWorldCupWinner(c)) worldCupWinnerCount += 1;
     if (isVerifiedEuroWinner(c)) euroWinnerCount += 1;
@@ -254,6 +258,7 @@ export function evaluateSquadMetrics(
     americasCount,
     africaCount,
     asiaCount,
+    nordicCount,
     worldCupWinnerCount,
     euroWinnerCount,
     uclWinnerCount,

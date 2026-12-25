@@ -71,7 +71,7 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
         </span>
       }
       subtitle="Customize arena theme, sound effects, turn pace, and fullscreen view."
-      bodyClassName="p-4 sm:p-5 space-y-4"
+      bodyClassName="p-[var(--sb-panel-pad)] space-y-[var(--sb-gap)]"
       footer={
         <div className="flex items-center justify-end">
           <Button variant="danger" size="md" onClick={onClose}>
@@ -81,12 +81,12 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
       }
     >
       {/* 1. Background Theme */}
-      <section className="space-y-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-blue-300">
-          <Palette className="w-3.5 h-3.5" />
+      <section className="space-y-[var(--sb-gap-sm)]">
+        <div className="flex items-center gap-[var(--sb-gap-sm)] sb-text-secondary font-semibold text-blue-300">
+          <Palette className="sb-icon-sm" />
           <span>Arena &amp; Table Background</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--sb-gap-sm)]">
           {BACKGROUND_THEME_LIST.map((theme) => {
             const selected = settings.backgroundTheme === theme.id;
             return (
@@ -97,20 +97,20 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
                   onUpdateSettings({ backgroundTheme: theme.id });
                   playCardPlace(settings.soundEnabled);
                 }}
-                className={`rounded-[var(--radius-card)] border p-2.5 text-left transition-colors cursor-pointer flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                className={`rounded-[var(--sb-radius)] border p-[var(--sb-panel-pad)] text-left transition-colors cursor-pointer flex items-center gap-[var(--sb-gap)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                   selected
                     ? 'border-red-400 bg-[#C8102E]/20 shadow-md'
                     : 'border-blue-400/20 bg-[#051438]/75 hover:border-blue-300/45'
                 }`}
               >
                 <div
-                  className={`w-9 h-9 rounded-lg border border-white/25 shrink-0 flex items-center justify-center ${theme.swatchClass}`}
+                  className={`w-[var(--sb-btn-h-sm)] h-[var(--sb-btn-h-sm)] rounded-[var(--sb-radius)] border border-white/25 shrink-0 flex items-center justify-center ${theme.swatchClass}`}
                 >
-                  {selected && <Check className="w-4 h-4 text-white" />}
+                  {selected && <Check className="sb-icon-sm text-white" />}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">{theme.label}</div>
-                  <div className="text-[11px] text-slate-400 truncate">{theme.subtitle}</div>
+                  <div className="sb-text-body font-bold text-white truncate">{theme.label}</div>
+                  <div className="sb-text-secondary text-slate-400 truncate">{theme.subtitle}</div>
                 </div>
               </button>
             );
@@ -119,29 +119,29 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
       </section>
 
       {/* 2. Sound Effects */}
-      <Panel className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <Panel className="flex flex-wrap items-center justify-between gap-[var(--sb-gap)]">
+        <div className="flex items-center gap-[var(--sb-gap)]">
           <div
-            className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+            className={`w-[var(--sb-btn-h-sm)] h-[var(--sb-btn-h-sm)] rounded-[var(--sb-radius)] border flex items-center justify-center shrink-0 ${
               settings.soundEnabled
                 ? 'border-blue-400/45 bg-blue-500/20 text-blue-300'
                 : 'border-white/15 bg-white/5 text-slate-400'
             }`}
           >
             {settings.soundEnabled ? (
-              <Volume2 className="w-4 h-4" />
+              <Volume2 className="sb-icon-sm" />
             ) : (
-              <VolumeX className="w-4 h-4" />
+              <VolumeX className="sb-icon-sm" />
             )}
           </div>
           <div>
-            <div className="text-sm font-semibold text-white">Sound Effects</div>
-            <div className="text-xs text-slate-400">
+            <div className="sb-text-body font-semibold text-white">Sound Effects</div>
+            <div className="sb-text-secondary text-slate-400">
               Card draw, swap, discard, and match chimes.
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-[var(--sb-gap-sm)]">
           <Button
             variant="ghost"
             size="sm"
@@ -160,13 +160,13 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
       </Panel>
 
       {/* 3. Opponent Turn Speed & Fullscreen Default */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <Panel className="space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-blue-300">
-            <Gauge className="w-3.5 h-3.5" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--sb-gap)]">
+        <Panel className="space-y-[var(--sb-gap-sm)]">
+          <div className="flex items-center gap-[var(--sb-gap-sm)] sb-text-secondary font-semibold text-blue-300">
+            <Gauge className="sb-icon-sm" />
             <span>Opponent Turn Speed</span>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-[var(--sb-gap-sm)]">
             {SPEED_OPTIONS.map((opt) => {
               const active = settings.botSpeed === opt.id;
               return (
@@ -174,27 +174,27 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => onUpdateSettings({ botSpeed: opt.id })}
-                  className={`rounded-lg border py-2 px-1.5 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                  className={`rounded-[var(--sb-radius)] border py-[var(--sb-gap-sm)] px-1.5 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                     active
                       ? 'border-red-400 bg-[#C8102E]/25 text-white'
                       : 'border-white/15 bg-[#020B24]/50 text-slate-300 hover:bg-white/5'
                   }`}
                 >
-                  <div className="text-xs font-bold">{opt.label}</div>
-                  <div className="text-[10px] text-slate-400">{opt.note}</div>
+                  <div className="text-[length:var(--sb-text-btn-sm)] font-bold">{opt.label}</div>
+                  <div className="text-[length:var(--sb-text-micro)] text-slate-400">{opt.note}</div>
                 </button>
               );
             })}
           </div>
         </Panel>
 
-        <Panel className="flex flex-col justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-blue-300">
-            <Maximize2 className="w-3.5 h-3.5" />
+        <Panel className="flex flex-col justify-between gap-[var(--sb-gap)]">
+          <div className="flex items-center gap-[var(--sb-gap-sm)] sb-text-secondary font-semibold text-blue-300">
+            <Maximize2 className="sb-icon-sm" />
             <span>Table Layout</span>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-xs text-slate-300">
+          <div className="flex items-center justify-between gap-[var(--sb-gap)]">
+            <div className="sb-text-secondary text-slate-300">
               Launch active matches in immersive fullscreen table view.
             </div>
             <Button
@@ -211,13 +211,13 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
       </div>
 
       {/* 4. Manager Name & Reset XP */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <Panel className="space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--sb-gap)]">
+        <Panel className="space-y-[var(--sb-gap-sm)]">
           <label
             htmlFor="squadbreak-player-name"
-            className="flex items-center gap-2 text-xs font-semibold text-blue-300"
+            className="flex items-center gap-[var(--sb-gap-sm)] sb-text-secondary font-semibold text-blue-300"
           >
-            <User className="w-3.5 h-3.5" />
+            <User className="sb-icon-sm" />
             <span>Manager Display Name</span>
           </label>
           <input
@@ -227,21 +227,21 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
             value={settings.playerName}
             onChange={(e) => onUpdateSettings({ playerName: e.target.value })}
             placeholder="You"
-            className="w-full min-h-[var(--sb-btn-h-sm)] rounded-[var(--radius-control)] border border-blue-400/30 bg-[#020B24] px-3 py-1.5 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+            className="w-full h-[var(--sb-btn-h-md)] rounded-[var(--sb-radius)] border border-blue-400/30 bg-[#020B24] px-3 text-[length:var(--sb-text-body)] font-medium text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
         </Panel>
 
-        <Panel className="flex flex-col justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-            <RotateCcw className="w-3.5 h-3.5" />
+        <Panel className="flex flex-col justify-between gap-[var(--sb-gap-sm)]">
+          <div className="flex items-center gap-[var(--sb-gap-sm)] sb-text-secondary font-semibold text-amber-300">
+            <RotateCcw className="sb-icon-sm" />
             <span>Local XP Leaderboard</span>
           </div>
           {xpResetDone ? (
-            <div className="text-xs font-semibold text-blue-300">
+            <div className="sb-text-secondary font-semibold text-blue-300">
               Leaderboard reset back to 1,000 XP.
             </div>
           ) : confirmResetXp ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-[var(--sb-gap-sm)]">
               <Button variant="danger" size="sm" onClick={handleConfirmResetXp}>
                 Confirm Reset
               </Button>

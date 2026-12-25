@@ -220,7 +220,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const customCoins = unlocked.has('coins') || budget !== DEFAULT_COINS;
   const customBids = unlocked.has('bids') || !bidsAreDefault;
 
-  const minHumans = isAuction && config.fillWithBots ? 1 : 2;
+  const minHumans = config.fillWithBots ? 1 : 2;
   const canStart = isHost && humans.length >= minHumans && waitingFor.length === 0;
 
   const updateConfig = (patch: Partial<MultiplayerRoomConfig>) => sendWs({ type: 'UPDATE_CONFIG', patch });

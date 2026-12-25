@@ -96,8 +96,9 @@ import {
   MatchRankingRow,
   VictoryResultsOverlay,
 } from './GameOverlays';
-import { PlayerTradingCard, PositionDeckStack, SpecialHeroCard } from './PlayerTradingCard';
+import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { SpecPowerTradingCard } from './PowerTradingCard';
+import { MysteryPositionPickerModal } from './MysteryPositionPickerModal';
 import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
@@ -209,6 +210,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
   const [showMysteryRulesModal, setShowMysteryRulesModal] = useState<boolean>(false);
+  const [showPositionPickerModal, setShowPositionPickerModal] = useState<boolean>(false);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
@@ -248,6 +250,18 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     soccerSpecialCardObj,
     settings.soundEnabled,
   ]);
+
+  const soccerIsMyDraw =
+    room.status === 'PLAYING' &&
+    room.match?.kind === 'soccer' &&
+    room.match.activeSeatIndex === room.match.mySeatIndex &&
+    room.match.phase === 'DRAW';
+
+  useEffect(() => {
+    if (!soccerIsMyDraw) {
+      setShowPositionPickerModal(false);
+    }
+  }, [soccerIsMyDraw]);
 
   const soccerInspectedFormationId =
     room.match?.kind === 'soccer'
@@ -533,6 +547,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
     const inspectedRevealed =
       isEnded && sm.revealedSquads ? sm.revealedSquads[inspectedSeatIndex] : null;
+    const inspectingOther = Boolean(inspectedRevealed && inspectedSeatIndex !== sm.mySeatIndex);
     const inspectedSeatInfo = room.seats.find((s) => s.seatIndex === inspectedSeatIndex);
     const displayedFormationId = inspectedRevealed
       ? inspectedRevealed.formationId
@@ -727,7 +742,13 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       return (
         <div
           key={`${inspectedSeatIndex}-${slotKey}`}
-          className="relative hover:z-30 transition-transform duration-150 hover:scale-[1.08]"
+          className={`relative transition-transform duration-150 ${
+            canSwap
+              ? 'z-30 cursor-pointer scale-[1.06] ring-2 ring-amber-300 rounded-xl shadow-[0_0_22px_rgba(250,204,21,0.6)] hover:scale-[1.11]'
+              : isMySwap && !inspectingOther
+              ? 'opacity-45'
+              : 'hover:z-30 hover:scale-[1.07]'
+          }`}
           style={{
             width: `${soccerPitchCardMetrics.cardWidth}px`,
             flexShrink: 0,
@@ -944,10 +965,19 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       const mustSwap = Boolean(drawn) && sm.pickedFromDiscardId === drawn?.variantId;
       return {
         card,
-        title: drawn ? 'YOU DREW' : 'OPEN DISCARD',
+        title: drawn
+          ? `DRAWN · ${drawn.position === 'ATK' ? 'ATT' : drawn.position}`
+          : 'OPEN DISCARD',
+        meta: drawn
+          ? mustSwap
+            ? 'SWAP ONLY'
+            : 'SWAP / THROW'
+          : canPickDiscard
+          ? 'TAP TO PICK'
+          : undefined,
         isHot: Boolean(card && effectiveSpecialCard && card.athleteId === effectiveSpecialCard.athleteId),
         highlight: !drawn && canPickDiscard,
-        actionLabel: mustSwap ? 'SWAP A CARD' : drawn ? 'THROW CARD' : 'PICK CARD',
+        actionLabel: mustSwap ? 'MUST SWAP ON PITCH' : drawn ? 'THROW CARD' : 'PICK CARD',
         action: drawn
           ? mustSwap
             ? undefined
@@ -964,9 +994,15 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       };
     })();
 
+    const swapPromptCard = isMySwap && !inspectingOther ? sm.myDrawnCard : null;
+
     const pitchStageNode = (
       <div
-        className="sb-pitch-stage relative z-10 h-full min-h-0 min-w-0 flex flex-col rounded-t-xl border-[1.5px] border-b-0 border-[#2563EB]/75 bg-[#03130C] shadow-[0_12px_36px_rgba(2,10,36,0.75)] overflow-hidden"
+        className={`sb-pitch-stage relative z-10 h-full min-h-0 min-w-0 flex flex-col rounded-t-xl border-[1.5px] border-b-0 bg-[#03130C] overflow-hidden ${
+          swapPromptCard
+            ? 'border-amber-400 shadow-[0_0_28px_rgba(250,204,21,0.38)]'
+            : 'border-[#2563EB]/75 shadow-[0_12px_36px_rgba(2,10,36,0.75)]'
+        }`}
       >
         {/* Floodlit Night Stadium Pitch Centered Directly on Squad XI */}
         <div
@@ -1000,8 +1036,27 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.18),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.44)_100%)]" />
         </div>
 
+        {/* Prompt to swap in the card just drawn */}
+        {swapPromptCard && (
+          <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-3 border-b border-amber-500/60 shadow-[0_6px_20px_rgba(250,204,21,0.35)]">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
+              <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),14px)] font-black uppercase tracking-wide truncate">
+                CLICK A GLOWING {swapPromptCard.position === 'ATK' ? 'ATT' : swapPromptCard.position} CARD TO SWAP{' '}
+                {swapPromptCard.name}
+              </span>
+            </div>
+            <span className="font-mono text-[12px] font-extrabold uppercase whitespace-nowrap shrink-0">
+              {sm.pickedFromDiscardId === swapPromptCard.variantId ? 'Must swap on pitch' : 'Or throw card'}
+            </span>
+          </div>
+        )}
+
         {/* Formation, tucked into the corner of the pitch markings */}
-        <div aria-label={`Formation ${displayedFormation.code}`} className="sb-auction-formation-tag">
+        <div
+          aria-label={`Formation ${displayedFormation.code}`}
+          className={`sb-auction-formation-tag ${swapPromptCard ? 'sb-auction-formation-tag--below-banner' : ''}`}
+        >
           {displayedFormation.code}
         </div>
 
@@ -1029,6 +1084,55 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         sendWs({ type: 'SOCCER_CALL_GAME_UP' });
       }
     };
+
+    const totalMysteryDeckCount = POSITIONS.reduce(
+      (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
+      0
+    );
+    const isMysteryPickAllowed = isMyDraw && !isEnded && totalMysteryDeckCount > 0;
+    const handleOpenMysteryPickDeck = () => {
+      if (!isMysteryPickAllowed) return;
+      playCardPlace(settings.soundEnabled);
+      setShowPositionPickerModal(true);
+    };
+    const mysteryPickDeck = (
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -inset-3 rounded-2xl bg-gradient-to-tr from-cyan-400/55 via-blue-500/45 to-amber-300/45 blur-xl ${
+            isMysteryPickAllowed ? 'animate-pulse' : 'opacity-0'
+          }`}
+        />
+        <DeckCardBack
+          variant="PICK"
+          count={totalMysteryDeckCount}
+          subtitle="PICK CARD"
+          edgeLabel="MYSTERY"
+          subCaption="4 DECKS"
+          footerText={
+            totalMysteryDeckCount === 0
+              ? 'EMPTY'
+              : isMysteryPickAllowed
+              ? 'PICK'
+              : isMySwap
+              ? 'SWAP'
+              : 'WAIT'
+          }
+          stackDepth
+          glow={isMysteryPickAllowed}
+          dimmed={!isMysteryPickAllowed}
+          disabled={!isMysteryPickAllowed}
+          tooltip={
+            isMysteryPickAllowed
+              ? 'Pick a position deck (GK, DEF, MID, or ATT)'
+              : isMySwap
+              ? 'Swap or throw your drawn card first'
+              : `Wait for your turn (${totalMysteryDeckCount} cards left)`
+          }
+          onClick={handleOpenMysteryPickDeck}
+        />
+      </div>
+    );
 
     const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
 
@@ -1291,20 +1395,27 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                   <div className="sb-auction-power-row flex flex-nowrap items-center">
                     {allowedPowerIds.map((pid) => {
-                      const ev = myLiveScore.powerEvals[pid];
+                      const ev = displayedScore.powerEvals[pid];
+                      const rawStatus = ev?.status ?? 'UNAVAILABLE';
+                      const status = inspectingOther && rawStatus === 'SELECTING' ? 'READY' : rawStatus;
+                      const isUsable = status === 'READY' || status === 'SELECTING';
                       return (
                         <div
                           key={pid}
                           onMouseEnter={prefetchSpecPowerActivationModal}
                           onFocusCapture={prefetchSpecPowerActivationModal}
-                          className="sb-auction-power-slot transition-transform duration-150 hover:scale-[1.04] hover:z-20"
+                          className={`sb-auction-power-slot rounded-[13px] transition-transform duration-150 ${
+                            isUsable ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]' : ''
+                          } ${inspectingOther ? 'opacity-85' : 'hover:scale-[1.04] hover:z-20'}`}
                         >
                           <SpecPowerTradingCard
                             powerId={pid}
-                            runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
+                            runtimeStatus={status}
                             progressText={ev?.progressText}
                             matchPlayerAspect
-                            onClick={() => setSelectingPowerId(pid)}
+                            onClick={() => {
+                              if (!inspectingOther) setSelectingPowerId(pid);
+                            }}
                           />
                         </div>
                       );
@@ -1314,31 +1425,30 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             </section>
 
-            {/* Right: decks, open discard or drawn card, final whistle */}
-            <aside className="sb-auction-right sb-mystery-right sb-dock-stage">
-              <ArenaPanel title="PLAYER'S DECK" meta={isMyDraw && !isEnded ? 'YOUR TURN' : undefined} className="h-full">
-                <div className="sb-mystery-decks">
-                  {POSITIONS.map((pos) => (
-                    <div key={pos} className="sb-auction-card-stage">
-                      <div className="sb-auction-card-fit-lot">
-                        <PositionDeckStack
-                          position={pos}
-                          remaining={sm.deckCounts[pos]}
-                          disabled={!isMyDraw || isEnded}
-                          compact
-                          onDraw={() => {
-                            playCardDraw(settings.soundEnabled);
-                            sendWs({ type: 'SOCCER_DRAW', position: pos });
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+            {/* Right: pick deck, open discard or drawn card, final whistle */}
+            <aside className="sb-auction-right sb-dock-stage">
+              <ArenaPanel
+                title="PLAYER'S DECK"
+                meta={
+                  isEnded
+                    ? 'ENDED'
+                    : isMySwap
+                    ? `SWAP ${sm.myDrawnCard?.position === 'ATK' ? 'ATT' : sm.myDrawnCard?.position ?? ''}`
+                    : isMyDraw
+                    ? 'YOUR TURN'
+                    : `WAIT · ${activeSeat?.displayName ?? 'RIVAL'}`
+                }
+                className="h-full"
+                bodyClassName="px-[clamp(6px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] overflow-hidden"
+              >
+                <div className="sb-auction-card-stage">
+                  <div className="sb-auction-card-fit-pick">{mysteryPickDeck}</div>
                 </div>
               </ArenaPanel>
 
               <ArenaPanel
                 title={showcase.title}
+                meta={showcase.meta}
                 tone="red"
                 className="h-full"
                 bodyClassName="p-[clamp(5px,calc(0.9*var(--vh)),10px)] flex flex-col gap-[clamp(5px,calc(0.9*var(--vh)),10px)]"
@@ -1377,7 +1487,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   disabled={!showcase.action}
                   onClick={showcase.action}
                   className={`shrink-0 w-full h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
-                    showcase.action
+                    showcase.action && isMySwap
+                      ? 'bg-gradient-to-r from-[#DC2626] via-[#E11D38] to-[#BE123C] text-white shadow-[0_4px_14px_rgba(225,29,56,0.4)] hover:brightness-110 cursor-pointer'
+                      : showcase.action
                       ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer'
                       : 'border border-white/15 bg-white/10 text-white/45 cursor-not-allowed'
                   }`}
@@ -1430,7 +1542,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
-                      finalWhistleUnlocked
+                      canCallKnockout
+                        ? 'bg-gradient-to-b from-purple-400 via-fuchsia-400 to-amber-300 text-slate-950 cursor-pointer shadow-[0_0_28px_rgba(242,229,0,0.42)]'
+                        : finalWhistleUnlocked
                         ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.42)]'
                         : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
                     }`}
@@ -1441,7 +1555,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                         tone={finalWhistleUnlocked ? 'dark' : 'white'}
                       />
                       <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
-                        FINAL WHISTLE
+                        {canCallKnockout ? `${koThreshold} KO WHISTLE` : 'FINAL WHISTLE'}
                       </span>
                     </div>
                     <span
@@ -1460,6 +1574,17 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             </aside>
           </div>
+
+          <MysteryPositionPickerModal
+            open={showPositionPickerModal && isMysteryPickAllowed}
+            deckCounts={sm.deckCounts}
+            onClose={() => setShowPositionPickerModal(false)}
+            onSelectPosition={(pos) => {
+              playCardDraw(settings.soundEnabled);
+              setShowPositionPickerModal(false);
+              sendWs({ type: 'SOCCER_DRAW', position: pos });
+            }}
+          />
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL */}
         {selectingPowerId && myLiveScore.powerEvals[selectingPowerId] && (() => {

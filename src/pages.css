@@ -222,6 +222,7 @@
 .sbp-book-rules dd small { font-size: 0.45em; font-weight: 600; color: #d5e0f8; }
 .sbp-book-rules dt { margin-top: 0.2em; font-size: 0.68em; font-weight: 600; line-height: 1.25; }
 .sbp-book-panel ul { margin-block: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(16 * var(--u)); }
+.sbp-book-bonus ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sbp-book-trade ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sbp-book-panel li { min-width: 0; }
 .sbp-book-panel ul > li { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -229,6 +230,7 @@
 .sbp-book-panel ul strong small { font-size: 0.42em; font-weight: 600; color: #d5e0f8; }
 .sbp-book-panel ul span { margin-top: 0.25em; font-size: 0.9em; line-height: 1.25; font-weight: 600; }
 .sbp-book-powers ul span { white-space: nowrap; }
+html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; white-space: normal; }
 .sbp-book-panel ul em { margin-top: 0.6em; padding: 0.25em 0.75em; border-radius: 1em; background: rgba(255, 210, 63, 0.14); font-size: 0.9em; font-style: normal; font-weight: 700; line-height: 1.25; white-space: nowrap; color: #ffd23f; }
 .sbp-book-ranks ul > li > img { display: block; width: 100%; height: auto; }
 .sbp-book-ranks ul span { min-height: 2.5em; }

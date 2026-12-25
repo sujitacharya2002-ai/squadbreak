@@ -283,8 +283,8 @@ function createInitialLocalAuctionState(
   const leagueCatalog = getLeagueCatalog(league, false);
   const clubFreq = new Map<string, number>();
   leagueCatalog.forEach((c) => clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1));
-  const marquee = leagueCatalog.filter((c) => (clubFreq.get(c.club) ?? 0) >= 8).slice(0, 36);
-  const specialPool = marquee.length > 0 ? marquee : leagueCatalog;
+  const eligibleSpecial = leagueCatalog.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+  const specialPool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueCatalog;
   const specialCard =
     specialPool.length > 0
       ? specialPool[Math.floor(rng() * specialPool.length)]

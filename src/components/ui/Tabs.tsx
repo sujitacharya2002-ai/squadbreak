@@ -30,7 +30,7 @@ export function Tabs<T extends string = string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex flex-row md:flex-col gap-1.5 overflow-x-auto md:overflow-visible ${className}`}
+        className={`flex flex-row md:flex-col gap-[var(--sb-gap-sm)] overflow-x-auto md:overflow-visible ${className}`}
       >
         {items.map((item) => {
           const active = item.id === value;
@@ -42,18 +42,18 @@ export function Tabs<T extends string = string>({
               aria-selected={active}
               disabled={item.disabled}
               onClick={() => onChange(item.id)}
-              className={`inline-flex items-center justify-between gap-2 min-h-[38px] px-3 py-2 rounded-[var(--radius-control)] font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
+              className={`inline-flex items-center justify-between gap-[var(--sb-gap-sm)] h-[var(--sb-btn-h-md)] px-[var(--sb-btn-px-sm)] rounded-[var(--sb-radius)] font-display font-bold text-[length:var(--sb-text-btn)] whitespace-nowrap shrink-0 transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
                 active
                   ? 'border border-amber-300/75 bg-gradient-to-r from-[#2563EB]/90 to-[#1D4ED8]/90 text-white shadow-[var(--shadow-glow-blue)]'
                   : 'border border-blue-400/20 bg-[#051438]/70 text-blue-200 hover:bg-[#081F56] hover:text-white'
               }`}
             >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                {item.icon && <span className="shrink-0">{item.icon}</span>}
+              <span className="inline-flex items-center gap-[var(--sb-gap-sm)] min-w-0">
+                {item.icon && <span className="shrink-0 [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]">{item.icon}</span>}
                 <span className="truncate">{item.label}</span>
               </span>
               {item.badge !== undefined && (
-                <span className="font-mono text-[11px] tabular-nums opacity-85">
+                <span className="font-mono text-[length:var(--sb-text-secondary)] tabular-nums opacity-85">
                   {item.badge}
                 </span>
               )}
@@ -69,7 +69,7 @@ export function Tabs<T extends string = string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-1 sm:gap-2 border-b border-blue-400/25 overflow-x-auto sb-scroll-strip ${className}`}
+        className={`flex items-center gap-[var(--sb-gap-sm)] border-b border-blue-400/25 overflow-x-auto sb-scroll-strip ${className}`}
       >
         {items.map((item) => {
           const active = item.id === value;
@@ -81,16 +81,16 @@ export function Tabs<T extends string = string>({
               aria-selected={active}
               disabled={item.disabled}
               onClick={() => onChange(item.id)}
-              className={`relative inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 transition-colors duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
+              className={`relative inline-flex items-center gap-[var(--sb-gap-sm)] h-[var(--sb-btn-h-sm)] px-[var(--sb-btn-px-sm)] font-display font-bold text-[length:var(--sb-text-btn)] whitespace-nowrap shrink-0 transition-colors duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
                 active
                   ? 'text-[#FEF08A] border-b-2 border-[#FDE047]'
                   : 'text-blue-200/80 hover:text-white border-b-2 border-transparent'
               }`}
             >
-              {item.icon && <span className="shrink-0">{item.icon}</span>}
+              {item.icon && <span className="shrink-0 [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]">{item.icon}</span>}
               <span>{item.label}</span>
               {item.badge !== undefined && (
-                <span className="font-mono text-[11px] tabular-nums opacity-80">
+                <span className="font-mono text-[length:var(--sb-text-secondary)] tabular-nums opacity-80">
                   ({item.badge})
                 </span>
               )}
@@ -105,7 +105,7 @@ export function Tabs<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 p-1 rounded-[var(--radius-control)] border border-blue-400/30 bg-[#041033]/90 overflow-x-auto sb-scroll-strip ${className}`}
+      className={`inline-flex items-center gap-1 p-1 rounded-[var(--sb-radius)] border border-blue-400/30 bg-[#041033]/90 overflow-x-auto sb-scroll-strip ${className}`}
     >
       {items.map((item) => {
         const active = item.id === value;
@@ -117,16 +117,16 @@ export function Tabs<T extends string = string>({
             aria-selected={active}
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[32px] px-3 py-1 rounded-md font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
+            className={`inline-flex items-center justify-center gap-[var(--sb-gap-sm)] h-[var(--sb-btn-h-sm)] px-[var(--sb-btn-px-sm)] rounded-[calc(var(--sb-radius)-2px)] font-display font-bold text-[length:var(--sb-text-btn-sm)] whitespace-nowrap shrink-0 transition-all duration-[var(--duration-fast)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-45 ${
               active
                 ? 'bg-[#2563EB] text-white shadow-[0_2px_10px_rgba(37,99,235,0.45)]'
                 : 'text-blue-200/80 hover:text-white hover:bg-white/10'
             }`}
           >
-            {item.icon && <span className="shrink-0">{item.icon}</span>}
+            {item.icon && <span className="shrink-0 [&>svg]:w-[var(--sb-icon-sm)] [&>svg]:h-[var(--sb-icon-sm)]">{item.icon}</span>}
             <span>{item.label}</span>
             {item.badge !== undefined && (
-              <span className="font-mono text-[11px] tabular-nums opacity-85">
+              <span className="font-mono text-[length:var(--sb-text-secondary)] tabular-nums opacity-85">
                 {item.badge}
               </span>
             )}

@@ -1299,6 +1299,7 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       'AMERICAN_CAPTAIN',
       'SAVANNAH',
       'RISING_SUN',
+      'VIKINGS',
       'CHEMISTRY',
       'TEN_PLUS',
       'ELITE_SQUAD',
@@ -1499,10 +1500,9 @@ export function remapPitchSlotsToFormation(
 }
 
 /**
- * Deals balanced, non-duplicate 11-player starting squads for Auction Mode
+ * Deals shuffled, randomized, non-duplicate 11-player starting squads for Auction Mode
  * across 2–5 managers. Uses non-Legend league players matching each seat's formation,
- * aiming for a shared baseline rarity profile (e.g., Bronze/Silver/low-Gold mix)
- * so every manager starts at approximately equal squad strength (within a few points).
+ * shuffled randomly regardless of card rank (Bronze, Silver, Gold, or Elite).
  */
 export function createBalancedAuctionStartingXIs(params: {
   league: LeagueName;
@@ -1524,9 +1524,11 @@ export function createBalancedAuctionStartingXIs(params: {
       (!specialName || c.name.trim().toLowerCase() !== specialName)
   );
 
-  // Separate Legends from normal market starters
-  const normalStartersPool = playable.filter((c) => !isLegendCard(c));
-  const legendsPool = playable.filter((c) => isLegendCard(c));
+  // Separate normal league players from Legends (Legends are Trade-Only via Power Cards)
+  const normalStartersPool = shuffleWithRng(
+    playable.filter((c) => !isLegendCard(c)),
+    rng
+  );
 
   const byPos: Record<Position, PlayerCard[]> = {
     GK: shuffleWithRng(
@@ -1547,7 +1549,7 @@ export function createBalancedAuctionStartingXIs(params: {
     ),
   };
 
-  // Fallback helper if single league has slightly fewer cards at low rarity (e.g. small GK pool)
+  // Fallback helper only if a league has fewer cards in a position than required across all seats
   const fallbackStarters = shuffleWithRng(
     buildSingleLeagueMatchPool('World League', false).filter(
       (c) =>
@@ -1567,7 +1569,23 @@ export function createBalancedAuctionStartingXIs(params: {
   const isUnused = (c: PlayerCard) =>
     !usedIds.has(c.athleteId) && !usedNames.has(c.name.trim().toLowerCase());
 
-  const seatCount = formations.length;
+  const drawRandomUnusedForPos = (pos: Position): PlayerCard | null => {
+    const posPool = byPos[pos];
+    for (let idx = 0; idx < posPool.length; idx++) {
+      const candidate = posPool[idx];
+      if (isUnused(candidate)) {
+        posPool.splice(idx, 1);
+        return candidate;
+      }
+    }
+    return fallbackStarters.find((c) => c.position === pos && isUnused(c)) ?? null;
+  };
+
+  const seatOrder = shuffleWithRng(
+    formations.map((_, idx) => idx),
+    rng
+  );
+
   const pitchSlotsBySeat: Array<Record<string, PlayerCard | null>> = formations.map((f) => {
     const slots: Record<string, PlayerCard | null> = {};
     for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
@@ -1578,173 +1596,25 @@ export function createBalancedAuctionStartingXIs(params: {
     return slots;
   });
 
-  // Target balanced starter template per XI: mostly Bronze (1P) & Silver (3P) + 2 Gold (5P) -> ~25-33 pts
-  const targetPointCeilingForSlot = (slotOrderIndex: number): number => {
-    if (slotOrderIndex < 2) return 5; // 2 Gold starters
-    if (slotOrderIndex < 7) return 3; // 5 Silver starters
-    return 1; // 4 Bronze starters
-  };
-
-  const pickCandidateForSeat = (
-    pos: Position,
-    desiredMaxPoints: number,
-    preferMinPoints = 1
-  ): PlayerCard | null => {
-    const pool = byPos[pos].filter(isUnused);
-    // Prefer candidates near desired points (non-Elite/non-Legend)
-    const exactMatch = pool.find((c) => {
-      const pts = getSinglePlayerCardBasePoints(c, specialId);
-      return pts === desiredMaxPoints && pts <= 5;
-    });
-    if (exactMatch) return exactMatch;
-
-    const nearMatch = pool.find((c) => {
-      const pts = getSinglePlayerCardBasePoints(c, specialId);
-      return pts <= Math.max(desiredMaxPoints, 5) && pts >= preferMinPoints;
-    });
-    if (nearMatch) return nearMatch;
-
-    const anyMatch = pool[0];
-    if (anyMatch) return anyMatch;
-
-    return fallbackStarters.find((c) => c.position === pos && isUnused(c)) ?? null;
-  };
-
-  // Deal in snake / strength-equalizing order so totals stay tightly clustered across all seats
-  const slotQueues: Array<Array<{ slotKey: string; pos: Position }>> = formations.map((f) => {
-    const list: Array<{ slotKey: string; pos: Position }> = [];
+  for (const seatIdx of seatOrder) {
+    const frm = formations[seatIdx];
+    const slotList: Array<{ slotKey: string; pos: Position }> = [];
     for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
-      for (let i = 0; i < f.slots[pos]; i++) {
-        list.push({ slotKey: `${pos}-${i}`, pos });
+      for (let i = 0; i < frm.slots[pos]; i++) {
+        slotList.push({ slotKey: `${pos}-${i}`, pos });
       }
     }
-    return list;
-  });
-
-  const seatScores = new Array<number>(seatCount).fill(0);
-  const seatHotTeammateCounts = new Array<number>(seatCount).fill(0);
-
-  const pickCandidateForSeatBalanced = (
-    pos: Position,
-    desiredMaxPoints: number,
-    avoidHotTeammate: boolean,
-    requireNonEuropean = false
-  ): PlayerCard | null => {
-    const matchesConstraints = (c: PlayerCard) => {
-      if (avoidHotTeammate && isSpecialPlayerTeammate(c, excludedSpecialCard)) return false;
-      if (requireNonEuropean && getPlayerContinent(c.nationality) === 'EUROPE') return false;
-      return true;
-    };
-
-    const pool = byPos[pos].filter((c) => isUnused(c) && matchesConstraints(c));
-    const exactMatch = pool.find((c) => {
-      const pts = getSinglePlayerCardBasePoints(c, specialId);
-      return pts === desiredMaxPoints && pts <= 5;
-    });
-    if (exactMatch) return exactMatch;
-
-    const nearMatch = pool.find((c) => {
-      const pts = getSinglePlayerCardBasePoints(c, specialId);
-      return pts <= Math.max(desiredMaxPoints, 5) && pts >= 1;
-    });
-    if (nearMatch) return nearMatch;
-
-    if (pool[0]) return pool[0];
-
-    const fallbackConstrained = fallbackStarters.find(
-      (c) => c.position === pos && isUnused(c) && matchesConstraints(c)
-    );
-    if (fallbackConstrained) return fallbackConstrained;
-
-    return pickCandidateForSeat(pos, desiredMaxPoints);
-  };
-
-  for (let roundIdx = 0; roundIdx < 11; roundIdx++) {
-    // Assign the lowest-scoring seat first on each round to equalize final squad points
-    const seatOrder = Array.from({ length: seatCount }, (_, idx) => idx).sort(
-      (a, b) => seatScores[a] - seatScores[b]
-    );
-
-    const avgPtsSoFar =
-      seatScores.reduce((acc, s) => acc + s, 0) / Math.max(1, seatCount);
-
-    for (const seatIdx of seatOrder) {
-      const slot = slotQueues[seatIdx][roundIdx];
-      if (!slot) continue;
-      const baseTarget = targetPointCeilingForSlot(roundIdx);
-      const deficit = avgPtsSoFar - seatScores[seatIdx];
-      const desiredPts = deficit >= 2 ? Math.min(5, baseTarget + 2) : baseTarget;
-      const avoidHotTeammate = seatHotTeammateCounts[seatIdx] >= 2;
-
-      const card = pickCandidateForSeatBalanced(slot.pos, desiredPts, avoidHotTeammate);
+    for (const slot of shuffleWithRng(slotList, rng)) {
+      const card = drawRandomUnusedForPos(slot.pos);
       if (card) {
         markUsed(card);
         pitchSlotsBySeat[seatIdx][slot.slotKey] = card;
-        seatScores[seatIdx] += getSinglePlayerCardBasePoints(card, specialId);
-        if (isSpecialPlayerTeammate(card, excludedSpecialCard)) {
-          seatHotTeammateCounts[seatIdx] += 1;
-        }
-      }
-    }
-  }
-
-  // Guard against accidental Turn-0 passive +20P EURO_GLORY (11/11 European starters)
-  // so every manager genuinely starts with balanced squad strength.
-  for (let seatIdx = 0; seatIdx < seatCount; seatIdx++) {
-    const entries = Object.entries(pitchSlotsBySeat[seatIdx]).filter(
-      (e): e is [string, PlayerCard] => Boolean(e[1])
-    );
-    const euroCount = entries.filter(
-      ([, c]) => getPlayerContinent(c.nationality) === 'EUROPE'
-    ).length;
-    if (euroCount === entries.length && entries.length === 11) {
-      for (const [slotKey, existingCard] of entries) {
-        const targetPts = getSinglePlayerCardBasePoints(existingCard, specialId);
-        const replacement = pickCandidateForSeatBalanced(
-          existingCard.position,
-          targetPts,
-          seatHotTeammateCounts[seatIdx] >= 2,
-          true
-        );
-        if (
-          replacement &&
-          getPlayerContinent(replacement.nationality) !== 'EUROPE' &&
-          getSinglePlayerCardBasePoints(replacement, specialId) === targetPts
-        ) {
-          usedIds.delete(existingCard.athleteId);
-          usedNames.delete(existingCard.name.trim().toLowerCase());
-          markUsed(replacement);
-          pitchSlotsBySeat[seatIdx][slotKey] = replacement;
-          break;
-        }
-      }
-      // Fallback: if exact point match wasn't found, allow any same-position non-European <= 5P
-      const updatedEntries = Object.entries(pitchSlotsBySeat[seatIdx]).filter(
-        (e): e is [string, PlayerCard] => Boolean(e[1])
-      );
-      if (updatedEntries.every(([, c]) => getPlayerContinent(c.nationality) === 'EUROPE')) {
-        for (const [slotKey, existingCard] of updatedEntries) {
-          const targetPts = getSinglePlayerCardBasePoints(existingCard, specialId);
-          const replacement = pickCandidateForSeatBalanced(
-            existingCard.position,
-            targetPts,
-            seatHotTeammateCounts[seatIdx] >= 2,
-            true
-          );
-          if (replacement && getPlayerContinent(replacement.nationality) !== 'EUROPE') {
-            usedIds.delete(existingCard.athleteId);
-            usedNames.delete(existingCard.name.trim().toLowerCase());
-            markUsed(replacement);
-            pitchSlotsBySeat[seatIdx][slotKey] = replacement;
-            break;
-          }
-        }
       }
     }
   }
 
   // Remaining random auction pool = ONLY unowned non-Legend league cards (Legends are Trade-Only via Power Cards)
-  const remainingPool = [...normalStartersPool.filter(isUnused)];
+  const remainingPool = shuffleWithRng(normalStartersPool.filter(isUnused), rng);
 
   return { pitchSlotsBySeat, remainingPool };
 }

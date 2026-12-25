@@ -560,6 +560,7 @@ export const MYSTERY_POWER_CARDS: PowerCardId[] = [
   'ELITE_SQUAD',
   'RISING_SUN',
   'SAVANNAH',
+  'VIKINGS',
   'EURO_GLORY',
   'AMERICAN_CAPTAIN',
 ];
@@ -571,7 +572,7 @@ export const MYSTERY_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '8.5/10',
   difficultyNumeric: 8.5,
-  shortSummary: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold/Elite/Legend (Reveal Hot Player) · ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates · 7 Powers`,
+  shortSummary: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold/Elite/Legend (Reveal Hot Player) · ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates · 8 Powers`,
   winningConditionSummary:
     `Collect ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold (5P), Elite (7P), or Legendary (10P) footballers to reveal the hidden Hot Player (turn immediately ends), then collect ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates while keeping ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ in a legal XI.`,
   ko100Summary: `${MODE_SCORING_RULES.MYSTERY.koThreshold}+ total squad points in a legal XI (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS KO bonus, -${MODE_SCORING_RULES.MYSTERY.defeatPenalty} PTS to rivals)`,

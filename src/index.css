@@ -105,6 +105,26 @@
   --sb-text-2xl: clamp(1.35rem, 1.1rem + calc(0.95*var(--vw)), 2.35rem);
   --sb-text-hero: clamp(1.75rem, 1.3rem + calc(1.8*var(--vw)), 3.25rem);
 
+  /* Shared control scale: buttons, tabs, panels, popups */
+  --sb-text-micro: 0.6875rem;
+  --sb-text-secondary: 0.75rem;
+  --sb-text-body: 0.875rem;
+  --sb-text-btn-sm: 0.75rem;
+  --sb-text-btn: 0.875rem;
+  --sb-gap-sm: 0.5rem;
+  --sb-gap: 0.75rem;
+  --sb-gap-lg: 1.25rem;
+  --sb-page-pad: clamp(0.75rem, calc(1.4*var(--vw)), 1.25rem);
+  --sb-btn-px-sm: 0.75rem;
+  --sb-btn-px-md: 1rem;
+  --sb-btn-px-lg: 1.25rem;
+  --sb-icon-sm: 1rem;
+  --sb-icon-md: 1.25rem;
+  --sb-icon-lg: 1.5rem;
+  --sb-radius: var(--radius-control);
+  --sb-radius-panel: var(--radius-panel);
+  --sb-arena-topbar-h: 36px;
+
   /* Standardized Chrome, Header, Control & Modal Dimensions */
   --sb-header-h: clamp(44px, calc(5.4*var(--vh)), 56px);
   --sb-participant-bar-h: clamp(26px, calc(3.6*var(--vh)), 34px);
@@ -152,6 +172,13 @@
 
 /* 4K UHD (3840px+) */
 
+
+.sb-icon-sm { width: var(--sb-icon-sm); height: var(--sb-icon-sm); flex: none; }
+.sb-icon-md { width: var(--sb-icon-md); height: var(--sb-icon-md); flex: none; }
+.sb-icon-lg { width: var(--sb-icon-lg); height: var(--sb-icon-lg); flex: none; }
+.sb-text-body { font-size: var(--sb-text-body); }
+.sb-text-secondary { font-size: var(--sb-text-secondary); }
+.sb-heading-section { font-family: var(--font-display); font-size: 1rem; font-weight: 800; }
 
 /* Coarse touch pointers (phones & tablets): comfortable tap floor */
 @media (pointer: coarse) {
@@ -1421,20 +1448,7 @@ html:where([data-screen='phone']) {
   overflow: hidden;
 }
 
-/* Mystery Mode: four position decks, then the open discard or drawn card */
-.sb-mystery-right {
-  grid-template-rows: minmax(0, 42fr) minmax(0, 48fr) clamp(40px, calc(8*var(--vh)), 76px);
-}
-
-.sb-mystery-decks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  height: 100%;
-  padding: 7px;
-}
-
+/* Match arena icon and end-of-match buttons */
 .sb-arena-icon {
   width: clamp(20px, calc(2.9*var(--vh)), 30px);
   height: clamp(20px, calc(2.9*var(--vh)), 30px);
@@ -1465,6 +1479,140 @@ html:where([data-screen='phone']) {
   width: 1.2em;
   height: 1.2em;
   flex: none;
+}
+
+/* Mystery Mode Animated Position Deck Picker Modal (Compositor-Only Transforms & Opacity) */
+@keyframes sbMysteryBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sbMysteryBoxPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sbMysteryCardDeal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.84) rotate(var(--fan-angle, 0deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.02) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes sbMysteryCardPickOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -34px, 0) scale(1.16);
+  }
+}
+
+.sb-mystery-picker-backdrop {
+  animation: sbMysteryBackdropIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-mystery-picker-box {
+  animation: sbMysteryBoxPop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-mystery-picker-card {
+  animation: sbMysteryCardDeal 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(45ms + var(--card-index, 0) * 55ms);
+  will-change: transform, opacity;
+}
+
+.sb-mystery-picker-card:not(:disabled):hover .sb-mystery-picker-card-wrap,
+.sb-mystery-picker-card:not(:disabled):focus-visible .sb-mystery-picker-card-wrap {
+  transform: translate3d(0, -10px, 0) scale(1.05);
+}
+
+.sb-mystery-picker-card-wrap {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sb-mystery-picker-sheen {
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.32) 48%,
+    transparent 72%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sb-mystery-picker-card:not(:disabled):hover .sb-mystery-picker-sheen,
+.sb-mystery-picker-card:not(:disabled):focus-visible .sb-mystery-picker-sheen {
+  transform: translate3d(135%, 0, 0);
+}
+
+.sb-mystery-picker-card--picked {
+  animation: sbMysteryCardPickOut 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.sb-mystery-picker-card--faded {
+  opacity: 0.25 !important;
+  transform: scale(0.95);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+html[data-screen='phone'] .sb-mystery-picker-box {
+  max-width: 720px;
+}
+
+html[data-screen='phone'] .sb-mystery-picker-stage {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-screen='phone'] .sb-mystery-picker-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+html[data-screen='phone'] .sb-mystery-picker-card {
+  max-width: 112px;
+  padding: 4px;
+  gap: 4px;
+}
+
+html[data-screen='phone'] .sb-mystery-picker-footer {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-mystery-picker-backdrop,
+  .sb-mystery-picker-box,
+  .sb-mystery-picker-card,
+  .sb-mystery-picker-card--picked {
+    animation: none !important;
+  }
+
+  .sb-mystery-picker-card-wrap,
+  .sb-mystery-picker-sheen {
+    transition: none !important;
+  }
 }
 
 /* Formation code, inside the painted pitch lines */
@@ -1696,8 +1844,6 @@ html:where([data-screen='phone']) {
   background: rgba(250, 204, 21, 0.7);
 }
 
-/* The deck sits beside the power cards, so bidding gets the whole column */
-/* Mystery Mode keeps its decks in the column, in one row */
 .sb-picker-filter-toggle {
   display: none;
 }
@@ -2103,7 +2249,7 @@ html[data-screen='phone'] .sb-auction-topbar button::after {
   inset: -9px -5px;
 }
 
-html[data-screen='phone'] .sb-auction-right:not(.sb-mystery-right) {
+html[data-screen='phone'] .sb-auction-right {
   grid-template-rows: minmax(0, 1fr) minmax(0, min(66%, 370px)) 44px;
 }
 

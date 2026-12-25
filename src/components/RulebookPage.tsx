@@ -133,6 +133,7 @@ const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; lim
   ELITE_SQUAD: { count: 2, who: 'rated Elite' },
   RISING_SUN: { count: 2, who: 'from Asia' },
   SAVANNAH: { count: 4, who: 'from Africa' },
+  VIKINGS: { count: 3, who: 'from the Nordics' },
   EURO_GLORY: { count: 11, who: 'from Europe' },
   AMERICAN_CAPTAIN: { count: 5, who: 'from the Americas' },
 };

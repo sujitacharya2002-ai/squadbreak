@@ -345,45 +345,7 @@ function dealExactFormationEleven(
   return pitchSlots;
 }
 
-function capMysteryStartingGoldPlusBelowFive(
-  pitchSlots: Record<string, PlayerCard | null>,
-  decks: DeckQueues,
-  forbiddenPool: Set<string>,
-  rng: () => number
-) {
-  const isGoldPlus = (c: PlayerCard | null) =>
-    Boolean(c && getSinglePlayerCardBasePoints(c) >= 5);
-  let goldPlusKeys = Object.keys(pitchSlots).filter((k) => isGoldPlus(pitchSlots[k]));
-  let safetyCap = 12;
 
-  while (goldPlusKeys.length >= 5 && safetyCap-- > 0) {
-    let swapped = false;
-    for (const slotKey of goldPlusKeys) {
-      const oldCard = pitchSlots[slotKey];
-      if (!oldCard) continue;
-      const q = decks[oldCard.position];
-      const lowIdx = q.findIndex((c) => {
-        if (isGoldPlus(c)) return false;
-        const norm = c.name.trim().toLowerCase();
-        return !forbiddenPool.has(c.athleteId) && !forbiddenPool.has(norm);
-      });
-      if (lowIdx >= 0) {
-        const replacement = q.splice(lowIdx, 1)[0];
-        forbiddenPool.delete(oldCard.athleteId);
-        forbiddenPool.delete(oldCard.name.trim().toLowerCase());
-        q.push(oldCard);
-        decks[oldCard.position] = shuffleWithRng(q, rng);
-        forbiddenPool.add(replacement.athleteId);
-        forbiddenPool.add(replacement.name.trim().toLowerCase());
-        pitchSlots[slotKey] = replacement;
-        swapped = true;
-        break;
-      }
-    }
-    if (!swapped) break;
-    goldPlusKeys = Object.keys(pitchSlots).filter((k) => isGoldPlus(pitchSlots[k]));
-  }
-}
 
 function getPitchCards(pitchSlots: Record<string, PlayerCard | null>): PlayerCard[] {
   return Object.values(pitchSlots).filter((c): c is PlayerCard => c !== null);
@@ -862,11 +824,8 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     const leagueBase = getLeagueCatalog(targetLeague, false);
     const clubFreq = new Map<string, number>();
     leagueBase.forEach((c) => clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1));
-    const marqueeAnchorCandidates = leagueBase
-      .filter((c) => (clubFreq.get(c.club) ?? 0) >= 8)
-      .slice(0, 36);
-    const basePool =
-      marqueeAnchorCandidates.length > 0 ? marqueeAnchorCandidates : leagueBase;
+    const eligibleSpecial = leagueBase.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+    const basePool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueBase;
     const nonRepeatingPool =
       isRegame && specialCard && basePool.length > 1
         ? basePool.filter((c) => c.athleteId !== specialCard.athleteId)
@@ -917,23 +876,6 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     });
 
     const isMysteryDeal = activeModeDef.id === 'mode-mystery';
-    if (isMysteryDeal) {
-      const forbiddenPool = new Set<string>([pickedSpecial.athleteId, pickedSpecialNorm]);
-      getPitchCards(playerPitch).forEach((c) => {
-        forbiddenPool.add(c.athleteId);
-        forbiddenPool.add(c.name.trim().toLowerCase());
-      });
-      initializedBots.forEach((b) => {
-        getPitchCards(b.pitchSlots).forEach((c) => {
-          forbiddenPool.add(c.athleteId);
-          forbiddenPool.add(c.name.trim().toLowerCase());
-        });
-      });
-      capMysteryStartingGoldPlusBelowFive(playerPitch, dealDecks, forbiddenPool, rng);
-      initializedBots.forEach((b) => {
-        capMysteryStartingGoldPlusBelowFive(b.pitchSlots, dealDecks, forbiddenPool, rng);
-      });
-    }
 
     const seedDiscard =
       dealDecks.MID.pop() ??
@@ -4207,7 +4149,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-sky-100 font-semibold">
             {isMysteryMode
-              ? 'Mystery Mode provides all 7 Power Cards from turn 1. Click any Power Card to inspect or activate.'
+              ? 'Mystery Mode provides all 8 Power Cards from turn 1. Click any Power Card to inspect or activate.'
               : `Click any Power Card to inspect or manually activate. Cumulative Mode Powers allowed: Level 1–${activeModeDef.level}.`}
           </span>
           <span className="font-mono text-[11px] text-amber-300 font-bold">

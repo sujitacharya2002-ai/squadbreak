@@ -419,6 +419,11 @@ export function evaluateAllPowerCards(
         progressText = `${metrics.asiaCount}/2 Asia`;
         break;
       }
+      case 'VIKINGS': {
+        conditionMet = !limits.enforceConditions || metrics.nordicCount >= 3;
+        progressText = `${metrics.nordicCount}/3 Nordic`;
+        break;
+      }
       case 'WORLD_CHAMPIONS': {
         const perWinner = overrides.overrideWorldChampionsPerWinner ?? def.perPlayerBonusPoints ?? 10;
         const cardCap = overrides.overrideWorldChampionsCap ?? def.maxCardBonusCap ?? 30;
@@ -445,7 +450,8 @@ export function evaluateAllPowerCards(
       (def.id === 'EURO_GLORY' ||
         def.id === 'AMERICAN_CAPTAIN' ||
         def.id === 'SAVANNAH' ||
-        def.id === 'RISING_SUN') &&
+        def.id === 'RISING_SUN' ||
+        def.id === 'VIKINGS') &&
       usesCount >= def.maxUsesPerMatch &&
       !conditionMet
     ) {

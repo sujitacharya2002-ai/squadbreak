@@ -1089,12 +1089,11 @@ export class MultiplayerRoomManager {
       if (!seat.isHost) return 'Only the host can start the match.';
       if (room.status === 'PLAYING') return 'Match is already running.';
       const humans = room.seats.filter((s) => !s.isBot);
-      const isAuctionWithBots =
+      const canFillWithBots =
         room.config.sport === 'soccer' &&
-        resolveSoccerModeId(room.config.soccerRuleIds?.[0]) === 'mode-auction' &&
         room.config.fillWithBots &&
         room.config.maxPlayers >= 2;
-      if (!isAuctionWithBots && humans.length < 2) {
+      if (!canFillWithBots && humans.length < 2) {
         return 'At least 2 real players are required to start a multiplayer match.';
       }
       if (humans.length < 1) {
@@ -1115,12 +1114,11 @@ export class MultiplayerRoomManager {
     if (msg.type === 'REMATCH') {
       if (room.status !== 'ENDED') return 'Rematch is available once the current match finishes.';
       const humans = room.seats.filter((s) => !s.isBot);
-      const isAuctionWithBots =
+      const canFillWithBots =
         room.config.sport === 'soccer' &&
-        resolveSoccerModeId(room.config.soccerRuleIds?.[0]) === 'mode-auction' &&
         room.config.fillWithBots &&
         room.config.maxPlayers >= 2;
-      if (!isAuctionWithBots && humans.length < 2) {
+      if (!canFillWithBots && humans.length < 2) {
         return 'At least 2 real players are required for a rematch.';
       }
       if (seat.isHost) {
@@ -1235,16 +1233,8 @@ export class MultiplayerRoomManager {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
         const clubCounts = new Map<string, number>();
         activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
-        const marqueeCandidates = activeCatalog
-          .filter((c) => (clubCounts.get(c.club) ?? 0) >= 8)
-          .slice(0, 36);
-        const fallbackSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 5);
-        const spPool =
-          marqueeCandidates.length > 0
-            ? marqueeCandidates
-            : fallbackSpecial.length > 0
-            ? fallbackSpecial
-            : activeCatalog;
+        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
+        const spPool = eligibleSpecial.length > 0 ? eligibleSpecial : activeCatalog;
         const specialCard = spPool[Math.floor(Math.random() * spPool.length)] ?? null;
 
         const auctionConfig = mergeAuctionConfig({
@@ -1400,15 +1390,10 @@ export class MultiplayerRoomManager {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
         const clubCounts = new Map<string, number>();
         activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
-        const marqueeAnchorCandidates = activeCatalog
-          .filter((c) => (clubCounts.get(c.club) ?? 0) >= 8)
-          .slice(0, 36);
-        const fallbackSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 5);
+        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
         const spPool =
-          marqueeAnchorCandidates.length > 0
-            ? marqueeAnchorCandidates
-            : fallbackSpecial.length > 0
-            ? fallbackSpecial
+          eligibleSpecial.length > 0
+            ? eligibleSpecial
             : activeCatalog.length > 0
             ? activeCatalog
             : uniquePool;
@@ -1462,38 +1447,8 @@ export class MultiplayerRoomManager {
             }
           }
 
-          let goldPlusKeys = Object.keys(pitchSlots).filter((k) => isGoldPlusCard(pitchSlots[k]));
-          let safetyCap = 12;
-          while (goldPlusKeys.length >= 5 && safetyCap-- > 0) {
-            let swappedOne = false;
-            for (const slotKey of goldPlusKeys) {
-              const oldCard = pitchSlots[slotKey];
-              if (!oldCard) continue;
-              const pos = oldCard.position;
-              const q = decks[pos];
-              const lowIdx = q.findIndex(
-                (c) =>
-                  !isGoldPlusCard(c) &&
-                  !globalDealtIds.has(c.athleteId) &&
-                  !globalDealtNames.has(c.name.trim().toLowerCase())
-              );
-              if (lowIdx >= 0) {
-                const replacement = q.splice(lowIdx, 1)[0];
-                globalDealtIds.delete(oldCard.athleteId);
-                globalDealtNames.delete(oldCard.name.trim().toLowerCase());
-                q.push(oldCard);
-                decks[pos] = shuffle(q);
-
-                globalDealtIds.add(replacement.athleteId);
-                globalDealtNames.add(replacement.name.trim().toLowerCase());
-                pitchSlots[slotKey] = replacement;
-                swappedOne = true;
-                break;
-              }
-            }
-            if (!swappedOne) break;
-            goldPlusKeys = Object.keys(pitchSlots).filter((k) => isGoldPlusCard(pitchSlots[k]));
-          }
+          const startingGoldPlus = Object.values(pitchSlots).filter((c) => isGoldPlusCard(c)).length;
+          const startsRevealed = startingGoldPlus >= 5;
 
           seatMatches[s.seatIndex] = {
             formationId: frm.id,
@@ -1510,9 +1465,9 @@ export class MultiplayerRoomManager {
             usedEuroSupremacyPower: false,
             usedGlobalElevenPower: false,
             usedAmericanAlliancePower: false,
-            hotPlayerRevealed: false,
-            hotPlayerRevealedTurn: null,
-            hotPlayerRevealedAt: null,
+            hotPlayerRevealed: startsRevealed,
+            hotPlayerRevealedTurn: startsRevealed ? 1 : null,
+            hotPlayerRevealedAt: startsRevealed ? Date.now() : null,
           };
         });
 

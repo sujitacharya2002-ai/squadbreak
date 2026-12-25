@@ -4,6 +4,7 @@ import {
   getCardRarityKey,
   getPlayerContinent,
   isLegendCard,
+  isNordicNationality,
   isPlayerUnder23,
   isSpecialPlayerTeammate,
   isVerifiedEuroWinner,
@@ -432,6 +433,11 @@ export function evaluateUniversalSquadState(params: {
         value += weights.continentClusterSynergy * 0.35;
       }
     }
+    if (allowedPowers.has('VIKINGS') && (powerState.usageCounts.VIKINGS ?? 0) < 1) {
+      if (m.nordicCount === 2) {
+        value += weights.continentClusterSynergy * 0.4;
+      }
+    }
 
     // Bonus Power Card Readiness (only when bonus cap remains!)
     if (remainingBonusCap > 0) {
@@ -481,6 +487,13 @@ export function evaluateUniversalSquadState(params: {
         allowedPowers.has('RISING_SUN') &&
         (powerState.usageCounts.RISING_SUN ?? 0) < 1 &&
         m.asiaCount >= 2
+      ) {
+        value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
+      }
+      if (
+        allowedPowers.has('VIKINGS') &&
+        (powerState.usageCounts.VIKINGS ?? 0) < 1 &&
+        m.nordicCount >= 3
       ) {
         value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
       }
@@ -991,6 +1004,9 @@ function swapCouldTriggerPower(
   if (allowed.includes('AMERICAN_CAPTAIN') && cont === 'AMERICAS' && m.americasCount >= 3) return true;
   if (allowed.includes('SAVANNAH') && cont === 'AFRICA' && m.africaCount >= 2) return true;
   if (allowed.includes('RISING_SUN') && cont === 'ASIA' && m.asiaCount >= 1) return true;
+  if (allowed.includes('VIKINGS') && isNordicNationality(candidateCard.nationality) && m.nordicCount >= 2) {
+    return true;
+  }
 
   return false;
 }

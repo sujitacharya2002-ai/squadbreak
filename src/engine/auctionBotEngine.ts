@@ -177,6 +177,7 @@ export function chooseAuctionBotRegularTurnAction(params: {
       'AMERICAN_CAPTAIN',
       'SAVANNAH',
       'RISING_SUN',
+      'VIKINGS',
       'ELITE_SQUAD',
     ] as PowerCardId[]) {
       const bonusEval = curScore.powerEvals[bonusId];
