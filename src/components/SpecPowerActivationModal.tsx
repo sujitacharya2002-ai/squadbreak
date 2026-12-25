@@ -10,6 +10,7 @@ import {
   Flame,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   User,
   X,
   Zap,
@@ -193,6 +194,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [clubFilter, setClubFilter] = useState<string>('ALL');
   const [nationFilter, setNationFilter] = useState<string>('ALL');
   const [teammatesOnly, setTeammatesOnly] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [legendSearch, setLegendSearch] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<LegendSortOrder>('RATING_DESC');
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
@@ -394,6 +396,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       size={isTrade ? 'xl' : 'md'}
       zLayer="overlay"
       closeOnEscape={false}
+      hideHeader
       panelClassName={`border-2 ${
         isTrade
           ? 'sb-picker-modal border-[#EAB308]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99'
@@ -671,6 +674,21 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 <span>Hot Teammates</span>
               </button>
 
+              {/* Filter row toggle (short screens only, so the card list keeps its height) */}
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                className={`sb-picker-filter-toggle h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  filtersOpen
+                    ? 'border-sky-300 bg-sky-500/25 text-sky-100'
+                    : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filters</span>
+              </button>
+
               {/* Reset Filters */}
               <button
                 type="button"
@@ -689,7 +707,10 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             {/* FILTER BAR ROW 2: COMPACT POSITION CHIPS + FLUID SELECTS */}
-            <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2">
+            <div
+              data-open={filtersOpen}
+              className="sb-picker-filters shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2"
+            >
               <div
                 role="group"
                 aria-label="Filter by Position"

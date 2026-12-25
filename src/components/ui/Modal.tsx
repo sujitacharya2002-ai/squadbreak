@@ -20,6 +20,8 @@ export interface ModalProps {
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
   showBackdropArt?: boolean;
+  /** Set when the children render their own header with a close button. */
+  hideHeader?: boolean;
   panelClassName?: string;
   bodyClassName?: string;
   children: React.ReactNode;
@@ -52,6 +54,7 @@ export const Modal: React.FC<ModalProps> = ({
   closeOnBackdrop = true,
   closeOnEscape = true,
   showBackdropArt = true,
+  hideHeader = false,
   panelClassName = '',
   bodyClassName = '',
   children,
@@ -87,7 +90,7 @@ export const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         className={`relative z-10 animate-overlay-pop sb-modal-panel ${SIZE_CLASSES[size]} rounded-[var(--radius-panel)] border border-blue-400/40 bg-[#041033]/96 text-white shadow-[var(--shadow-modal)] ${panelClassName}`}
       >
-        {(title || onClose || headerRight) && (
+        {!hideHeader && (title || onClose || headerRight) && (
           <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-blue-400/25 bg-[#051438]/90">
             <div className="min-w-0">
               {title && (

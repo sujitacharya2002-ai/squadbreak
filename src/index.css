@@ -1521,15 +1521,29 @@
   overflow: hidden;
 }
 
-/* Right Column (27%): 26% Player's Deck | 62% Live Bidding | 12% Final Whistle */
+/* Right Column (27%): Player's Deck | Live Bidding | Final Whistle.
+   The default split is for an open discard; --idle and --live-lot give the space to the one thing to act on. */
 .sb-auction-right {
   display: grid;
-  grid-template-rows: minmax(0, 26fr) minmax(0, 62fr) minmax(0, 12fr);
+  --sb-whistle-h: clamp(40px, 8dvh, 76px);
+  grid-template-rows: minmax(0, 30fr) minmax(0, 62fr) var(--sb-whistle-h);
   gap: clamp(4px, 0.65dvh, 6px);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+
+.sb-auction-right--idle {
+  grid-template-rows: minmax(0, 1fr) max-content var(--sb-whistle-h);
+}
+
+.sb-auction-right--live-lot {
+  grid-template-rows: minmax(0, 1fr) var(--sb-whistle-h);
+}
+
+.sb-auction-right--live-lot .sb-auction-deck-panel {
+  display: none;
 }
 
 /* Live Bidding Upper Split: 46% Auction Card | 54% Bidding Controls */
@@ -1609,6 +1623,10 @@
   min-width: 0;
 }
 
+.sb-auction-power-slot > button {
+  display: block;
+}
+
 /* Subtle Thin Scrollbar for Hot Teammates & Bidder Status Overflow */
 .sb-auction-thin-scroll {
   scrollbar-width: thin;
@@ -1652,6 +1670,13 @@
   background: rgba(250, 204, 21, 0.7);
 }
 
+/* The formation code alone fits beside the front row on narrower pitches */
+@media (max-width: 1100px) {
+  .sb-auction-formation-label {
+    display: none;
+  }
+}
+
 /* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
 @media (max-height: 540px) {
   .sb-auction-topbar-wrap {
@@ -1670,12 +1695,12 @@
   }
 
   .sb-auction-panel-hdr-title {
-    font-size: 9px !important;
-    letter-spacing: 0.04em !important;
+    font-size: 11px !important;
+    letter-spacing: 0.02em !important;
   }
 
   .sb-auction-panel-hdr-meta {
-    font-size: 8.5px !important;
+    font-size: 11px !important;
   }
 
   .sb-auction-compact-hide-xs {
@@ -1689,35 +1714,75 @@
 
 @media (max-height: 450px) {
   .sb-auction-topbar {
-    height: 28px;
+    height: 36px;
+  }
+
+  .sb-auction-topbar button {
+    width: 32px;
+    height: 32px;
   }
 
   .sb-auction-participant-tab {
-    height: 20px;
-    font-size: 9.5px;
+    height: 26px;
+    font-size: 11px;
   }
 
   .sb-auction-left {
     gap: 3px;
-    grid-template-rows: auto auto minmax(0, 1.35fr) minmax(56px, 0.65fr);
+    grid-template-rows: auto auto minmax(0, 1fr) 80px;
   }
 
   .sb-auction-right {
     gap: 3px;
   }
 
-  /* During live bidding on mobile landscape (844x390), collapse deck body so bidding & final whistle breathe */
-  .sb-auction-right--live-lot {
-    grid-template-rows: auto minmax(0, 1fr) minmax(38px, 14fr);
+  .sb-auction-right {
+    --sb-whistle-h: 38px;
   }
 
-  .sb-auction-right--live-lot .sb-auction-deck-body {
+  /* The leader strip already names the top bidder, so the bid controls get this height */
+  .sb-auction-right:not(.sb-auction-right--idle) .sb-auction-bidder-box {
     display: none;
   }
 
-  .sb-auction-bidder-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
+  /* Turn order is already in the top bar and the tabs */
+  .sb-auction-right--idle {
+    grid-template-rows: minmax(0, 1fr) var(--sb-whistle-h);
+  }
+
+  .sb-auction-right--idle .sb-auction-bidding-panel {
+    display: none;
+  }
+
+  .sb-auction-bidding-split {
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  }
+
+  .sb-auction-won-banner {
+    min-height: 28px;
+    padding-block: 2px;
+  }
+
+  .sb-auction-center {
+    grid-template-rows: minmax(0, 1fr) 82px;
+  }
+
+  .sb-auction-power-slot {
+    width: 49px !important;
+  }
+
+  .sb-auction-power-slot .sb-spec-power-kicker {
+    visibility: hidden;
+  }
+
+  .sb-auction-power-slot .sb-spec-power-plate {
+    margin-inline: 1px;
+    padding-inline: 1px;
+  }
+
+  .sb-auction-power-slot .sb-spec-power-title {
+    font-size: 6.6px !important;
+    letter-spacing: -0.03em;
   }
 
   .sb-auction-bid-readout {
@@ -1726,18 +1791,16 @@
   }
 
   .sb-auction-bid-stepper {
-    min-height: 24px !important;
-    height: 26px !important;
+    height: 32px !important;
   }
 
   .sb-auction-bid-chip {
-    height: 21px !important;
-    font-size: 9px !important;
+    height: 28px !important;
+    font-size: 11px !important;
   }
 
   .sb-auction-bid-cta {
-    height: 26px !important;
-    font-size: 9.5px !important;
+    height: 36px !important;
   }
 
   .sb-auction-bidder-box {
@@ -1745,6 +1808,10 @@
     padding-top: 2px !important;
     padding-bottom: 2px !important;
   }
+}
+
+.sb-picker-filter-toggle {
+  display: none;
 }
 
 /* ============================================================================
@@ -1924,6 +1991,15 @@
   }
 
   .sb-picker-footer-hint {
+    display: none;
+  }
+
+  .sb-picker-filter-toggle {
+    display: inline-flex;
+  }
+
+  .sb-picker-footer[data-empty='true'],
+  .sb-picker-filters[data-open='false'] {
     display: none;
   }
 

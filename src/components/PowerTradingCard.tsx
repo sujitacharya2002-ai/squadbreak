@@ -1881,7 +1881,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           />
 
           {/* Top Header Inside Card: — POWER CARD — */}
-          <div className="relative z-10 w-full px-[clamp(5px,6cqw,10px)] pt-[clamp(4px,3.6cqh,8px)] pb-[clamp(2px,1.5cqh,4px)] flex items-center justify-center gap-[clamp(3px,3.5cqw,7px)]">
+          <div className="sb-spec-power-kicker relative z-10 w-full px-[clamp(5px,6cqw,10px)] pt-[clamp(4px,3.6cqh,8px)] pb-[clamp(2px,1.5cqh,4px)] flex items-center justify-center gap-[clamp(3px,3.5cqw,7px)]">
             <span
               aria-hidden="true"
               className="flex-1 h-[1px] max-w-[18%]"
@@ -1908,7 +1908,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           </div>
 
           {/* Bottom Sculpted Chamfered Nameplate With Card-Specific Crest & Card Name */}
-          <div className="relative z-10 mx-[clamp(4px,5cqw,8px)] mb-[clamp(4px,3.8cqh,8px)] px-[clamp(4px,5cqw,9px)] pt-[clamp(3px,2.4cqh,6px)] pb-[clamp(4px,3.4cqh,7px)] flex flex-col items-center justify-center text-center">
+          <div className="sb-spec-power-plate relative z-10 mx-[clamp(4px,5cqw,8px)] mb-[clamp(4px,3.8cqh,8px)] px-[clamp(4px,5cqw,9px)] pt-[clamp(3px,2.4cqh,6px)] pb-[clamp(4px,3.4cqh,7px)] flex flex-col items-center justify-center text-center">
             {/* Crisp SVG Chamfered Octagon Plaque */}
             <svg
               viewBox="0 0 200 72"
@@ -1971,7 +1971,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
               </div>
             ) : (
               <div
-                className="relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.06] whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+                className="sb-spec-power-title relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.06] whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
                 style={{
                   color: theme.titleColor,
                   fontSize: titleFontSize,

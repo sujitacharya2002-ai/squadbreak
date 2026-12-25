@@ -7,6 +7,7 @@ import {
   Gavel,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Store,
   X,
 } from 'lucide-react';
@@ -86,6 +87,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const [nationFilter, setNationFilter] = useState<string>('ALL');
   const [priceFilter, setPriceFilter] = useState<PriceRangeFilter>('ALL');
   const [teammatesOnly, setTeammatesOnly] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('PRICE_ASC');
 
@@ -385,6 +387,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
       size="xl"
       zLayer="overlay"
       closeOnEscape={false}
+      hideHeader
       panelClassName="sb-picker-modal border-2 border-[#3B82F6]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99 shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
       bodyClassName="flex flex-col overflow-hidden"
     >
@@ -486,6 +489,21 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               <span>Hot Teammates</span>
             </button>
 
+            {/* Filter row toggle (short screens only, so the card list keeps its height) */}
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              aria-expanded={filtersOpen}
+              className={`sb-picker-filter-toggle h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                filtersOpen
+                  ? 'border-sky-300 bg-sky-500/25 text-sky-100'
+                  : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters</span>
+            </button>
+
             {/* Reset Filters */}
             <button
               type="button"
@@ -504,7 +522,10 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           </div>
 
           {/* FILTER BAR ROW 2: NON-OVERLAPPING POSITION + TIER CHIPS + FLUID SELECTS */}
-          <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2">
+          <div
+            data-open={filtersOpen}
+            className="sb-picker-filters shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-2"
+          >
             {/* Position + Tier Groups (shrink-0 prevents dropdown overlap) */}
             <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
               <div
@@ -773,7 +794,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           </div>
 
           {/* COMPACT BOTTOM START-BID CONFIRMATION BAR */}
-          <div className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/50 border-t-amber-400/55 bg-[#041033] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          <div
+            data-empty={!selectedListing}
+            className="sb-picker-footer shrink-0 rounded-2xl border border-[#3B82F6]/50 border-t-amber-400/55 bg-[#041033] px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
             {selectedListing ? (
               <>
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
