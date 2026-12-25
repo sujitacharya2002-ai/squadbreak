@@ -1069,6 +1069,15 @@ function applyLocalAuctionAction(
       };
     }
 
+    // The opener starts at the minimum unless they choose to open higher
+    const openingBid = msg.openingBid === undefined ? basePrice : Math.round(Number(msg.openingBid));
+    if (!Number.isFinite(openingBid) || openingBid < basePrice) {
+      return { next: prev, error: `Minimum bid is ${basePrice} coins.` };
+    }
+    if (openingBid > sm.coins) {
+      return { next: prev, error: 'You do not have enough coins for that opening bid.' };
+    }
+
     // Remove chosen player from its source pool so it never repeats
     if (fromDiscardIdx >= 0) {
       next.discardMarket.splice(fromDiscardIdx, 1);
@@ -1090,7 +1099,7 @@ function applyLocalAuctionAction(
       player: foundCard,
       basePrice,
       minIncrement: AUCTION_BID_INCREMENT,
-      currentBid: basePrice,
+      currentBid: openingBid,
       highestBidderSeat: seatIndex,
       highestBidderName: actorName,
       excludedSeatIndex: null,
@@ -1103,14 +1112,14 @@ function applyLocalAuctionAction(
       bidTurnStartedAt: now,
       bidTurnExpiresAt: now + AUCTION_BID_TURN_SECONDS * 1000,
       bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
-      bidHistory: [{ seatIndex, displayName: actorName, amount: basePrice, timestamp: now }],
+      bidHistory: [{ seatIndex, displayName: actorName, amount: openingBid, timestamp: now }],
       winnerSeatIndex: null,
       openedAt: now,
       lastBidAt: now,
     };
     const posLabel = foundPos === 'ATK' ? 'ATT' : foundPos;
     next.logs = [
-      `${actorName} brought up ${foundCard.name} (${posLabel} · ${foundCard.club}) — Bid opened at ${basePrice}C!`,
+      `${actorName} brought up ${foundCard.name} (${posLabel} · ${foundCard.club}) — Bid opened at ${openingBid}C!`,
       ...next.logs,
     ].slice(0, 14);
     resolveLocalActiveLotIfReady(next, seatIndex);

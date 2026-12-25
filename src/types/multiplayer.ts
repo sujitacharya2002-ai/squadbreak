@@ -386,7 +386,7 @@ export type ClientWsMessage =
   | { type: 'SOCCER_CALL_KNOCKOUT' }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
-  | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string }
+  | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }

@@ -2954,6 +2954,15 @@ export class MultiplayerRoomManager {
           return `You need at least ${basePrice} coins to start the bid for ${chosenCard.name}.`;
         }
 
+        // The opener starts at the minimum unless they choose to open higher
+        const openingBid = msg.openingBid === undefined ? basePrice : Math.round(Number(msg.openingBid));
+        if (!Number.isFinite(openingBid) || openingBid < basePrice) {
+          return `Minimum bid is ${basePrice} coins.`;
+        }
+        if (openingBid > myCoins) {
+          return 'You do not have enough coins for that opening bid.';
+        }
+
         // Remove chosen player from its source pool so it never repeats
         if (fromDiscardIdx >= 0) {
           auc.discardMarket.splice(fromDiscardIdx, 1);
@@ -2979,7 +2988,7 @@ export class MultiplayerRoomManager {
           player: chosenCard,
           basePrice,
           minIncrement: AUCTION_BID_INCREMENT,
-          currentBid: basePrice,
+          currentBid: openingBid,
           highestBidderSeat: seatIndex,
           highestBidderName: actorName,
           excludedSeatIndex: null,
@@ -2996,7 +3005,7 @@ export class MultiplayerRoomManager {
             {
               seatIndex,
               displayName: actorName,
-              amount: basePrice,
+              amount: openingBid,
               timestamp: now,
             },
           ],
@@ -3014,7 +3023,7 @@ export class MultiplayerRoomManager {
         });
         const posLabel = foundPos === 'ATK' ? 'ATT' : foundPos;
         match.logs.unshift(
-          `${actorName} brought up ${chosenCard.name} (${posLabel} · ${chosenCard.club}) — Opening Bid ${basePrice}C! Rivals have ${AUCTION_BID_TURN_SECONDS}s each to raise or pass.`
+          `${actorName} brought up ${chosenCard.name} (${posLabel} · ${chosenCard.club}) — Opening Bid ${openingBid}C! Rivals have ${AUCTION_BID_TURN_SECONDS}s each to raise or pass.`
         );
         match.logs = match.logs.slice(0, 14);
 

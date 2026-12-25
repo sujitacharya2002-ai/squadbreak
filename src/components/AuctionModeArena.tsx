@@ -426,23 +426,28 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       : activeLot.currentBid + activeLot.minIncrement
     : 0;
 
+  const idleDiscard = auctionState.discardMarket[0] ?? null;
+  const idleDiscardId = idleDiscard?.player.athleteId ?? null;
+  const idleDiscardMinPrice = idleDiscard
+    ? getPlayerMinDiscardPrice(idleDiscard.player, auctionState.config)
+    : 0;
+
   const [customBidAmount, setCustomBidAmount] = useState<number>(minRequiredBid);
+  // Raw text while typing, so a half-typed amount is not replaced by the minimum
+  const [bidDraft, setBidDraft] = useState<string | null>(null);
   const prevLotIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const currentLotId = activeLot?.lotId ?? null;
     if (!activeLot) {
       prevLotIdRef.current = null;
-      const idleFirstDiscard = auctionState.discardMarket[0];
-      setCustomBidAmount(
-        idleFirstDiscard
-          ? getPlayerMinDiscardPrice(idleFirstDiscard.player, auctionState.config)
-          : 0
-      );
+      setBidDraft(null);
+      setCustomBidAmount(idleDiscardMinPrice);
       return;
     }
     const isNewLot = prevLotIdRef.current !== currentLotId;
     prevLotIdRef.current = currentLotId;
+    if (isNewLot) setBidDraft(null);
     setCustomBidAmount((prev) => {
       if (isNewLot) {
         return minRequiredBid;
@@ -457,8 +462,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     activeLot?.basePrice,
     minRequiredBid,
     auctionState.myCoins,
-    auctionState.config,
-    auctionState.discardMarket,
+    idleDiscardId,
+    idleDiscardMinPrice,
   ]);
 
   const canPlaceBidNow =
@@ -1052,11 +1057,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const handleNominatePlayer = (
     _source: 'MARKET' | 'DISCARD',
-    athleteId: string
+    athleteId: string,
+    openingBid?: number
   ) => {
     if (!canUsePositionDecks) return;
     playCardPlace(settings.soundEnabled);
-    sendWs({ type: 'AUCTION_NOMINATE_PLAYER', athleteId });
+    sendWs({ type: 'AUCTION_NOMINATE_PLAYER', athleteId, openingBid });
     setMarketModalOpen(false);
   };
 
@@ -1980,18 +1986,19 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
             {/* B. LIVE BIDDING + BIDDER STATUS */}
             {(() => {
-              const firstDiscard = auctionState.discardMarket[0] ?? null;
+              const firstDiscard = idleDiscard;
               const showcaseCard = activeLot?.player ?? firstDiscard?.player ?? null;
               const bidStep = activeLot?.minIncrement ?? AUCTION_BID_INCREMENT;
-              const idleDiscardMinPrice = firstDiscard
-                ? getPlayerMinDiscardPrice(firstDiscard.player, auctionState.config)
-                : 0;
               const minBidLabel = activeLot ? minRequiredBid : idleDiscardMinPrice;
-              const effectiveBidInput = activeLot
-                ? Math.max(minRequiredBid, customBidAmount)
-                : idleDiscardMinPrice;
-              const canAdjustBid = Boolean(activeLot && canPlaceBidNow);
-              const canStepDown = canAdjustBid && effectiveBidInput - bidStep >= minRequiredBid;
+              const effectiveBidInput = Math.max(minBidLabel, customBidAmount);
+              // On your turn the open discard can be opened at its minimum or higher
+              const canOpenDiscardBid =
+                !activeLot &&
+                Boolean(firstDiscard) &&
+                canUsePositionDecks &&
+                auctionState.myCoins >= idleDiscardMinPrice;
+              const canAdjustBid = canOpenDiscardBid || Boolean(activeLot && canPlaceBidNow);
+              const canStepDown = canAdjustBid && effectiveBidInput - bidStep >= minBidLabel;
               const canStepUp =
                 canAdjustBid && effectiveBidInput + bidStep <= auctionState.myCoins;
               const canSubmitCustomBid =
@@ -2015,7 +2022,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     </span>
 
                     {isLiveBidding ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#F59E0B] bg-[#020A22]/60 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-[#FEF3C7] shrink-0 tabular-nums">
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#F59E0B] bg-[#020A22]/60 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-[#FEF3C7] shrink-0 tabular-nums">
                         <Clock className="w-[clamp(9px,calc(1.1*var(--vh)),11.5px)] h-[clamp(9px,calc(1.1*var(--vh)),11.5px)] text-[#FCD34D]" />
                         <AuctionCountdownText
                           expiresAt={activeLot?.bidTurnExpiresAt}
@@ -2027,13 +2034,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         />
                       </span>
                     ) : activeLot?.phase === 'ASSIGN_SLOT' ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300/75 bg-black/30 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-amber-200 shrink-0">
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300/75 bg-black/30 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-amber-200 shrink-0">
                         SLOTTING
                       </span>
-                    ) : !firstDiscard ? null : (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-white/30 bg-black/25 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-white shrink-0">
+                    ) : !firstDiscard || !canUsePositionDecks ? null : (
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-white/30 bg-black/25 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-white shrink-0">
                         <Check className="w-[clamp(9px,calc(1.1*var(--vh)),12px)] h-[clamp(9px,calc(1.1*var(--vh)),12px)] text-emerald-300" />
-                        <span>READY</span>
+                        <span>YOUR TURN</span>
                       </span>
                     )}
                   </div>
@@ -2100,11 +2107,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             aria-label="Decrease bid"
                             disabled={!canStepDown}
                             onClick={() =>
-                              setCustomBidAmount((prev) =>
-                                Math.max(minRequiredBid, prev - bidStep)
+                              setCustomBidAmount(
+                                Math.max(minBidLabel, effectiveBidInput - bidStep)
                               )
                             }
-                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer sb-auction-bid-off"
                           >
                             <Minus className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)]" />
                           </button>
@@ -2113,32 +2120,24 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             <GoldenCoinIcon className="w-4 h-4 shrink-0" />
                             <input
                               type="number"
+                              inputMode="numeric"
                               aria-label="Bid amount in coins"
                               disabled={!canAdjustBid}
-                              min={minRequiredBid}
-                              max={Math.max(minRequiredBid, auctionState.myCoins)}
+                              min={minBidLabel}
+                              max={Math.max(minBidLabel, auctionState.myCoins)}
                               step={bidStep}
-                              value={effectiveBidInput}
+                              value={bidDraft ?? effectiveBidInput}
                               onChange={(e) => {
+                                setBidDraft(e.target.value);
                                 const parsed = Number.parseInt(e.target.value, 10);
-                                if (Number.isNaN(parsed)) {
-                                  setCustomBidAmount(minRequiredBid);
-                                  return;
-                                }
-                                setCustomBidAmount(parsed);
+                                setCustomBidAmount(
+                                  Number.isNaN(parsed)
+                                    ? minBidLabel
+                                    : Math.min(Math.max(minBidLabel, auctionState.myCoins), parsed)
+                                );
                               }}
-                              onBlur={() =>
-                                setCustomBidAmount((prev) =>
-                                  Math.max(
-                                    minRequiredBid,
-                                    Math.min(
-                                      Math.max(minRequiredBid, auctionState.myCoins),
-                                      prev
-                                    )
-                                  )
-                                )
-                              }
-                              className="sb-auction-bid-input w-full min-w-0 bg-transparent text-center text-[#FDE047] tabular-nums focus:outline-none disabled:text-[#FDE047]/55 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              onBlur={() => setBidDraft(null)}
+                              className="sb-auction-bid-input w-full min-w-0 bg-transparent text-center text-[#FDE047] tabular-nums focus:outline-none disabled:text-[#8FA6D6] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                           </div>
 
@@ -2147,11 +2146,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             aria-label="Increase bid"
                             disabled={!canStepUp}
                             onClick={() =>
-                              setCustomBidAmount((prev) =>
-                                Math.min(auctionState.myCoins, prev + bidStep)
+                              setCustomBidAmount(
+                                Math.min(auctionState.myCoins, effectiveBidInput + bidStep)
                               )
                             }
-                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer sb-auction-bid-off"
                           >
                             <Plus className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)]" />
                           </button>
@@ -2169,10 +2168,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 type="button"
                                 disabled={!canBump}
                                 onClick={() => setCustomBidAmount(targetAmt)}
-                                className={`sb-auction-bid-chip rounded-lg border font-mono text-[11px] font-extrabold tracking-tighter tabular-nums transition-all ${
+                                className={`sb-auction-bid-chip rounded-lg border font-display font-bold tabular-nums transition-all ${
                                   canBump
                                     ? 'border-[#60A5FA]/75 bg-[#123D99] text-white hover:bg-[#1D4ED8] shadow-sm cursor-pointer'
-                                    : 'border-white/15 bg-[#020A22]/75 text-white/50 cursor-not-allowed'
+                                    : 'sb-auction-bid-off'
                                 }`}
                               >
                                 +{inc}
@@ -2185,11 +2184,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         <div className="shrink-0">
                           {activeLot ? (
                             amEliminated ? (
-                              <div className="sb-auction-bid-cta rounded-lg border border-rose-400/55 bg-rose-950/70 px-2 flex items-center justify-center font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-rose-100 truncate">
+                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-rose-400/55 bg-rose-950/70 px-2 flex items-center justify-center font-display font-bold text-rose-100 truncate">
                                 Eliminated · Spectating
                               </div>
                             ) : isWaitingForMySlot ? (
-                              <div className="sb-auction-bid-cta rounded-lg border border-amber-300 bg-amber-400/20 px-2 flex items-center justify-center font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-amber-200 text-center leading-tight truncate">
+                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-amber-300 bg-amber-400/20 px-2 flex items-center justify-center font-display font-extrabold text-amber-200 text-center leading-tight truncate">
                                 WON! Click{' '}
                                 {activeLot.player.position === 'ATK'
                                   ? 'ATT'
@@ -2197,15 +2196,15 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 slot
                               </div>
                             ) : isWaitingForOtherSlot ? (
-                              <div className="sb-auction-bid-cta rounded-lg border border-[#3B82F6]/50 bg-[#020A22]/85 px-2 flex items-center justify-center font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-sky-200 truncate">
+                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-[#3B82F6]/50 bg-[#020A22]/85 px-2 flex items-center justify-center font-display font-bold text-sky-200 truncate">
                                 SOLD to {lotWinnerName} ({activeLot.currentBid}C)
                               </div>
                             ) : isExcludedThrower ? (
-                              <div className="sb-auction-bid-cta rounded-lg border border-rose-400/45 bg-rose-950/60 px-2 flex items-center justify-center font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-rose-100 truncate">
+                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-rose-400/45 bg-rose-950/60 px-2 flex items-center justify-center font-display font-bold text-rose-100 truncate">
                                 Rivals bidding
                               </div>
                             ) : hasPassedLot ? (
-                              <div className="sb-auction-bid-cta rounded-lg border border-white/15 bg-[#020A22]/85 px-2 flex items-center justify-center font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-slate-300">
+                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-white/15 bg-[#020A22]/85 px-2 flex items-center justify-center font-display font-bold text-slate-300">
                                 YOU PASSED
                               </div>
                             ) : (
@@ -2217,7 +2216,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                   className={`sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 uppercase tracking-wide flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
                                     canSubmitCustomBid
                                       ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] shadow-[0_0_16px_rgba(250,204,21,0.42)] hover:brightness-105 cursor-pointer'
-                                      : 'bg-white/10 text-white/40 cursor-not-allowed'
+                                      : 'border sb-auction-bid-off'
                                   }`}
                                 >
                                   <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
@@ -2238,7 +2237,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                   className={`sb-auction-bid-cta sb-auction-bid-pass px-1 rounded-lg border uppercase whitespace-nowrap transition-all ${
                                     canPassBidNow
                                       ? 'border-[#6B1733] bg-gradient-to-b from-[#F64F57] to-[#28211A] text-white hover:brightness-110 cursor-pointer'
-                                      : 'bg-rose-950/50 border-rose-500/25 text-white/35 cursor-not-allowed'
+                                      : 'sb-auction-bid-off'
                                   }`}
                                 >
                                   PASS
@@ -2253,28 +2252,32 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                   isEnded ||
                                   amEliminated ||
                                   (canUsePositionDecks &&
-                                    auctionState.myCoins < firstDiscard.minPrice)
+                                    (!canOpenDiscardBid || effectiveBidInput > auctionState.myCoins))
                                 }
                                 onMouseEnter={prefetchAuctionMarketModal}
                                 onFocus={prefetchAuctionMarketModal}
                                 onClick={() =>
                                   canUsePositionDecks
-                                    ? handleNominatePlayer('DISCARD', firstDiscard.player.athleteId)
+                                    ? handleNominatePlayer(
+                                        'DISCARD',
+                                        firstDiscard.player.athleteId,
+                                        effectiveBidInput
+                                      )
                                     : handleOpenSharedDiscard(firstDiscard.player.athleteId)
                                 }
-                                className="sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] uppercase flex items-center justify-center gap-1 shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                                className="sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] uppercase flex items-center justify-center gap-1 shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer sb-auction-bid-off whitespace-nowrap"
                               >
                                 <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
                                 <span className="truncate">
                                   {canUsePositionDecks
-                                    ? `BID (${firstDiscard.minPrice}C)`
-                                    : `DISCARD (${auctionState.discardMarket.length})`}
+                                    ? `BID ${effectiveBidInput}C`
+                                    : 'VIEW ALL'}
                                 </span>
                               </button>
                               <button
                                 type="button"
                                 disabled
-                                className="sb-auction-bid-cta sb-auction-bid-pass px-1 rounded-lg border border-[#6B1733] bg-gradient-to-b from-[#F64F57] to-[#28211A] text-white opacity-60 uppercase cursor-not-allowed whitespace-nowrap"
+                                className="sb-auction-bid-cta sb-auction-bid-pass sb-auction-bid-off px-1 rounded-lg border uppercase whitespace-nowrap"
                               >
                                 PASS
                               </button>
@@ -2286,7 +2289,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                   key={label}
                                   type="button"
                                   disabled
-                                  className={`sb-auction-bid-cta ${label === 'PASS' ? 'sb-auction-bid-pass' : 'sb-auction-bid-go'} px-1 rounded-lg border border-white/15 bg-white/10 tracking-wide text-white/55 cursor-not-allowed whitespace-nowrap`}
+                                  className={`sb-auction-bid-cta ${label === 'PASS' ? 'sb-auction-bid-pass' : 'sb-auction-bid-go'} px-1 rounded-lg border sb-auction-bid-off whitespace-nowrap`}
                                 >
                                   {label}
                                 </button>
@@ -2307,7 +2310,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           <span>BIDDER STATUS</span>
                         </span>
                         {activeLot && (
-                          <span className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-[#93C5FD] tabular-nums">
+                          <span className="font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-[#93C5FD] tabular-nums">
                             {activeLot.passedSeatIndices.length} Passed
                           </span>
                         )}
@@ -2379,7 +2382,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 {isMeSeat ? 'You' : seat.displayName.split(' ')[0]}
                               </span>
                               <span
-                                className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-tight shrink-0 tabular-nums ${statusTextClass}`}
+                                className={`font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-tight shrink-0 tabular-nums ${statusTextClass}`}
                               >
                                 {statusText}
                               </span>

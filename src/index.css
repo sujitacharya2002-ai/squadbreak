@@ -12,7 +12,6 @@
   --font-display: "Outfit", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-bid: "Merriweather", Georgia, serif;
 
   /* Centralized Red / Navy / Blue / Gold Palette */
   --color-bg-base: #02081e;
@@ -1667,8 +1666,9 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
   height: calc(27cqh - 5px);
   padding-block: 5px;
   color: #dbeafe;
-  font-family: var(--font-bid);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -1683,7 +1683,8 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 
 .sb-auction-bid-min-label {
   border-right: 1px solid rgba(234, 179, 8, 0.45);
-  font-size: clamp(16px, 9.5cqh, 22px);
+  font-size: clamp(14px, 8.5cqh, 19px);
+  letter-spacing: 0.04em;
 }
 
 .sb-auction-bid-min-value {
@@ -1704,9 +1705,9 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 }
 
 .sb-auction-bid-input {
-  font-family: var(--font-bid);
-  font-size: clamp(16px, 9.5cqh, 22px);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 10.5cqh, 24px);
+  font-weight: 800;
 }
 
 .sb-auction-bid-cta {
@@ -1715,14 +1716,25 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 
 .sb-auction-bid-chip {
   height: 16cqh;
+  font-size: clamp(11px, min(6.5cqh, 4.1cqw), 15px);
 }
 
-.sb-auction-bid-go {
-  font-family: var(--font-mono);
-  font-size: clamp(12px, calc(1.09*var(--vw)), 21px);
-  font-weight: 600;
+/* Messages that take the place of the bid buttons */
+.sb-auction-bid-note {
+  font-size: clamp(12px, 4.9cqw, 17px);
 }
 
+/* One look for every bid control that can't be used right now */
+.sb-auction-bid-off:disabled {
+  border-color: rgba(96, 130, 200, 0.28);
+  background: rgba(10, 30, 80, 0.55);
+  box-shadow: none;
+  color: #8fa6d6;
+  filter: none;
+  cursor: not-allowed;
+}
+
+.sb-auction-bid-go,
 .sb-auction-bid-pass {
   font-family: var(--font-display);
   font-size: clamp(12px, calc(1.09*var(--vw)), 21px);
