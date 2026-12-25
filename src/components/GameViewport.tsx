@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { getScreen, onScreenChange } from '../lib/screenScale';
 import { ArrowLeft, RotateCw, Search, Smartphone } from 'lucide-react';
 
 export const GAME_CANVAS_WIDTH = 1920;
@@ -157,9 +158,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         isPortrait: false,
       };
     }
-    const vv = window.visualViewport;
-    const w = Math.max(1, Math.floor(vv?.width || window.innerWidth));
-    const h = Math.max(1, Math.floor(vv?.height || window.innerHeight));
+    const { width: w, height: h } = getScreen();
     return {
       availableWidth: w,
       availableHeight: h,
@@ -169,9 +168,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
 
   const measureAvailableStage = useCallback(() => {
     if (typeof window === 'undefined') return;
-    const vv = window.visualViewport;
-    const vpW = Math.max(1, vv?.width || window.innerWidth);
-    const vpH = Math.max(1, vv?.height || window.innerHeight);
+    const { width: vpW, height: vpH } = getScreen();
 
     const stageEl = stageRef.current;
     let availW = vpW;
@@ -183,10 +180,9 @@ export const GameViewport: React.FC<GameViewportProps> = ({
       const padR = parseFloat(style.paddingRight) || 0;
       const padT = parseFloat(style.paddingTop) || 0;
       const padB = parseFloat(style.paddingBottom) || 0;
-      // Use clientWidth/clientHeight (viewport-exact) minus safe-area padding
-      const rect = stageEl.getBoundingClientRect();
-      const stageW = Math.min(rect.width, vpW);
-      const stageH = Math.min(rect.height, vpH);
+      // clientWidth/clientHeight are in board pixels, whatever the page zoom
+      const stageW = Math.min(stageEl.clientWidth, vpW);
+      const stageH = Math.min(stageEl.clientHeight, vpH);
       availW = Math.max(1, stageW - padL - padR);
       availH = Math.max(1, stageH - padT - padB);
     }
@@ -213,56 +209,13 @@ export const GameViewport: React.FC<GameViewportProps> = ({
   }, [measureAvailableStage]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let rafId: number | null = null;
-
-    const scheduleMeasure = () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        measureAvailableStage();
-      });
-    };
-
     const stageEl = stageRef.current;
-    let ro: ResizeObserver | null = null;
-    if (stageEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(scheduleMeasure);
-      ro.observe(stageEl);
-    }
-
-    // Secondary delayed pass after mobile orientation or browser fullscreen animation settles
-    const onViewportTransitionSettled = () => {
-      scheduleMeasure();
-      window.setTimeout(scheduleMeasure, 160);
-      window.setTimeout(scheduleMeasure, 380);
-    };
-
-    const vv = window.visualViewport;
-    window.addEventListener('resize', scheduleMeasure, { passive: true });
-    window.addEventListener('orientationchange', onViewportTransitionSettled, { passive: true });
-    document.addEventListener('fullscreenchange', onViewportTransitionSettled);
-    document.addEventListener('webkitfullscreenchange', onViewportTransitionSettled as EventListener);
-    document.addEventListener('mozfullscreenchange', onViewportTransitionSettled as EventListener);
-    document.addEventListener('MSFullscreenChange', onViewportTransitionSettled as EventListener);
-    if (vv) {
-      vv.addEventListener('resize', scheduleMeasure, { passive: true });
-      vv.addEventListener('scroll', scheduleMeasure, { passive: true });
-    }
-
+    const ro = new ResizeObserver(() => measureAvailableStage());
+    if (stageEl) ro.observe(stageEl);
+    const stop = onScreenChange(measureAvailableStage);
     return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (ro) ro.disconnect();
-      window.removeEventListener('resize', scheduleMeasure);
-      window.removeEventListener('orientationchange', onViewportTransitionSettled);
-      document.removeEventListener('fullscreenchange', onViewportTransitionSettled);
-      document.removeEventListener('webkitfullscreenchange', onViewportTransitionSettled as EventListener);
-      document.removeEventListener('mozfullscreenchange', onViewportTransitionSettled as EventListener);
-      document.removeEventListener('MSFullscreenChange', onViewportTransitionSettled as EventListener);
-      if (vv) {
-        vv.removeEventListener('resize', scheduleMeasure);
-        vv.removeEventListener('scroll', scheduleMeasure);
-      }
+      ro.disconnect();
+      stop();
     };
   }, [measureAvailableStage]);
 

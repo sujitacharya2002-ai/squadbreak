@@ -364,8 +364,8 @@ export const ArenaIntelDrawer: React.FC<ArenaIntelDrawerProps> = ({
         onClick={(e) => e.stopPropagation()}
         className={`animate-overlay-pop flex flex-col border border-blue-400/40 bg-[#041033]/95 text-white shadow-2xl overflow-hidden ${
           isBottomSheet
-            ? 'w-full max-w-xl max-h-[82dvh] rounded-t-2xl border-b-0 pb-[var(--sb-safe-bottom)]'
-            : 'w-[min(360px,86vw)] h-full border-l-0 border-y-0 rounded-r-2xl pl-[var(--sb-safe-left)]'
+            ? 'w-full max-w-xl max-h-[calc(82*var(--vh))] rounded-t-2xl border-b-0 pb-[var(--sb-safe-bottom)]'
+            : 'w-[min(360px,calc(86*var(--vw)))] h-full border-l-0 border-y-0 rounded-r-2xl pl-[var(--sb-safe-left)]'
         }`}
       >
         <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-blue-400/20 bg-[#020B24]/60">

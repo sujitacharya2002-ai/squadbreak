@@ -86,7 +86,7 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
           <Palette className="w-3.5 h-3.5" />
           <span>Arena &amp; Table Background</span>
         </div>
-        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {BACKGROUND_THEME_LIST.map((theme) => {
             const selected = settings.backgroundTheme === theme.id;
             return (

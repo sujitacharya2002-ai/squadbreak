@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { classifyArenaLayout, type ArenaLayoutMode } from '../hooks/useAdaptiveArena';
+import { getScreen, onScreenChange } from '../lib/screenScale';
 import { Modal } from './ui/Modal';
 
 export type BreakpointTier = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'ultrawide';
@@ -47,9 +48,9 @@ function computeViewportProfile(): ViewportProfile {
     };
   }
 
-  const vv = window.visualViewport;
-  const width = Math.round(vv?.width || window.innerWidth);
-  const height = Math.round(vv?.height || window.innerHeight);
+  const screen = getScreen();
+  const width = Math.round(screen.width);
+  const height = Math.round(screen.height);
   const tier: BreakpointTier =
     width >= BREAKPOINTS.qhd
       ? 'ultrawide'
@@ -83,24 +84,7 @@ export function useViewportProfile(): ViewportProfile {
   const [profile, setProfile] = useState<ViewportProfile>(() => computeViewportProfile());
 
   useEffect(() => {
-    let rafId: number | null = null;
-    const handleResize = () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        setProfile(computeViewportProfile());
-      });
-    };
-    window.addEventListener('resize', handleResize, { passive: true });
-    window.addEventListener('orientationchange', handleResize, { passive: true });
-    const vv = window.visualViewport;
-    if (vv) vv.addEventListener('resize', handleResize, { passive: true });
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
-      if (vv) vv.removeEventListener('resize', handleResize);
-    };
+    return onScreenChange(() => setProfile(computeViewportProfile()));
   }, []);
 
   return profile;

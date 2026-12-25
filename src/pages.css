@@ -1,8 +1,8 @@
 /* Full-screen pages (home, lobby, formation, squad rules).
  * Every block is placed on a 1280x720 board (laptop) or an 844x390 board (phone held sideways),
- * and --u is the size of one board pixel on the current screen. Set positions with place() in ui/Stage.tsx. */
+ * and screenScale.ts zooms the whole page so that one board pixel fits the current screen. Set positions with place() in ui/Stage.tsx. */
 .sbp {
-  --u: min(100vw / 1280, 100dvh / 720);
+  --u: 1px;
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -82,7 +82,7 @@
   position: absolute;
   z-index: 3;
   inset: calc(18 * var(--u)) 0 auto;
-  padding-inline: max(calc(19 * var(--u)), calc(50vw - 621 * var(--u)));
+  padding-inline: max(calc(19 * var(--u)), calc(50 * var(--sw) - 621 * var(--u)));
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -200,76 +200,72 @@
 .sbp-worth p { margin: 0.3em 0 0; width: calc(86 * var(--u)); text-align: center; font-family: var(--font-display); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .sbp-worth small { font-size: 0.62em; font-weight: 600; color: #d5e0f8; }
 
-@media (orientation: landscape) and (max-height: 520px) {
-  .sbp { --u: min(100vw / 844, 100dvh / 390); }
-  .sbp-stage { width: calc(844 * var(--u)); height: calc(390 * var(--u)); }
-  .sbp-b {
-    left: calc(var(--px) * var(--u));
-    top: calc(var(--py) * var(--u));
-    width: calc(var(--pw) * var(--u));
-    height: calc(var(--ph) * var(--u));
-    font-size: calc(var(--pf, 14) * var(--u));
-  }
-  .sbp-b--auto { height: auto; }
+:where(html[data-screen='phone']) .sbp-stage { width: calc(844 * var(--u)); height: calc(390 * var(--u)); }
+:where(html[data-screen='phone']) .sbp-b {
+  left: calc(var(--px) * var(--u));
+  top: calc(var(--py) * var(--u));
+  width: calc(var(--pw) * var(--u));
+  height: calc(var(--ph) * var(--u));
+  font-size: calc(var(--pf, 14) * var(--u));
 }
+:where(html[data-screen='phone']) .sbp-b--auto { height: auto; }
 
-@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) {
-  .sbp-only-phone { display: flex !important; }
-  .sbp-only-laptop { display: none !important; }
-  .sbp-panel { border-radius: calc(14 * var(--u)); }
-  .sbp-mode { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.7em; padding: 0 0.8em; }
-  .sbp-mode small { display: none; }
-  .sbp-check { right: calc(8 * var(--u)); top: calc(8 * var(--u)); }
-  .sbp-bid { flex-direction: column; justify-content: center; gap: 0.1em; padding: 0; }
-  .sbp-bid input { text-align: center; font-size: 1.2em; }
-  .sbp-toggle { padding: 0 0.7em; }
-  .sbp-seat-name svg { display: none; }
-  .sbp-room-name .sbp-seat-name svg { display: block; }
-  .sbp-worth img, .sbp-worth p { width: calc(58 * var(--u)); }
-  .sbp-worth small { font-size: 0.7em; }
-  .sbp-ad-btn { flex-direction: column; gap: 0.1em; }
-  .sbp-topbar { top: calc(10 * var(--u)); padding-inline: max(calc(14 * var(--u)), calc(50vw - 408 * var(--u))); font-size: calc(14 * var(--u)); }
-  .sbp-brand { margin-left: 0; }
-  .sbp-brand img { width: calc(87 * var(--u)); }
-  .sbp-brand span { font-size: calc(12 * var(--u)); }
-  .sbp-nav { gap: calc(10 * var(--u)); }
-  .sbp-select { justify-content: space-between; align-items: center; padding: 0 0.9em; font-weight: 600; color: #c3d3f5; }
-  .sbp-select select { height: 100%; border: 0; background: #071a45; color: #fff; font: 600 1.1em var(--font-display); text-align: right; }
-}
+:where(html:not([data-screen='wide'])) .sbp-only-phone { display: flex !important; }
+:where(html:not([data-screen='wide'])) .sbp-only-laptop { display: none !important; }
+:where(html:not([data-screen='wide'])) .sbp-panel { border-radius: calc(14 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-mode { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.7em; padding: 0 0.8em; }
+:where(html:not([data-screen='wide'])) .sbp-mode small { display: none; }
+:where(html:not([data-screen='wide'])) .sbp-check { right: calc(8 * var(--u)); top: calc(8 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-bid { flex-direction: column; justify-content: center; gap: 0.1em; padding: 0; }
+:where(html[data-screen='portrait']) .sbp-bid ~ .sbp-ad-btn { flex: 1.6 !important; }
+:where(html:not([data-screen='wide'])) .sbp-bid input { text-align: center; font-size: 1.2em; }
+:where(html:not([data-screen='wide'])) .sbp-toggle { padding: 0 0.7em; }
+:where(html:not([data-screen='wide'])) .sbp-seat-name svg { display: none; }
+:where(html:not([data-screen='wide'])) .sbp-room-name .sbp-seat-name svg { display: block; }
+:where(html:not([data-screen='wide'])) .sbp-worth img,
+:where(html:not([data-screen='wide'])) .sbp-worth p { width: calc(58 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-worth small { font-size: 0.7em; }
+:where(html:not([data-screen='wide'])) .sbp-ad-btn { flex-direction: column; gap: 0.1em; }
+:where(html:not([data-screen='wide'])) .sbp-topbar { top: calc(10 * var(--u)); padding-inline: max(calc(14 * var(--u)), calc(50 * var(--sw) - 408 * var(--u))); font-size: calc(14 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-brand { margin-left: 0; }
+:where(html:not([data-screen='wide'])) .sbp-brand img { width: calc(87 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-brand span { font-size: calc(12 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-nav { gap: calc(10 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-select { justify-content: space-between; align-items: center; padding: 0 0.9em; font-weight: 600; color: #c3d3f5; }
+:where(html:not([data-screen='wide'])) .sbp-select select { height: 100%; border: 0; background: #071a45; color: #fff; font: 600 1.1em var(--font-display); text-align: right; }
 
 /* Phone held upright: the same blocks stacked in one scrolling column (home and lobby only) */
-@media (orientation: portrait) {
-  .sbp { --u: min(100vw / 390, 1.6px); overflow-y: auto; }
-  .sbp-bg, .sbp-shade { position: fixed; }
-  .sbp-stage {
-    position: relative;
-    left: auto;
-    top: auto;
-    transform: none;
-    display: flex;
-    flex-direction: column;
-    gap: calc(14 * var(--u));
-    box-sizing: border-box;
-    width: calc(390 * var(--u));
-    height: auto;
-    min-height: 100%;
-    margin: 0 auto;
-    padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(28 * var(--u));
-  }
-  .sbp-b { position: relative; left: auto; top: auto; flex: none; width: 100%; height: calc(var(--ph) * var(--u)); font-size: calc(var(--pf, 14) * var(--u)); }
-  .sbp-b--auto { height: auto; }
-  .sbp-stage > .sbp-panel { display: none; }
-  .sbp-home .sbp-stage { justify-content: center; }
-  .sbp-topbar { position: relative; inset: auto; padding: calc(10 * var(--u)) calc(14 * var(--u)) 0; }
-  .sbp-brand { margin-left: 0; }
-  .sbp-brand img { width: calc(87 * var(--u)); }
-  .sbp-brand span { font-size: calc(12 * var(--u)); }
-  .sbp-nav { gap: calc(8 * var(--u)); }
-  .sbp-home .sbp-stage { min-height: calc(100% - 78 * var(--u)); }
-  .sbp-home .sbp-fan { height: calc(215 * var(--u)); }
-  .sbp-home-shade { background: rgba(3, 13, 43, 0.78); }
-  .sbp-seats { height: calc(var(--ph) * var(--u)); }
+:where(html[data-screen='portrait']) .sbp { overflow-y: auto; }
+:where(html[data-screen='portrait']) .sbp-bg,
+:where(html[data-screen='portrait']) .sbp-shade { position: fixed; }
+:where(html[data-screen='portrait']) .sbp-stage {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--u));
+  box-sizing: border-box;
+  width: calc(390 * var(--u));
+  height: auto;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(28 * var(--u));
 }
+:where(html[data-screen='portrait']) .sbp-b { position: relative; left: auto; top: auto; flex: none; width: 100%; height: calc(var(--ph) * var(--u)); font-size: calc(var(--pf, 14) * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-b--auto { height: auto; }
+:where(html[data-screen='portrait']) .sbp-stage > .sbp-panel { display: none; }
+:where(html[data-screen='portrait']) .sbp-home .sbp-stage { justify-content: center; }
+:where(html[data-screen='portrait']) .sbp-topbar { position: relative; inset: auto; padding: calc(10 * var(--u)) calc(14 * var(--u)) 0; }
+:where(html[data-screen='portrait']) .sbp-brand { margin-left: 0; }
+:where(html[data-screen='portrait']) .sbp-brand img { width: calc(87 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-brand span { font-size: calc(12 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-nav { gap: calc(8 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home .sbp-stage { min-height: calc(100% - 78 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home .sbp-fan { height: calc(215 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home-shade { background: rgba(3, 13, 43, 0.78); }
+:where(html[data-screen='portrait']) .sbp-seats { height: calc(var(--ph) * var(--u)); }
 
 /* Lobby header, menu and small parts */
 .sbp-lobby-head { display: contents; }
@@ -315,19 +311,16 @@
 }
 .sbp-error button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: transparent; color: #fff; }
 
-@media (orientation: landscape) and (max-height: 520px) {
-  .sbp-code-box { padding: 0; border: 0; background: transparent; }
-  .sbp-code { font-size: 1.57em; }
-  .sbp-code-box .sbp-btn { height: 100%; }
-}
-@media (orientation: portrait) {
-  /* The arena shows its own "rotate your phone" message here */
-  .sbp--overlay { display: none; }
-  .sbp-lobby-head { display: flex; align-items: center; gap: calc(10 * var(--u)); }
-  .sbp-lobby-head > button, .sbp-lobby-head > .sbp-menu { width: calc(44 * var(--u)); }
-  .sbp-lobby-head > h1 { flex: 1; min-width: 0; }
-  .sbp-code { font-size: 1.57em; }
-  .sbp-code-box { height: calc(60 * var(--u)); }
-  .sbp-lobby .sbp-mode { height: calc(64 * var(--u)); }
-  .sbp-error { position: fixed; width: 92%; justify-content: space-between; }
-}
+:where(html[data-screen='phone']) .sbp-code-box { padding: 0; border: 0; background: transparent; }
+:where(html[data-screen='phone']) .sbp-code { font-size: 1.57em; }
+:where(html[data-screen='phone']) .sbp-code-box .sbp-btn { height: 100%; }
+/* The arena shows its own "rotate your phone" message here */
+:where(html[data-screen='portrait']) .sbp--overlay { display: none; }
+:where(html[data-screen='portrait']) .sbp-lobby-head { display: flex; align-items: center; gap: calc(10 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-lobby-head > button,
+:where(html[data-screen='portrait']) .sbp-lobby-head > .sbp-menu { width: calc(44 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-lobby-head > h1 { flex: 1; min-width: 0; }
+:where(html[data-screen='portrait']) .sbp-code { font-size: 1.57em; }
+:where(html[data-screen='portrait']) .sbp-code-box { height: calc(60 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-lobby .sbp-mode { height: calc(64 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-error { position: fixed; width: 92%; justify-content: space-between; }

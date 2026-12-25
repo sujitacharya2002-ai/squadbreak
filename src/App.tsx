@@ -80,7 +80,7 @@ const SinglePlayerChallengesView = lazy(() =>
 
 function ViewLoading() {
   return (
-    <div className="w-full h-full min-h-[100dvh] flex items-center justify-center bg-[#07111A] text-sky-100 font-display text-lg">
+    <div className="w-full h-full min-h-[calc(100*var(--sh))] flex items-center justify-center bg-[#07111A] text-sky-100 font-display text-lg">
       Loading SquadBreak…
     </div>
   );
@@ -489,7 +489,7 @@ export default function App() {
                     <span className="text-[#38BDF8] drop-shadow-[0_0_12px_rgba(56,189,248,0.55)]">B</span>
                     <span className="text-[#EF4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">reak</span>
                     {MULTIPLAYER_ONLY_LAUNCH && (
-                      <span className="ml-2 font-mono text-[clamp(0.72rem,1.4vw,1.05rem)] font-extrabold uppercase tracking-[0.2em] text-amber-300 align-middle">
+                      <span className="ml-2 font-mono text-[clamp(0.72rem,calc(1.4*var(--vw)),1.05rem)] font-extrabold uppercase tracking-[0.2em] text-amber-300 align-middle">
                         Multiplayer
                       </span>
                     )}

@@ -196,7 +196,7 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto h-[calc(100dvh-16px)] px-4 sm:px-6 py-3 flex flex-col gap-3 overflow-hidden">
+    <div className="w-full max-w-7xl mx-auto h-[calc(calc(100*var(--sh))-16px)] px-4 sm:px-6 py-3 flex flex-col gap-3 overflow-hidden">
       {/* Gamebook Header Banner & Internal Tabs */}
       <div className="shrink-0 rounded-2xl border border-white/15 bg-black/35 backdrop-blur-sm p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

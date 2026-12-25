@@ -151,17 +151,17 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
           </div>
         </div>
       }
-      bodyClassName="p-6 sm:p-8"
+      bodyClassName="p-4 lg:p-8"
     >
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
+      <div className="sb-intro-grid grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
           {/* Left: Hot Player Card + Clean Spaced Player Info & Attributes */}
           <div className="md:col-span-5 rounded-2xl border border-amber-400/35 bg-black/35 p-6 space-y-5">
-            <div className="flex flex-col min-[380px]:flex-row items-center gap-6">
+            <div className="flex flex-row items-center gap-6">
               <div className="w-[168px] sm:w-[200px] shrink-0">
                 <SpecialHeroCard card={specialCard} />
               </div>
 
-              <div className="min-w-0 w-full flex-1 space-y-3 text-center min-[380px]:text-left">
+              <div className="min-w-0 w-full flex-1 space-y-3 text-left">
                 <div className="space-y-1">
                   <div className="font-mono text-sm font-bold text-amber-300 uppercase tracking-wider">
                     Designated Hot Player · Teammate Anchor
@@ -252,7 +252,7 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                   </div>
                 );
               })}
-              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-3.5 pt-1 text-sm font-mono">
+              <div className="grid grid-cols-3 gap-3.5 pt-1 text-sm font-mono">
                 <div className="rounded-xl border border-white/10 bg-[#020B24]/65 px-4 py-3">
                   <div className="text-slate-300">Match Winner</div>
                   <div className="text-blue-300 font-bold text-base mt-1">
@@ -300,16 +300,16 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                 </span>
                 <span className="text-blue-300 text-sm">From the Power Card Registry</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {POWER_CARDS_REGISTRY.map((p) => (
                   <div
                     key={p.id}
                     className="rounded-xl border border-white/10 bg-[#020B24]/65 px-3.5 py-2.5 space-y-1"
                   >
-                    <div className="font-display text-sm font-bold text-white truncate">
+                    <div className="font-display text-sm font-bold text-white">
                       {p.title}
                     </div>
-                    <div className="text-xs font-mono text-amber-300 truncate">
+                    <div className="text-xs font-mono text-amber-300">
                       {p.activationCondition}
                       {p.baseBonusPoints > 0 ? ` · +${p.baseBonusPoints}P` : ''}
                     </div>
@@ -473,7 +473,7 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
               </div>
 
               {filteredLegends.length > 0 ? (
-                <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-6 gap-3">
                   {filteredLegends.map((legend) => (
                     <div key={legend.variantId} className="max-w-[144px] w-full mx-auto">
                       <PlayerTradingCard
@@ -526,7 +526,7 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
                 Step 2 · Select Which {selectedLegend.position} Player to Replace
               </div>
 
-              <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {matchingPositionEntries.map(([slotKey, card]) => {
                   const isSameClub = qualifyingSet.has(card.club);
                   return (
@@ -736,7 +736,7 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
                 <div className="font-mono text-[11px] font-semibold text-blue-300">
                   {POWER_CARDS_REGISTRY.length} Soccer Power Cards
                 </div>
-                <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {POWER_CARDS_REGISTRY.map((p) => (
                     <div
                       key={p.id}
@@ -1060,9 +1060,9 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
         />
 
         {/* RIGHT MAIN CONTENT PANEL */}
-        <div className="relative z-10 flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <div className="sb-results-page relative z-10 flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
             {activeTab === 'RESULTS' && (
-              <div className="relative flex-1 min-h-0 overflow-y-auto sb-market-scroll flex flex-col items-center justify-center px-4 sm:px-10 py-3 sm:py-6 text-center">
+              <div className="relative flex-1 min-h-0 overflow-y-auto sb-market-scroll flex flex-col items-center px-4 sm:px-10 py-3 sm:py-6 text-center">
                 {/* Red & Blue Starburst Halo Behind Headline */}
                 <div
                   aria-hidden="true"
@@ -1074,7 +1074,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
                   }}
                 />
 
-                <div className="relative z-10 w-full max-w-[820px] flex flex-col items-center">
+                <div className="relative z-10 my-auto w-full max-w-[820px] flex flex-col items-center">
                   {/* Bold Non-Italic Metallic VICTORY! Headline */}
                   <h2
                     className="font-display text-4xl sm:text-6xl lg:text-[78px] font-black uppercase tracking-tight leading-[0.96] bg-gradient-to-b from-white via-[#E2E8F0] to-[#94A3B8] bg-clip-text text-transparent select-none"

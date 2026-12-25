@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Width prefixes follow the board (see lib/screenScale.ts), not the real screen: sm/md = any sideways board, lg/xl = the wide one. */
+@custom-variant sm (&:where(html:not([data-screen='portrait']) *));
+@custom-variant md (&:where(html:not([data-screen='portrait']) *));
+@custom-variant lg (&:where(html[data-screen='wide'] *));
+@custom-variant xl (&:where(html[data-screen='wide'] *));
+@custom-variant 2xl (&:where(html[data-screen='none'] *));
+
 @theme {
   /* Fonts (Outfit display + Plus Jakarta Sans body + JetBrains Mono telemetry) */
   --font-display: "Outfit", system-ui, sans-serif;
@@ -68,10 +75,10 @@
  * ============================================================================ */
 :root {
   /* Safe-area insets (mobile notches, home indicators, dynamic browser bars) */
-  --sb-safe-top: env(safe-area-inset-top, 0px);
-  --sb-safe-right: env(safe-area-inset-right, 0px);
-  --sb-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --sb-safe-left: env(safe-area-inset-left, 0px);
+  --sb-safe-top: calc(env(safe-area-inset-top, 0px) / var(--z, 1));
+  --sb-safe-right: calc(env(safe-area-inset-right, 0px) / var(--z, 1));
+  --sb-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--z, 1));
+  --sb-safe-left: calc(env(safe-area-inset-left, 0px) / var(--z, 1));
 
   /* Full-Screen Edge-to-Edge Viewport Shells */
   --sb-shell-max: 100%;
@@ -79,28 +86,28 @@
   --sb-lobby-max: 100%;
 
   /* Fluid Spacing & Gutter Scale */
-  --sb-space-xs: clamp(0.25rem, 0.35vw, 0.5rem);
-  --sb-space-sm: clamp(0.45rem, 0.65vw, 0.85rem);
-  --sb-space-md: clamp(0.65rem, 1vw, 1.25rem);
-  --sb-space-lg: clamp(0.9rem, 1.4vw, 1.75rem);
-  --sb-gutter: clamp(0.5rem, 0.85vw, 0.85rem);
-  --sb-panel-pad: clamp(0.65rem, 1vw, 1.125rem);
-  --sb-page-px: clamp(0.5rem, 1.4vw, 1.75rem);
-  --sb-page-py: clamp(0.4rem, 1vh, 1.15rem);
+  --sb-space-xs: clamp(0.25rem, calc(0.35*var(--vw)), 0.5rem);
+  --sb-space-sm: clamp(0.45rem, calc(0.65*var(--vw)), 0.85rem);
+  --sb-space-md: clamp(0.65rem, calc(1*var(--vw)), 1.25rem);
+  --sb-space-lg: clamp(0.9rem, calc(1.4*var(--vw)), 1.75rem);
+  --sb-gutter: clamp(0.5rem, calc(0.85*var(--vw)), 0.85rem);
+  --sb-panel-pad: clamp(0.65rem, calc(1*var(--vw)), 1.125rem);
+  --sb-page-px: clamp(0.5rem, calc(1.4*var(--vw)), 1.75rem);
+  --sb-page-py: clamp(0.4rem, calc(1*var(--vh)), 1.15rem);
 
   /* Fluid Typography Scale */
-  --sb-text-2xs: clamp(0.5625rem, 0.52rem + 0.14vw, 0.72rem);
-  --sb-text-xs: clamp(0.6875rem, 0.64rem + 0.18vw, 0.875rem);
-  --sb-text-sm: clamp(0.75rem, 0.7rem + 0.22vw, 0.975rem);
-  --sb-text-base: clamp(0.875rem, 0.8rem + 0.28vw, 1.125rem);
-  --sb-text-lg: clamp(1rem, 0.9rem + 0.42vw, 1.4rem);
-  --sb-text-xl: clamp(1.15rem, 0.98rem + 0.65vw, 1.85rem);
-  --sb-text-2xl: clamp(1.35rem, 1.1rem + 0.95vw, 2.35rem);
-  --sb-text-hero: clamp(1.75rem, 1.3rem + 1.8vw, 3.25rem);
+  --sb-text-2xs: clamp(0.5625rem, 0.52rem + calc(0.14*var(--vw)), 0.72rem);
+  --sb-text-xs: clamp(0.6875rem, 0.64rem + calc(0.18*var(--vw)), 0.875rem);
+  --sb-text-sm: clamp(0.75rem, 0.7rem + calc(0.22*var(--vw)), 0.975rem);
+  --sb-text-base: clamp(0.875rem, 0.8rem + calc(0.28*var(--vw)), 1.125rem);
+  --sb-text-lg: clamp(1rem, 0.9rem + calc(0.42*var(--vw)), 1.4rem);
+  --sb-text-xl: clamp(1.15rem, 0.98rem + calc(0.65*var(--vw)), 1.85rem);
+  --sb-text-2xl: clamp(1.35rem, 1.1rem + calc(0.95*var(--vw)), 2.35rem);
+  --sb-text-hero: clamp(1.75rem, 1.3rem + calc(1.8*var(--vw)), 3.25rem);
 
   /* Standardized Chrome, Header, Control & Modal Dimensions */
-  --sb-header-h: clamp(44px, 5.4dvh, 56px);
-  --sb-participant-bar-h: clamp(26px, 3.6dvh, 34px);
+  --sb-header-h: clamp(44px, calc(5.4*var(--vh)), 56px);
+  --sb-participant-bar-h: clamp(26px, calc(3.6*var(--vh)), 34px);
   --sb-control-h: 36px;
   --sb-btn-h-sm: 32px;
   --sb-btn-h-md: 40px;
@@ -113,17 +120,17 @@
   /* Card Aspect Ratios & Responsive Bounds */
   --sb-player-card-ratio: 5 / 7;
   --sb-power-card-ratio: 2 / 3;
-  --sb-card-min-w: clamp(112px, 14vw, 168px);
-  --sb-power-card-w: clamp(72px, 11dvh, 142px);
+  --sb-card-min-w: clamp(112px, calc(14*var(--vw)), 168px);
+  --sb-power-card-w: clamp(72px, calc(11*var(--vh)), 142px);
 
   /* Adaptive Card & HUD Sizing Tokens */
-  --sb-hud-rail-w: clamp(144px, 11.5vw, 215px);
+  --sb-hud-rail-w: clamp(144px, calc(11.5*var(--vw)), 215px);
   --sb-pitch-card-max: 112px;
   --sb-special-card-max: 96px;
   --sb-deck-card-max: 96px;
   --sb-drawn-card-max: 118px;
   --sb-nba-card-max: 114px;
-  --sb-hub-grid-max-h: clamp(380px, 78dvh, 780px);
+  --sb-hub-grid-max-h: clamp(380px, calc(78*var(--vh)), 780px);
 
   /* Z-Index Scale */
   --sb-z-backdrop: 60;
@@ -135,76 +142,16 @@
 }
 
 /* Large Desktop (1920px+) */
-@media (min-width: 1920px) {
-  :root {
-    --sb-shell-max: 100%;
-    --sb-arena-max: 100%;
-    --sb-lobby-max: 100%;
-    --sb-hud-rail-w: clamp(172px, 10.6vw, 226px);
-    --sb-pitch-card-max: 140px;
-    --sb-special-card-max: 116px;
-    --sb-deck-card-max: 118px;
-    --sb-drawn-card-max: 146px;
-    --sb-nba-card-max: 142px;
-    --sb-hub-grid-max-h: clamp(460px, 80dvh, 900px);
-  }
-}
+
 
 /* QHD (2560px+) */
-@media (min-width: 2560px) {
-  html {
-    font-size: 17.5px;
-  }
 
-  :root {
-    --sb-shell-max: 100%;
-    --sb-arena-max: 100%;
-    --sb-lobby-max: 100%;
-    --sb-hud-rail-w: clamp(196px, 9.6vw, 260px);
-    --sb-pitch-card-max: 168px;
-    --sb-special-card-max: 136px;
-    --sb-deck-card-max: 142px;
-    --sb-drawn-card-max: 174px;
-    --sb-nba-card-max: 168px;
-    --sb-hub-grid-max-h: clamp(540px, 82dvh, 1060px);
-  }
-}
 
 /* Ultrawide 21:9 (3200px+ e.g. 3440x1440) */
-@media (min-width: 3200px) {
-  :root {
-    --sb-shell-max: 100%;
-    --sb-arena-max: 100%;
-    --sb-lobby-max: 100%;
-    --sb-hud-rail-w: clamp(220px, 8.2vw, 285px);
-    --sb-pitch-card-max: 184px;
-    --sb-special-card-max: 150px;
-    --sb-deck-card-max: 158px;
-    --sb-drawn-card-max: 192px;
-    --sb-nba-card-max: 182px;
-    --sb-hub-grid-max-h: clamp(580px, 82dvh, 1140px);
-  }
-}
+
 
 /* 4K UHD (3840px+) */
-@media (min-width: 3840px) {
-  html {
-    font-size: 21px;
-  }
 
-  :root {
-    --sb-shell-max: 100%;
-    --sb-arena-max: 100%;
-    --sb-lobby-max: 100%;
-    --sb-hud-rail-w: clamp(248px, 8.6vw, 330px);
-    --sb-pitch-card-max: 230px;
-    --sb-special-card-max: 184px;
-    --sb-deck-card-max: 192px;
-    --sb-drawn-card-max: 230px;
-    --sb-nba-card-max: 224px;
-    --sb-hub-grid-max-h: clamp(680px, 82dvh, 1400px);
-  }
-}
 
 /* Coarse touch pointers (phones & tablets): comfortable tap floor */
 @media (pointer: coarse) {
@@ -225,9 +172,15 @@
     touch-action: manipulation;
   }
 
+  html {
+    /* Read by screenScale.ts to keep the board clear of notches */
+    scroll-padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
   body {
+    zoom: var(--z, 1);
     width: 100%;
-    min-height: 100dvh;
+    min-height: calc(100*var(--sh));
     margin: 0;
     overflow-x: clip;
     overscroll-behavior: none;
@@ -235,7 +188,7 @@
 
   #root {
     width: 100%;
-    min-height: 100dvh;
+    min-height: calc(100*var(--sh));
     display: flex;
     flex-direction: column;
   }
@@ -254,11 +207,11 @@
  * REUSABLE LAYOUT CONTAINERS & CONTAINER QUERY ZONES
  * ============================================================================ */
 
-/* Root app frame: full-screen edge-to-edge 100dvw x 100dvh, protects iPhone Dynamic Island & safe-areas */
+/* Root app frame: full-screen edge-to-edge calc(100*var(--sw)) x calc(100*var(--sh)), protects iPhone Dynamic Island & safe-areas */
 .sb-app-root {
-  min-height: 100dvh;
+  min-height: calc(100*var(--sh));
   width: 100%;
-  max-width: 100dvw;
+  max-width: calc(100*var(--sw));
   overflow-x: clip;
   display: flex;
   flex-direction: column;
@@ -269,24 +222,22 @@
   padding-left: var(--sb-safe-left);
 }
 
-@media (min-width: 1024px) and (min-height: 640px) {
-  .sb-app-root {
-    height: 100dvh;
-    overflow: hidden;
-  }
+:where(html[data-screen='wide']) .sb-app-root {
+  height: calc(100*var(--sh));
+  overflow: hidden;
 }
 
 /* Viewport-locked interactive arena / selection hub root (prevents unintended scroll on ALL devices) */
 .sb-app-root--arena {
-  height: 100dvh;
-  max-height: 100dvh;
+  height: calc(100*var(--sh));
+  max-height: calc(100*var(--sh));
   overflow: hidden;
 }
 
 /* Setup wizards stay viewport-fitted on tall screens, but may scroll on short landscape phones */
 .sb-app-root--setup {
-  height: 100dvh;
-  max-height: 100dvh;
+  height: calc(100*var(--sh));
+  max-height: calc(100*var(--sh));
   overflow: hidden;
 }
 
@@ -299,21 +250,17 @@
 }
 
 /* Lock hub selection screens (Home, Sport Hub, Single Player Menu) in landscape so 4/5 cards fit cleanly without scroll */
-@media (orientation: landscape) and (min-width: 560px) {
-  .sb-app-root--hub {
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
-  }
+:where(html:not([data-screen='portrait'])) .sb-app-root--hub {
+  height: calc(100*var(--sh));
+  max-height: calc(100*var(--sh));
+  overflow: hidden;
 }
 
 /* Lock 4-card hub screens (Home, Sport Hub) in portrait too for balanced 2x2 zero-scroll fit on phones & tablets */
-@media (orientation: portrait) and (min-height: 540px) {
-  .sb-app-root--hub-4 {
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
-  }
+:where(html[data-screen='portrait']) .sb-app-root--hub-4 {
+  height: calc(100*var(--sh));
+  max-height: calc(100*var(--sh));
+  overflow: hidden;
 }
 
 /* In-app Fullscreen Overlay Shell (safe-area aware, zero horizontal overflow) */
@@ -322,7 +269,7 @@
   inset: 0;
   z-index: 50;
   width: 100%;
-  height: 100dvh;
+  height: calc(100*var(--sh));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -400,10 +347,8 @@
   -webkit-overflow-scrolling: touch;
 }
 
-@media (min-width: 1024px) and (min-height: 640px) {
-  .sb-adaptive-scroll {
-    overflow: hidden;
-  }
+:where(html[data-screen='wide']) .sb-adaptive-scroll {
+  overflow: hidden;
 }
 
 /* Permanent 4-Mode Adaptive Arena Split Grids (Pitch Left + Command Dock Right) */
@@ -416,8 +361,8 @@
 .sb-arena-grid-3col {
   display: grid;
   align-items: stretch;
-  gap: clamp(0.5rem, 0.7vw, 0.75rem);
-  padding: clamp(0.5rem, 0.7vw, 0.75rem);
+  gap: clamp(0.5rem, calc(0.7*var(--vw)), 0.75rem);
+  padding: clamp(0.5rem, calc(0.7*var(--vw)), 0.75rem);
 }
 
 /* NBA & Legacy Arena Split Workspace (viewport-locked side-by-side on desktop AND mobile/tablet landscape) */
@@ -432,31 +377,25 @@
 }
 
 /* Mobile & Tablet Landscape (e.g. 844x390, 932x430, 1024x768): side-by-side locked arena */
-@media (orientation: landscape) and (min-width: 600px) and (max-width: 1023px) {
-  .sb-arena-workspace {
-    grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr);
-    align-items: stretch;
-    overflow: hidden;
-  }
-
-  .sb-arena-workspace > * {
-    min-height: 0 !important;
-    height: 100%;
-  }
+:where(html[data-screen='phone']) .sb-arena-workspace {
+  grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr);
+  align-items: stretch;
+  overflow: hidden;
 }
 
-@media (min-width: 1024px) {
-  .sb-arena-workspace {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: stretch;
-  }
+:where(html[data-screen='phone']) .sb-arena-workspace > * {
+  min-height: 0 !important;
+  height: 100%;
 }
 
-@media (min-width: 1024px) and (min-height: 640px) {
-  .sb-adaptive-scroll,
-  .sb-arena-workspace {
-    overflow: hidden;
-  }
+:where(html[data-screen='wide']) .sb-arena-workspace {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+:where(html[data-screen='wide']) .sb-adaptive-scroll,
+:where(html[data-screen='wide']) .sb-arena-workspace {
+  overflow: hidden;
 }
 
 /* Portrait phone & short landscape hub pages that should not scroll */
@@ -471,7 +410,7 @@
 }
 
 .sb-special-card {
-  width: clamp(54px, min(10.8cqw, 11.4dvh), var(--sb-special-card-max));
+  width: clamp(54px, min(10.8cqw, calc(11.4*var(--vh))), var(--sb-special-card-max));
   flex-shrink: 0;
 }
 
@@ -487,13 +426,13 @@
 
 .sb-deck-card {
   width: 100%;
-  max-width: clamp(44px, min(23cqw, 12.2dvh), var(--sb-deck-card-max));
+  max-width: clamp(44px, min(23cqw, calc(12.2*var(--vh))), var(--sb-deck-card-max));
   margin-inline: auto;
 }
 
 .sb-drawn-card {
   width: 100%;
-  max-width: clamp(72px, min(38cqw, 14.8dvh), var(--sb-drawn-card-max));
+  max-width: clamp(72px, min(38cqw, calc(14.8*var(--vh))), var(--sb-drawn-card-max));
   margin-inline: auto;
 }
 
@@ -513,82 +452,60 @@
   flex-shrink: 0;
 }
 
-@media (min-width: 1920px) {
-  .sb-featured-card-fit {
-    width: clamp(104px, min(86cqw, calc(97cqh * 5 / 7)), 228px);
-  }
-}
 
-@media (min-width: 2560px) {
-  .sb-featured-card-fit {
-    width: clamp(120px, min(86cqw, calc(97cqh * 5 / 7)), 260px);
-  }
-}
+
+
 
 .sb-featured-card {
-  width: clamp(84px, min(36cqw, 18dvh), 160px);
+  width: clamp(84px, min(36cqw, calc(18*var(--vh))), 160px);
   flex-shrink: 0;
 }
 
-@media (min-width: 1920px) {
-  .sb-featured-card {
-    width: clamp(110px, min(38cqw, 20dvh), 188px);
-  }
-}
 
-@media (min-width: 2560px) {
-  .sb-featured-card {
-    width: clamp(126px, min(38cqw, 21dvh), 216px);
-  }
-}
+
+
 
 /* Container-queried Basketball Half-Court Stage & Cards */
 .sb-nba-court-stage {
   container-type: inline-size;
   container-name: nbacourt;
-  min-height: clamp(320px, 54dvh, 460px);
+  min-height: clamp(320px, calc(54*var(--vh)), 460px);
 }
 
 .sb-nba-court-grid {
-  min-height: clamp(270px, 44dvh, 380px);
+  min-height: clamp(270px, calc(44*var(--vh)), 380px);
 }
 
-@media (orientation: landscape) and (min-width: 600px), (min-width: 1024px) {
-  .sb-nba-court-stage {
-    min-height: 0;
-    height: 100%;
-    border-bottom-width: 0;
-    border-right-width: 1px;
-  }
+:where(html:not([data-screen='portrait'])) .sb-nba-court-stage {
+  min-height: 0;
+  height: 100%;
+  border-bottom-width: 0;
+  border-right-width: 1px;
+}
 
-  .sb-nba-court-grid {
-    min-height: 0;
-  }
+:where(html:not([data-screen='portrait'])) .sb-nba-court-grid {
+  min-height: 0;
 }
 
 .sb-nba-card {
-  width: clamp(64px, min(22cqw, 16dvh), var(--sb-nba-card-max));
+  width: clamp(64px, min(22cqw, calc(16*var(--vh))), var(--sb-nba-card-max));
   margin-inline: auto;
 }
 
-@media (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
-  .sb-nba-card {
-    width: clamp(48px, min(14.5cqw, 15.8dvh), 76px);
-  }
-
-  .sb-arena-workspace > .sb-dock-stage {
-    height: 100%;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
+:where(html[data-screen='phone']) .sb-nba-card {
+  width: clamp(48px, min(14.5cqw, calc(15.8*var(--vh))), 76px);
 }
 
-@media (min-width: 1024px) {
-  .sb-nba-card {
-    width: clamp(78px, min(16.2cqw, 17.4dvh), var(--sb-nba-card-max));
-  }
+:where(html[data-screen='phone']) .sb-arena-workspace > .sb-dock-stage {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+:where(html[data-screen='wide']) .sb-nba-card {
+  width: clamp(78px, min(16.2cqw, calc(17.4*var(--vh))), var(--sb-nba-card-max));
 }
 
 /* Fluid Modal System */
@@ -604,46 +521,44 @@
 @layer components {
   .sb-modal-panel {
     width: 100%;
-    max-height: calc(100dvh - 1.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+    max-height: calc(calc(100*var(--sh)) - 1.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
 
   .sb-modal-panel-75 {
-    width: 86vw;
-    max-width: 86vw;
-    height: 87dvh;
-    max-height: 87dvh;
+    width: calc(86*var(--vw));
+    max-width: calc(86*var(--vw));
+    height: calc(87*var(--vh));
+    max-height: calc(87*var(--vh));
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
 
   .sb-modal-panel-90 {
-    width: 95vw;
-    max-width: 95vw;
-    height: 95dvh;
-    max-height: 95dvh;
+    width: calc(95*var(--vw));
+    max-width: calc(95*var(--vw));
+    height: calc(95*var(--vh));
+    max-height: calc(95*var(--vh));
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
 
-  @media (max-width: 767px) {
-    .sb-modal-panel-75 {
-      width: 94vw;
-      max-width: 94vw;
-      height: 88dvh;
-      max-height: calc(100dvh - 1rem - var(--sb-safe-top) - var(--sb-safe-bottom));
-    }
+  :where(html[data-screen='portrait']) .sb-modal-panel-75 {
+    width: calc(94*var(--vw));
+    max-width: calc(94*var(--vw));
+    height: calc(88*var(--vh));
+    max-height: calc(calc(100*var(--sh)) - 1rem - var(--sb-safe-top) - var(--sb-safe-bottom));
+  }
 
-    .sb-modal-panel-90 {
-      width: 96vw;
-      max-width: 96vw;
-      height: 95dvh;
-      max-height: calc(100dvh - 0.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
-    }
+  :where(html[data-screen='portrait']) .sb-modal-panel-90 {
+    width: calc(96*var(--vw));
+    max-width: calc(96*var(--vw));
+    height: calc(95*var(--vh));
+    max-height: calc(calc(100*var(--sh)) - 0.5rem - var(--sb-safe-top) - var(--sb-safe-bottom));
   }
 }
 
@@ -707,60 +622,47 @@
 .sb-hub-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
-  gap: clamp(0.5rem, 1.4dvw, 1.125rem);
+  gap: clamp(0.5rem, calc(1.4*var(--vw)), 1.125rem);
   height: 100%;
   max-height: var(--sb-hub-grid-max-h);
 }
 
-@media (max-width: 768px) and (orientation: portrait) {
-  .sb-hub-grid-3 {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-    height: 100%;
-    max-height: min(85dvh, 720px);
-  }
+:where(html[data-screen='portrait']) .sb-hub-grid-3 {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  height: 100%;
+  max-height: min(calc(85*var(--vh)), 720px);
 }
 
 /* Default / Portrait: balanced 2x2 for 4 cards */
 .sb-hub-grid-4 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.5rem, 1.8dvw, 1rem);
+  gap: clamp(0.5rem, calc(1.8*var(--vw)), 1rem);
   height: 100%;
-  max-height: min(84dvh, 760px);
+  max-height: min(calc(84*var(--vh)), 760px);
 }
 
 /* Narrow very small portrait (<340px) */
-@media (max-width: 339px) and (orientation: portrait) {
-  .sb-hub-grid-4 {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    height: auto;
-    max-height: none;
-  }
-}
+
 
 /* Landscape (Mobile Landscape 844x390 / 932x430, Tablet Landscape 1024x768, Laptop, Desktop):
  * ALL 4 cards in ONE horizontal row filling the available viewport height cleanly */
-@media (orientation: landscape) and (min-width: 560px) {
-  .sb-hub-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-    gap: clamp(0.45rem, 1.15dvw, 1rem);
-    height: 100%;
-    max-height: var(--sb-hub-grid-max-h);
-  }
+:where(html:not([data-screen='portrait'])) .sb-hub-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(0.45rem, calc(1.15*var(--vw)), 1rem);
+  height: 100%;
+  max-height: var(--sb-hub-grid-max-h);
 }
 
 /* Desktop (1024px+): preserve exact 14-inch laptop proportions */
-@media (min-width: 1024px) {
-  .sb-hub-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-    gap: 1rem;
-    height: 100%;
-    max-height: var(--sb-hub-grid-max-h);
-  }
+:where(html[data-screen='wide']) .sb-hub-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+  height: 100%;
+  max-height: var(--sb-hub-grid-max-h);
 }
 
 /* Hub card internals: zero fixed min-heights that break short viewports */
@@ -783,8 +685,8 @@
 .sb-hub-card-footer {
   flex-shrink: 0;
   width: 100%;
-  padding: clamp(0.5rem, 1.3dvh, 1rem) clamp(0.6rem, 1.1dvw, 1rem);
-  padding-top: clamp(0.35rem, 0.9dvh, 0.6rem);
+  padding: clamp(0.5rem, calc(1.3*var(--vh)), 1rem) clamp(0.6rem, calc(1.1*var(--vw)), 1rem);
+  padding-top: clamp(0.35rem, calc(0.9*var(--vh)), 0.6rem);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -792,12 +694,12 @@
 }
 
 .sb-hub-card-kicker {
-  font-size: clamp(0.5625rem, 0.5rem + 0.25dvw, 0.72rem);
+  font-size: clamp(0.5625rem, 0.5rem + calc(0.25*var(--vw)), 0.72rem);
   line-height: 1.25;
 }
 
 .sb-hub-card-title {
-  font-size: clamp(0.95rem, 0.72rem + 0.95dvw, 1.65rem);
+  font-size: clamp(0.95rem, 0.72rem + calc(0.95*var(--vw)), 1.65rem);
   line-height: 1.14;
 }
 
@@ -805,13 +707,11 @@
 .sb-mode-grid-4 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.45rem, 1dvw, 0.75rem);
+  gap: clamp(0.45rem, calc(1*var(--vw)), 0.75rem);
 }
 
-@media (orientation: landscape) and (min-width: 600px), (min-width: 1024px) {
-  .sb-mode-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+:where(html:not([data-screen='portrait'])) .sb-mode-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ============================================================================
@@ -819,130 +719,114 @@
  * Dynamically compacts header, card typography, footers, and safe-area gutters
  * so all 4/5 cards remain 100% visible with zero scrolling & zero Dynamic Island clip
  * ============================================================================ */
-@media (orientation: landscape) and (max-height: 520px) {
-  :root {
-    --sb-page-px: max(0.65rem, 1.4dvw);
-    --sb-page-py: clamp(0.25rem, 0.85dvh, 0.45rem);
-    --sb-gutter: clamp(0.35rem, 0.65vw, 0.55rem);
-    --sb-panel-pad: clamp(0.4rem, 0.75vw, 0.65rem);
-    --sb-header-h: 38px;
-    --sb-participant-bar-h: 24px;
-    --sb-power-card-w: clamp(54px, 12dvh, 92px);
-    --sb-hub-grid-max-h: 100%;
-    --sb-control-h: 34px;
-  }
+html:where([data-screen='phone']) {
+  --sb-page-px: max(0.65rem, calc(1.4*var(--vw)));
+  --sb-page-py: clamp(0.25rem, calc(0.85*var(--vh)), 0.45rem);
+  --sb-gutter: clamp(0.35rem, calc(0.65*var(--vw)), 0.55rem);
+  --sb-panel-pad: clamp(0.4rem, calc(0.75*var(--vw)), 0.65rem);
+  --sb-header-h: 38px;
+  --sb-participant-bar-h: 24px;
+  --sb-power-card-w: clamp(54px, calc(12*var(--vh)), 92px);
+  --sb-hub-grid-max-h: 100%;
+  --sb-control-h: 34px;
+}
 
-  .sb-hub-header {
-    padding-block: 0.1rem;
-    gap: 0.35rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-header {
+  padding-block: 0.1rem;
+  gap: 0.35rem;
+}
 
-  .sb-hub-logo {
-    width: auto;
-    height: 2.25rem;
-    border-radius: 0;
-  }
+:where(html[data-screen='phone']) .sb-hub-logo {
+  width: auto;
+  height: 2.25rem;
+  border-radius: 0;
+}
 
-  .sb-hub-brand {
-    font-size: clamp(0.95rem, 2.2dvh, 1.2rem);
-  }
+:where(html[data-screen='phone']) .sb-hub-brand {
+  font-size: clamp(0.95rem, calc(2.2*var(--vh)), 1.2rem);
+}
 
-  .sb-hub-nav-btn {
-    height: 1.9rem;
-    min-width: 1.9rem;
-    padding-inline: 0.45rem;
-    border-radius: 0.55rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-nav-btn {
+  height: 1.9rem;
+  min-width: 1.9rem;
+  padding-inline: 0.45rem;
+  border-radius: 0.55rem;
+}
 
-  .sb-hub-nav-label {
-    display: none;
-  }
+:where(html[data-screen='phone']) .sb-hub-nav-label {
+  display: none;
+}
 
-  .sb-hub-card {
-    border-radius: 0.85rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-card {
+  border-radius: 0.85rem;
+}
 
-  .sb-hub-card-footer {
-    padding: 0.4rem 0.55rem;
-    padding-top: 0.25rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-card-footer {
+  padding: 0.4rem 0.55rem;
+  padding-top: 0.25rem;
+}
 
-  .sb-hub-card-kicker {
-    font-size: clamp(0.54rem, 1.45dvh, 0.65rem);
-  }
+:where(html[data-screen='phone']) .sb-hub-card-kicker {
+  font-size: clamp(0.54rem, calc(1.45*var(--vh)), 0.65rem);
+}
 
-  .sb-hub-card-title {
-    font-size: clamp(0.82rem, 3.4dvh, 1.12rem);
-  }
+:where(html[data-screen='phone']) .sb-hub-card-title {
+  font-size: clamp(0.82rem, calc(3.4*var(--vh)), 1.12rem);
+}
 
-  .sb-hub-card-arrow {
-    width: 0.95rem;
-    height: 0.95rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-card-arrow {
+  width: 0.95rem;
+  height: 0.95rem;
+}
 
-  .sb-hub-card-scrim {
-    height: 2.25rem;
-  }
+:where(html[data-screen='phone']) .sb-hub-card-scrim {
+  height: 2.25rem;
 }
 
 /* Portrait phone compact nav labels: icons only on narrow screens (<640px) */
-@media (max-width: 639px) {
-  .sb-hub-nav-label {
-    display: none;
-  }
-
-  .sb-hub-logo {
-    height: 2.15rem;
-  }
-
-  .sb-hub-brand {
-    font-size: clamp(1.05rem, 5.4vw, 1.35rem);
-    white-space: nowrap;
-  }
+:where(html[data-screen='portrait']) .sb-hub-nav-label {
+  display: none;
 }
 
-@media (max-width: 430px) {
-  .sb-hub-header {
-    gap: 0.3rem;
-  }
-
-  .sb-hub-logo {
-    height: 1.85rem;
-  }
-
-  .sb-hub-brand {
-    font-size: 0.98rem;
-    letter-spacing: -0.02em;
-  }
-
-  .sb-hub-nav-btn {
-    height: 1.85rem;
-    min-width: 1.85rem;
-    padding-inline: 0.4rem;
-  }
+:where(html[data-screen='portrait']) .sb-hub-logo {
+  height: 2.15rem;
 }
 
-@media (max-width: 379px) {
-  .sb-hub-logo {
-    height: 1.7rem;
-  }
-
-  .sb-hub-brand {
-    font-size: 0.9rem;
-  }
+:where(html[data-screen='portrait']) .sb-hub-brand {
+  font-size: clamp(1.05rem, calc(5.4*var(--vw)), 1.35rem);
+  white-space: nowrap;
 }
+
+:where(html[data-screen='portrait']) .sb-hub-header {
+  gap: 0.3rem;
+}
+
+:where(html[data-screen='portrait']) .sb-hub-logo {
+  height: 1.85rem;
+}
+
+:where(html[data-screen='portrait']) .sb-hub-brand {
+  font-size: 0.98rem;
+  letter-spacing: -0.02em;
+}
+
+:where(html[data-screen='portrait']) .sb-hub-nav-btn {
+  height: 1.85rem;
+  min-width: 1.85rem;
+  padding-inline: 0.4rem;
+}
+
+
 
 
 
 /* Short-Height Landscape Protection for modal panels (non-canvas pages) */
-@media (max-height: 540px) {
-  .sb-modal-backdrop {
-    padding: max(0.35rem, var(--sb-safe-top)) max(0.5rem, var(--sb-safe-right)) max(0.35rem, var(--sb-safe-bottom)) max(0.5rem, var(--sb-safe-left));
-  }
+:where(html[data-screen='phone']) .sb-modal-backdrop {
+  padding: max(0.35rem, var(--sb-safe-top)) max(0.5rem, var(--sb-safe-right)) max(0.35rem, var(--sb-safe-bottom)) max(0.5rem, var(--sb-safe-left));
+}
 
-  .sb-modal-panel {
-    max-height: calc(100dvh - 0.7rem - var(--sb-safe-top) - var(--sb-safe-bottom));
-  }
+:where(html[data-screen='phone']) .sb-modal-panel {
+  max-height: calc(calc(100*var(--sh)) - 0.7rem - var(--sb-safe-top) - var(--sb-safe-bottom));
 }
 
 /* ============================================================================
@@ -956,7 +840,7 @@
   inset: 0;
   z-index: 40;
   width: 100%;
-  height: 100dvh;
+  height: calc(100*var(--sh));
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -1450,6 +1334,9 @@
 .sb-auction-arena {
   width: 100%;
   height: 100%;
+  max-width: 1440px;
+  max-height: 810px;
+  margin: auto;
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -1462,37 +1349,37 @@
 }
 
 .sb-auction-topbar-wrap {
-  padding: clamp(6px, 0.9dvh, 10px) clamp(8px, 0.85vw, 12px) clamp(4px, 0.6dvh, 8px);
+  padding: clamp(6px, calc(0.9*var(--vh)), 10px) clamp(8px, calc(0.85*var(--vw)), 12px) clamp(4px, calc(0.6*var(--vh)), 8px);
 }
 
 .sb-auction-topbar {
-  height: clamp(28px, 4.2dvh, 40px);
-  padding: 0 clamp(8px, 0.85vw, 12px);
-  gap: clamp(6px, 0.75vw, 10px);
+  height: clamp(28px, calc(4.2*var(--vh)), 40px);
+  padding: 0 clamp(8px, calc(0.85*var(--vw)), 12px);
+  gap: clamp(6px, calc(0.75*var(--vw)), 10px);
 }
 
 .sb-auction-participants-wrap {
-  padding: 0 clamp(8px, 0.85vw, 12px) clamp(6px, 0.8dvh, 10px);
+  padding: 0 clamp(8px, calc(0.85*var(--vw)), 12px) clamp(6px, calc(0.8*var(--vh)), 10px);
 }
 
 .sb-auction-participants-bar {
   display: grid;
-  gap: clamp(6px, 0.65vw, 10px);
+  gap: clamp(6px, calc(0.65*var(--vw)), 10px);
   width: 100%;
 }
 
 .sb-auction-participant-tab {
-  height: clamp(22px, 3.3dvh, 30px);
-  padding: 0 clamp(6px, 0.65vw, 12px);
-  font-size: clamp(10px, 0.8vw, 12.5px);
+  height: clamp(22px, calc(3.3*var(--vh)), 30px);
+  padding: 0 clamp(6px, calc(0.65*var(--vw)), 12px);
+  font-size: 12.5px;
 }
 
 /* Primary 3-Column Arena: 16% Left | 57% Center | 27% Right (Figma 1440x900 spec) */
 .sb-auction-grid {
   display: grid;
   grid-template-columns: minmax(136px, 16fr) minmax(0, 57fr) minmax(236px, 27fr);
-  gap: clamp(6px, 0.7vw, 10px);
-  padding: 0 clamp(8px, 0.85vw, 12px) clamp(8px, 1dvh, 12px);
+  gap: clamp(6px, calc(0.7*var(--vw)), 10px);
+  padding: 0 clamp(8px, calc(0.85*var(--vw)), 12px) clamp(8px, calc(1*var(--vh)), 12px);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -1504,7 +1391,7 @@
 .sb-auction-left {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1.55fr) minmax(76px, 0.78fr);
-  gap: clamp(4px, 0.65dvh, 6px);
+  gap: clamp(4px, calc(0.65*var(--vh)), 6px);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -1525,12 +1412,58 @@
 /* Right Column (27%): Player's Deck | Live Bidding | Final Whistle, all always visible */
 .sb-auction-right {
   display: grid;
-  grid-template-rows: minmax(0, 28fr) minmax(0, 62fr) clamp(40px, 8dvh, 76px);
-  gap: clamp(4px, 0.65dvh, 6px);
+  grid-template-rows: minmax(0, 28fr) minmax(0, 62fr) clamp(40px, calc(8*var(--vh)), 76px);
+  gap: clamp(4px, calc(0.65*var(--vh)), 6px);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+
+/* Mystery Mode: four position decks, then the open discard or drawn card */
+.sb-mystery-right {
+  grid-template-rows: minmax(0, 42fr) minmax(0, 48fr) clamp(40px, calc(8*var(--vh)), 76px);
+}
+
+.sb-mystery-decks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  height: 100%;
+  padding: 7px;
+}
+
+.sb-arena-icon {
+  width: clamp(20px, calc(2.9*var(--vh)), 30px);
+  height: clamp(20px, calc(2.9*var(--vh)), 30px);
+}
+
+.sb-arena-icon svg {
+  width: 52%;
+  height: 52%;
+}
+
+.sb-arena-end-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 8px;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: clamp(11px, calc(1.05*var(--vw)), 16px);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sb-arena-end-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
 }
 
 /* Formation code, inside the painted pitch lines */
@@ -1567,7 +1500,7 @@
 .sb-auction-bidding-split {
   display: grid;
   grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-  gap: clamp(5px, 0.55vw, 9px);
+  gap: clamp(5px, calc(0.55*var(--vw)), 9px);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -1578,7 +1511,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  height: clamp(44px, 9.4dvh, 102px);
+  height: clamp(44px, calc(9.4*var(--vh)), 102px);
   padding-block: 5px;
   color: #dbeafe;
   font-family: var(--font-bid);
@@ -1597,20 +1530,20 @@
 
 .sb-auction-bid-min-label {
   border-right: 1px solid rgba(234, 179, 8, 0.45);
-  font-size: clamp(13px, 1.25vw, 24px);
+  font-size: clamp(13px, calc(1.25*var(--vw)), 24px);
 }
 
 .sb-auction-bid-min-value {
-  font-size: clamp(18px, 1.9vw, 38px);
+  font-size: clamp(18px, calc(1.9*var(--vw)), 38px);
 }
 
 .sb-auction-bid-row {
-  height: clamp(38px, 8.6dvh, 96px);
+  height: clamp(38px, calc(8.6*var(--vh)), 96px);
 }
 
 .sb-auction-bid-step {
-  width: clamp(28px, 2.5vw, 48px);
-  height: clamp(32px, 5dvh, 54px);
+  width: clamp(28px, calc(2.5*var(--vw)), 48px);
+  height: clamp(32px, calc(5*var(--vh)), 54px);
 }
 
 .sb-auction-bid-amount {
@@ -1619,23 +1552,23 @@
 
 .sb-auction-bid-input {
   font-family: var(--font-bid);
-  font-size: clamp(14px, 1.5vw, 30px);
+  font-size: clamp(14px, calc(1.5*var(--vw)), 30px);
   font-weight: 700;
 }
 
 .sb-auction-bid-cta {
-  height: clamp(36px, 8.2dvh, 90px);
+  height: clamp(36px, calc(8.2*var(--vh)), 90px);
 }
 
 .sb-auction-bid-go {
   font-family: var(--font-mono);
-  font-size: clamp(12px, 1.09vw, 21px);
+  font-size: clamp(12px, calc(1.09*var(--vw)), 21px);
   font-weight: 600;
 }
 
 .sb-auction-bid-pass {
   font-family: var(--font-display);
-  font-size: clamp(12px, 1.09vw, 21px);
+  font-size: clamp(12px, calc(1.09*var(--vw)), 21px);
   font-weight: 800;
 }
 
@@ -1643,7 +1576,7 @@
 .sb-auction-bidder-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(4px, 0.45dvh, 6px);
+  gap: clamp(4px, calc(0.45*var(--vh)), 6px);
 }
 
 /* Aspect-Ratio-Safe Container Query Card Stages (5:7 portrait cards) */
@@ -1684,7 +1617,7 @@
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
-  gap: clamp(5px, 0.55vw, 10px);
+  gap: clamp(5px, calc(0.55*var(--vw)), 10px);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
@@ -1702,14 +1635,14 @@
 }
 
 .sb-auction-power-row {
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
   justify-content: space-evenly;
-  gap: clamp(5px, 0.55vw, 10px);
+  gap: clamp(5px, calc(0.55*var(--vw)), 10px);
 }
 
 .sb-auction-power-slot {
-  flex-shrink: 0;
+  width: 78px;
+  flex-shrink: 1;
   min-width: 0;
 }
 
@@ -1761,153 +1694,159 @@
 }
 
 /* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
-@media (max-height: 540px) {
-  .sb-auction-topbar-wrap {
-    padding: 4px 8px 3px;
-  }
-
-  .sb-auction-participants-wrap {
-    padding: 0 8px 4px;
-  }
-
-  .sb-auction-panel-hdr {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
-    padding-left: 6px !important;
-    padding-right: 6px !important;
-  }
-
-  .sb-auction-panel-hdr-title {
-    font-size: 11px !important;
-    letter-spacing: 0.02em !important;
-  }
-
-  .sb-auction-panel-hdr-meta {
-    font-size: 11px !important;
-  }
-
-  .sb-auction-compact-hide-xs {
-    display: none !important;
-  }
-
-  .sb-auction-bidder-box {
-    max-height: 36% !important;
-  }
+:where(html[data-screen='phone']) .sb-auction-topbar-wrap {
+  padding: 4px 8px 3px;
 }
 
-@media (max-height: 450px) {
-  /* Coins and menu share one row with the manager tabs, which already show whose turn it is */
-  .sb-auction-arena {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
+:where(html[data-screen='phone']) .sb-auction-participants-wrap {
+  padding: 0 8px 4px;
+}
 
-  .sb-auction-topbar-info {
-    display: none;
-  }
+:where(html[data-screen='phone']) .sb-auction-panel-hdr {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
 
-  .sb-auction-topbar-wrap {
-    grid-area: 1 / 2;
-    padding: 4px 8px 4px 0;
-  }
+:where(html[data-screen='phone']) .sb-auction-panel-hdr-title {
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
 
-  .sb-auction-topbar {
-    display: flex;
-    height: 34px;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
+:where(html[data-screen='phone']) .sb-auction-panel-hdr-meta {
+  font-size: 11px !important;
+}
 
-  .sb-auction-topbar button {
-    width: 34px;
-    height: 34px;
-  }
+:where(html[data-screen='phone']) .sb-auction-compact-hide-xs {
+  display: none !important;
+}
 
-  .sb-auction-participants-wrap {
-    grid-area: 1 / 1;
-    padding: 4px 8px;
-  }
+:where(html[data-screen='phone']) .sb-auction-bidder-box {
+  max-height: 36% !important;
+}
 
-  .sb-auction-participant-tab {
-    height: 34px;
-    font-size: 12px;
-  }
+/* Coins and menu share one row with the manager tabs, which already show whose turn it is */
+:where(html[data-screen='phone']) .sb-auction-arena {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 
-  .sb-auction-grid {
-    grid-column: 1 / -1;
-  }
+:where(html[data-screen='phone']) .sb-auction-topbar-info {
+  display: none;
+}
 
-  .sb-auction-left {
-    gap: 3px;
-    grid-template-rows: auto auto minmax(0, 1fr) 80px;
-  }
+:where(html[data-screen='phone']) .sb-auction-topbar-wrap {
+  grid-area: 1 / 2;
+  padding: 4px 8px 4px 0;
+}
 
-  /* The deck sits beside the power cards, so bidding gets the whole column */
-  .sb-auction-right {
-    gap: 3px;
-    grid-template-rows: minmax(0, 1fr) 40px;
-  }
+:where(html[data-screen='phone']) .sb-auction-topbar {
+  display: flex;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
 
-  .sb-auction-deck-panel {
-    display: none;
-  }
+:where(html[data-screen='phone']) .sb-auction-topbar button {
+  width: 34px;
+  height: 34px;
+}
 
-  .sb-auction-formation-tag {
-    font-size: 12px;
-    padding: 4px 6px;
-    left: calc(2.25% + 4px);
-    top: calc(2.6% + 4px);
-  }
+:where(html[data-screen='phone']) .sb-auction-participants-wrap {
+  grid-area: 1 / 1;
+  padding: 4px 8px;
+}
 
-  .sb-auction-formation-tag--below-banner {
-    top: calc(2.6% + 32px);
-  }
+:where(html[data-screen='phone']) .sb-auction-participant-tab {
+  height: 34px;
+  font-size: 12px;
+}
 
-  .sb-auction-deck-dock {
-    display: block;
-    flex: none;
-    width: 52px;
-    margin-right: 6px;
-  }
+:where(html[data-screen='phone']) .sb-auction-grid {
+  grid-column: 1 / -1;
+}
 
-  .sb-auction-bidding-split {
-    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
-  }
+:where(html[data-screen='phone']) .sb-auction-left {
+  gap: 3px;
+  grid-template-rows: auto auto minmax(0, 1fr) 80px;
+}
 
-  .sb-auction-won-banner {
-    min-height: 28px;
-    padding-block: 2px;
-  }
+/* The deck sits beside the power cards, so bidding gets the whole column */
+:where(html[data-screen='phone']) .sb-auction-right {
+  gap: 3px;
+  grid-template-rows: minmax(0, 1fr) 40px;
+}
 
-  .sb-auction-center {
-    grid-template-rows: minmax(0, 1fr) 82px;
-  }
+/* Mystery Mode keeps its decks in the column, in one row */
+:where(html[data-screen='phone']) .sb-mystery-right {
+  grid-template-rows: 98px minmax(0, 1fr) 40px;
+}
+:where(html[data-screen='phone']) .sb-mystery-decks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+}
+:where(html[data-screen='phone']) .sb-auction-deck-panel {
+  display: none;
+}
 
-  .sb-auction-power-slot {
-    width: 52px !important;
-  }
+:where(html[data-screen='phone']) .sb-auction-formation-tag {
+  font-size: 12px;
+  padding: 4px 6px;
+  left: calc(2.25% + 4px);
+  top: calc(2.6% + 4px);
+}
 
-  .sb-auction-bid-readout {
-    height: 38px;
-    padding-block: 3px;
-  }
+:where(html[data-screen='phone']) .sb-auction-formation-tag--below-banner {
+  top: calc(2.6% + 32px);
+}
 
-  .sb-auction-bid-row,
-  .sb-auction-bid-step {
-    height: 32px;
-  }
+:where(html[data-screen='phone']) .sb-auction-deck-dock {
+  display: block;
+  flex: none;
+  width: 52px;
+  margin-right: 6px;
+}
 
-  .sb-auction-bid-chip {
-    height: 28px !important;
-    font-size: 11px !important;
-  }
+:where(html[data-screen='phone']) .sb-auction-bidding-split {
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+}
 
-  .sb-auction-bid-cta {
-    height: 36px !important;
-    padding-inline: 4px !important;
-  }
+:where(html[data-screen='phone']) .sb-auction-won-banner {
+  min-height: 28px;
+  padding-block: 2px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-center {
+  grid-template-rows: minmax(0, 1fr) 82px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-power-slot {
+  width: 52px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-bid-readout {
+  height: 38px;
+  padding-block: 3px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-bid-row,
+:where(html[data-screen='phone']) .sb-auction-bid-step {
+  height: 32px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-bid-chip {
+  height: 28px !important;
+  font-size: 11px !important;
+}
+
+:where(html[data-screen='phone']) .sb-auction-bid-cta {
+  height: 36px !important;
+  padding-inline: 4px !important;
 }
 
 .sb-picker-filter-toggle {
@@ -1919,276 +1858,259 @@
  * Keep setup, formation, pickers, rulebook, and results usable on 360–844px
  * phones and short landscape without changing 1280/1440 desktop polish.
  * ============================================================================ */
-@media (max-height: 540px) {
-  .sb-app-root--setup {
-    overflow-y: auto;
-    overflow-x: clip;
-  }
-
-  .sb-setup-body {
-    overflow-y: auto;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    padding: 0.5rem 0.65rem 0.65rem;
-  }
-
-  .sb-setup-modes {
-    flex: 0 0 auto;
-    min-height: 132px;
-  }
-
-  .sb-setup-mode-track {
-    min-height: 118px;
-    max-height: 148px;
-  }
-
-  .sb-setup-mode-card {
-    min-height: 96px !important;
-    width: min(200px, 46vw) !important;
-    padding: 0.45rem 0.6rem !important;
-  }
-
-  .sb-setup-shell > div:first-child {
-    padding-top: 0.3rem !important;
-    padding-bottom: 0.3rem !important;
-  }
-
-  .sb-setup-body h2 {
-    font-size: 0.95rem !important;
-  }
-
-  .sb-setup-body .rounded-2xl {
-    padding: 0.4rem 0.55rem !important;
-  }
-
-  .sb-setup-league-btn {
-    padding-top: 0.3rem !important;
-    padding-bottom: 0.3rem !important;
-    min-width: 92px !important;
-  }
-
-  .sb-setup-player-btn {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
-  }
-
-  .sb-setup-player-btn .w-8 {
-    display: none;
-  }
-
-  .sb-setup-actions {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.4rem !important;
-    background: rgba(2, 11, 36, 0.92);
-  }
-
-  .sb-setup-actions button {
-    height: 2.25rem !important;
-  }
-
-  .sb-picker-selects {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-
-  .sb-formation-stage {
-    padding: 0.45rem 0.7rem 0.55rem !important;
-    gap: 0.4rem !important;
-    overflow-y: auto;
-  }
-
-  .sb-formation-title {
-    font-size: clamp(1.25rem, 6.4dvh, 1.85rem) !important;
-    margin-top: 0.1rem !important;
-  }
-
-  .sb-formation-card {
-    max-height: none !important;
-    padding: 0.55rem 0.7rem !important;
-    gap: 0.55rem !important;
-  }
-
-  .sb-formation-token {
-    width: clamp(22px, 7.4dvh, 34px) !important;
-    height: clamp(22px, 7.4dvh, 34px) !important;
-    font-size: 8px !important;
-  }
-
-  .sb-picker-modal .sb-picker-header p {
-    display: none;
-  }
-
-  .sb-picker-modal .sb-picker-header,
-  .sb-rulebook-header,
-  .sb-rules-header {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
-    gap: 0.4rem !important;
-  }
-
-  .sb-picker-modal .flex-1.min-h-0.flex.flex-col {
-    gap: 0.35rem !important;
-    padding: 0.4rem !important;
-  }
-
-  .sb-picker-footer {
-    padding: 0.3rem 0.55rem !important;
-  }
-
-  .sb-picker-footer button {
-    height: 2rem !important;
-  }
-
-  .sb-picker-modal .sb-picker-selects {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  }
-
-  .sb-picker-footer,
-  .sb-rules-footer {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
-  }
-
-  .sb-rulebook-tabs {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
-  }
-
-  .sb-rulebook-tabs button {
-    height: 2rem !important;
-    padding-inline: 0.65rem !important;
-    font-size: 0.78rem !important;
-  }
-
-  .sb-rules-header .w-14 {
-    width: 2.25rem !important;
-    height: 2.25rem !important;
-  }
-
-  .sb-rules-header h2 {
-    font-size: 1.15rem !important;
-  }
-
-  .sb-rules-stats {
-    gap: 0.4rem !important;
-  }
-
-  .sb-rules-stats > div {
-    padding: 0.4rem 0.55rem !important;
-  }
-
-  .sb-rules-stats .font-display {
-    font-size: 1.15rem !important;
-  }
-
-  .sb-rules-header .w-12 {
-    width: 2rem !important;
-    height: 2rem !important;
-  }
-
-  .sb-rules-footer button {
-    height: 2.25rem !important;
-    min-width: 0 !important;
-  }
-
-  .sb-picker-footer-hint {
-    display: none;
-  }
-
-  .sb-picker-filter-toggle {
-    display: inline-flex;
-  }
-
-  .sb-picker-footer[data-empty='true'],
-  .sb-picker-filters[data-open='false'] {
-    display: none;
-  }
-
-  .sb-picker-header h2 {
-    font-size: 0.95rem !important;
-  }
-
-  .sb-rulebook-header h2 {
-    font-size: 1.15rem !important;
-  }
-
-  .sb-rulebook-body,
-  .sb-rules-body {
-    padding: 0.65rem 0.75rem !important;
-  }
-
-  .sb-results-overlay {
-    width: min(1560px, 96%) !important;
-    height: 94% !important;
-    max-height: 94% !important;
-  }
-
-  .sb-game-canvas .sb-results-overlay {
-    width: min(1560px, 96%) !important;
-    height: 94% !important;
-    max-height: 94% !important;
-  }
-
-  .sb-results-sidebar {
-    padding: 0.55rem 0.7rem !important;
-    gap: 0.45rem !important;
-  }
-
-  .sb-results-sidebar nav {
-    gap: 0.4rem !important;
-  }
-
-  .sb-results-sidebar nav button {
-    padding: 0.45rem 0.7rem !important;
-    font-size: 0.82rem !important;
-  }
-
-  .sb-results-body h2 {
-    font-size: clamp(1.6rem, 8dvh, 2.6rem) !important;
-  }
-
-  .sb-game-canvas .sb-results-body h2 {
-    font-size: 56px !important;
-  }
-
-  .sb-auction-grid {
-    grid-template-columns: minmax(104px, 15fr) minmax(0, 58fr) minmax(164px, 27fr);
-    gap: 6px;
-    padding: 0 6px 6px;
-  }
-
-  .sb-auction-power-scroll {
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
+:where(html[data-screen='phone']) .sb-app-root--setup {
+  overflow-y: auto;
+  overflow-x: clip;
 }
 
-@media (max-width: 900px) {
-  .sb-picker-selects {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-
-  .sb-picker-selects select {
-    min-width: 0;
-  }
+:where(html[data-screen='phone']) .sb-setup-body {
+  overflow-y: auto;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem 0.65rem;
 }
 
-@media (max-width: 767px) {
-  .sb-rulebook-header h2,
-  .sb-rules-header h2 {
-    font-size: 1.2rem;
-  }
-
-  .sb-rulebook-tabs button {
-    height: 2.15rem;
-    padding-inline: 0.7rem;
-    font-size: 0.8rem;
-  }
+:where(html[data-screen='phone']) .sb-setup-modes {
+  flex: 0 0 auto;
+  min-height: 132px;
 }
 
-@media (max-width: 1023px) {
-  .sb-rules-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+:where(html[data-screen='phone']) .sb-setup-mode-track {
+  min-height: 118px;
+  max-height: 148px;
+}
+
+:where(html[data-screen='phone']) .sb-setup-mode-card {
+  min-height: 96px !important;
+  width: min(200px, calc(46*var(--vw))) !important;
+  padding: 0.45rem 0.6rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-shell > div:first-child {
+  padding-top: 0.3rem !important;
+  padding-bottom: 0.3rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-body h2 {
+  font-size: 0.95rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-body .rounded-2xl {
+  padding: 0.4rem 0.55rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-league-btn {
+  padding-top: 0.3rem !important;
+  padding-bottom: 0.3rem !important;
+  min-width: 92px !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-player-btn {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-setup-player-btn .w-8 {
+  display: none;
+}
+
+:where(html[data-screen='phone']) .sb-setup-actions {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.4rem !important;
+  background: rgba(2, 11, 36, 0.92);
+}
+
+:where(html[data-screen='phone']) .sb-setup-actions button {
+  height: 2.25rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-selects {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+:where(html[data-screen='phone']) .sb-formation-stage {
+  padding: 0.45rem 0.7rem 0.55rem !important;
+  gap: 0.4rem !important;
+  overflow-y: auto;
+}
+
+:where(html[data-screen='phone']) .sb-formation-title {
+  font-size: clamp(1.25rem, calc(6.4*var(--vh)), 1.85rem) !important;
+  margin-top: 0.1rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-formation-card {
+  max-height: none !important;
+  padding: 0.55rem 0.7rem !important;
+  gap: 0.55rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-formation-token {
+  width: clamp(22px, calc(7.4*var(--vh)), 34px) !important;
+  height: clamp(22px, calc(7.4*var(--vh)), 34px) !important;
+  font-size: 8px !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-modal .sb-picker-header p {
+  display: none;
+}
+
+:where(html[data-screen='phone']) .sb-picker-modal .sb-picker-header,
+:where(html[data-screen='phone']) .sb-rulebook-header,
+:where(html[data-screen='phone']) .sb-rules-header {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+  gap: 0.4rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-modal .flex-1.min-h-0.flex.flex-col {
+  gap: 0.35rem !important;
+  padding: 0.4rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-footer {
+  padding: 0.3rem 0.55rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-footer button {
+  height: 2rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-modal .sb-picker-selects {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-footer,
+:where(html[data-screen='phone']) .sb-rules-footer {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rulebook-tabs {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rulebook-tabs button {
+  height: 2rem !important;
+  padding-inline: 0.65rem !important;
+  font-size: 0.78rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-header .w-14 {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-header h2 {
+  font-size: 1.15rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-stats {
+  gap: 0.4rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-stats > div {
+  padding: 0.4rem 0.55rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-stats .font-display {
+  font-size: 1.15rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-header .w-12 {
+  width: 2rem !important;
+  height: 2rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rules-footer button {
+  height: 2.25rem !important;
+  min-width: 0 !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-footer-hint {
+  display: none;
+}
+
+:where(html[data-screen='phone']) .sb-picker-header h2 {
+  font-size: 0.95rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rulebook-header h2 {
+  font-size: 1.15rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-rulebook-body,
+:where(html[data-screen='phone']) .sb-rules-body {
+  padding: 0.65rem 0.75rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-results-overlay {
+  width: min(1560px, 96%) !important;
+  height: 94% !important;
+  max-height: 94% !important;
+}
+
+:where(html[data-screen='phone']) .sb-game-canvas .sb-results-overlay {
+  width: min(1560px, 96%) !important;
+  height: 94% !important;
+  max-height: 94% !important;
+}
+
+:where(html[data-screen='phone']) .sb-results-sidebar {
+  padding: 0.55rem 0.7rem !important;
+  gap: 0.45rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-results-sidebar nav {
+  gap: 0.4rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-results-sidebar nav button {
+  padding: 0.45rem 0.7rem !important;
+  font-size: 0.82rem !important;
+}
+
+:where(html[data-screen='phone']) .sb-results-body h2 {
+  font-size: clamp(1.6rem, calc(8*var(--vh)), 2.6rem) !important;
+}
+
+:where(html[data-screen='phone']) .sb-game-canvas .sb-results-body h2 {
+  font-size: 56px !important;
+}
+
+:where(html[data-screen='phone']) .sb-auction-grid {
+  grid-template-columns: minmax(104px, 15fr) minmax(0, 58fr) minmax(164px, 27fr);
+  gap: 6px;
+  padding: 0 6px 6px;
+}
+
+:where(html[data-screen='phone']) .sb-auction-power-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+:where(html[data-screen='phone']) .sb-picker-selects {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+:where(html[data-screen='phone']) .sb-picker-selects select {
+  min-width: 0;
+}
+
+:where(html[data-screen='portrait']) .sb-rulebook-header h2,
+:where(html[data-screen='portrait']) .sb-rules-header h2 {
+  font-size: 1.2rem;
+}
+
+:where(html[data-screen='portrait']) .sb-rulebook-tabs button {
+  height: 2.15rem;
+  padding-inline: 0.7rem;
+  font-size: 0.8rem;
+}
+
+:where(html:not([data-screen='wide'])) .sb-rules-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2216,4 +2138,128 @@
   .sb-hot-fire-ring {
     animation: none !important;
   }
+}
+
+/* ---- Player pickers on a phone: cards on the left, search and confirm on the right ---- */
+html[data-screen='phone'] .sb-picker-body {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.4rem !important;
+  padding: 0.4rem !important;
+}
+
+html[data-screen='phone'] .sb-picker-list {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+html[data-screen='phone'] .sb-picker-tools,
+html[data-screen='phone'] .sb-picker-filters,
+html[data-screen='phone'] .sb-picker-footer {
+  grid-column: 2;
+}
+
+html[data-screen='phone'] .sb-picker-tools > div:first-child {
+  flex: 1 0 100%;
+}
+
+html[data-screen='phone'] .sb-picker-tools > button {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+html[data-screen='phone'] .sb-picker-filters {
+  flex-wrap: wrap !important;
+  gap: 0.375rem !important;
+}
+
+html[data-screen='phone'] .sb-picker-filters > div:first-child,
+html[data-screen='phone'] .sb-picker-filters [role='group'] {
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+html[data-screen='phone'] .sb-picker-filters [role='group'] {
+  flex-wrap: nowrap;
+}
+
+html[data-screen='phone'] .sb-picker-filters [role='group'] > button {
+  flex: 1 1 auto;
+  height: 1.625rem;
+  padding-inline: 0 !important;
+}
+
+html[data-screen='phone'] .sb-picker-footer[data-empty='true'] {
+  display: none;
+}
+
+html[data-screen='phone'] .sb-picker-modal .sb-picker-selects {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+html[data-screen='phone'] .sb-picker-footer {
+  align-self: end;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  gap: 0.4rem !important;
+  padding: 0.5rem !important;
+}
+
+html[data-screen='phone'] .sb-picker-footer > div {
+  width: 100%;
+  min-width: 0;
+  flex: none !important;
+  flex-wrap: wrap !important;
+  gap: 0.4rem !important;
+}
+
+html[data-screen='phone'] .sb-picker-footer > div:last-child > * {
+  flex: 1 1 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+/* ---- Popups: small ones grow on big screens, headers slim down on a phone ---- */
+html[data-screen='wide'] .sb-modal-panel-sm {
+  zoom: 1.25;
+  max-height: calc(80 * var(--sh) - 1rem);
+}
+
+html[data-screen='phone'] .sb-modal-header,
+html[data-screen='phone'] .sb-modal-footer {
+  padding-block: 0.4rem;
+}
+
+html[data-screen='phone'] .sb-modal-panel-75,
+html[data-screen='phone'] .sb-modal-panel-90 {
+  height: calc(97 * var(--vh));
+  max-height: calc(97 * var(--vh));
+}
+
+/* The picked card is already highlighted in the list, so a phone only needs the button */
+html[data-screen='phone'] .sb-picker-footer {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+}
+
+html[data-screen='phone'] .sb-picker-footer > div:first-child:not(:last-child) {
+  display: none;
+}
+
+/* Results on a phone: the desktop page, shrunk to fit instead of cut */
+html[data-screen='phone'] .sb-results-sidebar {
+  zoom: 0.8;
+  width: 14.5rem;
+}
+
+html[data-screen='phone'] .sb-results-page {
+  zoom: 0.74;
+}
+
+/* Hot Player page on a phone: same two columns as the desktop, scaled */
+html[data-screen='phone'] .sb-intro-grid {
+  zoom: 0.72;
 }

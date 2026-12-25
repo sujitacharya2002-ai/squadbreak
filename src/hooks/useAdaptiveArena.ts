@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { getScreen, onScreenChange } from '../lib/screenScale';
 import type { FormationSpec, Position } from '../data/gddData';
 
 export interface FormationVisualRow {
@@ -87,10 +88,9 @@ function readViewportMetrics() {
     };
   }
 
-  // Prefer visualViewport when available so mobile browser address bars & zoom reflect immediately
-  const vv = window.visualViewport;
-  const width = Math.round(vv?.width || window.innerWidth);
-  const height = Math.round(vv?.height || window.innerHeight);
+  const screen = getScreen();
+  const width = Math.round(screen.width);
+  const height = Math.round(screen.height);
   const isCoarsePointer =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;
@@ -152,40 +152,7 @@ export function useAdaptiveArena(): AdaptiveArenaState {
   const [state, setState] = useState<AdaptiveArenaState>(() => buildArenaState());
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let rafId: number | null = null;
-
-    const scheduleUpdate = () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        const next = buildArenaState();
-        setState((prev) =>
-          prev.width === next.width &&
-          prev.height === next.height &&
-          prev.mode === next.mode &&
-          prev.isCoarsePointer === next.isCoarsePointer
-            ? prev
-            : next
-        );
-      });
-    };
-
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
-    window.addEventListener('orientationchange', scheduleUpdate, { passive: true });
-    const vv = window.visualViewport;
-    if (vv) {
-      vv.addEventListener('resize', scheduleUpdate, { passive: true });
-    }
-
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', scheduleUpdate);
-      window.removeEventListener('orientationchange', scheduleUpdate);
-      if (vv) {
-        vv.removeEventListener('resize', scheduleUpdate);
-      }
-    };
+    return onScreenChange(() => setState(buildArenaState()));
   }, []);
 
   return state;
@@ -210,6 +177,46 @@ export interface FormationSizingConfig {
   minCardWidth?: number;
   /** Maximum card width cap in px (scales up dynamically on large monitors) */
   maxCardWidth?: number;
+  /** Let neighbouring rows interlock when their cards sit in different columns (see FormationRows) */
+  interlock?: boolean;
+}
+
+/** How much of the pitch width a line of 1, 2, 3, 4 or 5 players spreads across */
+export function getRowTrackFraction(count: number): number {
+  return count <= 1 ? 1 : count === 2 ? 0.58 : count === 3 ? 0.8 : count === 4 ? 0.94 : 1;
+}
+
+/** Widest card for which no two cards touch when row centres are spread evenly over the stage. */
+function largestInterlockingWidth(
+  rowCounts: number[],
+  width: number,
+  height: number,
+  colGap: number,
+  aspect: number,
+  cap: number
+): number {
+  const clearance = 5;
+  for (let w = Math.floor(cap); w > 20; w -= 1) {
+    const h = w / aspect;
+    const pitch = (height - h) / Math.max(1, rowCounts.length - 1);
+    const rows = rowCounts.map((n) => {
+      const track = getRowTrackFraction(n) * width;
+      const free = (track - n * w) / (n + 1);
+      const step = w + Math.max(colGap, free);
+      return { fits: n * w + (n - 1) * colGap <= track, xs: Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step) };
+    });
+    const clear = rows.every(
+      (row, r) =>
+        row.fits &&
+        rows.slice(r + 1).every(
+          (other, k) =>
+            (k + 1) * pitch >= h + clearance ||
+            row.xs.every((x) => other.xs.every((ox) => Math.abs(x - ox) >= w + clearance))
+        )
+    );
+    if (clear) return w;
+  }
+  return 20;
 }
 
 export interface ComputedFormationSize {
@@ -242,6 +249,7 @@ export function useFormationCardSize(
     rowHeaderHeight = 12,
     minCardWidth = 38,
     maxCardWidth = 140,
+    interlock = false,
   } = config;
 
   const [box, setBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -312,7 +320,9 @@ export function useFormationCardSize(
         ? Math.max(maxCardWidth, 174)
         : maxCardWidth;
 
-    const rawWidth = Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
+    const rawWidth = interlock
+      ? largestInterlockingWidth(rowCounts, cw, ch - 12, colGap, cardAspectRatio, dynamicMaxCap)
+      : Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
     // Never force cards wider than the measured pitch: a min-width floor above
     // available space is what makes slots overlap on short landscape phones.
     const fittedWidth = Math.max(1, Math.floor(rawWidth));
@@ -342,5 +352,6 @@ export function useFormationCardSize(
     rowHeaderHeight,
     minCardWidth,
     maxCardWidth,
+    interlock,
   ]);
 }

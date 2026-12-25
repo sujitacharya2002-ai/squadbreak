@@ -434,7 +434,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
           </header>
         ) : (
-          <header className="relative z-10 shrink-0 px-5 sm:px-7 py-3.5 border-b border-blue-400/25 bg-gradient-to-r from-[#041033]/96 via-[#081F56]/95 to-[#160828]/95 flex items-center justify-between gap-4">
+          <header className="relative z-10 shrink-0 px-5 lg:px-7 py-2 lg:py-3.5 border-b border-blue-400/25 bg-gradient-to-r from-[#041033]/96 via-[#081F56]/95 to-[#160828]/95 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div
                 className="w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(250,204,21,0.22)]"
@@ -470,11 +470,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
         {/* Body */}
         {!isTrade ? (
           /* BONUS POWER CARD RETURN SHOWCASE */
-          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto p-5 sm:p-7 space-y-5">
+          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-4 lg:px-7 lg:pt-7 space-y-3 lg:space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
               {/* Left: Live Collectible Power Card Showcase */}
               <div className="sm:col-span-5 flex flex-col items-center justify-center">
-                <div className="w-[144px] sm:w-[168px] shrink-0">
+                <div className="w-[128px] lg:w-[168px] shrink-0">
                   <SpecPowerTradingCard
                     powerId={powerId}
                     runtimeStatus={evaluation.status}
@@ -568,7 +568,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4">
+            <div className="sticky bottom-0 z-20 bg-[#030C27] py-3 lg:pb-6 border-t border-white/10 flex items-center justify-between gap-4">
               <Button variant="ghost" size="md" onClick={onCancel}>
                 Cancel (No Cost)
               </Button>
@@ -620,7 +620,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
           })()
         ) : (
           /* PICK-A-PLAYER STYLE LEGEND TRADE GALLERY + COMPACT BOTTOM TRADE DOCK */
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
+          <div className="sb-picker-body flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
             {/* TRADE RULE SUMMARY BANNER */}
             <div className="sb-picker-footer-hint shrink-0 rounded-xl border border-[#EAB308]/70 bg-[#3A2A06]/55 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[#FEF08A]">
               <ArrowLeftRight className="w-3.5 h-3.5 text-[#FDE047] shrink-0" />
@@ -628,7 +628,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             {/* FILTER BAR ROW 1: SEARCH + LIVE COUNT + HOT TEAMMATES + RESET */}
-            <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
+            <div className="sb-picker-tools shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
               <div className="relative flex-1 min-w-[min(220px,100%)]">
                 <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -784,7 +784,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             </div>
 
             {/* PAGINATED 20-LEGEND CARDS GRID */}
-            <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
+            <div className="sb-picker-list relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
               <div
                 ref={scrollContainerRef}
                 className="flex-1 min-h-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
@@ -806,7 +806,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] gap-1.5 sm:gap-2 justify-items-center">
                     {pageLegends.map((leg) => {
                       const isSel = selectedLegendId === leg.athleteId;
                       const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);

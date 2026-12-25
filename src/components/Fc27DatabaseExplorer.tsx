@@ -170,7 +170,7 @@ export const Fc27DatabaseExplorer: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-5 gap-2 text-center font-mono text-xs w-full sm:w-auto">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center font-mono text-xs w-full sm:w-auto">
             <div className="rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5">
               <div className="text-[10px] text-slate-400">Mean OVR</div>
               <div className="font-bold text-white tabular-nums">{leagueSummary.meanOvr}</div>

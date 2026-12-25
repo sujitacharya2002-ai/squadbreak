@@ -28,7 +28,7 @@ export interface ModalProps {
 }
 
 const SIZE_CLASSES: Record<ModalSize, string> = {
-  sm: 'max-w-[var(--sb-modal-max-w-sm)]',
+  sm: 'sb-modal-panel-sm max-w-[var(--sb-modal-max-w-sm)]',
   md: 'max-w-[var(--sb-modal-max-w-md)]',
   lg: 'sb-modal-panel-75 max-w-[var(--sb-modal-max-w-lg)]',
   xl: 'sb-modal-panel-90 max-w-[var(--sb-modal-max-w-xl)]',
@@ -91,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         className={`relative z-10 animate-overlay-pop sb-modal-panel ${SIZE_CLASSES[size]} rounded-[var(--radius-panel)] border border-blue-400/40 bg-[#041033]/96 text-white shadow-[var(--shadow-modal)] ${panelClassName}`}
       >
         {!hideHeader && (title || onClose || headerRight) && (
-          <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-blue-400/25 bg-[#051438]/90">
+          <div className="sb-modal-header shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-blue-400/25 bg-[#051438]/90">
             <div className="min-w-0">
               {title && (
                 <h2 className="font-display font-extrabold text-base sm:text-xl text-white truncate">
@@ -126,7 +126,7 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {footer && (
-          <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-blue-400/25 bg-[#051438]/95">
+          <div className="sb-modal-footer shrink-0 px-4 sm:px-6 py-3 border-t border-blue-400/25 bg-[#051438]/95">
             {footer}
           </div>
         )}

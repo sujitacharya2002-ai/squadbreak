@@ -2174,7 +2174,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     key={mode.id}
                     type="button"
                     onClick={() => handleSelectMode(mode.id)}
-                    className={`sb-setup-mode-card group relative w-[min(262px,78vw)] sm:w-[280px] shrink-0 snap-start rounded-xl border-2 overflow-hidden text-left transition-all h-full min-h-[150px] flex flex-col justify-between p-3.5 ${
+                    className={`sb-setup-mode-card group relative w-[min(262px,calc(78*var(--vw)))] sm:w-[280px] shrink-0 snap-start rounded-xl border-2 overflow-hidden text-left transition-all h-full min-h-[150px] flex flex-col justify-between p-3.5 ${
                       !isTestingMode && !accessInfo.canLaunch
                         ? 'border-white/10 opacity-60 cursor-not-allowed'
                         : isSelected
@@ -2631,7 +2631,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 <div
                   className={`${
                     isDrawer ? '' : 'w-full '
-                  }h-[clamp(92px,13.5dvh,118px)] shrink-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-3.5 py-2 flex items-center justify-between gap-2.5 relative overflow-hidden`}
+                  }h-[clamp(92px,calc(13.5*var(--vh)),118px)] shrink-0 rounded-xl border border-[#2563EB]/75 bg-gradient-to-br from-[#0B2A70] via-[#071D52] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.65)] px-3.5 py-2 flex items-center justify-between gap-2.5 relative overflow-hidden`}
                 >
                   <div
                     aria-hidden="true"
@@ -2871,7 +2871,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 {/* 4. HOT TEAMMATES Card (Lowered / Compact) */}
                 <div
                   className={`${
-                    isDrawer ? 'flex-1 min-h-0 ' : 'w-full h-[clamp(124px,19dvh,168px)] shrink-0 '
+                    isDrawer ? 'flex-1 min-h-0 ' : 'w-full h-[clamp(124px,calc(19*var(--vh)),168px)] shrink-0 '
                   }rounded-xl border border-[#2563EB]/75 bg-gradient-to-b from-[#09225C] via-[#071948] to-[#051238] shadow-[0_8px_22px_rgba(2,10,36,0.6)] overflow-hidden flex flex-col`}
                 >
                   <div className="bg-gradient-to-r from-[#C8102E] via-[#E11D38] to-[#B91C1C] px-3.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
@@ -3183,7 +3183,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
             return (
               <>
-                <div className="relative z-10 flex-1 min-h-0 px-3 pb-2 grid grid-cols-[clamp(240px,21vw,300px)_minmax(0,1fr)_clamp(320px,27vw,396px)] gap-2.5 overflow-hidden">
+                <div className="relative z-10 flex-1 min-h-0 px-3 pb-2 grid grid-cols-[clamp(240px,calc(21*var(--vw)),300px)_minmax(0,1fr)_clamp(320px,calc(27*var(--vw)),396px)] gap-2.5 overflow-hidden">
                   {/* Left Intel Column (Full Height) */}
                   {intelSidebarNode}
 
@@ -3194,7 +3194,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     </div>
 
                     {/* Bottom-Center: POWER CARDS Strip Aligned 1-to-1 With Stadium Arena Pitch */}
-                    <div className="h-[clamp(104px,15.5dvh,124px)] shrink-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3.5 py-1.5 flex items-center gap-3 overflow-hidden">
+                    <div className="h-[clamp(104px,calc(15.5*var(--vh)),124px)] shrink-0 rounded-xl border border-[#2563EB]/65 bg-gradient-to-r from-[#071844] via-[#092058] to-[#1D0B30] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-3.5 py-1.5 flex items-center gap-3 overflow-hidden">
                       <div className="shrink-0 flex flex-col justify-center items-start min-w-[132px] gap-1">
                         <span className="rounded-lg bg-gradient-to-r from-[#DC2626] to-[#E11D38] text-white px-3 py-1.5 font-display text-xs font-extrabold uppercase tracking-wider shadow-sm inline-flex items-center gap-1.5">
                           <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -3224,7 +3224,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                               key={pid}
                               onMouseEnter={prefetchSpecPowerActivationModal}
                               onFocusCapture={prefetchSpecPowerActivationModal}
-                              className="w-[clamp(64px,7.8dvh,86px)] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
+                              className="w-[clamp(64px,calc(7.8*var(--vh)),86px)] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
                             >
                               <SpecPowerTradingCard
                                 powerId={pid}
@@ -3243,7 +3243,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                             type="button"
                             onClick={() => setShowPowerCardsModal(true)}
                             title="View all 11 Power Cards & Mode Unlocks"
-                            className="w-[clamp(64px,7.8dvh,86px)] aspect-[2/3] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
+                            className="w-[clamp(64px,calc(7.8*var(--vh)),86px)] aspect-[2/3] shrink-0 rounded-xl border border-dashed border-[#3B82F6]/35 bg-white/[0.04] hover:border-amber-300/60 text-sky-200/60 hover:text-amber-200 flex items-center justify-center font-mono text-base transition-colors cursor-pointer"
                           >
                             +
                           </button>
@@ -3440,7 +3440,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     </div>
 
                     {/* 3. Bottom-Right FINAL WHISTLE */}
-                    <div className="h-[clamp(104px,15.5dvh,124px)] shrink-0">
+                    <div className="h-[clamp(104px,calc(15.5*var(--vh)),124px)] shrink-0">
                       {isEnded ? (
                         <div className="h-full grid grid-cols-2 gap-2.5">
                           <button
@@ -3982,7 +3982,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         }
       >
         <div className="md:col-span-4 flex flex-col items-center gap-4">
-          <div className="w-[clamp(190px,24vw,270px)]">
+          <div className="w-[clamp(190px,calc(24*var(--vw)),270px)]">
             <DeckCardBack
               variant="HIDDEN"
               subtitle="HOT PLAYER"
@@ -4232,7 +4232,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 onFocusCapture={prefetchSpecPowerActivationModal}
                 className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
               >
-                <div className="w-[clamp(64px,8dvh,84px)]">
+                <div className="w-[clamp(64px,calc(8*var(--vh)),84px)]">
                   <SpecPowerTradingCard
                     powerId={pDef.id}
                     runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
@@ -4375,7 +4375,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     return (
       <Suspense
         fallback={
-          <div className="w-full h-full min-h-[100dvh] flex items-center justify-center bg-[#07111A] text-sky-100 font-display">
+          <div className="w-full h-full min-h-[calc(100*var(--sh))] flex items-center justify-center bg-[#07111A] text-sky-100 font-display">
             Loading Auction…
           </div>
         }

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import './pages.css';
+import { startScreenScale } from './lib/screenScale';
+
+startScreenScale();
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -28,7 +31,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#020B24] text-slate-100 p-6">
+        <div className="min-h-[calc(100*var(--sh))] w-full flex items-center justify-center bg-[#020B24] text-slate-100 p-6">
           <div className="max-w-md w-full rounded-2xl border border-red-400/35 bg-[#051438]/95 p-6 text-center shadow-2xl">
             <h1 className="text-xl font-bold text-white mb-2">SquadBreak Recovery</h1>
             <p className="text-sm text-slate-300 mb-4">

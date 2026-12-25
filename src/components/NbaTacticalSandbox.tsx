@@ -1078,8 +1078,8 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
               <div
                 className={`grid gap-1.5 sm:gap-2 ${
                   selectedMode === 'EAST' || selectedMode === 'WEST'
-                    ? 'grid-cols-2 min-[380px]:grid-cols-4'
-                    : 'grid-cols-3 min-[420px]:grid-cols-5'
+                    ? 'grid-cols-2 grid-cols-4'
+                    : 'grid-cols-3 sm:grid-cols-5'
                 }`}
               >
                 {selectedMode === 'ALL_STAR' && (
@@ -1871,8 +1871,8 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
               <div
                 className={`grid gap-1.5 ${
                   selectedMode === 'EAST' || selectedMode === 'WEST'
-                    ? 'grid-cols-2 min-[380px]:grid-cols-4'
-                    : 'grid-cols-3 min-[420px]:grid-cols-5'
+                    ? 'grid-cols-2 grid-cols-4'
+                    : 'grid-cols-3 sm:grid-cols-5'
                 }`}
               >
                 {selectedMode === 'ALL_STAR' && (

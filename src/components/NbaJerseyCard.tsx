@@ -1320,7 +1320,7 @@ export const NbaJerseyTradingCard: React.FC<NbaJerseyCardProps> = ({
 
           <div
             className={`p-4 flex items-center gap-4 ${
-              inGameCanvas ? 'flex-row' : 'flex-col min-[380px]:flex-row'
+              inGameCanvas ? 'flex-row' : 'flex-row'
             }`}
           >
             <div className={`${inGameCanvas ? 'w-[144px]' : 'w-[116px]'} shrink-0`}>

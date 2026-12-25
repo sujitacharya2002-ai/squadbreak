@@ -40,7 +40,7 @@ export const ResultsLayout: React.FC<ResultsLayoutProps> = ({
       <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-45" />
 
       <div
-        className={`sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,96%)] h-[min(92dvh,940px)] max-h-[94dvh] rounded-[var(--radius-panel)] border border-blue-400/45 bg-[#041033]/96 shadow-[var(--shadow-modal)] flex flex-col md:flex-row overflow-hidden ${className}`}
+        className={`sb-results-overlay relative z-10 animate-overlay-pop w-[min(1560px,96%)] h-[min(calc(92*var(--vh)),940px)] max-h-[calc(94*var(--vh))] rounded-[var(--radius-panel)] border border-blue-400/45 bg-[#041033]/96 shadow-[var(--shadow-modal)] flex flex-col md:flex-row overflow-hidden ${className}`}
       >
         <aside className="sb-results-sidebar shrink-0 w-full md:w-64 lg:w-72 border-b md:border-b-0 md:border-r border-blue-400/25 bg-[#051438]/95 p-3 sm:p-5 flex flex-col justify-between gap-3">
           {sidebar}

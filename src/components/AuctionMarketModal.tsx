@@ -440,9 +440,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
         </header>
 
         {/* BODY: COMPACT SEARCH/FILTERS + GENEROUS CARD SCROLL AREA + STICKY FOOTER */}
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
+        <div className="sb-picker-body flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
           {/* FILTER BAR ROW 1: SEARCH + QUICK TOGGLES + LIVE COUNT */}
-          <div className="shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
+          <div className="sb-picker-tools shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
             {/* Search Box with Clear Button & '/' Hint */}
             <div className="relative flex-1 min-w-[min(220px,100%)]">
               <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -634,7 +634,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
           </div>
 
           {/* PAGINATED 20-PLAYER CARDS GRID */}
-          <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
+          <div className="sb-picker-list relative flex-1 min-h-0 flex flex-col rounded-2xl border border-[#2563EB]/45 bg-[#020B24]/88 overflow-hidden">
             <div
               ref={scrollContainerRef}
               className="flex-1 min-h-0 overflow-y-auto overscroll-contain sb-market-scroll p-2.5 sm:p-3"
@@ -658,7 +658,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] min-[1340px]:grid-cols-10 gap-1.5 sm:gap-2 justify-items-center">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] gap-1.5 sm:gap-2 justify-items-center">
                   {pageItems.map(({ source, player, price }) => {
                     const affordable = myCoins >= price;
                     const isHotTm = isSpecialPlayerTeammate(player, specialCard);

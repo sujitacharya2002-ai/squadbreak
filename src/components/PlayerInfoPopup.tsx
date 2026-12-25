@@ -136,16 +136,14 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
 
         {/* Center Square Content: Card Visual + Structured Player Dossier */}
         <div
-          className={`p-4 flex items-center gap-4 ${
-            inGameCanvas ? 'flex-row' : 'flex-col min-[380px]:flex-row'
-          }`}
+          className="p-3 lg:p-4 flex items-center gap-4"
         >
-          <div className={`${inGameCanvas ? 'w-[172px]' : 'w-[126px] sm:w-[144px]'} shrink-0`}>
+          <div className={`${inGameCanvas ? 'w-[132px] lg:w-[172px]' : 'w-[126px] sm:w-[144px]'} shrink-0`}>
             {cardPreview}
           </div>
 
           <div className="w-full flex-1 min-w-0 divide-y divide-white/10 text-xs">
-            <div className="py-1.5 first:pt-0 flex items-center justify-between gap-2">
+            <div className="py-1 lg:py-1.5 first:pt-0 flex items-center justify-between gap-2">
               <span className="text-slate-400 shrink-0">Club</span>
               <span
                 className={`font-semibold text-right truncate ${
@@ -161,14 +159,14 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
               </span>
             </div>
 
-            <div className="py-1.5 flex items-center justify-between gap-2">
+            <div className="py-1 lg:py-1.5 flex items-center justify-between gap-2">
               <span className="text-slate-400 shrink-0">League</span>
               <span className="font-semibold text-blue-200 text-right truncate" title={domesticLeague}>
                 {card.tier === 'LEGEND' ? `${domesticLeague} · 10P` : domesticLeague}
               </span>
             </div>
 
-            <div className="py-1.5 flex items-center justify-between gap-2">
+            <div className="py-1 lg:py-1.5 flex items-center justify-between gap-2">
               <span className="text-slate-400 shrink-0">Nation</span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-white min-w-0">
                 <CountryFlag nationality={card.nationality} size="xs" />
@@ -176,19 +174,19 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
               </span>
             </div>
 
-            <div className="py-1.5 flex items-center justify-between gap-2">
+            <div className="py-1 lg:py-1.5 flex items-center justify-between gap-2">
               <span className="text-slate-400 shrink-0">Region</span>
               <span className="font-medium text-slate-200 text-right truncate">{continent}</span>
             </div>
 
-            <div className="py-1.5 flex items-center justify-between gap-2">
+            <div className="py-1 lg:py-1.5 flex items-center justify-between gap-2">
               <span className="text-slate-400 shrink-0">Role</span>
               <span className="font-medium text-slate-200 text-right truncate">
                 {roleLabel.charAt(0) + roleLabel.slice(1).toLowerCase()} · {card.position} Deck
               </span>
             </div>
 
-            <div className="py-1.5 last:pb-0 flex items-center justify-between gap-2 font-mono tabular-nums">
+            <div className="py-1 lg:py-1.5 last:pb-0 flex items-center justify-between gap-2 font-mono tabular-nums">
               <span className="font-sans text-slate-400 shrink-0">Profile</span>
               <span className="text-[11px] text-slate-200 text-right whitespace-nowrap">
                 {card.preferredFoot} · SM {card.skillMoves}★ · WF {card.weakFoot}★
@@ -198,7 +196,7 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
         </div>
 
         {/* Bottom 6-Attribute Stat Bar */}
-        <div className="px-4 py-3 border-t border-white/10 bg-black/25 space-y-2">
+        <div className="px-4 py-2 lg:py-3 border-t border-white/10 bg-black/25 space-y-1.5 lg:space-y-2">
           <div className="grid grid-cols-6 gap-2">
             {statLabels.map((label, idx) => {
               const val = card.stats[idx] ?? 70;
