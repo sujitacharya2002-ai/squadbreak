@@ -264,8 +264,6 @@ interface AuctionModeArenaProps {
   } | null;
 }
 
-const PITCH_ROWS: Position[] = ['ATK', 'MID', 'DEF', 'GK'];
-
 async function copyShareUrl(code: string): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   const url = new URL(window.location.href);
@@ -315,7 +313,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   mpSpecialCardEarned,
 }) => {
   const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(room.mySeatIndex);
-  const [opponentPreviewSeat, setOpponentPreviewSeat] = useState<number | null>(null);
   const [hoveredSwapSlotKey, setHoveredSwapSlotKey] = useState<string | null>(null);
   const [selectingPowerId, setSelectingPowerId] = useState<PowerCardId | null>(null);
   const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
@@ -521,7 +518,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     showAuctionRulesOverlay ||
     showRulebook ||
     showRulesModal ||
-    opponentPreviewSeat !== null ||
     isDrawingFormation ||
     preMatchStage !== 'NONE' ||
     selectingPowerId !== null;
@@ -539,7 +535,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     if (isEnded) {
       setShowResultsModal(true);
       setMarketModalOpen(false);
-      setOpponentPreviewSeat(null);
       setHoveredSwapSlotKey(null);
     } else {
       setShowResultsModal(false);
@@ -837,11 +832,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const participantItems: ArenaParticipantItem[] = sm.seatSummaries.map((s) => {
     const isMe = s.seatIndex === sm.mySeatIndex;
-    const isInspected = isEnded
-      ? inspectedSeatIndex === s.seatIndex
-      : opponentPreviewSeat === s.seatIndex;
+    const isInspected = isEnded && inspectedSeatIndex === s.seatIndex;
     const isEliminated = Boolean(s.eliminated) || eliminatedSeats.includes(s.seatIndex);
-    const coins = s.coins ?? auctionState.seatCoins[s.seatIndex] ?? 0;
 
     let statusLabel = 'WAIT';
     let isActive = false;
@@ -877,22 +869,17 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     return {
       id: s.seatIndex,
       name: s.displayName || (isMe ? 'You' : `Player ${s.seatIndex + 1}`),
-      subtitle: isEliminated ? 'Eliminated (Out of Coins)' : `${coins} Coins · ${s.formationCode}`,
-      scoreLabel: isMe || isEnded ? `${s.liveScore}P` : `${s.teammatesCount ?? 0}/3 TM`,
+      // Rivals' coins, points and formation stay hidden until the match ends.
+      subtitle: isMe && !isEliminated ? `${auctionState.myCoins} Coins` : undefined,
+      scoreLabel: isMe || isEnded ? `${s.liveScore}P` : '',
       statusLabel,
       isYou: isMe,
       isBot: s.isBot,
       isActiveTurn: isActive,
       isEliminated,
       isInspected,
-      clickable: true,
-      onClick: () => {
-        if (isEnded) {
-          setInspectedSeatIndex(s.seatIndex);
-        } else {
-          setOpponentPreviewSeat((prev) => (prev === s.seatIndex ? null : s.seatIndex));
-        }
-      },
+      clickable: isEnded,
+      onClick: () => setInspectedSeatIndex(s.seatIndex),
     };
   });
 
@@ -1313,19 +1300,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
                 : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE] hover:border-[#60A5FA]/90';
 
-              const seatCoins = sm.seatSummaries.find((seat) => seat.seatIndex === p.id)?.coins ?? 0;
-
               return (
                 <button
                   key={p.id}
                   type="button"
                   disabled={!p.clickable}
                   onClick={p.onClick}
-                  title={
-                    isEnded
-                      ? `Inspect ${p.name}'s Starting XI`
-                      : `Preview ${p.name} (${p.subtitle ?? ''})`
-                  }
+                  title={isEnded ? `See ${p.name}'s eleven` : p.name}
                   className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 transition-all ${tabClasses} ${
                     p.clickable ? 'cursor-pointer' : 'cursor-default'
                   }`}
@@ -1343,7 +1324,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         isHighlighted ? 'text-[#FEF08A]' : 'text-[#93C5FD]'
                       }`}
                     >
-                      · {seatCoins.toLocaleString()}C
+                      · {auctionState.myCoins.toLocaleString()}C
                     </span>
                   )}
                 </button>
@@ -1731,19 +1712,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
               )}
 
-              {/* Top-Left Formation Lock Pill (Figma Artboard 1) */}
+              {/* Formation, tucked into the corner of the pitch markings */}
               <div
-                aria-label={`Locked Formation ${displayedFormation.code}`}
-                title="Team formations are randomized and locked in Auction Mode"
-                className={`absolute ${
-                  isWaitingForMySlot ? 'top-13' : 'top-2'
-                } left-2 z-20 rounded-full bg-[#071A4A]/92 border border-[#3B82F6]/60 px-[clamp(8px,0.75vw,13px)] py-[clamp(2px,0.32dvh,4px)] shadow-md font-display text-[clamp(11px,0.84vw,14px)] font-extrabold tracking-wide uppercase text-white inline-flex items-center gap-1`}
+                aria-label={`Formation ${displayedFormation.code}`}
+                className={`sb-auction-formation-tag ${isWaitingForMySlot ? 'sb-auction-formation-tag--below-banner' : ''}`}
               >
-                <Lock className="w-[clamp(9px,1.05dvh,11.5px)] h-[clamp(9px,1.05dvh,11.5px)] text-[#FCD34D] shrink-0" />
-                <span>
-                  <span className="sb-auction-formation-label">PLAYING XI · </span>
-                  {displayedFormation.code}
-                </span>
+                {displayedFormation.code}
               </div>
 
               {/* Floating Top-Right Pill (Only When Inspecting Rival XI or Out-of-Pos Warning) */}
@@ -2040,13 +2014,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   ? activeLot.currentBid
                   : 0
                 : 0;
-              const highestBidderName =
-                activeLot && activeLot.highestBidderSeat !== null
-                  ? activeLot.highestBidderSeat === sm.mySeatIndex
-                    ? 'You'
-                    : room.seats.find((s) => s.seatIndex === activeLot.highestBidderSeat)
-                        ?.displayName ?? 'Rival'
-                  : null;
               const idleDiscardMinPrice = firstDiscard
                 ? getPlayerMinDiscardPrice(firstDiscard.player, auctionState.config)
                 : 0;
@@ -2174,24 +2141,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 </span>
                               </div>
                             </div>
-                          </div>
-                          <div className="border-t border-[#EAB308]/25 bg-[#051438]/75 px-2 py-0.5 flex items-center justify-between gap-1.5 font-mono text-[clamp(11px,0.84vw,14px)]">
-                            <span className="sb-auction-compact-hide-xs text-[#93C5FD]/85 uppercase font-bold">Leader</span>
-                            <span
-                              className={`font-extrabold truncate ${
-                                highestBidderName ? 'text-[#6EE7B7]' : 'text-sky-200/75'
-                              }`}
-                            >
-                              {highestBidderName
-                                ? highestBidderName
-                                : activeLot
-                                ? 'No bids yet'
-                                : firstDiscard
-                                ? 'Ready to bid'
-                                : isPickAllowed
-                                ? 'Tap the deck'
-                                : 'Waiting'}
-                            </span>
                           </div>
                           <AuctionTimerBar
                             expiresAt={activeLot?.bidTurnExpiresAt}
@@ -2907,98 +2856,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             </div>
           </div>
         </Modal>
-
-        {/* LIVE MANAGER PREVIEW MODAL (Clickable Mid-Match Opponent / Self Summary) */}
-        {!isEnded && opponentPreviewSeat !== null && (() => {
-          const previewSummary = sm.seatSummaries.find(
-            (s) => s.seatIndex === opponentPreviewSeat
-          );
-          if (!previewSummary) return null;
-          const isMePreview = previewSummary.seatIndex === sm.mySeatIndex;
-          const previewFormation = resolveFormation(
-            isMePreview ? sm.myFormationId : previewSummary.formationCode
-          );
-          const previewRows = getFormationVisualRows(previewFormation);
-          const previewCoins =
-            previewSummary.coins ?? auctionState.seatCoins[previewSummary.seatIndex] ?? 0;
-          const isPreviewElim =
-            Boolean(previewSummary.eliminated) ||
-            eliminatedSeats.includes(previewSummary.seatIndex);
-          return (
-            <Modal
-              open
-              onClose={() => setOpponentPreviewSeat(null)}
-              ariaLabel={`${previewSummary.displayName} Manager Preview`}
-              title={
-                <span>
-                  {previewSummary.displayName}{' '}
-                  <span className="text-amber-300">· {previewFormation.code}</span>
-                </span>
-              }
-              subtitle={isMePreview ? 'Your Manager Status' : 'Rival Scout Report'}
-              size="sm"
-              zLayer="overlay"
-              showBackdropArt={false}
-              bodyClassName="p-4 space-y-3.5"
-            >
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-2.5 py-2 text-center">
-                  <div className="font-mono text-[10px] uppercase text-amber-200/80">Coins</div>
-                  <div className="font-display text-base font-black text-amber-300 tabular-nums">
-                    {previewCoins}C
-                  </div>
-                </div>
-                <div className="rounded-xl border border-sky-400/35 bg-[#041132]/90 px-2.5 py-2 text-center">
-                  <div className="font-mono text-[10px] uppercase text-sky-200/80">
-                    Hot Mates
-                  </div>
-                  <div className="font-display text-base font-black text-white tabular-nums">
-                    {previewSummary.teammatesCount ?? 0}/3
-                  </div>
-                </div>
-                <div className="rounded-xl border border-sky-400/35 bg-[#041132]/90 px-2.5 py-2 text-center">
-                  <div className="font-mono text-[10px] uppercase text-sky-200/80">
-                    Powers
-                  </div>
-                  <div className="font-display text-base font-black text-emerald-300 tabular-nums">
-                    +{previewSummary.powerBonusPts}P ({previewSummary.powerCount ?? 0})
-                  </div>
-                </div>
-              </div>
-
-              {/* Mini Formation Pitch Diagram (Hidden XI Identities Until Full Time) */}
-              <div className="rounded-xl border border-emerald-400/35 bg-[#041A12] px-3 py-3 space-y-2">
-                <div className="flex items-center justify-between text-[10.5px] font-mono text-emerald-200/90">
-                  <span>FORMATION: {previewFormation.name}</span>
-                  <span>
-                    {previewSummary.cardCount}/11 FIELDED · {previewFormation.code}
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {previewRows.map((row) => (
-                    <div key={row.key} className="flex items-center justify-center gap-2">
-                      {row.indices.map((idx) => (
-                        <span
-                          key={`${row.pos}-${idx}`}
-                          className="w-8 h-10 rounded-md border border-emerald-300/45 bg-emerald-950/70 flex items-center justify-center font-mono text-[9.5px] font-extrabold text-emerald-100"
-                        >
-                          {row.pos === 'ATK' ? 'ATT' : row.pos}
-                        </span>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-                {!isMePreview && (
-                  <p className="text-[10.5px] text-center text-sky-200/75">
-                    {isPreviewElim
-                      ? 'This manager has been eliminated (out of coins).'
-                      : 'Opponent player identities reveal at Final Whistle.'}
-                  </p>
-                )}
-              </div>
-            </Modal>
-          );
-        })()}
 
         {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
       </div>

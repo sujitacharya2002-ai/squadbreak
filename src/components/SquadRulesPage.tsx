@@ -66,6 +66,7 @@ const CARD_VALUES = [
   { img: 'card-ngumoha', label: 'Silver card', points: CARD_TIER_RULES.SILVER.points, color: '#D3DCEB' },
   { img: 'card-oyarzabal', label: 'Gold card', points: CARD_TIER_RULES.GOLD.points, color: '#FFD23F' },
   { img: 'card-yamal', label: 'Elite card', points: CARD_TIER_RULES.ELITE.points, color: '#C9A2FF' },
+  { img: 'card-legend', label: 'Legend card', points: CARD_TIER_RULES.LEGEND.points, color: '#FF9FB0' },
 ];
 
 interface SquadRulesPageProps {
@@ -118,7 +119,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
           </div>
         </div>
       ))}
-      <div className="sbp-b sbp-worth" style={place([608, 478, 652, undefined, 24], [348, 270, 468, undefined, 28])}>
+      <div className="sbp-b sbp-worth" style={place([608, 478, 612, undefined, 24], [348, 264, 484, undefined, 17])}>
         {CARD_VALUES.map((card) => (
           <div key={card.img}>
             <img src={`${ART}/${card.img}.webp`} alt={card.label} />

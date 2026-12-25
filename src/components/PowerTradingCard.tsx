@@ -1558,92 +1558,6 @@ export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   WORLD_CHAMPIONS: '/src/assets/images/power_world_champions_art_1797661428257.jpg',
 };
 
-const SpecMiniCrest: React.FC<{ kind: SpecPowerCrestKind; color: string }> = ({
-  kind,
-  color,
-}) => {
-  switch (kind) {
-    case 'crown':
-      return (
-        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
-          <path d="M2 14L4 5L8.5 9.5L12 3L15.5 9.5L20 5L22 14H2ZM3 15.5H21V17H3V15.5Z" fill={color} />
-        </svg>
-      );
-    case 'diamond':
-      return (
-        <svg viewBox="0 0 20 18" className="w-[clamp(8px,11cqw,13px)] h-[clamp(7px,9.5cqw,11px)] shrink-0" aria-hidden="true">
-          <path d="M5 2H15L19 7L10 17L1 7L5 2Z" fill={color} />
-        </svg>
-      );
-    case 'nodes':
-      return (
-        <svg viewBox="0 0 22 18" className="w-[clamp(9px,12cqw,14px)] h-[clamp(7px,9.5cqw,11px)] shrink-0" aria-hidden="true">
-          <path d="M11 3L18 9L11 15L4 9L11 3Z" fill="none" stroke={color} strokeWidth="2" />
-          <circle cx="11" cy="3" r="2.3" fill={color} />
-          <circle cx="18" cy="9" r="2.3" fill={color} />
-          <circle cx="11" cy="15" r="2.3" fill={color} />
-          <circle cx="4" cy="9" r="2.3" fill={color} />
-        </svg>
-      );
-    case 'globe':
-      return (
-        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke={color} strokeWidth="1.9" />
-          <ellipse cx="10" cy="10" rx="3.5" ry="7.5" fill="none" stroke={color} strokeWidth="1.5" />
-          <line x1="2.5" y1="10" x2="17.5" y2="10" stroke={color} strokeWidth="1.5" />
-        </svg>
-      );
-    case 'bolt':
-      return (
-        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
-          <path d="M11.5 1.5L4 11H10L8.5 18.5L16 9H10L11.5 1.5Z" fill={color} />
-        </svg>
-      );
-    case 'wingstar':
-      return (
-        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
-          <path d="M12 2L14 7H19L15 10.2L16.5 15L12 12L7.5 15L9 10.2L5 7H10L12 2Z" fill={color} />
-          <path d="M1 5L5.5 8L3 11M23 5L18.5 8L21 11" stroke={color} strokeWidth="1.6" strokeLinecap="round" fill="none" />
-        </svg>
-      );
-    case 'stars':
-      return (
-        <svg viewBox="0 0 24 18" className="w-[clamp(9px,12cqw,15px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
-          <circle cx="12" cy="9" r="6.2" fill="none" stroke={color} strokeWidth="1.4" strokeDasharray="2.2 2.4" />
-          <path d="M12 5L13 7.6H15.8L13.5 9.2L14.3 11.8L12 10.2L9.7 11.8L10.5 9.2L8.2 7.6H11L12 5Z" fill={color} />
-        </svg>
-      );
-    case 'eagle':
-      return (
-        <svg viewBox="0 0 24 18" className="w-[clamp(10px,13cqw,16px)] h-[clamp(7px,9cqw,11px)] shrink-0" aria-hidden="true">
-          <path d="M2 5L8 8L12 3L16 8L22 5L18 12L12 16L6 12L2 5Z" fill={color} />
-        </svg>
-      );
-    case 'sun':
-      return (
-        <svg viewBox="0 0 20 20" className="w-[clamp(8px,11cqw,13px)] h-[clamp(8px,11cqw,13px)] shrink-0" aria-hidden="true">
-          <circle cx="10" cy="10" r="4.2" fill={color} />
-          <path d="M10 1.5V4M10 16V18.5M1.5 10H4M16 10H18.5M4 4L5.8 5.8M14.2 14.2L16 16M16 4L14.2 5.8M5.8 14.2L4 16" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
-        </svg>
-      );
-    case 'horizon':
-      return (
-        <svg viewBox="0 0 24 16" className="w-[clamp(10px,13cqw,15px)] h-[clamp(7px,9cqw,10px)] shrink-0" aria-hidden="true">
-          <path d="M5 12A7 7 0 0 1 19 12H5Z" fill={color} />
-          <path d="M2 14H22M12 1.5V3.8M5.5 4.2L7 6M18.5 4.2L17 6" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
-        </svg>
-      );
-    case 'trophy':
-      return (
-        <svg viewBox="0 0 22 20" className="w-[clamp(9px,11.5cqw,14px)] h-[clamp(8px,10.5cqw,12px)] shrink-0" aria-hidden="true">
-          <path d="M6 3H16V8.5C16 11.4 13.8 13.5 11 13.5C8.2 13.5 6 11.4 6 8.5V3Z" fill={color} />
-          <path d="M6 4.5H3.5C3.5 7.5 4.5 9 6 9.5M16 4.5H18.5C18.5 7.5 17.5 9 16 9.5" fill="none" stroke={color} strokeWidth="1.6" />
-          <path d="M11 13.5V16.5M7.5 17.5H14.5" stroke={color} strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      );
-  }
-};
-
 const SpecFallbackEmblem: React.FC<{
   powerId: PowerCardId;
   theme: SpecPowerTheme;
@@ -1715,6 +1629,14 @@ const SpecFallbackEmblem: React.FC<{
   </svg>
 );
 
+const NAMEPLATE_PATH = 'M10 246H58L73 260H177L192 246H240V330L230 340H20L10 330Z';
+
+/** Largest font size, in card units, that keeps a title inside the nameplate. */
+function engravedFontSize(title: string): number {
+  const width = [...title].reduce((sum, c) => sum + ('MW'.includes(c) ? 0.95 : 'I '.includes(c) ? 0.3 : 0.72), 0);
+  return Math.min(title.length > 4 ? 46 : 58, 208 / width);
+}
+
 export interface SpecPowerTradingCardProps {
   powerId: PowerCardId;
   runtimeStatus: PowerRuntimeStatus;
@@ -1767,29 +1689,15 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
     `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`;
 
   const titleText = def.title.toUpperCase();
-  const isWorldChamps = powerId === 'WORLD_CHAMPIONS';
 
-  const frameRimStops: [string, string, string] = isSelecting
+  const rim: [string, string, string] = isSelecting
     ? ['#A5F3FC', '#22D3EE', '#0E7490']
     : isUsed
     ? ['#A7F3D0', '#10B981', '#065F46']
     : theme.outerStops;
-
-  const plaqueStroke = isSelecting
-    ? '#22D3EE'
-    : isUsed
-    ? '#34D399'
-    : theme.accentStroke;
-
-  const titleFontSize = isWorldChamps
-    ? 'clamp(6px, min(11.4cqw, 7.6cqh), 13.5px)'
-    : titleText.length <= 4
-    ? 'clamp(9px, min(18cqw, 11.5cqh), 22px)'
-    : titleText.length <= 8
-    ? 'clamp(7.2px, min(14.6cqw, 9.6cqh), 17.5px)'
-    : titleText.length <= 9
-    ? 'clamp(6.8px, min(13cqw, 8.8cqh), 16px)'
-    : 'clamp(6.4px, min(12cqw, 8.2cqh), 14.5px)';
+  const [plateLight, plateDark] = theme.footerStops;
+  const titleLines = titleText.length > 11 ? titleText.split(' ') : [titleText];
+  const titleSize = Math.min(...titleLines.map(engravedFontSize));
 
   const cardShell = (
     <div
@@ -1820,168 +1728,85 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
         />
       )}
 
-      {/* Metallic Double-Bevel Outer Frame */}
-      <div
-        className="relative z-10 w-full h-full rounded-[12px] p-[2.5px] shadow-[0_8px_20px_rgba(2,8,28,0.85)]"
-        style={{
-          background: `linear-gradient(145deg, ${frameRimStops[0]} 0%, ${frameRimStops[1]} 48%, ${frameRimStops[2]} 100%)`,
-        }}
-      >
-        {/* Top & Bottom Rim Hot-Spot Glints */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-[2px] rounded-full bg-white/80 blur-[0.8px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-1/3 h-[2px] rounded-full bg-white/75 blur-[0.8px]"
-        />
-
-        {/* Inner Dark Navy Card Face with Hairline Bevel */}
-        <div
-          className="relative w-full h-full rounded-[10px] overflow-hidden flex flex-col justify-between bg-[#030B22]"
-          style={{
-            containerType: 'size',
-            boxShadow: `inset 0 0 0 1px ${plaqueStroke}88`,
-          }}
+      {/* One cast-metal piece: rim, art window and a nameplate with the title cut into it */}
+      <div className="relative z-10 h-full w-full overflow-hidden rounded-[7%/5%] bg-[#030B22] shadow-[0_8px_20px_rgba(2,8,28,0.85)]">
+        {resolvedArt && !imgFailed ? (
+          <img
+            src={resolvedArt}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="pointer-events-none absolute left-[4%] top-[3%] h-[76%] w-[92%] object-cover"
+          />
+        ) : (
+          <SpecFallbackEmblem powerId={powerId} theme={theme} uid={uid} />
+        )}
+        <svg
+          viewBox="0 0 250 350"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={def.title}
+          className="absolute inset-0 h-full w-full"
         >
-          {/* Card Artwork or Fallback Emblem */}
-          {resolvedArt && !imgFailed ? (
-            <img
-              src={resolvedArt}
-              alt={`${def.title} power card artwork`}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center scale-[1.07] transition-transform duration-300 group-hover:scale-[1.12]"
-            />
-          ) : (
-            <SpecFallbackEmblem powerId={powerId} theme={theme} uid={uid} />
-          )}
+          <defs>
+            <linearGradient id={`rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor={rim[0]} />
+              <stop offset="0.45" stopColor={rim[1]} />
+              <stop offset="0.72" stopColor={rim[0]} />
+              <stop offset="1" stopColor={rim[2]} />
+            </linearGradient>
+            <linearGradient id={`plate-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={plateLight} />
+              <stop offset="1" stopColor={plateDark} />
+            </linearGradient>
+            <pattern id={`brushed-${uid}`} width="250" height="5" patternUnits="userSpaceOnUse">
+              <path d="M0 1H250" stroke="#fff" strokeOpacity="0.2" strokeWidth="0.8" />
+              <path d="M0 3.5H250" stroke="#000" strokeOpacity="0.1" strokeWidth="0.8" />
+            </pattern>
+          </defs>
 
-          {/* Diagonal Stadium Color Flares (Red/Blue & Card-Specific Streaks) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 mix-blend-screen opacity-75"
-            style={{
-              background: `radial-gradient(ellipse 68% 42% at 6% 62%, ${theme.beamLeftColor} 0%, transparent 72%), radial-gradient(ellipse 68% 42% at 94% 58%, ${theme.beamRightColor} 0%, transparent 72%)`,
-            }}
+          {/* Rim, with the art window cut out of it */}
+          <path
+            fillRule="evenodd"
+            fill={`url(#rim-${uid})`}
+            d="M0 0H250V350H0Z M22 12L12 22V236L62 236L76 250H174L188 236H238V22L228 12Z"
+          />
+          <path
+            d="M22 12L12 22V236L62 236L76 250H174L188 236H238V22L228 12Z"
+            fill="none"
+            stroke={theme.footerText}
+            strokeOpacity="0.75"
+            strokeWidth="2.5"
           />
 
-          {/* Top & Bottom Dark-Navy Contrast Scrims Keeping Center Emblem Luminous */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,9,28,0.88)_0%,rgba(2,9,28,0.18)_20%,rgba(2,9,28,0.04)_52%,rgba(2,9,28,0.55)_74%,rgba(2,9,28,0.96)_90%,rgba(2,9,28,0.99)_100%)]"
-          />
+          {/* Nameplate */}
+          <path d={NAMEPLATE_PATH} fill={`url(#plate-${uid})`} />
+          <path d={NAMEPLATE_PATH} fill={`url(#brushed-${uid})`} />
+          <path d={NAMEPLATE_PATH} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" />
 
-          {/* Inner Metallic Hairline Inset */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-[2px] rounded-[8px]"
-            style={{ border: `1px solid ${plaqueStroke}44` }}
-          />
-
-          {/* Top Header Inside Card: — POWER CARD — */}
-          <div className="sb-spec-power-kicker relative z-10 w-full px-[clamp(5px,6cqw,10px)] pt-[clamp(4px,3.6cqh,8px)] pb-[clamp(2px,1.5cqh,4px)] flex items-center justify-center gap-[clamp(3px,3.5cqw,7px)]">
-            <span
-              aria-hidden="true"
-              className="flex-1 h-[1px] max-w-[18%]"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${theme.subColor})`,
-              }}
-            />
-            <span
-              className="font-display font-extrabold uppercase tracking-[0.14em] leading-none whitespace-nowrap drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
-              style={{
-                color: theme.subColor,
-                fontSize: 'clamp(5.2px, min(7.6cqw, 5.2cqh), 9.5px)',
-              }}
-            >
-              POWER CARD
-            </span>
-            <span
-              aria-hidden="true"
-              className="flex-1 h-[1px] max-w-[18%]"
-              style={{
-                background: `linear-gradient(90deg, ${theme.subColor}, transparent)`,
-              }}
-            />
-          </div>
-
-          {/* Bottom Sculpted Chamfered Nameplate With Card-Specific Crest & Card Name */}
-          <div className="sb-spec-power-plate relative z-10 mx-[clamp(4px,5cqw,8px)] mb-[clamp(4px,3.8cqh,8px)] px-[clamp(4px,5cqw,9px)] pt-[clamp(3px,2.4cqh,6px)] pb-[clamp(4px,3.4cqh,7px)] flex flex-col items-center justify-center text-center">
-            {/* Crisp SVG Chamfered Octagon Plaque */}
-            <svg
-              viewBox="0 0 200 72"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
-            >
-              <defs>
-                <linearGradient id={`plaque-rim-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor={frameRimStops[0]} />
-                  <stop offset="50%" stopColor={frameRimStops[1]} />
-                  <stop offset="100%" stopColor={frameRimStops[2]} />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 16 2 H 184 L 198 18 V 54 L 184 70 H 16 L 2 54 V 18 Z"
-                fill={theme.plaqueFill}
-                stroke={`url(#plaque-rim-${uid})`}
-                strokeWidth="3.2"
-              />
-              <path
-                d="M 18 5.5 H 182 L 194.5 19.5 V 52.5 L 182 66.5 H 18 L 5.5 52.5 V 19.5 Z"
-                fill="none"
-                stroke={plaqueStroke}
-                strokeOpacity="0.45"
-                strokeWidth="1.1"
-              />
-            </svg>
-
-            {/* Centered Mini Crest Divider (Unique Per Card) */}
-            <div className="relative z-10 w-3/4 flex items-center justify-center gap-[clamp(3px,3cqw,6px)] mb-[clamp(1px,1.2cqh,3px)]">
-              <span
-                aria-hidden="true"
-                className="flex-1 h-[1px]"
-                style={{
-                  background: `linear-gradient(90deg, transparent, ${plaqueStroke})`,
-                }}
-              />
-              <SpecMiniCrest kind={theme.crestKind} color={theme.subColor} />
-              <span
-                aria-hidden="true"
-                className="flex-1 h-[1px]"
-                style={{
-                  background: `linear-gradient(90deg, ${plaqueStroke}, transparent)`,
-                }}
-              />
-            </div>
-
-            {/* Card Title */}
-            {isWorldChamps ? (
-              <div
-                className="relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.03] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
-                style={{
-                  color: theme.titleColor,
-                  fontSize: titleFontSize,
-                }}
-              >
-                <div>WORLD</div>
-                <div>CHAMPIONS</div>
-              </div>
-            ) : (
-              <div
-                className="sb-spec-power-title relative z-10 w-full font-display font-black uppercase tracking-[0.02em] leading-[1.06] whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
-                style={{
-                  color: theme.titleColor,
-                  fontSize: titleFontSize,
-                }}
-              >
-                {titleText}
-              </div>
-            )}
-          </div>
-        </div>
+          {/* Engraved title: the pale copy just below reads as the lit lower edge of the cut */}
+          {titleLines.map((line, index) => {
+            const y = titleLines.length > 1 ? 283 + index * 32 : 300;
+            const text = {
+              x: 125,
+              textAnchor: 'middle' as const,
+              dominantBaseline: 'central' as const,
+              fontFamily: 'Outfit, sans-serif',
+              fontWeight: 800,
+              fontSize: titleSize,
+            };
+            return (
+              <g key={line}>
+                <text {...text} y={y + 2.2} fill="#fff" fillOpacity="0.75">
+                  {line}
+                </text>
+                <text {...text} y={y} fill={theme.footerText}>
+                  {line}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
     </div>
   );

@@ -1222,9 +1222,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.18),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.44)_100%)]" />
         </div>
 
-        {/* Top-Right Playing XI Formation Pill */}
-        <div className="pointer-events-none absolute top-2.5 right-3 z-20 rounded-full bg-[#071A4A]/92 border border-[#E11D38]/85 px-3.5 py-1 shadow-md font-display text-xs font-extrabold tracking-wide uppercase text-white">
-          PLAYING XI · {displayedFormation.code}
+        {/* Formation, tucked into the corner of the pitch markings */}
+        <div aria-label={`Formation ${displayedFormation.code}`} className="sb-formation-tag absolute top-6 right-7 z-20">
+          {displayedFormation.code}
         </div>
 
         {/* Dynamic Formation-Aware 11-Card Grid */}

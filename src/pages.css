@@ -78,12 +78,23 @@
 
 /* Home */
 .sbp-home-shade { background: linear-gradient(90deg, #030d2b 0%, rgba(3, 13, 43, 0.93) 36%, rgba(5, 24, 72, 0.38) 62%, rgba(5, 24, 72, 0.3) 100%); }
-.sbp-nav { display: flex; justify-content: flex-end; gap: calc(8 * var(--u)); }
+.sbp-topbar {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: calc(80 * var(--u));
+  padding-inline: max(calc(20 * var(--u)), calc(50vw - 576 * var(--u)));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(3, 13, 43, 0.72);
+  border-bottom: 1px solid rgba(120, 160, 240, 0.3);
+  font-size: calc(15 * var(--u));
+}
+.sbp-topbar > img { height: calc(68 * var(--u)); width: auto; }
+.sbp-nav { display: flex; gap: calc(8 * var(--u)); height: calc(44 * var(--u)); }
 .sbp-nav .sbp-btn { height: 100%; padding: 0 1em; }
 .sbp-fan > img { position: absolute; }
-.sbp-brand { text-align: center; }
-.sbp-brand img { display: block; width: 100%; height: auto; }
-.sbp-brand span { display: block; font-family: 'Bebas Neue', Impact, sans-serif; letter-spacing: 0.04em; line-height: 1.2; }
 
 /* Lobby */
 .sbp-lobby-shade { background: linear-gradient(180deg, rgba(3, 13, 43, 0.62) 0%, rgba(5, 24, 72, 0.22) 30%, rgba(5, 24, 72, 0.3) 100%); }
@@ -121,8 +132,12 @@
   place-items: center;
 }
 .sbp-check svg { width: 0.8em; height: 0.8em; stroke-width: 3; }
-.sbp-bid { display: flex; align-items: center; justify-content: space-between; gap: 0.4em; padding: 0 0.9em; font-weight: 600; }
-.sbp-bid input { width: 3.4em; padding: 0; border: 0; background: transparent; color: #fff; font: 600 1.05em var(--font-mono); text-align: right; }
+.sbp-bid { display: flex; align-items: center; justify-content: space-between; gap: 0.3em; padding: 0 0.7em; font-weight: 600; }
+.sbp-bid b { font: 600 1.05em var(--font-mono); color: #fff; }
+.sbp-ad-btn { flex: 1.5 !important; }
+.sbp-bid ~ .sbp-ad-btn { flex: 1.1 !important; flex-direction: column; gap: 0; }
+.sbp-ad-btn > span { display: flex; align-items: center; gap: 0.3em; color: #ffd23f; }
+.sbp-bid input { width: 2.6em; flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: transparent; color: #fff; font: 600 1.05em var(--font-mono); text-align: right; }
 .sbp-code { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em; color: #ffd23f; user-select: all; }
 .sbp-seat {
   position: relative;
@@ -211,10 +226,11 @@
   .sbp-toggle { padding: 0 0.7em; }
   .sbp-seat-name svg { display: none; }
   .sbp-room-name .sbp-seat-name svg { display: block; }
-  .sbp-worth > div { display: flex; align-items: center; gap: calc(6 * var(--u)); }
-  .sbp-worth img { width: calc(66 * var(--u)); }
-  .sbp-worth p { width: auto; margin: 0; text-align: left; }
-  .sbp-worth small { display: block; font-size: 0.43em; }
+  .sbp-worth img, .sbp-worth p { width: calc(58 * var(--u)); }
+  .sbp-worth small { font-size: 0.7em; }
+  .sbp-ad-btn { flex-direction: column; gap: 0.1em; }
+  .sbp-topbar { height: calc(60 * var(--u)); padding-inline: max(calc(14 * var(--u)), calc(50vw - 398 * var(--u))); font-size: calc(14 * var(--u)); }
+  .sbp-topbar > img { height: calc(52 * var(--u)); }
   .sbp-select { justify-content: space-between; align-items: center; padding: 0 0.9em; font-weight: 600; color: #c3d3f5; }
   .sbp-select select { height: 100%; border: 0; background: #071a45; color: #fff; font: 600 1.1em var(--font-display); text-align: right; }
 }
@@ -242,8 +258,8 @@
   .sbp-b--auto { height: auto; }
   .sbp-stage > .sbp-panel { display: none; }
   .sbp-home .sbp-stage { justify-content: center; }
-  .sbp-home .sbp-brand { width: calc(150 * var(--u)); margin: 0 auto; }
-  .sbp-home .sbp-nav { justify-content: center; order: -1; }
+  .sbp-topbar { position: sticky; top: 0; height: calc(64 * var(--u)); padding-inline: calc(14 * var(--u)); }
+  .sbp-home .sbp-stage { min-height: calc(100% - 64 * var(--u)); }
   .sbp-home .sbp-fan { height: calc(215 * var(--u)); }
   .sbp-home-shade { background: rgba(3, 13, 43, 0.78); }
   .sbp-seats { height: calc(var(--ph) * var(--u)); }
@@ -275,7 +291,6 @@
 .sbp-code { font-size: 2.1em; line-height: 1.15; }
 .sbp-code-box .sbp-btn { height: calc(48 * var(--u)); padding: 0 1em; }
 .sbp-nba { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); }
-.sbp-step-btn { width: calc(44 * var(--u)); height: calc(44 * var(--u)); }
 .sbp-error {
   position: absolute;
   z-index: 6;

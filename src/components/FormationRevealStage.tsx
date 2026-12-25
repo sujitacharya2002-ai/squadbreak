@@ -27,7 +27,7 @@ const ART = '/assets/squadbreak';
 const POSITIONS: ReadonlyArray<{ key: Position; label: string; color: string }> = [
   { key: 'GK', label: 'GK', color: '#FACC15' },
   { key: 'DEF', label: 'DEF', color: '#38BDF8' },
-  { key: 'MID', label: 'MID', color: '#2EE8B5' },
+  { key: 'MID', label: 'MID', color: '#B983FF' },
   { key: 'ATK', label: 'ATT', color: '#FF7A93' },
 ];
 const COLOR_BY_POSITION = Object.fromEntries(POSITIONS.map((p) => [p.key, p.color])) as Record<Position, string>;

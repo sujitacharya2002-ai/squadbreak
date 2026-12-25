@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   CircleHelp,
+  CirclePlay,
   Copy,
   Gavel,
   Home,
@@ -13,10 +14,8 @@ import {
   Maximize2,
   Menu,
   Minimize2,
-  Minus,
   Pencil,
   Play,
-  Plus,
   Settings,
   Trophy,
   User,
@@ -26,7 +25,7 @@ import {
 } from 'lucide-react';
 import {
   AUCTION_DEFAULT_CONFIG,
-  AUCTION_STARTING_BUDGET_PRESETS,
+  AUCTION_DEFAULT_RARITY_PRICES,
   normalizeAuctionBudget,
   normalizeAuctionRarityPrices,
 } from '../config/auctionConfig';
@@ -44,10 +43,11 @@ import {
   type GameSettings,
 } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
+import { RewardedAdDialog } from './RewardedAdDialog';
 import { Modal, Stage, place } from './ui';
 
 const ART = '/assets/squadbreak';
-const COIN_STEP = 250;
+const DEFAULT_COINS = AUCTION_DEFAULT_CONFIG.startingCoins;
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
   { tier: 'BRONZE', label: 'Bronze', color: '#F0A06A' },
@@ -55,6 +55,9 @@ const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: stri
   { tier: 'GOLD', label: 'Gold', color: '#FFD23F' },
   { tier: 'ELITE', label: 'Elite', color: '#C9A2FF' },
 ];
+
+/** Auction settings that a rewarded ad unlocks for as long as the lobby is open. */
+type CustomSetting = 'coins' | 'bids';
 
 interface LobbyPageProps {
   room: MultiplayerRoomSnapshot;
@@ -171,6 +174,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   onOpenSettings,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
+  const [adFor, setAdFor] = useState<CustomSetting | null>(null);
+  const [unlocked, setUnlocked] = useState<ReadonlySet<CustomSetting>>(() => new Set());
   const [showStandings, setShowStandings] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [fullscreen, setFullscreen] = useState(() => isBrowserFullscreenActive());
@@ -210,6 +215,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const lockedLeagues = mode.lockedLeagues ?? [];
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
+
+  const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === AUCTION_DEFAULT_RARITY_PRICES[tier]);
+  const customCoins = unlocked.has('coins') || budget !== DEFAULT_COINS;
+  const customBids = unlocked.has('bids') || !bidsAreDefault;
 
   const minHumans = isAuction && config.fillWithBots ? 1 : 2;
   const canStart = isHost && humans.length >= minHumans && waitingFor.length === 0;
@@ -451,56 +460,36 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           <h2 className="sbp-b sbp-label sbp-only-laptop" style={place([56, 456, 616, undefined, 18])}>
             Starting coins
           </h2>
-          <div className="sbp-b sbp-row sbp-only-laptop" style={place([56, 486, 616, 44, 16])}>
-            {AUCTION_STARTING_BUDGET_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="sbp-btn"
-                aria-pressed={budget === preset}
-                disabled={!isHost}
-                onClick={() => updateConfig({ auctionBudget: preset })}
-              >
-                {preset}
-              </button>
-            ))}
-            <NumberField
-              value={(AUCTION_STARTING_BUDGET_PRESETS as readonly number[]).includes(budget) ? null : budget}
-              min={250}
-              max={10000}
+          <div className="sbp-b sbp-row" style={place([56, 486, 616, 44, 16], [24, 200, 452, 48, 14])}>
+            <button
+              type="button"
+              className="sbp-btn"
+              aria-pressed={budget === DEFAULT_COINS}
               disabled={!isHost}
-              label="Custom starting coins"
-              placeholder="Custom"
-              className="sbp-field text-center"
-              onCommit={(auctionBudget) => updateConfig({ auctionBudget })}
-            />
-          </div>
-          <div
-            className="sbp-b sbp-box sbp-select sbp-only-phone !pr-0"
-            style={place([0, 0, 0], [24, 200, 452, 48, 14])}
-          >
-            Starting coins
-            <span className="flex items-center text-white">
-              <button
-                type="button"
-                className="sbp-btn sbp-btn--plain sbp-step-btn"
-                aria-label="Fewer coins"
-                disabled={!isHost || budget <= COIN_STEP}
-                onClick={() => updateConfig({ auctionBudget: normalizeAuctionBudget(budget - COIN_STEP) })}
-              >
-                <Minus />
+              onClick={() => updateConfig({ auctionBudget: DEFAULT_COINS })}
+            >
+              {DEFAULT_COINS} coins
+            </button>
+            {customCoins ? (
+              <NumberField
+                value={budget === DEFAULT_COINS ? null : budget}
+                min={250}
+                max={10000}
+                disabled={!isHost}
+                label="Custom starting coins"
+                placeholder="Type an amount"
+                className="sbp-field text-center"
+                onCommit={(auctionBudget) => updateConfig({ auctionBudget })}
+              />
+            ) : (
+              <button type="button" className="sbp-btn sbp-ad-btn" disabled={!isHost} onClick={() => setAdFor('coins')}>
+                Custom
+                <span>
+                  <CirclePlay />
+                  Watch ad
+                </span>
               </button>
-              <b className="min-w-[3em] text-center text-[1.28em]">{budget}</b>
-              <button
-                type="button"
-                className="sbp-btn sbp-btn--plain sbp-step-btn"
-                aria-label="More coins"
-                disabled={!isHost || budget >= 10000}
-                onClick={() => updateConfig({ auctionBudget: normalizeAuctionBudget(budget + COIN_STEP) })}
-              >
-                <Plus />
-              </button>
-            </span>
+            )}
           </div>
 
           <h2 className="sbp-b sbp-b--auto sbp-label" style={place([56, 554, 616, undefined, 18], [24, 260, 452, undefined, 14])}>
@@ -510,16 +499,38 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             {BID_TIERS.map(({ tier, label, color }) => (
               <label key={tier} className="sbp-box sbp-bid" style={{ color }}>
                 {label}
-                <NumberField
-                  value={prices[tier]}
-                  min={5}
-                  max={5000}
-                  disabled={!isHost}
-                  label={`Minimum bid for ${label} players`}
-                  onCommit={(value) => updateConfig({ auctionPriceOverrides: { ...prices, [tier]: value } })}
-                />
+                {customBids ? (
+                  <NumberField
+                    value={prices[tier]}
+                    min={5}
+                    max={5000}
+                    disabled={!isHost}
+                    label={`Minimum bid for ${label} players`}
+                    onCommit={(value) => updateConfig({ auctionPriceOverrides: { ...prices, [tier]: value } })}
+                  />
+                ) : (
+                  <b>{prices[tier]}</b>
+                )}
               </label>
             ))}
+            {customBids ? (
+              <button
+                type="button"
+                className="sbp-btn sbp-ad-btn"
+                disabled={!isHost || bidsAreDefault}
+                onClick={() => updateConfig({ auctionPriceOverrides: { ...AUCTION_DEFAULT_RARITY_PRICES } })}
+              >
+                Reset
+              </button>
+            ) : (
+              <button type="button" className="sbp-btn sbp-ad-btn" disabled={!isHost} onClick={() => setAdFor('bids')}>
+                Custom
+                <span>
+                  <CirclePlay />
+                  Watch ad
+                </span>
+              </button>
+            )}
           </div>
         </>
       )}
@@ -712,6 +723,17 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <X />
           </button>
         </div>
+      )}
+
+      {adFor && (
+        <RewardedAdDialog
+          reward={adFor === 'coins' ? 'custom starting coins' : 'custom minimum bids'}
+          onReward={() => {
+            setUnlocked((prev) => new Set(prev).add(adFor));
+            setAdFor(null);
+          }}
+          onClose={() => setAdFor(null)}
+        />
       )}
 
       <Modal

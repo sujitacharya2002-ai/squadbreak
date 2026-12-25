@@ -4341,6 +4341,23 @@ export class MultiplayerRoomManager {
           seatScoreMap.set(s.seatIndex, sc);
           const usedLegendCount = (pState.usedTradeKeysByCard.LEGEND_TRADE ?? []).length;
           const completedObj = sc.objectiveEval.objectives.filter((o) => o.passed).length;
+          // Auction rivals stay secret until the match ends, so their numbers never leave the server.
+          if (modeDef.id === 'mode-auction' && !isEnded && s.seatIndex !== resolvedSeatIndex) {
+            return {
+              seatIndex: s.seatIndex,
+              displayName: s.displayName,
+              isBot: s.isBot,
+              isHost: s.isHost,
+              formationCode: '',
+              cardCount: 0,
+              liveScore: 0,
+              powerBonusPts: 0,
+              ruleBreakActive: false,
+              usedLegendCount: 0,
+              xpEligible: false,
+              eliminated: Boolean(m.auctionData?.eliminatedSeats?.includes(s.seatIndex)),
+            };
+          }
           return {
             seatIndex: s.seatIndex,
             displayName: s.displayName,
@@ -4499,10 +4516,14 @@ export class MultiplayerRoomManager {
                 discardMarket: m.auctionData.discardMarket,
                 myCoins: mySm.coins ?? 0,
                 seatCoins: Object.fromEntries(
-                  room.seats.map((s) => [s.seatIndex, m.seatMatches[s.seatIndex]?.coins ?? 0])
+                  room.seats
+                    .filter((s) => isEnded || s.seatIndex === resolvedSeatIndex)
+                    .map((s) => [s.seatIndex, m.seatMatches[s.seatIndex]?.coins ?? 0])
                 ),
                 purchasedThisTurn: m.auctionData.purchasedThisTurn,
-                purchaseHistory: m.auctionData.purchaseHistory,
+                purchaseHistory: isEnded
+                  ? m.auctionData.purchaseHistory
+                  : m.auctionData.purchaseHistory.filter((p) => p.seatIndex === resolvedSeatIndex),
                 ownedAthleteIdsCount: Object.keys(m.auctionData.ownershipByAthleteId).length,
                 eliminatedSeats: m.auctionData.eliminatedSeats ?? [],
               }

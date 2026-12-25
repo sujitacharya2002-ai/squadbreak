@@ -1532,6 +1532,31 @@
   overflow: hidden;
 }
 
+/* Formation code, inside the painted pitch lines */
+.sb-formation-tag,
+.sb-auction-formation-tag {
+  pointer-events: none;
+  border-radius: 6px;
+  background: rgba(4, 16, 51, 0.88);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 6px 9px;
+}
+
+.sb-auction-formation-tag {
+  position: absolute;
+  z-index: 20;
+  left: calc(2.25% + 8px);
+  top: calc(2.6% + 8px);
+}
+
+.sb-auction-formation-tag--below-banner {
+  top: calc(2.6% + 46px);
+}
+
 /* The deck's phone position, beside the power cards */
 .sb-auction-deck-dock {
   display: none;
@@ -1661,13 +1686,6 @@
   background: rgba(250, 204, 21, 0.7);
 }
 
-/* The formation code alone fits beside the front row on narrower pitches */
-@media (max-width: 1100px) {
-  .sb-auction-formation-label {
-    display: none;
-  }
-}
-
 /* Compact Landscape Adjustments (iPhones, Android Phones, Short Tablets <= 540px height) */
 @media (max-height: 540px) {
   .sb-auction-topbar-wrap {
@@ -1758,9 +1776,19 @@
     grid-template-rows: minmax(0, 1fr) 40px;
   }
 
-  .sb-auction-deck-panel,
-  .sb-auction-bidder-box {
+  .sb-auction-deck-panel {
     display: none;
+  }
+
+  .sb-auction-formation-tag {
+    font-size: 12px;
+    padding: 4px 6px;
+    left: calc(2.25% + 4px);
+    top: calc(2.6% + 4px);
+  }
+
+  .sb-auction-formation-tag--below-banner {
+    top: calc(2.6% + 32px);
   }
 
   .sb-auction-deck-dock {
@@ -1785,20 +1813,6 @@
 
   .sb-auction-power-slot {
     width: 52px !important;
-  }
-
-  .sb-auction-power-slot .sb-spec-power-kicker {
-    visibility: hidden;
-  }
-
-  .sb-auction-power-slot .sb-spec-power-plate {
-    margin-inline: 1px;
-    padding-inline: 1px;
-  }
-
-  .sb-auction-power-slot .sb-spec-power-title {
-    font-size: 6.6px !important;
-    letter-spacing: -0.03em;
   }
 
   .sb-auction-bid-readout {

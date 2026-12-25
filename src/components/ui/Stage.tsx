@@ -23,6 +23,8 @@ interface StageProps {
   /** Shows the page over a match. It is attached to the body because the arena scales everything inside it. */
   overlay?: boolean;
   label?: string;
+  /** Bar pinned to the top edge of the screen, above the board. */
+  header?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -32,6 +34,7 @@ export const Stage: React.FC<StageProps> = ({
   className = '',
   overlay = false,
   label,
+  header,
   children,
 }) => {
   const page = (
@@ -47,6 +50,7 @@ export const Stage: React.FC<StageProps> = ({
           <div aria-hidden="true" className={`sbp-shade ${shadeClass}`} />
         </>
       )}
+      {header}
       <div className="sbp-stage">{children}</div>
     </div>
   );

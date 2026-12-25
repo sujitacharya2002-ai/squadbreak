@@ -44,40 +44,43 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenSettings,
   fullscreen,
 }) => (
-  <Stage image={`${ART}/pitch-night.jpg`} shadeClass="sbp-home-shade" className="sbp-home">
-    <div className="sbp-b sbp-brand" style={place([64, 24, 168, undefined, 22], [24, 8, 92, undefined, 15])}>
-      <img src={LOGO} alt="SquadBreak" />
-      <span>Multiplayer</span>
-    </div>
-
-    <nav aria-label="Main" className="sbp-b sbp-nav" style={place([700, 32, 516, 44, 15], [424, 12, 396, 44, 14])}>
-      <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
-        <User />
-        <span className="sbp-only-laptop max-w-[9em] truncate">{managerName}</span>
-        <span className="font-mono text-[#FFD23F]">Lv.{level}</span>
-      </button>
-      <button type="button" className="sbp-btn" onClick={onOpenRulebook} aria-label="Rulebook">
-        <BookOpen />
-        <span className="sbp-only-laptop">Rulebook</span>
-      </button>
-      <button type="button" className="sbp-btn" onClick={onOpenSettings} aria-label="Settings">
-        <SlidersHorizontal />
-        <span className="sbp-only-laptop">Settings</span>
-      </button>
-      {fullscreen && (
-        <button
-          type="button"
-          data-fullscreen-toggle="true"
-          className="sbp-btn"
-          onClick={fullscreen.onToggle}
-          aria-label={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
-        >
-          {fullscreen.active ? <Minimize2 /> : <Maximize2 />}
-        </button>
-      )}
-      <PWAInstallButton />
-    </nav>
-
+  <Stage
+    image={`${ART}/pitch-night.jpg`}
+    shadeClass="sbp-home-shade"
+    className="sbp-home"
+    header={
+      <header className="sbp-topbar">
+        <img src={LOGO} alt="SquadBreak" />
+        <nav aria-label="Main" className="sbp-nav">
+          <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
+            <User />
+            <span className="sbp-only-laptop max-w-[9em] truncate">{managerName}</span>
+            <span className="font-mono text-[#FFD23F]">Lv.{level}</span>
+          </button>
+          <button type="button" className="sbp-btn" onClick={onOpenRulebook} aria-label="Rulebook">
+            <BookOpen />
+            <span className="sbp-only-laptop">Rulebook</span>
+          </button>
+          <button type="button" className="sbp-btn" onClick={onOpenSettings} aria-label="Settings">
+            <SlidersHorizontal />
+            <span className="sbp-only-laptop">Settings</span>
+          </button>
+          {fullscreen && (
+            <button
+              type="button"
+              data-fullscreen-toggle="true"
+              className="sbp-btn"
+              onClick={fullscreen.onToggle}
+              aria-label={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
+            >
+              {fullscreen.active ? <Minimize2 /> : <Maximize2 />}
+            </button>
+          )}
+          <PWAInstallButton />
+        </nav>
+      </header>
+    }
+  >
     <div className="sbp-b sbp-fan" style={place([592, 202, 648, 373], [432, 115, 384, 215])}>
       {FAN.map((card) => (
         <img
