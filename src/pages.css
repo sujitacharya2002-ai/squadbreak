@@ -200,6 +200,41 @@
 .sbp-worth p { margin: 0.3em 0 0; width: calc(86 * var(--u)); text-align: center; font-family: var(--font-display); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .sbp-worth small { font-size: 0.62em; font-weight: 600; color: #d5e0f8; }
 
+/* Rulebook */
+.sbp-book-shade { background: rgba(3, 13, 43, 0.86); }
+.sbp-switch { display: flex; gap: calc(4 * var(--u)); padding: calc(4 * var(--u)); border: 1px solid #2b53a6; border-radius: calc(14 * var(--u)); background: #04123a; }
+.sbp-switch button { flex: 1; min-width: 0; border: 0; border-radius: calc(10 * var(--u)); background: transparent; color: #c3d3f5; font: 700 1em var(--font-display); white-space: nowrap; transition: background-color 120ms; }
+.sbp-switch button:hover { background: #0b2a6e; }
+.sbp-switch button[aria-pressed='true'] { background: #ffc91f; color: #1a1200; }
+.sbp-book-panel { display: flex; flex-direction: column; padding: calc(24 * var(--u)); border: 1px solid rgba(120, 160, 240, 0.35); border-radius: calc(20 * var(--u)); background: rgba(4, 17, 52, 0.82); }
+:where(.sbp-book-panel) :is(ol, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.sbp-book-panel h2 { margin: 0; font: 800 1.65em/1.1 var(--font-display); }
+.sbp-book-panel p { margin: 0.5em 0 0; line-height: 1.4; color: #d5e0f8; }
+.sbp-book-panel :is(p, small, span) { text-wrap: balance; }
+.sbp-book-modes { display: grid; gap: calc(16 * var(--u)); }
+.sbp-book-modes .sbp-mode { position: relative; min-width: 0; }
+.sbp-book-rules { padding: calc(20 * var(--u)) calc(28 * var(--u)); }
+.sbp-book-rules ol { flex: 1; display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(28 * var(--u)); align-items: center; }
+.sbp-book-rules .sbp-step small { font-size: 0.74em; }
+.sbp-book-rules dl { display: grid; grid-template-columns: repeat(4, 1fr); padding-top: calc(18 * var(--u)); border-top: 1px solid rgba(120, 160, 240, 0.35); }
+.sbp-book-rules dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.sbp-book-rules dd { font: 800 1.7em/1.1 var(--font-display); white-space: nowrap; }
+.sbp-book-rules dd small { font-size: 0.45em; font-weight: 600; color: #d5e0f8; }
+.sbp-book-rules dt { margin-top: 0.2em; font-size: 0.68em; font-weight: 600; line-height: 1.25; }
+.sbp-book-panel ul { margin-block: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(16 * var(--u)); }
+.sbp-book-trade ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sbp-book-panel li { min-width: 0; }
+.sbp-book-panel ul > li { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.sbp-book-panel ul strong { margin-top: 0.3em; font: 800 2.3em/1 var(--font-display); white-space: nowrap; }
+.sbp-book-panel ul strong small { font-size: 0.42em; font-weight: 600; color: #d5e0f8; }
+.sbp-book-panel ul span { margin-top: 0.25em; font-size: 0.9em; line-height: 1.25; font-weight: 600; }
+.sbp-book-powers ul span { white-space: nowrap; }
+.sbp-book-panel ul em { margin-top: 0.6em; padding: 0.25em 0.75em; border-radius: 1em; background: rgba(255, 210, 63, 0.14); font-size: 0.9em; font-style: normal; font-weight: 700; line-height: 1.25; white-space: nowrap; color: #ffd23f; }
+.sbp-book-ranks ul > li > img { display: block; width: 100%; height: auto; }
+.sbp-book-ranks ul span { min-height: 2.5em; }
+.sbp-book-hot { align-items: center; text-align: center; border-color: #a26bff; }
+.sbp-book-hot img { display: block; width: 88%; height: auto; margin-block: auto; }
+
 :where(html[data-screen='phone']) .sbp-stage { width: calc(844 * var(--u)); height: calc(390 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-b {
   left: calc(var(--px) * var(--u));
@@ -324,3 +359,27 @@
 :where(html[data-screen='portrait']) .sbp-code-box { height: calc(60 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-lobby .sbp-mode { height: calc(64 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-error { position: fixed; width: 92%; justify-content: space-between; }
+
+/* Rulebook on small screens */
+html[data-screen='phone'] .sbp-book-hot img { width: 80%; }
+html:not([data-screen='wide']) .sbp-book-panel ul strong small { font-size: 0.5em; }
+html:not([data-screen='wide']) .sbp-book-panel { padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(14 * var(--u)); }
+html:not([data-screen='wide']) .sbp-book-panel ul { gap: calc(9 * var(--u)); }
+html:not([data-screen='wide']) .sbp-book-modes { gap: calc(10 * var(--u)); }
+html:not([data-screen='wide']) .sbp-book-rules ol { column-gap: calc(16 * var(--u)); }
+html:not([data-screen='wide']) .sbp-book-rules dl { padding-top: calc(8 * var(--u)); }
+html:not([data-screen='wide']) .sbp-book-rules :is(.sbp-step small, dt) { font-size: 0.77em; }
+html:not([data-screen='wide']) .sbp-book-panel ul strong { font-size: 1.75em; }
+html[data-screen='phone'] .sbp-book-panel p { margin-top: 0.2em; line-height: 1.3; }
+html[data-screen='phone'] .sbp-book-panel ul em { margin-top: 0.3em; padding: 0.15em 0.6em; }
+html[data-screen='phone'] .sbp-book-modes .sbp-mode { flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 0.8em; }
+html[data-screen='portrait'] .sbp-book { display: block; }
+html[data-screen='portrait'] .sbp-book :is(.sbp-book-panel, .sbp-title) { height: auto; }
+html[data-screen='portrait'] .sbp-book .sbp-stage > .sbp-book-panel { gap: calc(14 * var(--u)); }
+html[data-screen='portrait'] .sbp-book-x { position: absolute; top: calc(10 * var(--u)); right: calc(16 * var(--u)); width: calc(44 * var(--u)); }
+html[data-screen='portrait'] .sbp-book-modes { height: calc(76 * var(--u)); grid-template-columns: 1fr 1fr; }
+html[data-screen='portrait'] .sbp-book-rules ol { grid-template-columns: 1fr; gap: calc(14 * var(--u)); }
+html[data-screen='portrait'] .sbp-book-rules dl { grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); padding-top: calc(14 * var(--u)); }
+html[data-screen='portrait'] :is(.sbp-book-bonus, .sbp-book-ranks) ul { display: flex; flex-wrap: wrap; justify-content: center; row-gap: calc(18 * var(--u)); }
+html[data-screen='portrait'] :is(.sbp-book-bonus, .sbp-book-ranks) li { width: 30%; }
+html[data-screen='portrait'] .sbp-book-hot img { width: 50%; }

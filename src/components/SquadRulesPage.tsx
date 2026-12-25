@@ -7,7 +7,7 @@ import { Stage, place } from './ui';
 const ART = '/assets/squadbreak';
 const TEAMMATES = TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
 
-const WhistleIcon: React.FC<{ color: string }> = ({ color }) => (
+export const WhistleIcon: React.FC<{ color: string }> = ({ color }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="9" cy="14" r="5" />
     <path d="M9 9h12v4h-7M6 4v2M10 3v2" />

@@ -16,7 +16,7 @@ import { loadCareerProfile, updateCareerManagerName } from '../utils/careerProfi
 import { playCardDiscard, playCardPlace } from '../utils/soundFx';
 import { LobbyPage } from './LobbyPage';
 import { MultiplayerArena } from './MultiplayerArena';
-import { RulebookModal } from './RulebookModal';
+import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
 
 interface RoomPreview {
@@ -791,7 +791,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           </form>
         </Modal>
 
-        {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
+        {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
       </>
     );
   }

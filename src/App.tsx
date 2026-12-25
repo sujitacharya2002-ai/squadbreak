@@ -19,7 +19,7 @@ import { MULTIPLAYER_ONLY_LAUNCH } from './config/launchMode';
 import { GameSettingsModal } from './components/GameSettingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
-import { RulebookModal } from './components/RulebookModal';
+import { RulebookPage } from './components/RulebookPage';
 import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { HomePage } from './components/HomePage';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -1224,25 +1224,8 @@ export default function App() {
         </ArenaShell>
       )}
 
-      {/* Official Rulebook Modal */}
-      {showRulebook && (
-        <RulebookModal
-          onClose={() => setShowRulebook(false)}
-          onStartPractice={
-            MULTIPLAYER_ONLY_LAUNCH
-              ? undefined
-              : () => {
-                  clearSoloAuctionResume();
-                  setResumeSoloAuction(null);
-                  setSelectedSport('soccer');
-                  setStartPracticeRound(true);
-                  setPlayNonce((n) => n + 1);
-                  setIsMatchPlaying(false);
-                  setActiveView('PLAY');
-                }
-          }
-        />
-      )}
+      {/* Rulebook */}
+      {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
 
       {/* Manager Profile Modal */}
       {showProfile && (

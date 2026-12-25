@@ -103,7 +103,7 @@ import {
 import { DeckCardBack } from './DeckCardBack';
 import { SquadRulesPage } from './SquadRulesPage';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
-import { RulebookModal } from './RulebookModal';
+import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
 
 const AuctionCountdownText: React.FC<{
@@ -2799,7 +2799,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           </div>
         </Modal>
 
-        {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
+        {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
       </div>
     </GameViewport>
   );

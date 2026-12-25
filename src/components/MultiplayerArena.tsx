@@ -109,7 +109,7 @@ import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
 import { SquadRulesPage } from './SquadRulesPage';
 import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
-import { RulebookModal } from './RulebookModal';
+import { RulebookPage } from './RulebookPage';
 import { Button, Modal, Tabs } from './ui';
 
 interface MultiplayerArenaProps {
@@ -1674,7 +1674,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           careerXpToast,
         })}
 
-          {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
+          {showRulebook && <RulebookPage initialMode="mystery" onClose={() => setShowRulebook(false)} />}
         </div>
       </GameViewport>
     );
@@ -2515,7 +2515,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         careerXpToast,
       })}
 
-        {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
+        {showRulebook && <RulebookPage initialMode="mystery" onClose={() => setShowRulebook(false)} />}
       </div>
     </GameViewport>
   );

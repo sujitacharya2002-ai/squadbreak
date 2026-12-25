@@ -1805,7 +1805,6 @@ html:where([data-screen='phone']) {
 }
 
 :where(html[data-screen='phone']) .sb-picker-modal .sb-picker-header,
-:where(html[data-screen='phone']) .sb-rulebook-header,
 :where(html[data-screen='phone']) .sb-rules-header {
   padding-top: 0.35rem !important;
   padding-bottom: 0.35rem !important;
@@ -1833,17 +1832,6 @@ html:where([data-screen='phone']) {
 :where(html[data-screen='phone']) .sb-rules-footer {
   padding-top: 0.35rem !important;
   padding-bottom: 0.35rem !important;
-}
-
-:where(html[data-screen='phone']) .sb-rulebook-tabs {
-  padding-top: 0.35rem !important;
-  padding-bottom: 0.35rem !important;
-}
-
-:where(html[data-screen='phone']) .sb-rulebook-tabs button {
-  height: 2rem !important;
-  padding-inline: 0.65rem !important;
-  font-size: 0.78rem !important;
 }
 
 :where(html[data-screen='phone']) .sb-rules-header .w-14 {
@@ -1885,11 +1873,6 @@ html:where([data-screen='phone']) {
   font-size: 0.95rem !important;
 }
 
-:where(html[data-screen='phone']) .sb-rulebook-header h2 {
-  font-size: 1.15rem !important;
-}
-
-:where(html[data-screen='phone']) .sb-rulebook-body,
 :where(html[data-screen='phone']) .sb-rules-body {
   padding: 0.65rem 0.75rem !important;
 }
@@ -1936,15 +1919,8 @@ html:where([data-screen='phone']) {
   min-width: 0;
 }
 
-:where(html[data-screen='portrait']) .sb-rulebook-header h2,
 :where(html[data-screen='portrait']) .sb-rules-header h2 {
   font-size: 1.2rem;
-}
-
-:where(html[data-screen='portrait']) .sb-rulebook-tabs button {
-  height: 2.15rem;
-  padding-inline: 0.7rem;
-  font-size: 0.8rem;
 }
 
 :where(html:not([data-screen='wide'])) .sb-rules-stats {

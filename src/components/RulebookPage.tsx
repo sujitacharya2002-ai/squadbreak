@@ -1,0 +1,317 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeftRight, CircleHelp, Coins, Gavel, Layers, Star, Trophy, X, Zap } from 'lucide-react';
+import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
+import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { MYSTERY_POWER_CARDS } from '../data/gameModesRegistry';
+import type { CardRarityKey } from '../data/playerMetadata';
+import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
+import { SpecPowerTradingCard } from './PowerTradingCard';
+import { WhistleIcon } from './SquadRulesPage';
+import { Stage, place } from './ui';
+
+const ART = '/assets/squadbreak';
+const TEAMMATES = TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
+const { AUCTION, MYSTERY } = MODE_SCORING_RULES;
+
+export type RulebookMode = 'auction' | 'mystery';
+type Section = 'modes' | 'powers' | 'ranks';
+
+const SECTIONS: readonly { id: Section; label: string }[] = [
+  { id: 'modes', label: 'Mode Rules' },
+  { id: 'powers', label: 'Power Cards' },
+  { id: 'ranks', label: 'Card Rank' },
+];
+
+interface Rule {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+}
+
+const YELLOW = '#FFD23F';
+const BLUE = '#38BDF8';
+const PURPLE = '#C9A2FF';
+const GREEN = '#2EE8B5';
+const RED = '#FF8FA3';
+
+const MODES: Record<
+  RulebookMode,
+  { title: string; goal: string; art: string; icon: React.ReactNode; rules: readonly Rule[] }
+> = {
+  auction: {
+    title: 'Auction Mode',
+    goal: 'Bid coins to build your eleven.',
+    art: `${ART}/mode-auction.jpg`,
+    icon: <Gavel color={YELLOW} />,
+    rules: [
+      {
+        icon: <Gavel color={YELLOW} />,
+        title: 'Pick a player',
+        text: 'On your turn, put any player up. You open at the minimum bid.',
+      },
+      {
+        icon: <Zap color={BLUE} />,
+        title: 'Bid or pass',
+        text: `You get ${AUCTION_BID_TURN_SECONDS} seconds. Raise by ${AUCTION_BID_INCREMENT} coins or more.`,
+      },
+      {
+        icon: <ArrowLeftRight color={GREEN} />,
+        title: 'Swap your winner in',
+        text: 'Replace a player in the same position. Rivals can bid on the one you drop.',
+      },
+      {
+        icon: <Coins color={RED} />,
+        title: 'Watch your coins',
+        text: 'If you run out before you can win, you are out of the match.',
+      },
+      {
+        icon: <Star color={PURPLE} />,
+        title: `Collect ${TEAMMATES} teammates`,
+        text: 'They must play for the same club as the Hot Player.',
+      },
+      {
+        icon: <WhistleIcon color={GREEN} />,
+        title: 'Blow the final whistle',
+        text: `You need ${AUCTION.winningPointsTarget} points and ${TEAMMATES} teammates to win.`,
+      },
+    ],
+  },
+  mystery: {
+    title: 'Mystery Mode',
+    goal: 'Find the hidden Hot Player.',
+    art: `${ART}/mode-mystery.jpg`,
+    icon: <CircleHelp color={PURPLE} />,
+    rules: [
+      {
+        icon: <Layers color={YELLOW} />,
+        title: 'Draw a card',
+        text: 'Use any of the four decks, or take the top card from the discard pile.',
+      },
+      {
+        icon: <ArrowLeftRight color={BLUE} />,
+        title: 'Swap or throw',
+        text: 'Swap it for a player in the same position, or throw it away.',
+      },
+      {
+        icon: <CircleHelp color={PURPLE} />,
+        title: 'Reveal the Hot Player',
+        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. Your turn ends there.`,
+      },
+      {
+        icon: <Star color={PURPLE} />,
+        title: `Collect ${TEAMMATES} teammates`,
+        text: 'They must play for the same club as the Hot Player.',
+      },
+      {
+        icon: <WhistleIcon color={GREEN} />,
+        title: 'Blow the final whistle',
+        text: `Keep your ${MYSTERY.goldPlusToReveal} top cards and ${TEAMMATES} teammates to call it.`,
+      },
+      {
+        icon: <Trophy color={YELLOW} />,
+        title: 'Or win by knockout',
+        text: `Reach ${MYSTERY.koThreshold} points and the match ends at once.`,
+      },
+    ],
+  },
+};
+
+function scoreRows(mode: RulebookMode) {
+  const scoring = mode === 'auction' ? AUCTION : MYSTERY;
+  return [
+    { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
+    { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },
+    { value: `+${scoring.callerBonus}`, label: mode === 'auction' ? 'Final whistle' : 'Whistle or knockout', color: GREEN },
+    { value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED },
+  ];
+}
+
+/** What each power card asks for. Both online modes use the same cards. */
+const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; limit?: string }>> = {
+  LEGEND_TRADE: { count: 3, who: 'same club', limit: 'Once per club' },
+  COUNTRYMEN: { count: 3, who: 'same country', limit: 'Once per country' },
+  ELITE_SQUAD: { count: 2, who: 'rated Elite' },
+  RISING_SUN: { count: 2, who: 'from Asia' },
+  SAVANNAH: { count: 4, who: 'from Africa' },
+  EURO_GLORY: { count: 11, who: 'from Europe' },
+  AMERICAN_CAPTAIN: { count: 5, who: 'from the Americas' },
+};
+
+const POWER_GROUPS = [
+  {
+    category: 'TRADE',
+    title: 'Swap for a Legend',
+    text: 'On your turn, trade one of them for a Legend in the same position.',
+    className: 'sbp-book-trade',
+    box: place([48, 112, 356, 572, 19], [20, 66, 238, 312, 13]),
+  },
+  {
+    category: 'BONUS',
+    title: 'Bonus points',
+    text: 'Added for you while your squad has the players. Lose the players and the points go too.',
+    className: 'sbp-book-bonus',
+    box: place([420, 112, 812, 572, 19], [268, 66, 556, 312, 13]),
+  },
+] as const;
+
+const RANKS: readonly { rarity: CardRarityKey; img: string; color: string; who: string }[] = [
+  { rarity: 'LEGEND', img: 'card-legend', color: '#FF9FB0', who: 'Retired icons' },
+  { rarity: 'ELITE', img: 'card-yamal', color: PURPLE, who: '87+ or league top 24' },
+  { rarity: 'GOLD', img: 'card-oyarzabal', color: YELLOW, who: 'Rated 80 to 86' },
+  { rarity: 'SILVER', img: 'card-ngumoha', color: '#D3DCEB', who: 'Rated 70 to 79' },
+  { rarity: 'BRONZE', img: 'card-bronze', color: '#F0A06A', who: 'Rated below 70' },
+];
+
+interface RulebookPageProps {
+  onClose: () => void;
+  initialMode?: RulebookMode;
+}
+
+/** The rulebook: mode rules, power cards and card ranks, one page each behind the switch at the top. */
+export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode = 'auction' }) => {
+  const [section, setSection] = useState<Section>('modes');
+  const [mode, setMode] = useState<RulebookMode>(initialMode);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  return (
+    <Stage overlay label="Rulebook" className="sbp-book" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-book-shade">
+      <h1 className="sbp-b sbp-title" style={place([48, 36, 290, undefined, 46], [20, 17, 150, undefined, 25])}>
+        RULEBOOK
+      </h1>
+      <div
+        role="group"
+        aria-label="Rulebook sections"
+        className="sbp-b sbp-switch"
+        style={place([350, 32, 580, 56, 19], [186, 10, 472, 44, 15])}
+      >
+        {SECTIONS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            autoFocus={id === section}
+            aria-pressed={id === section}
+            onClick={() => setSection(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="sbp-b sbp-btn sbp-book-x"
+        style={place([1180, 34, 52, 52, 20], [780, 10, 44, 44, 17])}
+        aria-label="Close rulebook"
+        onClick={onClose}
+      >
+        <X />
+      </button>
+
+      {section === 'modes' && (
+        <>
+          <div className="sbp-b sbp-book-modes" style={place([48, 112, 300, 572, 24], [20, 66, 156, 312, 16])}>
+            {(Object.keys(MODES) as RulebookMode[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="sbp-mode"
+                aria-pressed={id === mode}
+                onClick={() => setMode(id)}
+              >
+                <img src={MODES[id].art} alt="" />
+                <i aria-hidden="true" />
+                {MODES[id].icon}
+                <span>
+                  <strong>{MODES[id].title}</strong>
+                  <small>{MODES[id].goal}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="sbp-b sbp-book-panel sbp-book-rules" style={place([364, 112, 868, 572, 24], [186, 66, 638, 312, 17])}>
+            <ol>
+              {MODES[mode].rules.map((rule) => (
+                <li key={rule.title} className="sbp-step">
+                  {rule.icon}
+                  <div>
+                    <strong>{rule.title}</strong>
+                    <small>{rule.text}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <dl>
+              {scoreRows(mode).map((row) => (
+                <div key={row.label}>
+                  <dt>{row.label}</dt>
+                  <dd style={{ color: row.color }}>
+                    {row.value} <small>points</small>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </>
+      )}
+
+      {section === 'powers' &&
+        POWER_GROUPS.map((group) => (
+          <section key={group.category} className={`sbp-b sbp-book-panel sbp-book-powers ${group.className}`} style={group.box}>
+            <h2>{group.title}</h2>
+            <p>{group.text}</p>
+            <ul>
+              {MYSTERY_POWER_CARDS.filter((id) => POWER_CARD_BY_ID[id].category === group.category).map((id) => {
+                const need = POWER_NEEDS[id];
+                return (
+                  <li key={id}>
+                    <SpecPowerTradingCard powerId={id} runtimeStatus="READY" glowMode="activated" matchPlayerAspect />
+                    <strong>
+                      {need?.count} <small>players</small>
+                    </strong>
+                    <span>{need?.who}</span>
+                    <em>{group.category === 'TRADE' ? need?.limit : `+${POWER_CARD_BY_ID[id].baseBonusPoints} points`}</em>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+
+      {section === 'ranks' && (
+        <>
+          <section className="sbp-b sbp-book-panel sbp-book-ranks" style={place([48, 112, 900, 572, 19], [20, 66, 604, 312, 13])}>
+            <h2>What each card is worth</h2>
+            <ul>
+              {RANKS.map(({ rarity, img, color, who }) => {
+                const { label, points } = CARD_TIER_RULES[rarity];
+                return (
+                  <li key={rarity}>
+                    <img src={`${ART}/${img}.webp`} alt={`${label} card`} />
+                    <strong style={{ color }}>
+                      {points} <small>{points === 1 ? 'point' : 'points'}</small>
+                    </strong>
+                    <span>{who}</span>
+                    <em>
+                      {rarity === 'LEGEND' ? 'Swap only' : `Bid from ${AUCTION_DEFAULT_CONFIG.rarityPrices[rarity]}`}
+                    </em>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <section className="sbp-b sbp-book-panel sbp-book-hot" style={place([964, 112, 268, 572, 19], [634, 66, 190, 312, 13])}>
+            <h2>Hot Player</h2>
+            <img src={`${ART}/card-haaland.webp`} alt="Hot Player card" />
+            <p>
+              Nobody can own this card. Collect {TEAMMATES} players from the same club to win.
+            </p>
+          </section>
+        </>
+      )}
+    </Stage>
+  );
+};

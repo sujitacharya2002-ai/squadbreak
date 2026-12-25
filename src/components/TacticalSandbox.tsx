@@ -37,7 +37,7 @@ import {
   QuickReferenceOverlay,
   VictoryResultsOverlay,
 } from './GameOverlays';
-import { RulebookModal } from './RulebookModal';
+import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
 import {
   FORMATIONS,
@@ -4322,24 +4322,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         />
       )}
 
-      {showRulebook && (
-        <RulebookModal
-          onClose={() => setShowRulebook(false)}
-          onStartPractice={
-            !isPracticeMode
-              ? () => {
-                  clearBotTimer();
-                  setIsPracticeMode(true);
-                  setShowMatchIntro(false);
-                  setShowVictoryOverlay(false);
-                  setIsOverlayMode(false);
-                  setPickedFormationIndex(null);
-                  setScreen('STEP_MODE_PLAYERS');
-                }
-              : undefined
-          }
-        />
-      )}
+      {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
 
       {isEnded && showVictoryOverlay && (
         <VictoryResultsOverlay
