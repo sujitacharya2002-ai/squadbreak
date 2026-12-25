@@ -1448,6 +1448,13 @@ html:where([data-screen='phone']) {
   overflow: hidden;
 }
 
+/* Mystery Mode Open Discard / Drawn card sizing (synced to Hot Player card width) */
+.sb-mystery-card-fit-drawn {
+  width: min(var(--sb-hot-card-w, 160px), 84cqw, calc(96cqh * 5 / 7));
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
 /* Match arena icon and end-of-match buttons */
 .sb-arena-icon {
   width: clamp(20px, calc(2.9*var(--vh)), 30px);
@@ -2122,6 +2129,32 @@ html[data-screen='phone'] .sb-picker-footer {
 
 html[data-screen='phone'] .sb-picker-tools > div:first-child {
   flex: 1 0 100%;
+}
+
+html[data-screen='phone'] .sb-picker-tools [role='tablist'] {
+  width: 100%;
+}
+
+html[data-screen='phone'] .sb-picker-tools [role='tablist'] > button {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 0;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+html[data-screen='phone'] .sb-picker-tools [role='tablist'] svg {
+  display: none;
+}
+
+/* The search box and Reset share one row under the switch */
+html[data-screen='phone'] .sb-picker-tools > [role='tablist'] + div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+html[data-screen='phone'] .sb-picker-tools > [role='tablist'] ~ button {
+  flex: none;
 }
 
 html[data-screen='phone'] .sb-picker-tools > button {

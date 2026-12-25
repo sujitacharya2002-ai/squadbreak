@@ -47,6 +47,7 @@ import {
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { playCardDiscard, playCardDraw, playCardPlace, playGameUpChime } from '../utils/soundFx';
+import { CARTOON_BOT_NAMES } from '../utils/botNames';
 import {
   isBrowserFullscreenActive,
   isBrowserFullscreenSupported,
@@ -79,28 +80,20 @@ function buildBotsForMode(
   mode: NbaGameModeId,
   slotsBySeat: Record<number, NbaStartingFiveSlots>
 ): NbaBotManager[] {
-  const names =
+  const shuffledCartoonNames = [...CARTOON_BOT_NAMES].sort(() => Math.random() - 0.5);
+  const teamFocuses =
     mode === 'EAST'
-      ? [
-          { id: 'bot-1', name: 'Boston GM', teamFocus: 'Boston Celtics', seatIndex: 1 },
-          { id: 'bot-2', name: 'Knicks GM', teamFocus: 'New York Knicks', seatIndex: 2 },
-          { id: 'bot-3', name: 'Bucks GM', teamFocus: 'Milwaukee Bucks', seatIndex: 3 },
-        ]
+      ? ['Boston Celtics', 'New York Knicks', 'Milwaukee Bucks']
       : mode === 'WEST'
-      ? [
-          { id: 'bot-1', name: 'Lakers GM', teamFocus: 'Los Angeles Lakers', seatIndex: 1 },
-          { id: 'bot-2', name: 'Warriors GM', teamFocus: 'Golden State Warriors', seatIndex: 2 },
-          { id: 'bot-3', name: 'Nuggets GM', teamFocus: 'Denver Nuggets', seatIndex: 3 },
-        ]
-      : [
-          { id: 'bot-1', name: 'Celtics GM', teamFocus: 'Boston Celtics', seatIndex: 1 },
-          { id: 'bot-2', name: 'Lakers GM', teamFocus: 'Los Angeles Lakers', seatIndex: 2 },
-          { id: 'bot-3', name: 'Thunder GM', teamFocus: 'Oklahoma City Thunder', seatIndex: 3 },
-        ];
+      ? ['Los Angeles Lakers', 'Golden State Warriors', 'Denver Nuggets']
+      : ['Boston Celtics', 'Los Angeles Lakers', 'Oklahoma City Thunder'];
 
-  return names.map((meta) => ({
-    ...meta,
-    slots: slotsBySeat[meta.seatIndex] ?? { PG: null, SG: null, SF: null, PF: null, C: null },
+  return teamFocuses.map((teamFocus, idx) => ({
+    id: `bot-${idx + 1}`,
+    name: shuffledCartoonNames[idx % shuffledCartoonNames.length],
+    teamFocus,
+    seatIndex: idx + 1,
+    slots: slotsBySeat[idx + 1] ?? { PG: null, SG: null, SF: null, PF: null, C: null },
     usedTeammatePower: false,
     usedChemistryPower: false,
     usedConferencePower: false,

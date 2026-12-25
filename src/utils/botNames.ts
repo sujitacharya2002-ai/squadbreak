@@ -1,0 +1,18 @@
+export const CARTOON_BOT_NAMES: readonly string[] = [
+  'Popeye',
+  'Scooby',
+  'Snoopy',
+  'Garfield',
+  'Pikachu',
+  'Sonic',
+  'Daffy',
+  'Bugs',
+  'Shrek',
+  'Homer',
+  'Stitch',
+  'Simba',
+  'Goku',
+  'Naruto',
+  'Dexter',
+  'Goofy',
+];

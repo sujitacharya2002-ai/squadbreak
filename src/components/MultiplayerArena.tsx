@@ -215,6 +215,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
+  const hotCardStageRef = useRef<HTMLDivElement | null>(null);
+  const [hotCardWidth, setHotCardWidth] = useState<number>(0);
 
   const theme = BACKGROUND_THEMES[settings.backgroundTheme];
   const isEnded = room.status === 'ENDED';
@@ -289,6 +291,25 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     minCardWidth: 26,
     maxCardWidth: 164,
   });
+
+  useEffect(() => {
+    const stage = hotCardStageRef.current;
+    if (!stage) return;
+    const syncHotCardWidth = () => {
+      // clientWidth ignores page zoom, like the cqw/cqh sizes in `.sb-auction-card-fit-hot`
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      if (w > 0 && h > 0) {
+        const nextW = Math.round(Math.min(w * 0.82, (h * 0.92 * 5) / 7) * 10) / 10;
+        setHotCardWidth((prev) => (Math.abs(prev - nextW) > 0.25 ? nextW : prev));
+      }
+    };
+    syncHotCardWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncHotCardWidth);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [room.status, room.match?.kind, soccerModeKey]);
 
   useEffect(() => {
     return () => {
@@ -893,7 +914,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         className="h-full"
         bodyClassName="p-[clamp(4px,calc(0.6*var(--vh)),8px)] bg-[radial-gradient(circle_at_50%_50%,rgba(251,146,60,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden"
       >
-        <div className="sb-auction-card-stage">
+        <div ref={hotCardStageRef} className="sb-auction-card-stage">
           <div className="sb-auction-card-fit-hot hover:scale-[1.03] transition-transform duration-150">
             {sm.specialCard && isHotRevealed ? (
               <SpecialHeroCard card={sm.specialCard} fireGlow onClick={() => setShowMatchIntro(true)} />
@@ -1257,7 +1278,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         onExitToMenu={onLeaveRoom}
         exitLabel="Leave Match"
       >
-        <div className="sb-auction-arena relative text-slate-100">
+        <div
+          className="sb-auction-arena relative text-slate-100"
+          style={
+            hotCardWidth > 0
+              ? ({ '--sb-hot-card-w': `${hotCardWidth}px` } as React.CSSProperties)
+              : undefined
+          }
+        >
           {/* Top bar */}
           <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
             <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">
@@ -1454,7 +1482,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 bodyClassName="p-[clamp(5px,calc(0.9*var(--vh)),10px)] flex flex-col gap-[clamp(5px,calc(0.9*var(--vh)),10px)]"
               >
                 <div className="sb-auction-card-stage flex-1 min-h-0">
-                  <div className="sb-auction-card-fit-lot">
+                  <div className="sb-mystery-card-fit-drawn">
                     {showcase.card ? (
                       <PlayerTradingCard
                         card={showcase.card}
@@ -1609,7 +1637,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               league={sm.league}
               pitchSlots={sm.myPitchSlots}
               formation={myFormationSpec}
-              specialCard={sm.specialCard}
+              specialCard={effectiveSpecialCard}
               powerState={myPowerState}
               pitchCards={myCards}
               unavailablePool={matchUnavailablePool}

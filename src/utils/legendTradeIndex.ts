@@ -3,6 +3,7 @@ import {
   getAllEligibleLegendsForPool,
   type MatchUnavailablePool,
 } from '../engine/powerCardEngine';
+import { isLegendCard } from '../data/playerMetadata';
 import { normalizeSearchText } from './auctionMarketIndex';
 
 export interface IndexedLegendEntry {
@@ -28,14 +29,15 @@ function legendIdentity(leg: PlayerCard): string {
   return leg.variantId || leg.athleteId;
 }
 
-/** Search text is stable for a legend card, so it is built once per identity. */
+/** Search text is stable for a trade card, so it is built once per identity. */
 function searchBlobFor(leg: PlayerCard): string {
   const id = legendIdentity(leg);
   const cached = searchBlobByLegendId.get(id);
   if (cached) return cached;
   const posLabel = leg.position === 'ATK' ? 'att atk' : leg.position.toLowerCase();
+  const kindLabel = isLegendCard(leg) ? 'legend' : `teammate hot ${leg.tier.toLowerCase()}`;
   const blob = normalizeSearchText(
-    `${leg.name} ${leg.club} ${leg.nationality} ${posLabel} legend`
+    `${leg.name} ${leg.club} ${leg.nationality} ${posLabel} ${kindLabel}`
   );
   searchBlobByLegendId.set(id, blob);
   return blob;
@@ -57,7 +59,7 @@ function remember(key: string, entries: IndexedLegendEntry[]): IndexedLegendEntr
 }
 
 /**
- * Eligible legend catalog for a league, restriction, and exclusion pool.
+ * Eligible trade catalog (Legends + revealed Hot Player teammates) for a league, restriction, and exclusion pool.
  * The same pool returns the previously indexed array, including search blobs.
  */
 export function getIndexedEligibleLegendCatalog(args: {
@@ -65,12 +67,14 @@ export function getIndexedEligibleLegendCatalog(args: {
   restrictToSelectedLeague: boolean;
   pitchCards: PlayerCard[];
   unavailablePool?: MatchUnavailablePool | null;
+  specialCard?: PlayerCard | null;
 }): IndexedLegendEntry[] {
   const ownedIds = args.pitchCards.map((card) => card.athleteId);
   const ownedNames = args.pitchCards.map((card) => card.name.trim().toLowerCase());
   const unavailable = args.unavailablePool;
   const key = [
     args.restrictToSelectedLeague ? `L:${args.league}` : `W:${args.league}`,
+    args.specialCard ? `S:${args.specialCard.athleteId}` : 'S:',
     sortedJoin(ownedIds),
     sortedJoin(ownedNames),
     unavailable ? sortedJoin(unavailable.athleteIds) : '',
@@ -83,6 +87,7 @@ export function getIndexedEligibleLegendCatalog(args: {
   const pool = getAllEligibleLegendsForPool(args.league, args.pitchCards, [], {
     restrictToSelectedLeague: args.restrictToSelectedLeague,
     unavailablePool: unavailable,
+    specialCard: args.specialCard,
   });
   const entries = pool.map((leg) => ({
     leg,

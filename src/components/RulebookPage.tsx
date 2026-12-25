@@ -141,8 +141,8 @@ const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; lim
 const POWER_GROUPS = [
   {
     category: 'TRADE',
-    title: 'Swap for a Legend',
-    text: 'On your turn, trade one of them for a Legend in the same position.',
+    title: 'Trade cards',
+    text: 'On your turn, swap one for a Legend or a Hot Player teammate.',
     className: 'sbp-book-trade',
     box: place([48, 112, 356, 572, 19], [20, 66, 238, 312, 13]),
   },

@@ -131,7 +131,7 @@ export function chooseAuctionBotRegularTurnAction(params: {
             entry.card,
             league,
             curScore.metrics.cards,
-            { restrictToSelectedLeague: restrictForPower, unavailablePool }
+            { restrictToSelectedLeague: restrictForPower, unavailablePool, specialCard }
           );
           for (const leg of candidates) {
             const impact = previewTradeImpact(

@@ -104,6 +104,7 @@ import {
   type SinglePlayerSquadScore,
   type VictoryType,
 } from '../engine/matchEngine';
+import { CARTOON_BOT_NAMES } from '../utils/botNames';
 import { PlayerTradingCard, PositionDeckStack, SpecialHeroCard } from './PlayerTradingCard';
 import { SpecPowerTradingCard } from './PowerTradingCard';
 import { DeckCardBack } from './DeckCardBack';
@@ -253,20 +254,7 @@ const MODE_ARTWORK: Record<string, { image: string; fallbackClass: string }> = {
   },
 };
 
-const BOT_NAME_POOL = [
-  'Marco Rossi',
-  'Liam Vance',
-  'Mateo Silva',
-  'Kenji Sato',
-  'Amara Diallo',
-  'Noah Lindqvist',
-  'Diego Cruz',
-  'Tariq Nasser',
-  'Hugo Laurent',
-  'Ivan Novak',
-  'Lucas Weber',
-  'Zane Okafor',
-];
+const BOT_NAME_POOL = [...CARTOON_BOT_NAMES];
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
 const PITCH_ROWS: Position[] = ['ATK', 'MID', 'DEF', 'GK'];
@@ -1064,6 +1052,9 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         : '100 KO Victory'
       : 'Empty-Deck Finish';
 
+  const isHotRevealed = !isMysteryMode || hotPlayerUnlocked || isEnded;
+  const effectiveSpecialCard = isHotRevealed ? specialCard : null;
+
   // Single match-wide unavailability tracker across ALL active squads, open discard card, decks, and Special Player
   const matchUnavailablePool = useMemo(() => {
     const activeOpenDiscard =
@@ -1074,22 +1065,23 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       specialCard,
       activeOpenDiscard,
     ];
-    // In Balanced Mode decks contain strictly regular league players (no Legends),
-    // while in other modes Legends live in decks until drawn or traded out — exclude non-Legend deck cards
-    // so Legend Trade always has access to unowned League Legends (and strips any copy from decks on trade).
+    // Keep un-drawn Legends and revealed Hot Player teammates tradable via Clubside / Countrymen
+    // (any traded-in card is immediately stripped from decks on trade execution).
     for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as const) {
       for (const c of decks[pos]) {
-        if (!isLegendCard(c)) allActiveCards.push(c);
+        if (
+          !isLegendCard(c) &&
+          !(effectiveSpecialCard && isSpecialPlayerTeammate(c, effectiveSpecialCard))
+        ) {
+          allActiveCards.push(c);
+        }
       }
     }
     for (const bot of bots) {
       allActiveCards.push(...getPitchCards(bot.pitchSlots));
     }
     return buildUnavailablePool(allActiveCards);
-  }, [filledPitchCards, drawnCard, specialCard, discardPile, decks, bots]);
-
-  const isHotRevealed = !isMysteryMode || hotPlayerUnlocked || isEnded;
-  const effectiveSpecialCard = isHotRevealed ? specialCard : null;
+  }, [filledPitchCards, drawnCard, specialCard, effectiveSpecialCard, discardPile, decks, bots]);
 
   const youScore = useMemo(
     () =>
@@ -1780,7 +1772,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       selectedLeague,
       pitchSlots,
       playerFormation,
-      specialCard,
+      effectiveSpecialCard,
       playerPowerState,
       turnNumber,
       matchUnavailablePool
@@ -1800,6 +1792,8 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       ATK: decks.ATK.filter((c) => c.athleteId !== legend.athleteId && c.name.trim().toLowerCase() !== legNorm),
     };
     const def = POWER_CARD_BY_ID[powerId];
+    const incomingPts = getSinglePlayerCardBasePoints(legend, effectiveSpecialCard?.athleteId);
+    const incomingLabel = isLegendCard(legend) ? 'Legend' : 'Hot Teammate';
     setDecks(cleanedDecks);
     setPitchSlots(res.nextPitchSlots);
     setPlayerPowerState(res.nextPowerState);
@@ -1807,12 +1801,12 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     setSelectingPowerId(null);
     playGameUpChime(soundEnabled);
     showToast(
-      `${def.title} Completed · 10 PTS`,
+      `${def.title} Completed · ${incomingPts} PTS`,
       `${legend.name} replaced ${res.displacedCard?.name ?? 'player'}`,
       'gold'
     );
     pushLog(
-      `${def.title}: Traded ${res.displacedCard?.name ?? 'player'} for Legend ${legend.name} (10 PTS)!`
+      `${def.title}: Traded ${res.displacedCard?.name ?? 'player'} for ${incomingLabel} ${legend.name} (${incomingPts} PTS)!`
     );
 
     if (checkAndHandleHumanHotPlayerReveal(res.nextPitchSlots, cleanedDecks, nextDiscard)) {
@@ -3252,7 +3246,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           </div>
 
                           <div className="relative z-10 sb-featured-card-slot">
-                            <div className="sb-featured-card-fit max-w-[285px]">
+                            <div className={`sb-featured-card-fit ${isMysteryMode ? 'max-w-[232px]' : 'max-w-[285px]'}`}>
                               <PlayerTradingCard
                                 card={drawnCard}
                                 pointsOverride={getSinglePlayerCardBasePoints(
@@ -3308,7 +3302,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           </div>
 
                           <div className="relative z-10 sb-featured-card-slot">
-                            <div className="sb-featured-card-fit max-w-[285px]">
+                            <div className={`sb-featured-card-fit ${isMysteryMode ? 'max-w-[232px]' : 'max-w-[285px]'}`}>
                               <PlayerTradingCard
                                 card={topDiscard}
                                 pointsOverride={getSinglePlayerCardBasePoints(
@@ -3359,7 +3353,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           </div>
 
                           <div className="relative z-10 sb-featured-card-slot">
-                            <div className="w-[var(--sb-drawn-card-max)] aspect-[5/7] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5">
+                            <div className={`${isMysteryMode ? 'w-[min(232px,78%)]' : 'w-[var(--sb-drawn-card-max)]'} aspect-[5/7] rounded-lg border border-dashed border-[#3B82F6]/45 bg-[#06153C]/80 flex flex-col items-center justify-center p-3 text-center gap-1.5`}>
                               <Sparkles className="w-5 h-5 text-sky-300/75" />
                               <span className="font-display text-xs font-extrabold uppercase tracking-wider text-white/85">
                                 Open Slot

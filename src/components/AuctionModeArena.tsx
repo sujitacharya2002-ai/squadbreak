@@ -637,6 +637,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {
           restrictToSelectedLeague: restrictLegendsToLeague,
           unavailablePool: matchUnavailablePool,
+          specialCard: sm.specialCard,
         }
       ).length,
     [sm.league, myCards, sm.specialCard, restrictLegendsToLeague, matchUnavailablePool]
@@ -649,7 +650,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
     if (remainingExchangeLegendsCount === 0 && (prev === null || prev > 0)) {
       setLegendsFinishedNotice(
-        `All ${scopeLabel} Legend cards for exchange are finished! No Legends remain in the trade pool.`
+        `All ${scopeLabel} Legend & Hot Teammate cards for exchange are finished! No eligible players remain in the trade pool.`
       );
     } else if (remainingExchangeLegendsCount > 0) {
       setLegendsFinishedNotice(null);
@@ -1899,7 +1900,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       : !canUsePowerCards
                       ? 'Power Cards can only be used on your turn when choosing a player to bid.'
                       : legendsFinished && isTradeCard
-                      ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend cards for exchange are finished!`
+                      ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend & Hot Teammate cards for exchange are finished!`
                       : ev?.disabledReason;
 
                     return (
@@ -1929,7 +1930,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             if (legendsFinished && isTradeCard) {
                               const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
                               setLegendsFinishedNotice(
-                                `All ${scopeLabel} Legend cards for exchange are finished! No Legends remain in the trade pool.`
+                                `All ${scopeLabel} Legend & Hot Teammate cards for exchange are finished! No eligible players remain in the trade pool.`
                               );
                             }
                             if (!canUsePowerCards) {
