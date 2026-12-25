@@ -2065,7 +2065,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           ) : (
                             <div className="sb-auction-card-fit-lot aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
                               <Gavel className="w-[clamp(16px,calc(2.6*var(--vh)),28px)] h-[clamp(16px,calc(2.6*var(--vh)),28px)] text-sky-300" />
-                              <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-bold text-sky-100 leading-tight">
+                              <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-bold text-sky-100 leading-tight whitespace-nowrap">
                                 No player yet
                               </span>
                             </div>
@@ -2074,7 +2074,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       </div>
 
                       {/* RIGHT (54%): Min Bid, Stepper, Quick Bids, Place Bid + Pass */}
-                      <div className="min-w-0 min-h-0 flex flex-col justify-center gap-[clamp(6px,calc(1.8*var(--vh)),18px)] overflow-hidden">
+                      <div className="min-w-0 min-h-0 flex flex-col justify-between overflow-hidden">
                         {/* Gold-Bordered Min Bid Box + Timer Bar (the leading bid shows in Bidder Status) */}
                         <div className="shrink-0 rounded-xl border-[1.2px] border-[#EAB308]/80 bg-[#030C24] overflow-hidden shadow-[0_0_14px_rgba(234,179,8,0.14)]">
                           <div className="sb-auction-bid-readout">
@@ -2108,8 +2108,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             <Minus className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)]" />
                           </button>
 
-                          <div className="sb-auction-bid-amount flex-1 min-w-0 rounded-lg border border-[#3B82F6] bg-[#030E2C] px-1.5 flex items-center justify-center gap-1.5">
-                            <GoldenCoinIcon className="w-[clamp(14px,calc(2.6*var(--vh)),24px)] h-[clamp(14px,calc(2.6*var(--vh)),24px)] shrink-0" />
+                          <div className="sb-auction-bid-amount flex-1 min-w-0 rounded-lg border border-[#3B82F6] bg-[#030E2C] px-1.5 flex items-center justify-center gap-1">
+                            <GoldenCoinIcon className="w-4 h-4 shrink-0" />
                             <input
                               type="number"
                               aria-label="Bid amount in coins"
@@ -2168,10 +2168,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                 type="button"
                                 disabled={!canBump}
                                 onClick={() => setCustomBidAmount(targetAmt)}
-                                className={`sb-auction-bid-chip h-[clamp(25px,calc(3.3*var(--vh)),34px)] rounded-lg border font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tabular-nums transition-all ${
+                                className={`sb-auction-bid-chip rounded-lg border font-mono text-[11px] font-extrabold tracking-tighter tabular-nums transition-all ${
                                   canBump
                                     ? 'border-[#60A5FA]/75 bg-[#123D99] text-white hover:bg-[#1D4ED8] shadow-sm cursor-pointer'
-                                    : 'border-white/15 bg-[#020A22]/75 text-white/35 cursor-not-allowed'
+                                    : 'border-white/15 bg-[#020A22]/75 text-white/50 cursor-not-allowed'
                                 }`}
                               >
                                 +{inc}
@@ -2285,7 +2285,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                   key={label}
                                   type="button"
                                   disabled
-                                  className="sb-auction-bid-cta px-1 rounded-lg border border-white/15 bg-white/10 font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black text-white/45 cursor-not-allowed whitespace-nowrap"
+                                  className={`sb-auction-bid-cta ${label === 'PASS' ? 'sb-auction-bid-pass' : 'sb-auction-bid-go'} px-1 rounded-lg border border-white/15 bg-white/10 tracking-wide text-white/55 cursor-not-allowed whitespace-nowrap`}
                                 >
                                   {label}
                                 </button>

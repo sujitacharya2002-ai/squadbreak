@@ -1412,7 +1412,8 @@ html:where([data-screen='phone']) {
 /* Right Column (27%): Player's Deck | Live Bidding | Final Whistle, all always visible */
 .sb-auction-right {
   display: grid;
-  grid-template-rows: minmax(0, 28fr) minmax(0, 62fr) clamp(40px, calc(8*var(--vh)), 76px);
+  /* Spare height in a taller window goes to the deck, not to gaps around the bid controls */
+  grid-template-rows: minmax(0, 1fr) minmax(0, min(62%, 400px)) clamp(40px, calc(8*var(--vh)), 76px);
   gap: clamp(4px, calc(0.65*var(--vh)), 6px);
   min-width: 0;
   min-height: 0;
@@ -1494,6 +1495,8 @@ html:where([data-screen='phone']) {
 /* Live Bidding Upper Split: 46% Auction Card | 54% Bidding Controls */
 .sb-auction-bidding-split {
   display: grid;
+  /* The bid controls share out this box's height, so they always start and end level with the card */
+  container-type: size;
   grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   gap: clamp(5px, calc(0.55*var(--vw)), 9px);
   min-width: 0;
@@ -1504,9 +1507,9 @@ html:where([data-screen='phone']) {
 /* Bid controls: minimum, amount, quick raises, bid and pass */
 .sb-auction-bid-readout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: stretch;
-  height: clamp(44px, calc(9.4*var(--vh)), 102px);
+  height: calc(27cqh - 5px);
   padding-block: 5px;
   color: #dbeafe;
   font-family: var(--font-bid);
@@ -1525,20 +1528,20 @@ html:where([data-screen='phone']) {
 
 .sb-auction-bid-min-label {
   border-right: 1px solid rgba(234, 179, 8, 0.45);
-  font-size: clamp(13px, calc(1.25*var(--vw)), 24px);
+  font-size: clamp(16px, 9.5cqh, 22px);
 }
 
 .sb-auction-bid-min-value {
-  font-size: clamp(18px, calc(1.9*var(--vw)), 38px);
+  font-size: clamp(22px, 13cqh, 28px);
 }
 
 .sb-auction-bid-row {
-  height: clamp(38px, calc(8.6*var(--vh)), 96px);
+  height: 22cqh;
 }
 
 .sb-auction-bid-step {
-  width: clamp(28px, calc(2.5*var(--vw)), 48px);
-  height: clamp(32px, calc(5*var(--vh)), 54px);
+  width: 30px;
+  height: 100%;
 }
 
 .sb-auction-bid-amount {
@@ -1547,12 +1550,16 @@ html:where([data-screen='phone']) {
 
 .sb-auction-bid-input {
   font-family: var(--font-bid);
-  font-size: clamp(14px, calc(1.5*var(--vw)), 30px);
+  font-size: clamp(16px, 9.5cqh, 22px);
   font-weight: 700;
 }
 
 .sb-auction-bid-cta {
-  height: clamp(36px, calc(8.2*var(--vh)), 90px);
+  height: 22cqh;
+}
+
+.sb-auction-bid-chip {
+  height: 16cqh;
 }
 
 .sb-auction-bid-go {
@@ -2100,6 +2107,7 @@ html[data-screen='phone'] .sb-auction-arena {
   zoom: 0.72;
   --vw: 15.5px;
   --vh: 5.6px;
+  max-height: 742px;
 }
 
 html[data-screen='phone'] .sb-auction-topbar {
@@ -2120,33 +2128,15 @@ html[data-screen='phone'] .sb-auction-topbar button::after {
 }
 
 html[data-screen='phone'] .sb-auction-right:not(.sb-mystery-right) {
-  grid-template-rows: minmax(0, 22fr) minmax(0, 70fr) 44px;
+  grid-template-rows: minmax(0, 1fr) minmax(0, min(66%, 370px)) 44px;
 }
 
 html[data-screen='phone'] .sb-auction-bidding-split {
-  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
 }
 
 html[data-screen='phone'] .sb-auction-bid-readout {
-  height: 36px;
   padding-block: 2px;
-}
-
-html[data-screen='phone'] .sb-auction-bid-row,
-html[data-screen='phone'] .sb-auction-bid-step {
-  height: 32px;
-}
-
-html[data-screen='phone'] .sb-auction-bid-min-value {
-  font-size: 23px;
-}
-
-html[data-screen='phone'] .sb-auction-bid-input {
-  font-size: 16px;
-}
-
-html[data-screen='phone'] .sb-auction-bid-cta {
-  height: 33px;
 }
 
 html[data-screen='phone'] :is(.sb-auction-bid-go, .sb-auction-bid-pass) {
