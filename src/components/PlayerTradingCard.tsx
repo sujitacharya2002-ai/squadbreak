@@ -457,7 +457,7 @@ const FOOTER_TRAPEZOID_PATH = 'M 41 321 L 54 297 H 166 L 179 321 Z';
  * Splits a full player name into crisp 1-line or 2-line display parts so surnames
  * render bold and large like the sample card (e.g., CAMERON / HARPER).
  */
-function splitCardDisplayName(fullName: string): { firstLine: string; mainLine: string } {
+export function splitCardDisplayName(fullName: string): { firstLine: string; mainLine: string } {
   const cleaned = fullName.trim().toUpperCase().replace(/\s+/g, ' ');
   const parts = cleaned.split(' ');
   if (parts.length <= 1) {
