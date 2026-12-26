@@ -1311,7 +1311,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
       </svg>
 
       {/* Top-Left Crisp National Flag */}
-      <div className="absolute left-[6.6%] top-[4.0%] w-[24.2%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none">
+      <div className="absolute left-[6.6%] top-[4.0%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none">
         <CountryFlag
           nationality={card.nationality}
           size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
@@ -1923,7 +1923,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
       </svg>
 
       {/* Top-Left Crisp National Flag */}
-      <div className="pointer-events-none absolute z-20 left-[6.6%] top-[4.0%] w-[24.2%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
+      <div className="pointer-events-none absolute z-20 left-[6.6%] top-[4.0%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
         <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
       </div>
     </button>
