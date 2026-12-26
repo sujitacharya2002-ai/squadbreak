@@ -2793,6 +2793,75 @@ html[data-screen='phone'] .sb-rush-btn {
   font-size: 15px;
 }
 
+/* Fire on the Hot Rush button: only transform and opacity move, so it stays cheap on phones. */
+.sb-rush-fire {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(0deg, rgba(255, 122, 20, 0.85), rgba(255, 90, 20, 0) 45%);
+  pointer-events: none;
+}
+
+.sb-rush-fire i {
+  position: absolute;
+  bottom: -34%;
+  width: calc(var(--tongue-w) * 100cqh);
+  margin-left: calc(var(--tongue-w) * -50cqh);
+  background-size: 100% 100%;
+  transform-origin: 50% 100%;
+  animation: sb-rush-flicker 1s ease-in-out infinite;
+}
+
+.sb-rush-fire i.is-back {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ffb020'/%3E%3Cstop offset='.55' stop-color='%23ff6a13'/%3E%3Cstop offset='1' stop-color='%23d8152f'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
+}
+
+.sb-rush-fire i.is-front {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff3a0'/%3E%3Cstop offset='.55' stop-color='%23ffc21f'/%3E%3Cstop offset='1' stop-color='%23ff7a14'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
+}
+
+.sb-rush-fire b {
+  position: absolute;
+  bottom: 30%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffd95a;
+  opacity: 0;
+  animation: sb-rush-ember 2s linear infinite;
+}
+
+.sb-rush-btn > :not(.sb-rush-fire) {
+  position: relative;
+}
+
+.sb-rush-btn.is-ready > :not(.sb-rush-fire),
+.sb-rush-btn.is-live > :not(.sb-rush-fire) {
+  filter: drop-shadow(0 1px 1px rgba(60, 0, 10, 0.95)) drop-shadow(0 0 3px rgba(60, 0, 10, 0.8));
+}
+
+@keyframes sb-rush-flicker {
+  0%, 100% { transform: scale(1, 0.82) skewX(-3deg); }
+  25% { transform: scale(0.9, 1.06) skewX(4deg); }
+  50% { transform: scale(1.06, 0.74) skewX(-5deg); }
+  75% { transform: scale(0.94, 0.98) skewX(2deg); }
+}
+
+@keyframes sb-rush-ember {
+  0% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(6px, -34px) scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-rush-fire i,
+  .sb-rush-fire b {
+    animation: none;
+  }
+}
+
 /* Hot Rush: full page */
 .sb-rush {
   --rush-title: 88px;
