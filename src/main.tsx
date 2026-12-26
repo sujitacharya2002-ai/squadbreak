@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import './pages.css';
 import './lobby.css';
+import './formation.css';
 import { startScreenScale } from './lib/screenScale';
 
 startScreenScale();

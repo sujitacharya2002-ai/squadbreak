@@ -2,10 +2,9 @@ import React, { useEffect } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import type { FormationSpec, Position } from '../data/gddData';
 import { getFormationVisualRows } from '../hooks/useAdaptiveArena';
-import { DeckCardBack } from './DeckCardBack';
 import { warmLeagueCatalog } from '../data/gddData';
 import { preloadArenaAssets } from '../utils/arenaAssetPreload';
-import { Stage, place } from './ui';
+import { Stage } from './ui';
 
 interface FormationRevealStageProps {
   league: string;
@@ -15,7 +14,6 @@ interface FormationRevealStageProps {
   fourLines?: boolean;
   revealed: boolean;
   isDrawing: boolean;
-  deckCount: number;
   revealKey?: number | string;
   ctaLabel?: string;
   onDraw: () => void;
@@ -26,51 +24,74 @@ interface FormationRevealStageProps {
 
 const ART = '/assets/squadbreak';
 
-const POSITIONS: ReadonlyArray<{ key: Position; label: string; color: string }> = [
-  { key: 'GK', label: 'GK', color: '#FACC15' },
-  { key: 'DEF', label: 'DEF', color: '#38BDF8' },
-  { key: 'MID', label: 'MID', color: '#B8743C' },
-  { key: 'ATK', label: 'ATT', color: '#FF7A93' },
+const POSITIONS: ReadonlyArray<{ key: Position; label: string; color: string; text: string }> = [
+  { key: 'GK', label: 'GK', color: '#FACC15', text: '#FACC15' },
+  { key: 'DEF', label: 'DEF', color: '#38BDF8', text: '#38BDF8' },
+  { key: 'MID', label: 'MID', color: '#B8743C', text: '#D8935A' },
+  { key: 'ATK', label: 'ATT', color: '#FF7A93', text: '#FF7A93' },
 ];
 const COLOR_BY_POSITION = Object.fromEntries(POSITIONS.map((p) => [p.key, p.color])) as Record<Position, string>;
 
-/** The pitch photo is 964x720; shirts follow its perspective, so rows get wider and larger toward the goal.
- *  Every formation fills the same band (first shirt's collar to the keeper's hem), which the left panel lines up with. */
-const PITCH = { width: 964, height: 720, centerX: 482, bandTop: 203, bandBottom: 621 };
-/** Shirt outline above and below its row line, as a share of the shirt size. */
-const COLLAR = 0.415;
-const HEM = 0.425;
+/** Pitch size in card pixels, and the centre lines of the first and last row of shirts. */
+const PITCH = { width: 386, height: 410, topRow: 62, bottomRow: 346 };
+const MAX_SHIRT = 74;
+/** Widest gap between neighbouring shirts, by how many share the row. */
+const GAP: Record<number, number> = { 2: 116, 3: 116, 4: 94, 5: 75 };
 
 function layoutShirts(formation: FormationSpec, fourLines: boolean) {
   const rows = getFormationVisualRows(formation, fourLines);
-  const maxSize = ((PITCH.bandBottom - PITCH.bandTop) / rows.length) * 1.02;
-  const topRowY = PITCH.bandTop + Math.min(76, maxSize) * COLLAR;
-  const goalRowY = PITCH.bandBottom - Math.min(100, maxSize) * HEM;
+  const rowGap = (PITCH.bottomRow - PITCH.topRow) / Math.max(1, rows.length - 1);
   return rows.flatMap((row, rowIndex) => {
-    const depth = rowIndex / Math.max(1, rows.length - 1);
-    const y = topRowY + (goalRowY - topRowY) * (0.9 * depth + 0.1 * depth * depth);
     const count = row.indices.length;
-    const halfWidth = 150 + (y - topRowY) * 0.69;
-    const spacing = count > 1 ? Math.min(200, (halfWidth * 2) / (count - 1)) : 0;
-    const size = Math.min(76 + 24 * depth, maxSize, spacing ? spacing * 0.94 : Infinity);
+    const gap = GAP[count] ?? (PITCH.width - 16) / count;
+    const size = Math.min(MAX_SHIRT, rowGap * 0.96, count > 1 ? gap * 0.94 : MAX_SHIRT);
     return row.indices.map((slot, i) => ({
       key: `${row.key}-${slot}`,
       label: row.label,
       color: COLOR_BY_POSITION[row.pos],
-      delayMs: 140 + rowIndex * 65 + i * 35,
-      left: ((PITCH.centerX + (i - (count - 1) / 2) * spacing - size / 2) / PITCH.width) * 100,
-      top: ((y - size * 0.45) / PITCH.height) * 100,
-      width: (size / PITCH.width) * 100,
+      delayMs: 300 + rowIndex * 65 + i * 35,
+      x: PITCH.width / 2 + (i - (count - 1) / 2) * gap - size / 2,
+      y: PITCH.topRow + rowIndex * rowGap - size * 0.45,
+      size,
     }));
   });
 }
 
-const DECK_FAN = [
-  { x: -21, y: 5, turn: -13 },
-  { x: 21, y: 5, turn: 13 },
-  { x: -11, y: 2, turn: -6.5 },
-  { x: 11, y: 2, turn: 6.5 },
-];
+/** Lengths inside the card are card pixels, so the whole card scales with --c (see formation.css). */
+const c = (px: number) => `calc(${px} * var(--c))`;
+
+const FAN = ['far-left', 'far-right', 'near-left', 'near-right'];
+
+const CardBack: React.FC<{ className: string; children?: React.ReactNode }> = ({ className, children }) => (
+  <span aria-hidden="true" className={`frm-back ${className}`}>
+    <span className="frm-back-face">
+      <svg viewBox="0 0 430 613">
+        <g fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="78" cy="470" r="20" />
+          <circle cx="215" cy="500" r="20" />
+          <circle cx="352" cy="470" r="20" />
+          <path d="M58 92l34 34m0-34l-34 34M338 92l34 34m0-34l-34 34" />
+          <path strokeDasharray="12 12" d="M78 436C78 380 60 330 74 160M352 436C352 380 372 330 356 160" />
+          <path d="M62 176l12-18 14 16M343 175l13-17 13 17" />
+        </g>
+      </svg>
+      <span className="frm-back-line" />
+      <img src={`${ART}/splash-logo.webp`} alt="" />
+      <span className="frm-back-title">FORMATION</span>
+      {children}
+    </span>
+  </span>
+);
+
+const PitchLines = () => (
+  <svg className="frm-pitch-lines" viewBox="0 0 386 410" aria-hidden="true">
+    <g fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="2.5">
+      <rect x="10" y="10" width="366" height="390" rx="2" />
+      <path d="M10 205H376M103 10V66H283V10M103 400V344H283V400M153 10V32H233V10M153 400V378H233V400" />
+      <circle cx="193" cy="205" r="44" />
+    </g>
+  </svg>
+);
 
 export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   league,
@@ -79,7 +100,6 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   fourLines = false,
   revealed,
   isDrawing,
-  deckCount,
   revealKey,
   ctaLabel = 'START',
   onDraw,
@@ -92,137 +112,93 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
     warmLeagueCatalog(league);
   }, [league]);
 
-  const kicker = `${modeLabel}, ${league}`;
-  const backButton = onBack && (
-    <button
-      type="button"
-      className="sbp-b sbp-btn"
-      style={place([64, 32, 110, 44, 16], [24, 8, 92, 44, 14])}
-      onClick={onBack}
+  return (
+    <Stage
+      key={revealKey}
+      overlay={asOverlay}
+      label={revealed ? 'Your formation' : 'Draw your formation'}
+      image={`${ART}/stadium-night.jpg`}
+      shadeClass="lob-shade"
+      className={`frm ${revealed ? 'frm--front' : ''}`}
     >
-      <ArrowLeft />
-      Back
-    </button>
-  );
+      {onBack && (
+        <button type="button" className="frm-exit" aria-label="Back" onClick={onBack}>
+          <ArrowLeft />
+        </button>
+      )}
 
-  if (!revealed) {
-    return (
-      <Stage
-        overlay={asOverlay}
-        label="Draw your formation"
-        image={`${ART}/stadium-night.jpg`}
-        shadeClass="sbp-draw-shade"
-      >
-        {backButton}
-        <p className="sbp-b sbp-kicker" style={place([64, 229, 520, undefined, 24], [24, 108, 340, undefined, 16])}>
-          {kicker}
+      <div className="frm-heading">
+        <p>
+          {modeLabel.replace(/ Mode$/, '')} · {league}
         </p>
-        <h1 className="sbp-b sbp-title" style={place([64, 260, 560, undefined, 96], [24, 130, 380, undefined, 60])}>
-          Draw your
+        <h1>
+          {revealed ? 'Your' : 'Draw your'}
           <br />
           formation
         </h1>
+      </div>
+
+      {revealed ? (
+        <>
+          <div className="frm-result">
+            <div className={`frm-code ${formation.code.length > 7 ? 'frm-code--long' : ''}`}>{formation.code}</div>
+            <div className="frm-pitch">
+              <PitchLines />
+              {layoutShirts(formation, fourLines).map((shirt) => (
+                <svg
+                  key={shirt.key}
+                  viewBox="0 0 100 90"
+                  role="img"
+                  aria-label={shirt.label}
+                  className="frm-shirt animate-pitch-dot"
+                  style={{ left: c(shirt.x), top: c(shirt.y), width: c(shirt.size), animationDelay: `${shirt.delayMs}ms` }}
+                >
+                  <path
+                    d="M32 5L12 13L2 36L18 44L22 38V86H78V38L82 44L98 36L88 13L68 5C62 15 38 15 32 5Z"
+                    fill={shirt.color}
+                    stroke="#fff"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  <text x="50" y="57" textAnchor="middle" fontSize="27" fontWeight="800" fontFamily="Outfit, sans-serif" fill="#04102E">
+                    {shirt.label}
+                  </text>
+                </svg>
+              ))}
+            </div>
+            <div className="frm-name">{formation.name.replace(/^(Classic|Traditional|Modern) /, '')}</div>
+          </div>
+          <div className="frm-counts">
+            {POSITIONS.map(({ key, label, color, text }) => (
+              <div key={key} style={{ borderTopColor: color }}>
+                <b>{formation.slots[key]}</b>
+                <span style={{ color: text }}>{label}</span>
+              </div>
+            ))}
+          </div>
+          <button type="button" autoFocus className="frm-start" onClick={onKickoff}>
+            <Play fill="currentColor" />
+            {ctaLabel}
+          </button>
+        </>
+      ) : (
         <button
           type="button"
           onClick={onDraw}
           disabled={isDrawing}
-          aria-label="Draw your formation card from the deck"
-          className="sbp-b sbp-deck"
-          style={place([750, 149, 300, 422], [528, 77, 168, 236])}
+          aria-label="Tap to reveal your formation"
+          className={`frm-deck ${isDrawing ? 'is-drawing' : ''}`}
         >
-          {DECK_FAN.map((card, i) => (
-            <span
-              key={card.turn}
-              aria-hidden="true"
-              style={{ transform: `translate(${card.x}%, ${card.y}%) rotate(${isDrawing ? card.turn * 1.8 : card.turn}deg)` }}
-              className={isDrawing && i > 1 ? (card.turn < 0 ? 'animate-deck-riffle-left' : 'animate-deck-riffle-right') : ''}
-            >
-              <DeckCardBack variant="HIDDEN" subtitle="FORMATIONS" footerText="" />
-            </span>
+          {FAN.map((side) => (
+            <CardBack key={side} className={`frm-back--${side}`} />
           ))}
-          <span className={isDrawing ? 'scale-105' : ''}>
-            <DeckCardBack
-              variant="HIDDEN"
-              count={deckCount}
-              subtitle="FORMATIONS"
-              footerText={isDrawing ? 'DRAWING...' : 'TAP TO REVEAL'}
-              glow
-            />
-          </span>
+          <CardBack className="frm-back--top">
+            <span className="frm-tap">
+              <span>TAP TO REVEAL</span>
+            </span>
+          </CardBack>
         </button>
-      </Stage>
-    );
-  }
-
-  return (
-    <Stage key={revealKey} overlay={asOverlay} label="Your formation">
-      <div className="sbp-b sbp-pitch" style={place([386, 0, 964, 720], [242, -60, 602, 450])}>
-        <img src={`${ART}/pitch-night.jpg`} alt="" />
-        {layoutShirts(formation, fourLines).map((shirt) => (
-          <span
-            key={shirt.key}
-            className="sbp-shirt animate-pitch-dot"
-            style={{
-              left: `${shirt.left}%`,
-              top: `${shirt.top}%`,
-              width: `${shirt.width}%`,
-              animationDelay: `${shirt.delayMs}ms`,
-            }}
-          >
-            <svg viewBox="0 0 100 90" role="img" aria-label={shirt.label}>
-              <path
-                d="M32 5L12 13L2 36L18 44L22 38V86H78V38L82 44L98 36L88 13L68 5C62 15 38 15 32 5Z"
-                fill={shirt.color}
-                stroke="#fff"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-              <text x="50" y="55" textAnchor="middle" fontSize="26" fontWeight="800" fontFamily="Outfit, sans-serif" fill="#04102E">
-                {shirt.label}
-              </text>
-            </svg>
-          </span>
-        ))}
-      </div>
-
-      {backButton}
-      <p className="sbp-b sbp-kicker" style={place([64, 200, 460, undefined, 17], [24, 64, 300, undefined, 13])}>
-        {kicker}
-      </p>
-      <h1
-        className="sbp-b sbp-title !leading-none whitespace-nowrap"
-        style={
-          formation.code.length > 5
-            ? place([64, 238, 460, undefined, 104], [24, 90, 300, undefined, 62])
-            : place([64, 230, 460, undefined, 128], [24, 82, 300, undefined, 76])
-        }
-      >
-        {formation.code}
-      </h1>
-      <p
-        className="sbp-b sbp-label text-[#C3D3F5]"
-        style={place([64, 366, 420, undefined, 20], [24, 160, 290, undefined, 18])}
-      >
-        {formation.name}
-      </p>
-      <div className="sbp-b sbp-row" style={place([64, 430, 400, 88, 14], [24, 198, 268, 60, 12])}>
-        {POSITIONS.map(({ key, label, color }) => (
-          <div key={key} className="sbp-box sbp-count">
-            <b style={{ color }}>{formation.slots[key]}</b>
-            <span>{label}</span>
-          </div>
-        ))}
-      </div>
-      <button
-        type="button"
-        autoFocus
-        className="sbp-b sbp-gold"
-        style={place([64, 549, 400, 72, 25], [24, 272, 268, 56, 19])}
-        onClick={onKickoff}
-      >
-        <Play fill="currentColor" />
-        {ctaLabel}
-      </button>
+      )}
     </Stage>
   );
 };

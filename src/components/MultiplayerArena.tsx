@@ -1861,7 +1861,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               fourLines={soccerFourLines}
               revealed={formationRevealed}
               isDrawing={isDrawingFormation}
-              deckCount={FORMATIONS.length}
               ctaLabel="START"
               onDraw={handleDrawMultiplayerFormation}
               onKickoff={() => {

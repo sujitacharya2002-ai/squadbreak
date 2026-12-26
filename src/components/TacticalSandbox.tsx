@@ -786,7 +786,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       setFormationRevealKey((k) => k + 1);
       setIsDrawingFormation(false);
       playCardPlace(soundEnabled);
-    }, 340);
+    }, 480);
   };
 
   // Shared match deal routine
@@ -2334,11 +2334,11 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
           fourLines={fourLines}
           revealed={pickedFormationIndex !== null}
           isDrawing={isDrawingFormation}
-          deckCount={formationDeck.length}
           revealKey={formationRevealKey}
           ctaLabel="KICKOFF"
           onDraw={handleDrawFormationFromDeck}
           onKickoff={handleKickOffFromFormation}
+          onBack={() => setScreen('STEP_MODE_PLAYERS')}
         />
       )}
 

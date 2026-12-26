@@ -2653,7 +2653,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             formation={myFormationSpec}
             revealed={formationRevealed}
             isDrawing={isDrawingFormation}
-            deckCount={FORMATIONS.length}
             ctaLabel="START"
             onDraw={handleDrawAuctionFormation}
             onKickoff={() => {
