@@ -78,6 +78,13 @@ export const AUCTION_RULES = {
     ELITE: 200,
     LEGEND: 0,
   } as Record<CardRarityKey, number>,
+  directPurchasePrices: {
+    BRONZE: 100,
+    SILVER: 200,
+    GOLD: 350,
+    ELITE: 500,
+    LEGEND: null,
+  } as Record<CardRarityKey, number | null>,
   winningPointsTarget: 85,
   minHotTeammates: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
   winnerFinishBonus: 20,

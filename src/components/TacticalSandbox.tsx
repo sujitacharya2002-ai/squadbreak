@@ -1698,8 +1698,9 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     advanceToBots(decks, nextDiscard);
   };
 
-  // Manual Power Card Handlers (Zero Auto-Activation)
+  // Trade Power Card Handler (Bonus power cards activate automatically when squad conditions are met)
   const handleOpenSpecPower = (powerId: PowerCardId) => {
+    if (POWER_CARD_BY_ID[powerId].category !== 'TRADE') return;
     const evalItem = youScore.powerEvals[powerId];
     if (evalItem?.status === 'NO_ELIGIBLE_TRADE') {
       incrementUnavailableTradeTelemetry(activeModeDef.id);
@@ -3155,19 +3156,28 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                       <div className="flex-1 min-w-0 flex flex-nowrap items-center justify-start gap-2.5 overflow-x-auto sb-horiz-scroll py-0.5">
                         {displayedAllowedPowerIds.map((pid) => {
                           const ev = youScore.powerEvals[pid];
+                          const def = POWER_CARD_BY_ID[pid];
+                          const isTradeCard = def.category === 'TRADE';
+                          const isBonusActive = def.category === 'BONUS' && ev?.status === 'ACTIVE';
                           return (
                             <div
                               key={pid}
-                              onMouseEnter={prefetchSpecPowerActivationModal}
-                              onFocusCapture={prefetchSpecPowerActivationModal}
-                              className="w-[clamp(64px,calc(7.8*var(--vh)),86px)] shrink-0 transition-transform duration-150 hover:scale-[1.06] hover:z-20"
+                              onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                              onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                              className={`w-[clamp(64px,calc(7.8*var(--vh)),86px)] shrink-0 rounded-[12px] transition-all duration-200 ${
+                                isBonusActive
+                                  ? 'ring-2 ring-[#FEF08A] shadow-[0_0_20px_rgba(253,224,71,0.72)]'
+                                  : isTradeCard
+                                  ? 'hover:scale-[1.06] hover:z-20'
+                                  : ''
+                              }`}
                             >
                               <SpecPowerTradingCard
                                 powerId={pid}
                                 runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
                                 progressText={ev?.progressText}
                                 compact
-                                onClick={() => handleOpenSpecPower(pid)}
+                                onClick={isTradeCard ? () => handleOpenSpecPower(pid) : undefined}
                               />
                             </div>
                           );
@@ -4161,19 +4171,25 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             : POWER_CARDS_REGISTRY
           ).map((pDef) => {
             const ev = youScore.powerEvals[pDef.id];
+            const isTradeCard = pDef.category === 'TRADE';
+            const isBonusActive = pDef.category === 'BONUS' && ev?.status === 'ACTIVE';
             return (
               <div
                 key={pDef.id}
-                onMouseEnter={prefetchSpecPowerActivationModal}
-                onFocusCapture={prefetchSpecPowerActivationModal}
-                className="rounded-xl border border-[#2563EB]/50 bg-[#0A225A]/75 p-2 flex flex-col items-center text-center gap-1.5"
+                onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                className={`rounded-xl border p-2 flex flex-col items-center text-center gap-1.5 ${
+                  isBonusActive
+                    ? 'border-[#FEF08A] bg-amber-500/15 shadow-[0_0_16px_rgba(253,224,71,0.35)]'
+                    : 'border-[#2563EB]/50 bg-[#0A225A]/75'
+                }`}
               >
                 <div className="w-[clamp(64px,calc(8*var(--vh)),84px)]">
                   <SpecPowerTradingCard
                     powerId={pDef.id}
                     runtimeStatus={ev?.status ?? 'UNAVAILABLE'}
                     progressText={ev?.progressText}
-                    onClick={() => handleOpenSpecPower(pDef.id)}
+                    onClick={isTradeCard ? () => handleOpenSpecPower(pDef.id) : undefined}
                   />
                 </div>
                 <div className="text-[10px] font-bold text-white truncate w-full">

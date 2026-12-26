@@ -1690,6 +1690,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
     setImgFailed(false);
   }, [resolvedArt]);
 
+  const isActive = runtimeStatus === 'ACTIVE';
   const isReady = runtimeStatus === 'READY';
   const isSelecting = runtimeStatus === 'SELECTING';
   const isUsed = runtimeStatus === 'USED';
@@ -1697,40 +1698,57 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
   const isNoTrade = runtimeStatus === 'NO_ELIGIBLE_TRADE';
   const isRestricted = runtimeStatus === 'RESTRICTED';
 
-  const shouldGlow = glowMode === 'activated' ? isUsed : isReady;
+  const shouldGlow = isActive || (glowMode === 'activated' ? isUsed : isReady);
 
   const resolvedTooltip =
     tooltip ??
-    `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`;
+    (isActive
+      ? `${def.title} ACTIVE (+${def.baseBonusPoints} PTS auto-applied): ${def.activationCondition}`
+      : `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`);
 
   const titleText = def.title.toUpperCase();
 
-  const rim: [string, string, string] = isSelecting
+  const rim: [string, string, string] = isActive
+    ? ['#FFFBEB', '#FDE047', '#F59E0B']
+    : isSelecting
     ? ['#A5F3FC', '#22D3EE', '#0E7490']
     : isUsed
     ? ['#A7F3D0', '#10B981', '#065F46']
     : theme.outerStops;
-  const [plateLight, plateDark] = theme.footerStops;
+  const [plateLight, plateDark] = isActive
+    ? ['#FEF9C3', '#F59E0B']
+    : theme.footerStops;
   const titleLines = titleText.length > 11 ? titleText.split(' ') : [titleText];
   const titleSize = Math.min(...titleLines.map(engravedFontSize));
 
   const cardShell = (
     <div
       title={resolvedTooltip}
-      className={`group relative select-none transition-all duration-150 ${
+      className={`group relative select-none transition-all duration-200 ${
         auctionWide
           ? 'w-full h-full'
           : matchPlayerAspect
           ? 'w-full aspect-[5/7]'
           : 'w-full aspect-[2/3]'
       } ${
-        isUnavailable || isRestricted || isNoTrade ? 'opacity-65 saturate-[0.75]' : ''
+        isActive
+          ? 'brightness-[1.16] saturate-[1.22]'
+          : isUnavailable || isRestricted || isNoTrade
+          ? 'opacity-50 saturate-[0.45] brightness-[0.72]'
+          : ''
       } ${isUsed && glowMode !== 'activated' ? 'opacity-85' : ''} ${
         onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
       }`}
     >
-      {/* Active / Ready / Selecting Outer Aura */}
-      {shouldGlow && (
+      {/* Active Bonus Luminous Outer Halo */}
+      {isActive && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-1.5 z-0 rounded-[15px] bg-gradient-to-tr from-[#FEF08A]/90 via-[#FACC15]/85 to-[#FFFBEB]/90 blur-[8px] opacity-95"
+        />
+      )}
+      {/* Ready / Used Outer Aura */}
+      {!isActive && shouldGlow && (
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute -inset-1 z-0 rounded-[14px] bg-gradient-to-tr ${theme.glowClass} blur-[6px] opacity-85`}
@@ -1744,7 +1762,13 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
       )}
 
       {/* One cast-metal piece: rim, art window and a nameplate with the title cut into it */}
-      <div className="relative z-10 h-full w-full overflow-hidden rounded-[7%/5%] bg-[#030B22] shadow-[0_8px_20px_rgba(2,8,28,0.85)]">
+      <div
+        className={`relative z-10 h-full w-full overflow-hidden rounded-[7%/5%] bg-[#030B22] ${
+          isActive
+            ? 'shadow-[0_0_22px_rgba(253,224,71,0.75),0_6px_18px_rgba(2,8,28,0.7)]'
+            : 'shadow-[0_8px_20px_rgba(2,8,28,0.85)]'
+        }`}
+      >
         {resolvedArt && !imgFailed ? (
           <img
             src={resolvedArt}
@@ -1755,6 +1779,12 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           />
         ) : (
           <SpecFallbackEmblem powerId={powerId} theme={theme} uid={uid} />
+        )}
+        {isActive && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-amber-300/10 via-yellow-100/20 to-white/25 mix-blend-screen"
+          />
         )}
         <svg
           viewBox="0 0 250 350"
@@ -1789,15 +1819,15 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           <path
             d="M22 12L12 22V236L62 236L76 250H174L188 236H238V22L228 12Z"
             fill="none"
-            stroke={theme.footerText}
-            strokeOpacity="0.75"
-            strokeWidth="2.5"
+            stroke={isActive ? '#FEF08A' : theme.footerText}
+            strokeOpacity={isActive ? '0.95' : '0.75'}
+            strokeWidth={isActive ? '3' : '2.5'}
           />
 
           {/* Nameplate */}
           <path d={NAMEPLATE_PATH} fill={`url(#plate-${uid})`} />
           <path d={NAMEPLATE_PATH} fill={`url(#brushed-${uid})`} />
-          <path d={NAMEPLATE_PATH} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" />
+          <path d={NAMEPLATE_PATH} fill="none" stroke="#fff" strokeOpacity={isActive ? '0.9' : '0.55'} strokeWidth="2" />
 
           {/* Engraved title: the pale copy just below reads as the lit lower edge of the cut */}
           {titleLines.map((line, index) => {
@@ -1815,7 +1845,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
                 <text {...text} y={y + 2.2} fill="#fff" fillOpacity="0.75">
                   {line}
                 </text>
-                <text {...text} y={y} fill={theme.footerText}>
+                <text {...text} y={y} fill={isActive ? '#2A1702' : theme.footerText}>
                   {line}
                 </text>
               </g>

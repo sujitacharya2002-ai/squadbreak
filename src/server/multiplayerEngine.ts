@@ -54,6 +54,7 @@ import {
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
+  getPlayerDirectPurchasePrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
   mergeAuctionConfig,
@@ -274,6 +275,7 @@ interface InternalSoccerSeatMatch {
   hotPlayerRevealedTurn: number | null;
   hotPlayerRevealedAt: number | null;
   coins?: number;
+  directPurchaseUsed?: boolean;
 }
 
 interface InternalAuctionMatchData {
@@ -1279,6 +1281,7 @@ export class MultiplayerRoomManager {
             hotPlayerRevealedTurn: 1,
             hotPlayerRevealedAt: Date.now(),
             coins: auctionConfig.startingCoins,
+            directPurchaseUsed: false,
           };
         });
 
@@ -2732,12 +2735,14 @@ export class MultiplayerRoomManager {
 
       const effectiveSpecial =
         modeDef.id === 'mode-mystery' && !sm.hotPlayerRevealed ? null : match.specialCard;
+      // Auction Mode power card trades are strictly Legends-only (no Hot Player teammates)
+      const tradeSpecialCard = modeDef.id === 'mode-auction' ? null : effectiveSpecial;
       const tradeUnavailablePool = this.buildSoccerUnavailablePool(
         room,
         match,
         seatIndex,
         true,
-        Boolean(effectiveSpecial)
+        Boolean(tradeSpecialCard)
       );
       const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
         modeDef,
@@ -2754,7 +2759,7 @@ export class MultiplayerRoomManager {
         {
           restrictToSelectedLeague,
           unavailablePool: tradeUnavailablePool,
-          specialCard: effectiveSpecial,
+          specialCard: tradeSpecialCard,
         }
       );
       const chosenLegend = eligibleLegends.find(
@@ -2847,14 +2852,14 @@ export class MultiplayerRoomManager {
               match.league
             ),
             unavailablePool: updatedPool,
-            specialCard: match.specialCard,
+            specialCard: null,
           }
         );
         if (remainingLegends.length === 0) {
           const scopeLabel = shouldRestrictLegendsToSelectedLeague(modeDef, match.league)
             ? match.league
             : 'Match';
-          match.logs.unshift(`All ${scopeLabel} Legend & Hot Teammate cards for exchange are now finished!`);
+          match.logs.unshift(`All ${scopeLabel} Legend cards for exchange are now finished!`);
         }
       }
       match.logs = match.logs.slice(0, 14);
@@ -3019,6 +3024,150 @@ export class MultiplayerRoomManager {
         match.logs = match.logs.slice(0, 14);
 
         this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
+        return null;
+      }
+
+      if (msg.type === 'AUCTION_DIRECT_PURCHASE') {
+        if (auc.activeLot) {
+          return 'Finish the current auction lot before making a direct purchase.';
+        }
+        if (seatIndex !== auc.nominatorSeatIndex) {
+          const nomName =
+            room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
+          return `Wait for ${nomName} to finish their turn before making a direct purchase.`;
+        }
+        if (sm.directPurchaseUsed) {
+          return 'You have already used your 1 Direct Purchase for this match.';
+        }
+
+        let foundPos: Position | null = null;
+        let foundIdx = -1;
+        let chosenCard: PlayerCard | null = null;
+        let fromDiscardIdx = -1;
+
+        for (const pos of POSITIONS) {
+          const idx = auc.auctionDecks[pos].findIndex((c) => c.athleteId === msg.athleteId);
+          if (idx >= 0) {
+            foundPos = pos;
+            foundIdx = idx;
+            chosenCard = auc.auctionDecks[pos][idx];
+            break;
+          }
+        }
+
+        if (!chosenCard) {
+          const dIdx = auc.discardMarket.findIndex((d) => d.player.athleteId === msg.athleteId);
+          if (dIdx >= 0) {
+            fromDiscardIdx = dIdx;
+            chosenCard = auc.discardMarket[dIdx].player;
+            foundPos = chosenCard.position;
+          }
+        }
+
+        if (!chosenCard || !foundPos) {
+          return 'That player is no longer available in the auction pool.';
+        }
+        if (isLegendCard(chosenCard)) {
+          return 'Legends are not available for Direct Purchase.';
+        }
+
+        const directPrice = getPlayerDirectPurchasePrice(chosenCard);
+        if (directPrice === null) {
+          return 'This card tier is not available for Direct Purchase.';
+        }
+
+        if (fromDiscardIdx >= 0) {
+          if (chosenCard.athleteId in auc.ownershipByAthleteId) {
+            auc.discardMarket.splice(fromDiscardIdx, 1);
+            return 'That player is already owned by another manager.';
+          }
+        } else if (this.isAuctionCardRetiredOrOwned(auc, match, chosenCard)) {
+          auc.auctionDecks[foundPos].splice(foundIdx, 1);
+          return 'That player is already owned or retired.';
+        }
+
+        const myCoins = sm.coins ?? 0;
+        if (myCoins < directPrice) {
+          return `You need ${directPrice} coins for a Direct Purchase of ${chosenCard.name}.`;
+        }
+
+        // Remove chosen player from its source pool so it never repeats
+        if (fromDiscardIdx >= 0) {
+          auc.discardMarket.splice(fromDiscardIdx, 1);
+        } else if (foundIdx >= 0) {
+          auc.auctionDecks[foundPos].splice(foundIdx, 1);
+        }
+
+        sm.coins = Math.max(0, myCoins - directPrice);
+        sm.directPurchaseUsed = true;
+
+        // Lock next sequential regular turn before slot assignment & any chained discard bids resolve
+        auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
+          room,
+          auc,
+          seatIndex
+        );
+
+        auc.lotCounter += 1;
+        const now = Date.now();
+        auc.activeLot = {
+          lotId: `direct-${auc.lotCounter}-${chosenCard.athleteId}`,
+          lotNumber: auc.lotCounter,
+          source: fromDiscardIdx >= 0 ? 'OPEN_DISCARD' : 'RANDOM_DECK',
+          phase: 'ASSIGN_SLOT',
+          player: chosenCard,
+          basePrice: directPrice,
+          minIncrement: AUCTION_BID_INCREMENT,
+          currentBid: directPrice,
+          highestBidderSeat: seatIndex,
+          highestBidderName: actorName,
+          excludedSeatIndex: null,
+          excludedSeatName: null,
+          nominatedBySeat: seatIndex,
+          nominatedPosition: foundPos,
+          eligibleSeatIndices: [seatIndex],
+          passedSeatIndices: [],
+          activeBidderSeatIndex: null,
+          bidTurnStartedAt: now,
+          bidTurnExpiresAt: now,
+          bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
+          bidHistory: [
+            {
+              seatIndex,
+              displayName: actorName,
+              amount: directPrice,
+              timestamp: now,
+            },
+          ],
+          winnerSeatIndex: seatIndex,
+          openedAt: now,
+          lastBidAt: now,
+        };
+
+        this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_DIRECT_PURCHASE', {
+          position: foundPos,
+          fromDiscard: fromDiscardIdx >= 0,
+          lotId: auc.activeLot.lotId,
+          athleteId: chosenCard.athleteId,
+          directPrice,
+        });
+
+        const posLabel = foundPos === 'ATK' ? 'ATT' : foundPos;
+        const seatObj = room.seats.find((s) => s.seatIndex === seatIndex);
+        if (seatObj?.isBot) {
+          const bestSlot =
+            Object.keys(sm.pitchSlots).find(
+              (k) => extractSlotPositionFromKey(k) === chosenCard!.position
+            ) ?? null;
+          if (bestSlot) {
+            this.completeWonAuctionSlotAssignment(room, match, seatIndex, bestSlot);
+          }
+        } else {
+          match.logs.unshift(
+            `DIRECT BUY! ${actorName} bought ${chosenCard.name} (${posLabel}) for ${directPrice}C (no bidding) — select a ${posLabel} slot on your pitch!`
+          );
+          match.logs = match.logs.slice(0, 14);
+        }
         return null;
       }
 
@@ -4506,6 +4655,7 @@ export class MultiplayerRoomManager {
                 })(),
                 discardMarket: m.auctionData.discardMarket,
                 myCoins: mySm.coins ?? 0,
+                myDirectPurchaseUsed: Boolean(mySm.directPurchaseUsed),
                 seatCoins: Object.fromEntries(
                   room.seats
                     .filter((s) => isEnded || s.seatIndex === resolvedSeatIndex)

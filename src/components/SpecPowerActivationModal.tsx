@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeftRight,
   Check,
   ChevronDown,
@@ -12,7 +11,6 @@ import {
   SlidersHorizontal,
   User,
   X,
-  Zap,
 } from 'lucide-react';
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData';
 import type { GameModeDefinition } from '../data/gameModesRegistry';
@@ -35,11 +33,6 @@ import {
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
 import { PlayerTradingCard } from './PlayerTradingCard';
-import {
-  AUCTION_POWER_CARD_ART,
-  SPEC_POWER_THEMES,
-  SpecPowerTradingCard,
-} from './PowerTradingCard';
 import { Button, Modal } from './ui';
 
 interface SpecPowerActivationModalProps {
@@ -90,23 +83,24 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   mode,
   league,
   specialCard,
-  powerState,
+  powerState: _powerState,
   pitchCards,
   unavailablePool,
-  onConfirmBonus,
+  onConfirmBonus: _onConfirmBonus,
   onConfirmTrade,
   onCancel,
 }) => {
   const def = POWER_CARD_BY_ID[powerId];
-  const powerTheme = SPEC_POWER_THEMES[powerId];
   const isTrade = def.category === 'TRADE';
-  const koThreshold = mode.koThreshold ?? 100;
+  // Auction Mode power card trades are strictly Legends-only (no Hot Player teammates)
+  const allowHotTeammateTrade = mode.id !== 'mode-auction';
+  const tradeSpecialCard = allowHotTeammateTrade ? specialCard : null;
   const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
     mode,
     league,
     powerId
   );
-  const tradeTargetLabel = specialCard ? 'Legend or Hot Player teammate' : 'Legend';
+  const tradeTargetLabel = tradeSpecialCard ? 'Legend or Hot Player teammate' : 'Legend';
   const tradeRuleSummary =
     powerId === 'LEGEND_TRADE'
       ? `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · trade 1 for an available ${tradeTargetLabel} · once per club per match · the other 2 stay`
@@ -155,10 +149,10 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             restrictToSelectedLeague,
             pitchCards,
             unavailablePool,
-            specialCard,
+            specialCard: tradeSpecialCard,
           })
         : emptyLegendCatalog(),
-    [isTrade, league, restrictToSelectedLeague, pitchCards, unavailablePool, specialCard]
+    [isTrade, league, restrictToSelectedLeague, pitchCards, unavailablePool, tradeSpecialCard]
   );
 
   const allTradableLegends = useMemo(() => {
@@ -173,14 +167,14 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
   const hotTeammateEntries = useMemo(
     () =>
-      specialCard
-        ? allTradableLegends.filter(({ leg }) => isSpecialPlayerTeammate(leg, specialCard))
+      tradeSpecialCard
+        ? allTradableLegends.filter(({ leg }) => isSpecialPlayerTeammate(leg, tradeSpecialCard))
         : emptyLegendCatalog(),
-    [allTradableLegends, specialCard]
+    [allTradableLegends, tradeSpecialCard]
   );
 
   const [tradePoolTab, setTradePoolTab] = useState<TradePoolTab>(() =>
-    legendEntries.length === 0 && specialCard && hotTeammateEntries.length > 0
+    legendEntries.length === 0 && tradeSpecialCard && hotTeammateEntries.length > 0
       ? 'HOT_TEAMMATES'
       : 'LEGENDS'
   );
@@ -193,24 +187,24 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>('');
 
-  // Keep active tab valid if Hot Player is locked or one pool becomes empty
+  // Keep active tab valid if Hot Player is locked/disallowed or one pool becomes empty
   useEffect(() => {
-    if (!specialCard && tradePoolTab === 'HOT_TEAMMATES') {
+    if (!tradeSpecialCard && tradePoolTab === 'HOT_TEAMMATES') {
       setTradePoolTab('LEGENDS');
     } else if (
       tradePoolTab === 'LEGENDS' &&
       legendEntries.length === 0 &&
-      specialCard &&
+      tradeSpecialCard &&
       hotTeammateEntries.length > 0
     ) {
       setTradePoolTab('HOT_TEAMMATES');
     }
-  }, [specialCard, tradePoolTab, legendEntries.length, hotTeammateEntries.length]);
+  }, [tradeSpecialCard, tradePoolTab, legendEntries.length, hotTeammateEntries.length]);
 
   const activeTabEntries = useMemo(
     () =>
-      tradePoolTab === 'HOT_TEAMMATES' && specialCard ? hotTeammateEntries : legendEntries,
-    [tradePoolTab, specialCard, hotTeammateEntries, legendEntries]
+      tradePoolTab === 'HOT_TEAMMATES' && tradeSpecialCard ? hotTeammateEntries : legendEntries,
+    [tradePoolTab, tradeSpecialCard, hotTeammateEntries, legendEntries]
   );
 
   const positionCounts = useMemo(() => {
@@ -240,7 +234,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   }, [activeTabEntries]);
 
   const handleSwitchTradeTab = (nextTab: TradePoolTab) => {
-    if (nextTab === 'HOT_TEAMMATES' && !specialCard) return;
+    if (nextTab === 'HOT_TEAMMATES' && !tradeSpecialCard) return;
     if (nextTab === tradePoolTab) return;
     setTradePoolTab(nextTab);
     setClubFilter('ALL');
@@ -385,223 +379,61 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     }
   };
 
-  const remainingActivations = Math.max(0, mode.maxActivations - powerState.activationsUsed);
-  const remainingBonusCap = Math.max(0, mode.maxDirectBonus - powerState.directBonusPointsTotal);
-
-  const isContinentBonusCard =
-    powerId === 'EURO_GLORY' ||
-    powerId === 'AMERICAN_CAPTAIN' ||
-    powerId === 'SAVANNAH' ||
-    powerId === 'RISING_SUN' ||
-    powerId === 'VIKINGS';
+  // Bonus power cards activate automatically when squad conditions are met — never open an activation modal for them.
+  if (!isTrade) {
+    return null;
+  }
 
   return (
     <Modal
       open
       onClose={onCancel}
       ariaLabel={`Activate ${def.title}`}
-      size={isTrade ? 'xl' : 'md'}
+      size="xl"
       zLayer="overlay"
       closeOnEscape={false}
       hideHeader
-      panelClassName={`border-2 ${
-        isTrade
-          ? 'sb-picker-modal border-[#EAB308]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99'
-          : 'max-w-2xl border-[#2563EB]/75 bg-gradient-to-b from-[#041235]/96 via-[#030E2B]/97 to-[#02081B]/98'
-      } shadow-[0_28px_90px_rgba(0,0,0,0.92)]`}
+      panelClassName="border-2 sb-picker-modal border-[#EAB308]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99 shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
       bodyClassName="flex flex-col overflow-hidden"
     >
         {/* Top Header */}
-        {isTrade ? (
-          <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-amber-300/60 bg-gradient-to-r from-[#8A5A06] via-[#C9970F] to-[#8A5A06] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#FDE047] bg-[#3A2A06] flex items-center justify-center text-[#FDE047] shrink-0 shadow">
-                <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-                Trade · {def.title}
-              </h2>
+        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-amber-300/60 bg-gradient-to-r from-[#8A5A06] via-[#C9970F] to-[#8A5A06] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#FDE047] bg-[#3A2A06] flex items-center justify-center text-[#FDE047] shrink-0 shadow">
+              <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
+            <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
+              Trade · {def.title}
+            </h2>
+          </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#FDE047] bg-[#3A2A06] shadow-sm whitespace-nowrap shrink-0">
-                <span className="font-mono text-[11px] font-extrabold text-[#FEF08A] tabular-nums">
-                  Available: {allTradableLegends.length} Left
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={onCancel}
-                aria-label="Close modal"
-                className="w-8 h-8 rounded-xl border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </header>
-        ) : (
-          <header className="relative z-10 shrink-0 px-5 lg:px-7 py-2 lg:py-3.5 border-b border-blue-400/25 bg-gradient-to-r from-[#041033]/96 via-[#081F56]/95 to-[#160828]/95 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div
-                className="w-10 h-10 rounded-xl border-2 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(250,204,21,0.22)]"
-                style={{
-                  borderColor: powerTheme.accentStroke,
-                  background: `linear-gradient(145deg, ${powerTheme.interiorStops[0]}, ${powerTheme.interiorStops[2]})`,
-                  color: powerTheme.titleColor,
-                }}
-              >
-                <Zap className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-amber-300/90">
-                  Power Return Activation
-                </div>
-                <h2 className="font-display text-xl sm:text-2xl font-black tracking-tight text-white leading-none truncate">
-                  {def.title}
-                </h2>
-              </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#FDE047] bg-[#3A2A06] shadow-sm whitespace-nowrap shrink-0">
+              <span className="font-mono text-[11px] font-extrabold text-[#FEF08A] tabular-nums">
+                Available: {allTradableLegends.length} Left
+              </span>
             </div>
 
             <button
               type="button"
               onClick={onCancel}
               aria-label="Close modal"
-              className="w-9 h-9 rounded-xl border border-blue-400/30 bg-[#081F56] text-slate-200 hover:bg-[#C8102E]/80 hover:border-red-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-xl border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
-          </header>
-        )}
+          </div>
+        </header>
 
         {/* Body */}
-        {!isTrade ? (
-          /* BONUS POWER CARD RETURN SHOWCASE */
-          <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-4 lg:px-7 lg:pt-7 space-y-3 lg:space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-              {/* Left: Live Collectible Power Card Showcase */}
-              <div className="sm:col-span-5 flex flex-col items-center justify-center">
-                <div className="w-[128px] lg:w-[168px] shrink-0">
-                  <SpecPowerTradingCard
-                    powerId={powerId}
-                    runtimeStatus={evaluation.status}
-                    backgroundImage={AUCTION_POWER_CARD_ART[powerId]}
-                  />
-                </div>
-              </div>
-
-              {/* Right: Sculpted Power Return Readout & Live Cap Telemetry */}
-              <div className="sm:col-span-7 space-y-3.5">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span className="rounded-lg border border-blue-400/35 bg-[#061844] px-2.5 py-1 text-sky-200 tabular-nums font-bold">
-                    {remainingActivations}/{mode.maxActivations >= 99 ? '∞' : mode.maxActivations} Uses Left
-                  </span>
-                  <span className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-amber-200 tabular-nums font-bold">
-                    +{remainingBonusCap} PTS Cap Left
-                  </span>
-                </div>
-
-                {isModalActivatable ? (
-                  <div
-                    className="relative overflow-hidden rounded-2xl border-2 p-4 sm:p-5 space-y-3 shadow-[0_12px_36px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]"
-                    style={{
-                      borderColor: powerTheme.accentStroke,
-                      background: `linear-gradient(145deg, ${powerTheme.interiorStops[0]}CC 0%, #051238F2 55%, #02081BF8 100%)`,
-                    }}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl opacity-35"
-                      style={{ background: powerTheme.footerStops[0] }}
-                    />
-
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-amber-300">
-                        Power Return Payout
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-400/20 border border-emerald-400/50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
-                        <Check className="w-3 h-3" />
-                        Condition Met
-                      </span>
-                    </div>
-
-                    <div className="relative z-10 flex items-baseline gap-2.5">
-                      <span
-                        className="font-display text-4xl sm:text-5xl font-black tabular-nums leading-none bg-clip-text text-transparent"
-                        style={{
-                          backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${powerTheme.footerStops[0]} 55%, ${powerTheme.footerStops[1]} 100%)`,
-                          filter: 'drop-shadow(0 2px 12px rgba(250,204,21,0.35))',
-                        }}
-                      >
-                        +{evaluation.effectiveBonusPoints} PTS
-                      </span>
-                      <span className="font-mono text-xs font-bold uppercase text-sky-200">
-                        Instant Squad Return
-                      </span>
-                    </div>
-
-                    {evaluation.wasTruncatedByCap && (
-                      <div className="relative z-10 flex items-center gap-2 text-xs text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-lg px-3 py-2">
-                        <AlertTriangle className="w-4 h-4 shrink-0" />
-                        <span>
-                          Nominal +{evaluation.nominalBonusPoints} pts capped to +
-                          {evaluation.effectiveBonusPoints} pts by {mode.title} limit (+
-                          {mode.maxDirectBonus} pts).
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="relative z-10 rounded-xl border border-white/12 bg-black/35 px-3.5 py-2.5 space-y-1">
-                      <div className="font-mono text-[10.5px] font-bold text-sky-300 uppercase">
-                        Trigger: {def.activationCondition}
-                      </div>
-                      <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
-                        {isContinentBonusCard
-                          ? `Grants +${evaluation.effectiveBonusPoints} Match Points while your XI keeps ${def.activationCondition.toLowerCase()}. If a later swap drops below the requirement, the bonus automatically deducts.`
-                          : `Locks in +${evaluation.effectiveBonusPoints} Match Points immediately toward your match total and ${koThreshold}-Point Knockout progress.`}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-rose-400/45 bg-rose-950/35 p-5 space-y-2">
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-300">
-                      Condition Pending · {def.activationCondition}
-                    </div>
-                    <p className="text-sm text-rose-100 leading-relaxed">
-                      {evaluation.disabledReason ?? 'Condition or mode limits prevent activation.'}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="sticky bottom-0 z-20 bg-[#030C27] py-3 lg:pb-6 border-t border-white/10 flex items-center justify-between gap-4">
-              <Button variant="ghost" size="md" onClick={onCancel}>
-                Cancel (No Cost)
-              </Button>
-              <Button
-                variant="gold"
-                size="lg"
-                disabled={!isModalActivatable}
-                onClick={() => onConfirmBonus(powerId)}
-                leftIcon={<Zap className="w-4 h-4 fill-current" />}
-                className="uppercase tracking-wide shadow-[0_6px_24px_rgba(250,204,21,0.35),inset_0_1px_0_rgba(255,255,255,0.55)]"
-                style={{
-                  background: `linear-gradient(135deg, ${powerTheme.footerStops[0]} 0%, ${powerTheme.footerStops[1]} 100%)`,
-                }}
-              >
-                Claim +{evaluation.effectiveBonusPoints} PTS Return
-              </Button>
-            </div>
-          </div>
-        ) : !isModalActivatable || allEligibleOutgoingEntries.length === 0 ? (
+        {!isModalActivatable || allEligibleOutgoingEntries.length === 0 ? (
           /* INELIGIBLE TRADE STATE */
           (() => {
             const totalLegendsRemaining = getAllEligibleLegendsForPool(
               league,
               pitchCards,
               specialCard ? [specialCard] : [],
-              { restrictToSelectedLeague, unavailablePool, specialCard }
+              { restrictToSelectedLeague, unavailablePool, specialCard: tradeSpecialCard }
             ).length;
             const allLegendsExhausted = totalLegendsRemaining === 0;
             const scopeLabel = restrictToSelectedLeague ? league : 'Match';
@@ -610,12 +442,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 <div className="max-w-lg w-full rounded-2xl border border-rose-400/40 bg-rose-950/25 p-6 text-center space-y-2">
                   <div className="text-xl font-display font-bold text-rose-200">
                     {allLegendsExhausted
-                      ? `All ${scopeLabel} Trade Cards Finished`
+                      ? `All ${scopeLabel} ${tradeSpecialCard ? 'Trade Cards' : 'Legends'} Finished`
                       : `${def.title} Unavailable`}
                   </div>
                   <p className="text-sm text-rose-100/85">
                     {allLegendsExhausted
-                      ? `All ${scopeLabel} ${specialCard ? 'Legend and Hot Teammate' : 'Legend'} cards for exchange have been claimed in this match.`
+                      ? `All ${scopeLabel} ${tradeSpecialCard ? 'Legend and Hot Teammate' : 'Legend'} cards for exchange have been claimed in this match.`
                       : evaluation.disabledReason ?? `No eligible ${def.title} available right now.`}
                   </p>
                 </div>
@@ -636,57 +468,59 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
             {/* FILTER BAR ROW 1: LEGENDS / HOT TEAMMATES SWITCH + SEARCH + RESET */}
             <div className="sb-picker-tools shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
-              {/* Segmented Switch: Legends vs Hot Teammates (Auction Mode & Mystery Mode) */}
-              <div
-                role="tablist"
-                aria-label="Switch between Legends and Hot Teammates"
-                className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[#2563EB]/65 bg-[#041133] shrink-0"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tradePoolTab === 'LEGENDS'}
-                  onClick={() => handleSwitchTradeTab('LEGENDS')}
-                  className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    tradePoolTab === 'LEGENDS'
-                      ? 'bg-gradient-to-r from-[#D97706] via-[#EAB308] to-[#CA8A04] text-[#2A1702] shadow-[0_0_12px_rgba(250,204,21,0.35)]'
-                      : 'text-amber-200/85 hover:text-white hover:bg-[#0A225A]/75'
-                  }`}
+              {/* Segmented Switch: Legends vs Hot Teammates (Mystery / non-Auction modes only) */}
+              {allowHotTeammateTrade && (
+                <div
+                  role="tablist"
+                  aria-label="Switch between Legends and Hot Teammates"
+                  className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[#2563EB]/65 bg-[#041133] shrink-0"
                 >
-                  <Crown className="w-3.5 h-3.5 shrink-0" />
-                  <span>Legends</span>
-                  <span className="tabular-nums opacity-90">({legendEntries.length})</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tradePoolTab === 'HOT_TEAMMATES'}
-                  disabled={!specialCard}
-                  title={
-                    specialCard
-                      ? `Switch to available teammates of ${specialCard.name} (${specialCard.club})`
-                      : 'Reveal your Hot Player (5+ Gold+) to unlock Hot Teammates'
-                  }
-                  onClick={() => handleSwitchTradeTab('HOT_TEAMMATES')}
-                  className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                    !specialCard
-                      ? 'text-slate-400/70 opacity-60 cursor-not-allowed'
-                      : tradePoolTab === 'HOT_TEAMMATES'
-                      ? 'bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#2563EB] text-white shadow-[0_0_12px_rgba(56,189,248,0.4)] cursor-pointer'
-                      : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/75 cursor-pointer'
-                  }`}
-                >
-                  {specialCard ? (
-                    <Flame className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                  ) : (
-                    <Lock className="w-3 h-3 shrink-0" />
-                  )}
-                  <span>Hot Teammates</span>
-                  {specialCard && (
-                    <span className="tabular-nums opacity-90">({hotTeammateEntries.length})</span>
-                  )}
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tradePoolTab === 'LEGENDS'}
+                    onClick={() => handleSwitchTradeTab('LEGENDS')}
+                    className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      tradePoolTab === 'LEGENDS'
+                        ? 'bg-gradient-to-r from-[#D97706] via-[#EAB308] to-[#CA8A04] text-[#2A1702] shadow-[0_0_12px_rgba(250,204,21,0.35)]'
+                        : 'text-amber-200/85 hover:text-white hover:bg-[#0A225A]/75'
+                    }`}
+                  >
+                    <Crown className="w-3.5 h-3.5 shrink-0" />
+                    <span>Legends</span>
+                    <span className="tabular-nums opacity-90">({legendEntries.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tradePoolTab === 'HOT_TEAMMATES'}
+                    disabled={!tradeSpecialCard}
+                    title={
+                      tradeSpecialCard
+                        ? `Switch to available teammates of ${tradeSpecialCard.name} (${tradeSpecialCard.club})`
+                        : 'Reveal your Hot Player (5+ Gold+) to unlock Hot Teammates'
+                    }
+                    onClick={() => handleSwitchTradeTab('HOT_TEAMMATES')}
+                    className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                      !tradeSpecialCard
+                        ? 'text-slate-400/70 opacity-60 cursor-not-allowed'
+                        : tradePoolTab === 'HOT_TEAMMATES'
+                        ? 'bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#2563EB] text-white shadow-[0_0_12px_rgba(56,189,248,0.4)] cursor-pointer'
+                        : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/75 cursor-pointer'
+                    }`}
+                  >
+                    {tradeSpecialCard ? (
+                      <Flame className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                    ) : (
+                      <Lock className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>Hot Teammates</span>
+                    {tradeSpecialCard && (
+                      <span className="tabular-nums opacity-90">({hotTeammateEntries.length})</span>
+                    )}
+                  </button>
+                </div>
+              )}
 
               <div className="relative flex-1 min-w-[min(200px,100%)]">
                 <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -696,11 +530,15 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   value={legendSearch}
                   onChange={(e) => setLegendSearch(e.target.value)}
                   placeholder={
-                    tradePoolTab === 'HOT_TEAMMATES' && specialCard
-                      ? `Search ${specialCard.club} / ${specialCard.nationality} Hot Teammates...`
+                    tradePoolTab === 'HOT_TEAMMATES' && tradeSpecialCard
+                      ? `Search ${tradeSpecialCard.club} / ${tradeSpecialCard.nationality} Hot Teammates...`
                       : "Search Legend, club, nation, or position (e.g. 'arsenal mid')..."
                   }
-                  aria-label="Search Legend, Hot Teammate, club, nationality, or position"
+                  aria-label={
+                    allowHotTeammateTrade
+                      ? 'Search Legend, Hot Teammate, club, nationality, or position'
+                      : 'Search Legend, club, nationality, or position'
+                  }
                   className="w-full h-8 sm:h-9 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
                 />
                 {legendSearch ? (

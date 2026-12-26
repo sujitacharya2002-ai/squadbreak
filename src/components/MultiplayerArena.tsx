@@ -50,6 +50,7 @@ import {
   type GameModeId,
 } from '../data/gameModesRegistry';
 import {
+  POWER_CARD_BY_ID,
   type PowerCardId,
 } from '../data/powerCardsRegistry';
 import {
@@ -1424,26 +1425,50 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   <div className="sb-auction-power-row flex flex-nowrap items-center">
                     {allowedPowerIds.map((pid) => {
                       const ev = displayedScore.powerEvals[pid];
+                      const def = POWER_CARD_BY_ID[pid];
+                      const isTradeCard = def.category === 'TRADE';
+                      const isBonusCard = def.category === 'BONUS';
                       const rawStatus = ev?.status ?? 'UNAVAILABLE';
                       const status = inspectingOther && rawStatus === 'SELECTING' ? 'READY' : rawStatus;
-                      const isUsable = status === 'READY' || status === 'SELECTING';
+                      const isBonusActive = isBonusCard && status === 'ACTIVE';
+                      const isUsable = isBonusActive || status === 'READY' || status === 'SELECTING';
+                      const tooltip = isBonusCard
+                        ? isBonusActive
+                          ? `${def.title} ACTIVE (+${ev?.effectiveBonusPoints ?? def.baseBonusPoints} PTS auto-applied · ${ev?.progressText ?? def.activationCondition})`
+                          : `${def.title}: ${ev?.progressText ?? def.activationCondition} — activates automatically when met (+${def.baseBonusPoints} PTS)`
+                        : undefined;
                       return (
                         <div
                           key={pid}
-                          onMouseEnter={prefetchSpecPowerActivationModal}
-                          onFocusCapture={prefetchSpecPowerActivationModal}
-                          className={`sb-auction-power-slot rounded-[13px] transition-transform duration-150 ${
-                            isUsable ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]' : ''
-                          } ${inspectingOther ? 'opacity-85' : 'hover:scale-[1.04] hover:z-20'}`}
+                          onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                          onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                          className={`sb-auction-power-slot rounded-[13px] transition-all duration-200 ${
+                            isBonusActive
+                              ? 'ring-2 ring-[#FEF08A] shadow-[0_0_22px_rgba(253,224,71,0.75)]'
+                              : isUsable
+                              ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]'
+                              : ''
+                          } ${
+                            isTradeCard && !inspectingOther
+                              ? 'hover:scale-[1.04] hover:z-20'
+                              : isBonusActive
+                              ? ''
+                              : 'opacity-85'
+                          }`}
                         >
                           <SpecPowerTradingCard
                             powerId={pid}
                             runtimeStatus={status}
                             progressText={ev?.progressText}
+                            tooltip={tooltip}
                             matchPlayerAspect
-                            onClick={() => {
-                              if (!inspectingOther) setSelectingPowerId(pid);
-                            }}
+                            onClick={
+                              isTradeCard
+                                ? () => {
+                                    if (!inspectingOther) setSelectingPowerId(pid);
+                                  }
+                                : undefined
+                            }
                           />
                         </div>
                       );
@@ -1614,8 +1639,10 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             }}
           />
 
-        {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL */}
-        {selectingPowerId && myLiveScore.powerEvals[selectingPowerId] && (() => {
+        {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL (Trade cards only) */}
+        {selectingPowerId &&
+          POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' &&
+          myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =
             (!isMyDraw || isEnded) && (rawEval.status === 'READY' || rawEval.status === 'SELECTING')

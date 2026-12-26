@@ -16,6 +16,7 @@ import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
   AUCTION_DEFAULT_CONFIG,
+  getPlayerDirectPurchasePrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
   type AuctionModeConfig,
@@ -93,6 +94,7 @@ interface LocalSeatMatchState {
   pitchSlots: Record<string, PlayerCard | null>;
   powerState: MatchPowerState;
   coins: number;
+  directPurchaseUsed?: boolean;
 }
 
 interface LocalAuctionMatchState {
@@ -315,6 +317,7 @@ function createInitialLocalAuctionState(
       pitchSlots: slots,
       powerState: createInitialMatchPowerState(),
       coins: config.startingCoins,
+      directPurchaseUsed: false,
     };
   });
 
@@ -1117,6 +1120,120 @@ function applyLocalAuctionAction(
     return { next, error: null };
   }
 
+  if (msg.type === 'AUCTION_DIRECT_PURCHASE') {
+    if (next.activeLot) {
+      return { next: prev, error: 'Finish the current auction lot before making a direct purchase.' };
+    }
+    if (seatIndex !== next.nominatorSeatIndex) {
+      const nomName =
+        next.seats.find((s) => s.seatIndex === next.nominatorSeatIndex)?.displayName ?? 'Manager';
+      return { next: prev, error: `Wait for ${nomName} to finish their turn.` };
+    }
+    if (sm.directPurchaseUsed) {
+      return { next: prev, error: 'You have already used your 1 Direct Purchase for this match.' };
+    }
+
+    let foundCard: PlayerCard | null = null;
+    let foundPos: Position | null = null;
+    let foundIdx = -1;
+    let fromDiscardIdx = -1;
+
+    for (const pos of POSITIONS) {
+      const idx = next.auctionDecks[pos].findIndex((c) => c.athleteId === msg.athleteId);
+      if (idx >= 0) {
+        foundCard = next.auctionDecks[pos][idx];
+        foundPos = pos;
+        foundIdx = idx;
+        break;
+      }
+    }
+
+    if (!foundCard) {
+      const dIdx = next.discardMarket.findIndex((d) => d.player.athleteId === msg.athleteId);
+      if (dIdx >= 0) {
+        fromDiscardIdx = dIdx;
+        foundCard = next.discardMarket[dIdx].player;
+        foundPos = foundCard.position;
+      }
+    }
+
+    if (!foundCard || !foundPos) {
+      return { next: prev, error: 'Selected player is no longer available in the auction pool.' };
+    }
+    if (isLegendCard(foundCard)) {
+      return { next: prev, error: 'Legends are not available for Direct Purchase.' };
+    }
+
+    const directPrice = getPlayerDirectPurchasePrice(foundCard);
+    if (directPrice === null) {
+      return { next: prev, error: 'This card tier is not available for Direct Purchase.' };
+    }
+
+    if (fromDiscardIdx >= 0) {
+      if (foundCard.athleteId in next.ownershipByAthleteId) {
+        next.discardMarket.splice(fromDiscardIdx, 1);
+        return { next: prev, error: 'Selected player is already owned by another manager.' };
+      }
+    } else if (isCardRetiredOrOwned(next, foundCard)) {
+      return { next: prev, error: 'Selected player is already owned or retired.' };
+    }
+
+    if (sm.coins < directPrice) {
+      return {
+        next: prev,
+        error: `You need ${directPrice} coins for a Direct Purchase of ${foundCard.name}.`,
+      };
+    }
+
+    if (fromDiscardIdx >= 0) {
+      next.discardMarket.splice(fromDiscardIdx, 1);
+    } else if (foundIdx >= 0) {
+      next.auctionDecks[foundPos].splice(foundIdx, 1);
+    }
+
+    next.seatMatches[seatIndex] = {
+      ...sm,
+      coins: Math.max(0, sm.coins - directPrice),
+      directPurchaseUsed: true,
+    };
+
+    next.pendingNextRegularTurnSeatIndex = findNextActiveLocalNominator(next, seatIndex);
+    next.lotCounter += 1;
+    const now = Date.now();
+    next.activeLot = {
+      lotId: `sp-direct-${next.lotCounter}-${foundCard.athleteId}`,
+      lotNumber: next.lotCounter,
+      source: fromDiscardIdx >= 0 ? 'OPEN_DISCARD' : 'RANDOM_DECK',
+      phase: 'ASSIGN_SLOT',
+      player: foundCard,
+      basePrice: directPrice,
+      minIncrement: AUCTION_BID_INCREMENT,
+      currentBid: directPrice,
+      highestBidderSeat: seatIndex,
+      highestBidderName: actorName,
+      excludedSeatIndex: null,
+      excludedSeatName: null,
+      nominatedBySeat: seatIndex,
+      nominatedPosition: foundPos,
+      eligibleSeatIndices: [seatIndex],
+      passedSeatIndices: [],
+      activeBidderSeatIndex: null,
+      bidTurnStartedAt: now,
+      bidTurnExpiresAt: now,
+      bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
+      bidHistory: [{ seatIndex, displayName: actorName, amount: directPrice, timestamp: now }],
+      winnerSeatIndex: seatIndex,
+      openedAt: now,
+      lastBidAt: now,
+    };
+    const posLabel = foundPos === 'ATK' ? 'ATT' : foundPos;
+    next.logs = [
+      `DIRECT BUY! ${actorName} bought ${foundCard.name} (${posLabel}) for ${directPrice}C (no bidding) — select a ${posLabel} slot on your pitch!`,
+      ...next.logs,
+    ].slice(0, 14);
+    return { next, error: null };
+  }
+
   if (msg.type === 'AUCTION_PICK_DECK') {
     if (next.activeLot) {
       return { next: prev, error: 'Finish the current auction lot before picking a new deck.' };
@@ -1364,7 +1481,7 @@ function applyLocalAuctionAction(
       target,
       next.league,
       ownCards,
-      { restrictToSelectedLeague, unavailablePool: tradePool, specialCard: next.specialCard }
+      { restrictToSelectedLeague, unavailablePool: tradePool, specialCard: null }
     );
     const chosenLegend = eligibleLegends.find(
       (l) => l.variantId === msg.legendId || l.athleteId === msg.legendId
@@ -1440,7 +1557,7 @@ function applyLocalAuctionAction(
           next.league
         ),
         unavailablePool: updatedPool,
-        specialCard: next.specialCard,
+        specialCard: null,
       }
     );
     if (remainingLegends.length === 0) {
@@ -1448,7 +1565,7 @@ function applyLocalAuctionAction(
         ? next.league
         : 'Match';
       next.logs = [
-        `All ${scopeLabel} Legend & Hot Teammate cards for exchange are now finished!`,
+        `All ${scopeLabel} Legend cards for exchange are now finished!`,
         ...next.logs,
       ].slice(0, 14);
     }
@@ -2249,6 +2366,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         marketPlayers,
         discardMarket: matchState.discardMarket,
         myCoins: mySm.coins,
+        myDirectPurchaseUsed: Boolean(mySm.directPurchaseUsed),
         seatCoins: Object.fromEntries(
           matchState.seats.map((s) => [s.seatIndex, matchState.seatMatches[s.seatIndex]?.coins ?? 0])
         ),
