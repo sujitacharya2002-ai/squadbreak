@@ -20,7 +20,6 @@ import { GameSettingsModal } from './components/GameSettingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookPage } from './components/RulebookPage';
-import { TutorialModal } from './components/TutorialModal';
 import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { HomePage } from './components/HomePage';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -61,6 +60,9 @@ import {
 import { playCardPlace } from './utils/soundFx';
 import { clearSoloAuctionResume, loadSoloAuctionResume } from './utils/soloAuctionStore';
 
+const TutorialPage = lazy(() =>
+  import('./components/TutorialPage').then((m) => ({ default: m.TutorialPage }))
+);
 const TacticalSandbox = lazy(() =>
   import('./components/TacticalSandbox').then((m) => ({ default: m.TacticalSandbox }))
 );
@@ -174,6 +176,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showTutorial, setShowTutorial] = useState<boolean>(false);
+  const [isTutorialPlaying, setIsTutorialPlaying] = useState<boolean>(false);
   const [showProfile, setShowProfile] = useState<boolean>(false);
   const [xpResetNonce, setXpResetNonce] = useState<number>(0);
   const [isMatchPlaying, setIsMatchPlaying] = useState<boolean>(false);
@@ -409,7 +412,7 @@ export default function App() {
   const isSoccerHub = selectedSport === 'soccer';
 
   const rootViewportClass =
-    ((activeView === 'PLAY' || activeView === 'NBA' || activeView === 'MULTIPLAYER') &&
+    isTutorialPlaying || ((activeView === 'PLAY' || activeView === 'NBA' || activeView === 'MULTIPLAYER') &&
       isMatchPlaying)
       ? 'sb-app-root--arena'
       : activeView === 'HOME' || activeView === 'SPORT_MENU'
@@ -453,7 +456,7 @@ export default function App() {
       )}
 
       {/* HOME: SquadBreak Multiplayer */}
-      {MULTIPLAYER_ONLY_LAUNCH && activeView === 'HOME' && (
+      {MULTIPLAYER_ONLY_LAUNCH && activeView === 'HOME' && !showTutorial && (
         <HomePage
           managerName={career.managerName}
           level={rank.level}
@@ -1248,11 +1251,18 @@ export default function App() {
 
       {/* Interactive Tutorial */}
       {showTutorial && (
-        <TutorialModal
-          soundEnabled={settings.soundEnabled}
-          onClose={() => setShowTutorial(false)}
-          onCreateRoom={handleCreateMultiplayerRoom}
-        />
+        <Suspense fallback={<ViewLoading />}>
+          <TutorialPage
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            onPlayingChange={setIsTutorialPlaying}
+            onClose={() => setShowTutorial(false)}
+            onCreateRoom={() => {
+              setShowTutorial(false);
+              handleCreateMultiplayerRoom();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Rulebook */}

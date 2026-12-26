@@ -1859,6 +1859,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     return (
                       <div
                         key={`${inspectedSeatIndex}-${slotKey}`}
+                        data-slot={slotKey}
                         onClick={
                           isEligibleSwapSlot ? () => handleSlotWonCard(slotKey) : undefined
                         }

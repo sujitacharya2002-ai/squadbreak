@@ -315,7 +315,7 @@ html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; 
 :where(html[data-screen='portrait']) .sbp-brand { margin-left: 0; }
 :where(html[data-screen='portrait']) .sbp-brand img { width: calc(87 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-brand span { font-size: calc(12 * var(--u)); }
-:where(html[data-screen='portrait']) .sbp-nav { gap: calc(8 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-nav { gap: calc(4 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-home .sbp-stage {
   width: min(100%, calc(560 * var(--u)));
   min-height: calc(100% - 78 * var(--u));

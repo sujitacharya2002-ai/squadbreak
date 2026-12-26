@@ -864,6 +864,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       return (
         <div
           key={`${inspectedSeatIndex}-${slotKey}`}
+          data-slot={slotKey}
           className={`relative transition-transform duration-150 ${
             canSwap
               ? 'z-30 cursor-pointer scale-[1.06] ring-2 ring-amber-300 rounded-xl shadow-[0_0_22px_rgba(250,204,21,0.6)] hover:scale-[1.11]'
