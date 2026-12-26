@@ -3681,3 +3681,106 @@ html[data-screen='portrait'] .sb-hot-pop-card {
   width: 11rem;
   margin: 0 auto;
 }
+
+/* Opening page: one 1280x720 drawing, centred; --s is the size of one drawing pixel on each board */
+.sb-splash {
+  --s: 1px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #020a22;
+  cursor: pointer;
+}
+
+.sb-splash:focus-visible {
+  outline: none;
+}
+
+html[data-screen='phone'] .sb-splash {
+  --s: 0.5417px;
+}
+
+html[data-screen='portrait'] .sb-splash {
+  --s: 0.63px;
+}
+
+.sb-splash-photo,
+.sb-splash-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sb-splash-photo {
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.sb-splash-light {
+  background:
+    radial-gradient(ellipse 62% 90% at 0% 45%, rgba(29, 78, 216, 0.62), rgba(29, 78, 216, 0)),
+    radial-gradient(ellipse 62% 90% at 100% 45%, rgba(200, 16, 46, 0.55), rgba(200, 16, 46, 0)),
+    rgba(2, 10, 34, 0.62);
+}
+
+.sb-splash-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 32%;
+  background: linear-gradient(180deg, rgba(2, 10, 34, 0) 0%, rgba(2, 10, 34, 0.9) 56%, #020a22 72%);
+}
+
+.sb-splash-board {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(556 * var(--s));
+  height: calc(720 * var(--s));
+  margin: calc(-360 * var(--s)) 0 0 calc(-278 * var(--s));
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sb-splash-logo {
+  position: absolute;
+  left: 0;
+  top: calc(110 * var(--s));
+  width: 100%;
+  height: calc(322 * var(--s));
+  filter: drop-shadow(0 calc(16 * var(--s)) calc(26 * var(--s)) rgba(0, 4, 16, 0.85));
+}
+
+.sb-splash-mode {
+  position: absolute;
+  inset: calc(450 * var(--s)) 0 auto;
+  color: #fff;
+  font: 400 calc(40 * var(--s)) / 1 'Bebas Neue', var(--font-display);
+}
+
+.sb-splash-tap {
+  position: absolute;
+  inset: calc(547 * var(--s)) 0 auto;
+  color: #8fb6ff;
+  font: 800 calc(34 * var(--s)) / calc(68 * var(--s)) var(--font-display);
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  text-shadow: 0 2px 12px rgba(0, 4, 16, 0.9);
+}
+
+.sb-splash-tap span {
+  animation: sb-splash-pulse 2s ease-in-out infinite;
+}
+
+@keyframes sb-splash-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-splash-tap span {
+    animation: none;
+  }
+}

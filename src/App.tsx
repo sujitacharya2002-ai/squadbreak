@@ -87,7 +87,8 @@ function ViewLoading() {
 }
 
 const SQUADBREAK_LOGO = '/assets/aistudio/image_1c7f44a0.png';
-const SQUADBREAK_LOGO_BANNER = '/assets/aistudio/image_1c7f44a0.png';
+const SPLASH_LOGO = '/assets/squadbreak/splash-logo.webp';
+const SPLASH_BACKDROP = '/assets/squadbreak/stadium-night.jpg';
 const STADIUM_BACKDROP = '/assets/aistudio/image_c83a11fa.png';
 const SPORT_SOCCER_IMG = '/assets/aistudio/image_11ceaed5.png';
 const SPORT_NBA_IMG = '/assets/aistudio/image_c2420784.png';
@@ -442,9 +443,9 @@ export default function App() {
           onAdvanceToSquadBreak={() => setActiveView('INTRO_SQUADBREAK')}
           onComplete={() => setActiveView('HOME')}
           assets={{
-            logo: SQUADBREAK_LOGO,
-            logoBanner: SQUADBREAK_LOGO_BANNER,
+            logo: SPLASH_LOGO,
             stadiumBackdrop: STADIUM_BACKDROP,
+            splashBackdrop: SPLASH_BACKDROP,
           }}
         />
       )}
