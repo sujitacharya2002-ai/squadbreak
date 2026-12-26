@@ -27,6 +27,7 @@ import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
 import { Button, Modal, Tabs } from './ui';
 import { MatchResults } from './MatchResults';
+import { usesFourLines } from '../hooks/useAdaptiveArena';
 import {
   getLevelSpec,
   type SinglePlayerMatchRewardSummary,
@@ -850,6 +851,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
         winnerSeatIndex={winnerRow?.seatIndex}
         youWon={youWon}
         isPracticeMode={isPracticeMode}
+        fourLines={usesFourLines(modeId)}
         finishLabel={resolvedFinishLabel}
         rematchLabel={primaryActionLabel}
         leaveLabel={secondaryActionLabel}

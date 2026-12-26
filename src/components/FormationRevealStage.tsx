@@ -11,6 +11,8 @@ interface FormationRevealStageProps {
   league: string;
   modeLabel: string;
   formation: FormationSpec;
+  /** Draw the midfield as one line (Mystery Mode) */
+  fourLines?: boolean;
   revealed: boolean;
   isDrawing: boolean;
   deckCount: number;
@@ -39,8 +41,8 @@ const PITCH = { width: 964, height: 720, centerX: 482, bandTop: 203, bandBottom:
 const COLLAR = 0.415;
 const HEM = 0.425;
 
-function layoutShirts(formation: FormationSpec) {
-  const rows = getFormationVisualRows(formation);
+function layoutShirts(formation: FormationSpec, fourLines: boolean) {
+  const rows = getFormationVisualRows(formation, fourLines);
   const maxSize = ((PITCH.bandBottom - PITCH.bandTop) / rows.length) * 1.02;
   const topRowY = PITCH.bandTop + Math.min(76, maxSize) * COLLAR;
   const goalRowY = PITCH.bandBottom - Math.min(100, maxSize) * HEM;
@@ -74,6 +76,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   league,
   modeLabel,
   formation,
+  fourLines = false,
   revealed,
   isDrawing,
   deckCount,
@@ -155,7 +158,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
     <Stage key={revealKey} overlay={asOverlay} label="Your formation">
       <div className="sbp-b sbp-pitch" style={place([386, 0, 964, 720], [242, -60, 602, 450])}>
         <img src={`${ART}/pitch-night.jpg`} alt="" />
-        {layoutShirts(formation).map((shirt) => (
+        {layoutShirts(formation, fourLines).map((shirt) => (
           <span
             key={shirt.key}
             className="sbp-shirt animate-pitch-dot"

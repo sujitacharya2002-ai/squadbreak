@@ -45,10 +45,10 @@ const PointsPanel: React.FC<{ row: MatchRankingRow; isMe: boolean; isWinner: boo
   );
 };
 
-const Squad: React.FC<{ row: MatchRankingRow }> = ({ row }) => {
+const Squad: React.FC<{ row: MatchRankingRow; fourLines: boolean }> = ({ row, fourLines }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const formation = resolveFormation(row.formationId ?? row.formationCode);
-  const rows = getFormationVisualRows(formation);
+  const rows = getFormationVisualRows(formation, fourLines);
   const size = useFormationCardSize(stageRef, {
     rowCounts: rows.map((r) => r.indices.length),
     interlock: true,
@@ -101,6 +101,8 @@ export interface MatchResultsProps {
   winnerSeatIndex?: number;
   youWon: boolean;
   isPracticeMode: boolean;
+  /** Draw each squad as GK, DEF, MID and ATT lines (Mystery Mode) */
+  fourLines: boolean;
   finishLabel: string;
   rematchLabel: string;
   leaveLabel: string;
@@ -115,6 +117,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   winnerSeatIndex,
   youWon,
   isPracticeMode,
+  fourLines,
   finishLabel,
   rematchLabel,
   leaveLabel,
@@ -173,7 +176,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         </button>
         {leaveButton}
       </div>
-      <Squad row={inspected} />
+      <Squad row={inspected} fourLines={fourLines} />
     </div>
   ) : (
     <div className="sb-ft-board sb-ft-result">

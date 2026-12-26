@@ -146,7 +146,11 @@ import {
   type SinglePlayerState,
 } from '../utils/singlePlayerProgression';
 import type { DashboardTab } from './SinglePlayerDashboard';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import {
+  getFormationVisualRows,
+  useFormationCardSize,
+  usesFourLines,
+} from '../hooks/useAdaptiveArena';
 import {
   AdaptiveArenaWorkspace,
   AdaptiveParticipantBar,
@@ -546,9 +550,10 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       ? bots.find((b) => b.seatIndex === inspectedSeatIndex)?.formation ?? playerFormation
       : playerFormation;
 
+  const fourLines = usesFourLines(selectedRuleIds[0]);
   const activeDisplayedVisualRows = useMemo(
-    () => getFormationVisualRows(activeDisplayedFormation),
-    [activeDisplayedFormation]
+    () => getFormationVisualRows(activeDisplayedFormation, fourLines),
+    [activeDisplayedFormation, fourLines]
   );
 
   const formationRowCounts = useMemo(
@@ -2326,6 +2331,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
           league={selectedLeague}
           modeLabel={activeModeDef.title}
           formation={playerFormation}
+          fourLines={fourLines}
           revealed={pickedFormationIndex !== null}
           isDrawing={isDrawingFormation}
           deckCount={formationDeck.length}
@@ -2982,7 +2988,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     className="flex-1 min-h-0 flex flex-col justify-evenly items-center w-full"
                     style={{ rowGap: `${Math.max(3, Math.round(pitchCardMetrics.rowGap * 0.45))}px` }}
                   >
-                    {getFormationVisualRows(displayedFormation).map((row) => {
+                    {getFormationVisualRows(displayedFormation, fourLines).map((row) => {
                       const pos = row.pos;
                       const count = row.indices.length;
                       const rowTrackMaxWidth =

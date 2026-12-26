@@ -9,7 +9,13 @@ export interface FormationVisualRow {
   indices: number[];
 }
 
-export function getFormationVisualRows(formation: FormationSpec): FormationVisualRow[] {
+/** Mystery Mode always shows GK, DEF, MID and ATT as four lines, however the formation splits its midfield. */
+export const usesFourLines = (modeId?: string | null): boolean => modeId === 'mode-mystery';
+
+export function getFormationVisualRows(
+  formation: FormationSpec,
+  fourLines = false
+): FormationVisualRow[] {
   const rows: FormationVisualRow[] = [
     {
       key: 'ATK',
@@ -21,6 +27,7 @@ export function getFormationVisualRows(formation: FormationSpec): FormationVisua
 
   const midCount = formation.slots.MID;
   const subRows =
+    !fourLines &&
     formation.midSubRows &&
     formation.midSubRows.length > 0 &&
     formation.midSubRows.reduce((s, n) => s + n, 0) === midCount

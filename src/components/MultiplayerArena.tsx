@@ -85,7 +85,11 @@ import {
 import { getManagerRank, recordCareerMatch } from '../utils/careerProfile';
 import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgression';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import {
+  getFormationVisualRows,
+  useFormationCardSize,
+  usesFourLines,
+} from '../hooks/useAdaptiveArena';
 import {
   ArenaParticipantItem,
 } from './AdaptiveArenaSystem';
@@ -275,9 +279,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     () => resolveFormation(soccerInspectedFormationId),
     [soccerInspectedFormationId]
   );
+  const soccerFourLines = room.match?.kind === 'soccer' && usesFourLines(room.match.modeId);
+  const soccerVisualRows = useMemo(
+    () => getFormationVisualRows(soccerActiveFormation, soccerFourLines),
+    [soccerActiveFormation, soccerFourLines]
+  );
   const soccerFormationRowCounts = useMemo(
-    () => getFormationVisualRows(soccerActiveFormation).map((r) => r.indices.length),
-    [soccerActiveFormation]
+    () => soccerVisualRows.map((r) => r.indices.length),
+    [soccerVisualRows]
   );
 
   const soccerPitchCardMetrics = useFormationCardSize(soccerPitchStageRef, {
@@ -1088,7 +1097,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           className="relative z-10 flex-1 min-h-0 w-full overflow-hidden"
         >
           <FormationRows
-            rows={getFormationVisualRows(displayedFormation)}
+            rows={getFormationVisualRows(displayedFormation, soccerFourLines)}
             cardWidth={soccerPitchCardMetrics.cardWidth}
             cardHeight={soccerPitchCardMetrics.cardHeight}
             colGap={soccerPitchCardMetrics.colGap}
@@ -1685,6 +1694,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               league={sm.league}
               modeLabel={activeModeDef.title}
               formation={myFrm}
+              fourLines={soccerFourLines}
               revealed={formationRevealed}
               isDrawing={isDrawingFormation}
               deckCount={FORMATIONS.length}
