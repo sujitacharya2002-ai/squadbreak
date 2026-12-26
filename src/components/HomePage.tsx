@@ -84,7 +84,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </header>
     }
   >
-    <div className="sbp-b sbp-fan" style={place([592, 202, 648, 373], [432, 115, 384, 215])}>
+    <div className="sbp-b sbp-fan" style={place([40, 202, 648, 373], [28, 115, 384, 215])}>
       {FAN.map((card) => (
         <img
           key={card.src}
@@ -101,7 +101,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       ))}
     </div>
 
-    <h1 className="sbp-b sbp-title" style={place([62, 244, 520, undefined, 58], [24, 144, 390, undefined, 32])}>
+    <h1 className="sbp-b sbp-title" style={place([734, 244, 520, undefined, 58], [436, 144, 390, undefined, 32])}>
       Draft your eleven
       <br />
       Beat your friends
@@ -109,7 +109,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     <button
       type="button"
       className="sbp-b sbp-gold !justify-between px-[1em]"
-      style={place([64, 418, 480, 72, 25], [24, 239, 384, 56, 19])}
+      style={place([736, 418, 480, 72, 25], [436, 239, 384, 56, 19])}
       onClick={onCreateRoom}
     >
       Create Room
@@ -117,7 +117,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     </button>
     <form
       className="sbp-b sbp-row"
-      style={place([64, 506, 480, 56, 16], [24, 307, 384, 52, 16])}
+      style={place([736, 506, 480, 56, 16], [436, 307, 384, 52, 16])}
       onSubmit={(e) => {
         e.preventDefault();
         onJoinRoom();
@@ -139,7 +139,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <p
         role="status"
         className="sbp-b m-0 font-semibold text-[#FFE27A]"
-        style={place([64, 576, 480, undefined, 15], [24, 364, 384, undefined, 13])}
+        style={place([736, 576, 480, undefined, 15], [436, 364, 384, undefined, 13])}
       >
         {notice}
       </p>
