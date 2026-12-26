@@ -204,6 +204,8 @@ export interface ShieldTierSpec {
   showCornerBrackets?: boolean;
   showCrownAndFiligree?: boolean;
   filigreeColor?: string;
+  /** Flag and position sit a little further in from the sides. */
+  wideCorners?: boolean;
 }
 
 export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
@@ -391,6 +393,7 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     flareColor: '#F0ABFC',
     sparkleColor: '#FAE8FF',
     showSparkles: true,
+    wideCorners: true,
   },
   // 10 Points: Legends — Champagne-Pearl & 24k Gold Bust Card · Crowned White-Gold Filigree Kit
   10: {
@@ -412,18 +415,18 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerBracketColor: '#A6720B',
     footerTextColor: '#271402',
     footerBorderColor: '#FFFFFF',
-    posColor: '#FFFFFF',
-    nameColor: '#FFFFFF',
+    posColor: '#FFD700',
+    nameColor: '#FFD700',
     roleColor: '#FEF3C7',
     dividerColor: '#FDE68A',
-    clubColor: '#FFFFFF',
+    clubColor: '#FFD700',
     jerseyStops: ['#FFFFFF', '#F6E8C2', '#D9B664'],
     jerseyStripeColor: '#E5CA84',
     jerseyCollarTrim: '#8A5A08',
     jerseyCollarPiping: '#FFFFFF',
     jerseyInnerNeck: '#4B2F04',
     jerseyCuffTrim: '#8A5A08',
-    jerseyNumberFill: '#3B2203',
+    jerseyNumberFill: '#FFD700',
     jerseyNumberStroke: '#FFFDF5',
     flareColor: '#FEF9C3',
     sparkleColor: '#FFFFFF',
@@ -1029,7 +1032,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             <path
               d="M -13 6 L -16 -5 L -6 1 L 0 -8 L 6 1 L 16 -5 L 13 6 Z"
               fill="#F5C542"
-              stroke="#784A04"
+              stroke="#FAF43C"
               strokeWidth="1.2"
               strokeLinejoin="round"
             />
@@ -1133,26 +1136,26 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             strokeWidth="1.4"
             strokeLinecap="round"
           />
-
-          {/* Bold Heat-Pressed Chest Number (100% Above Fade Line) */}
-          <text
-            x="110"
-            y="153"
-            textAnchor="middle"
-            fill={spec.jerseyNumberFill}
-            stroke={spec.jerseyNumberStroke}
-            strokeWidth="5.6"
-            paintOrder="stroke fill"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: shirtNumber >= 10 ? '52px' : '64px',
-              letterSpacing: '-0.03em',
-            }}
-          >
-            {shirtNumber}
-          </text>
         </g>
+
+        {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
+        <text
+          x="110"
+          y="153"
+          textAnchor="middle"
+          fill={spec.jerseyNumberFill}
+          stroke={spec.jerseyNumberStroke}
+          strokeWidth="5.6"
+          paintOrder="stroke fill"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 900,
+            fontSize: shirtNumber >= 10 ? '52px' : '64px',
+            letterSpacing: '-0.03em',
+          }}
+        >
+          {shirtNumber}
+        </text>
 
         {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
         <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
@@ -1160,10 +1163,15 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         {/* Top-Right Clean Bold Position */}
         <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
           <text
-            x="201"
-            y="40"
+            x={spec.wideCorners ? 197 : 202}
+            y="47.5"
             textAnchor="end"
             fill={spec.posColor}
+            // Small cards have no text shadow; gold on gold needs an edge to stay readable.
+            stroke={liteChrome && spec.key === 'LEGEND' ? spec.footerTextColor : undefined}
+            strokeWidth="3"
+            strokeOpacity="0.6"
+            paintOrder="stroke fill"
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 900,
@@ -1289,7 +1297,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
       </svg>
 
       {/* Top-Left Crisp National Flag */}
-      <div className="absolute left-[6.6%] top-[4.0%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none">
+      <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
         <CountryFlag
           nationality={card.nationality}
           size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
@@ -1710,34 +1718,34 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
             strokeWidth="1.4"
             strokeLinecap="round"
           />
-
-          <text
-            x="110"
-            y="153"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            stroke="#1E0536"
-            strokeWidth="5.6"
-            paintOrder="stroke fill"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: shirtNumber >= 10 ? '52px' : '64px',
-              letterSpacing: '-0.03em',
-            }}
-          >
-            {shirtNumber}
-          </text>
         </g>
+
+        <text
+          x="110"
+          y="153"
+          textAnchor="middle"
+          fill="#FFFFFF"
+          stroke="#1E0536"
+          strokeWidth="5.6"
+          paintOrder="stroke fill"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 900,
+            fontSize: shirtNumber >= 10 ? '52px' : '64px',
+            letterSpacing: '-0.03em',
+          }}
+        >
+          {shirtNumber}
+        </text>
 
         {/* Soft Mist Blend Over Bottom Bust Fade */}
         <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#sp-mist-${uid})`} />
 
-        {/* Top-Right Clean Bold Position + Special Anchor Tag (No automatic point value) */}
+        {/* Top-Right Clean Bold Position */}
         <g filter={`url(#sp-tshadow-${uid})`}>
           <text
-            x="201"
-            y="40"
+            x="197"
+            y="47.5"
             textAnchor="end"
             fill="#FFFFFF"
             style={{
@@ -1748,20 +1756,6 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
             }}
           >
             {positionCode}
-          </text>
-          <text
-            x="201"
-            y="56"
-            textAnchor="end"
-            fill="#FDE047"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 800,
-              fontSize: '10.5px',
-              letterSpacing: '0.05em',
-            }}
-          >
-            HOT PLAYER
           </text>
         </g>
 
@@ -1867,7 +1861,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
       </svg>
 
       {/* Top-Left Crisp National Flag */}
-      <div className="pointer-events-none absolute z-20 left-[6.6%] top-[4.0%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
+      <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
         <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
       </div>
     </button>
