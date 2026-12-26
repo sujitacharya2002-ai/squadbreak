@@ -1,5 +1,9 @@
-/* Room lobby. Sizes come from the design boards: 1280x720 first, then the phone and upright-phone values. */
+/* Room lobby. Sizes come from the design boards: 1280x720 first, then the phone and upright-phone values.
+ * When the window is taller than the board, --extra is the spare height and the blocks grow to use it. */
 .lob {
+  --safe-y: calc((env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)) / var(--z, 1));
+  --board-h: 720px;
+  --extra: clamp(0px, 100 * var(--sh) - var(--safe-y) - var(--board-h), 0.6 * var(--board-h));
   --bar-h: 52px;
   --label: 17px;
   --label-h: 22px;
@@ -12,19 +16,20 @@
   --gap: 8px;
   --pad: 18px;
   --section: 20px;
-  --row-h: 46px;
-  --coins-h: 54px;
-  --bids-btn-h: 52px;
+  --row-h: calc(46px + 0.1 * var(--extra));
+  --coins-h: calc(54px + 0.1 * var(--extra));
+  --bids-btn-h: calc(52px + 0.08 * var(--extra));
   --avatar: 49px;
-  --seat-max: 96px;
-  --ai-h: 50px;
-  --start-h: 92px;
+  --seat-max: calc(96px + 0.2 * var(--extra));
+  --ai-h: calc(50px + 0.08 * var(--extra));
+  --start-h: calc(92px + 0.15 * var(--extra));
   --line: rgba(122, 162, 255, 0.32);
   --panel: rgba(6, 18, 58, 0.86);
   background: #020a22;
   font-family: var(--font-display);
 }
 html[data-screen='phone'] .lob {
+  --board-h: 390px;
   --bar-h: 34px;
   --label: 11.5px;
   --label-h: 14px;
@@ -37,15 +42,16 @@ html[data-screen='phone'] .lob {
   --gap: 5px;
   --pad: 11px;
   --section: 8px;
-  --row-h: 28px;
-  --coins-h: 32px;
-  --bids-btn-h: 32px;
+  --row-h: calc(28px + 0.1 * var(--extra));
+  --coins-h: calc(32px + 0.1 * var(--extra));
+  --bids-btn-h: calc(32px + 0.08 * var(--extra));
   --avatar: 23px;
-  --seat-max: 48px;
-  --ai-h: 30px;
-  --start-h: 52px;
+  --seat-max: calc(48px + 0.2 * var(--extra));
+  --ai-h: calc(30px + 0.08 * var(--extra));
+  --start-h: calc(52px + 0.15 * var(--extra));
 }
 html[data-screen='portrait'] .lob {
+  --extra: 0px;
   --bar-h: 46px;
   --label: 14px;
   --label-h: 18px;
@@ -78,6 +84,7 @@ html[data-screen='portrait'] .lob {
   flex-direction: column;
   gap: 33px;
   box-sizing: border-box;
+  height: calc(var(--board-h) + var(--extra));
   padding: 11px 40px 24px;
 }
 html[data-screen='phone'] .lob .sbp-stage {
@@ -86,6 +93,7 @@ html[data-screen='phone'] .lob .sbp-stage {
 }
 html[data-screen='portrait'] .lob .sbp-stage {
   width: min(100%, 560px);
+  height: auto;
   gap: 18px;
   padding: 12px 14px 28px;
 }
