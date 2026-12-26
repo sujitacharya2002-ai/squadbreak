@@ -304,8 +304,8 @@ html[data-screen='phone'] .abl-pill--right { right: 16px; }
 .abl-bar small { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; font-weight: 800; }
 .abl-bar small i { width: 0.9em; height: 0.9em; border: 2px solid #ff5a72; border-radius: 50%; }
 .abl-bar small i.is-on { background: #ff5a72; }
-.abl-bar.is-locked { gap: 0.3em; padding: 0 0.5em; }
-.abl-bar.is-locked small { font-size: 0.64em; }
+.abl-bar.is-locked { gap: 0.3em; padding: 0 0.5em; font-size: 15px; }
+.abl-bar.is-locked small { font-size: 0.7em; }
 .abl-bar.is-progress { border-color: #ff5a72; background: #0b2159; color: #fff; }
 .abl-bar.is-progress > svg { color: #ff5a72; }
 .abl-bar.is-live { border-color: #ffd23f; background: linear-gradient(180deg, #ff3b57, #c8102e); color: #fff; box-shadow: 0 0 18px rgba(255, 59, 87, 0.5); }
@@ -313,7 +313,23 @@ html[data-screen='phone'] .abl-pill--right { right: 16px; }
 .abl-bar:disabled { cursor: default; }
 .abl-bar:not(:disabled):hover { filter: brightness(1.1); }
 .abl-bar:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-html[data-screen='phone'] .abl-bar { border-radius: 8px; font-size: 13px; }
+html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px; font-size: 13px; }
+
+/* Snatch is the purple one, next to the yellow Hot Rush */
+.abl-bar--snatch small i { border-color: #b57bff; }
+.abl-bar--snatch small i.is-on { background: #b57bff; }
+.abl-bar--snatch.is-progress { border-color: #b57bff; background: linear-gradient(180deg, #3b1a78, #24104f); }
+.abl-bar--snatch.is-progress > svg { color: #c99bff; }
+.abl-bar--snatch.is-live { border-color: #e0c2ff; background: linear-gradient(180deg, #a044ff, #6a1bd1); box-shadow: 0 0 18px rgba(160, 68, 255, 0.55); }
+
+/* Double-height bar at the top of the Auction Mode column */
+.abl-bar--roulette { padding: 0 0.6em; font-size: 20.5px; letter-spacing: 0.02em; }
+.abl-bar--roulette svg { width: 1.4em; height: 1.4em; }
+.abl-bar--roulette > span { text-align: center; }
+.abl-bar--roulette small { font-size: 0.7em; letter-spacing: 0; }
+.abl-bar--roulette.is-gold small { font-size: 1.08em; }
+.abl-bar--roulette .abl-coin { width: 1.1em; height: 1.1em; }
+html[data-screen='phone'] .abl-bar--roulette { font-size: 18px; }
 
 @keyframes abl-spin { from { rotate: -360deg; } }
 @keyframes abl-fade { from { opacity: 0; } }

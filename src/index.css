@@ -2710,10 +2710,10 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   width: 100%;
   min-width: 0;
   height: 100%;
-  border: 1.5px solid #ff6b81;
+  border: 1.5px solid #fff0a8;
   border-radius: 12px;
-  background: linear-gradient(180deg, #b91636, #7a0c23);
-  color: #fff;
+  background: linear-gradient(180deg, #ffe066, #ffc21f);
+  color: #4a1000;
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 900;
@@ -2773,14 +2773,14 @@ html[data-screen='phone'] .sb-open-discard .sb-mystery-card-fit-drawn {
 
 .sb-rush-btn.is-ready {
   cursor: pointer;
-  box-shadow: 0 0 10px rgba(255, 60, 90, 0.45);
+  box-shadow: 0 0 12px rgba(255, 194, 31, 0.5);
 }
 
 .sb-rush-btn.is-ready:hover,
 .sb-rush-btn.is-ready:focus-visible {
-  border-color: #facc15;
-  background: linear-gradient(180deg, #e8213f, #a80d29);
-  box-shadow: 0 0 14px rgba(255, 70, 96, 0.75);
+  border-color: #fff;
+  background: linear-gradient(180deg, #ffeb8a, #ffcd3a);
+  box-shadow: 0 0 16px rgba(255, 206, 60, 0.8);
   transform: translateY(-1px);
   outline: none;
 }
@@ -2790,9 +2790,9 @@ html[data-screen='phone'] .sb-open-discard .sb-mystery-card-fit-drawn {
 }
 
 .sb-rush-btn.is-live {
-  border-color: #facc15;
-  background: linear-gradient(180deg, #e8213f, #a80d29);
-  box-shadow: 0 0 12px rgba(255, 60, 90, 0.8);
+  border-color: #fff;
+  background: linear-gradient(180deg, #ffeb8a, #ffcd3a);
+  box-shadow: 0 0 14px rgba(255, 194, 31, 0.8);
 }
 
 .sb-rush-btn.is-locked {
@@ -2813,6 +2813,12 @@ html[data-screen='phone'] .sb-open-discard .sb-mystery-card-fit-drawn {
   cursor: default;
 }
 
+/* Used, or nobody left to give: same yellow, no fire and no glow */
+.sb-rush-btn:disabled:not(.is-locked, .is-live) {
+  border-color: rgba(255, 240, 168, 0.4);
+  background: linear-gradient(180deg, #b8973a, #8f6d17);
+}
+
 html[data-screen='phone'] .sb-rush-btn {
   font-size: 15px;
 }
@@ -2829,7 +2835,7 @@ html[data-screen='phone'] .sb-rush-lock {
   container-type: size;
   overflow: hidden;
   border-radius: 10px;
-  background: linear-gradient(0deg, rgba(255, 122, 20, 0.85), rgba(255, 90, 20, 0) 45%);
+  background: linear-gradient(0deg, rgba(255, 90, 20, 0.85), rgba(255, 122, 20, 0) 45%);
   pointer-events: none;
 }
 
@@ -2844,11 +2850,11 @@ html[data-screen='phone'] .sb-rush-lock {
 }
 
 .sb-rush-fire i.is-back {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ffb020'/%3E%3Cstop offset='.55' stop-color='%23ff6a13'/%3E%3Cstop offset='1' stop-color='%23d8152f'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ff9a1f'/%3E%3Cstop offset='.55' stop-color='%23ff5a13'/%3E%3Cstop offset='1' stop-color='%23c8102e'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
 }
 
 .sb-rush-fire i.is-front {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23fff3a0'/%3E%3Cstop offset='.55' stop-color='%23ffc21f'/%3E%3Cstop offset='1' stop-color='%23ff7a14'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ffd23f'/%3E%3Cstop offset='.55' stop-color='%23ff9a1a'/%3E%3Cstop offset='1' stop-color='%23ff6a13'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M22 0c3 13 16 20 17 38 1 13-8 22-19 22S0 51 1 38c1-9 6-12 8-20 3 3 4 6 4 10 6-7 11-16 9-28Z'/%3E%3C/svg%3E");
 }
 
 .sb-rush-fire b {
@@ -2857,7 +2863,7 @@ html[data-screen='phone'] .sb-rush-lock {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: #ffd95a;
+  background: #ff5a13;
   opacity: 0;
   animation: sb-rush-ember 2s linear infinite;
 }
@@ -2870,7 +2876,7 @@ html[data-screen='phone'] .sb-rush-lock {
 .sb-rush-btn.is-ready > :not(.sb-rush-fire),
 .sb-rush-btn.is-live > :not(.sb-rush-fire) {
   top: -0.3em;
-  filter: drop-shadow(0 1px 1px rgba(60, 0, 10, 0.95)) drop-shadow(0 0 3px rgba(60, 0, 10, 0.8));
+  filter: drop-shadow(0 0 1px #ffe88a) drop-shadow(0 0 3px #ffe066);
 }
 
 @keyframes sb-rush-flicker {
@@ -3073,6 +3079,10 @@ html[data-screen='phone'] .sb-auction-panel-hdr {
 
 html[data-screen='phone'] .sb-auction-panel-hdr-title {
   letter-spacing: 0;
+}
+
+html[data-screen='phone'] .sb-auction-bidder-box {
+  max-height: 46%;
 }
 
 html[data-screen='phone'] .sb-auction-bidder-grid * {
@@ -3814,14 +3824,14 @@ html[data-screen='portrait'] .sb-splash {
 /* Right column with Transfer Roulette bar: Roulette | Player's Deck | Live Bidding | Final Whistle */
 .sb-auction-right--roulette {
   grid-template-rows:
-    clamp(36px, calc(5.2 * var(--vh)), 46px)
+    75px
     minmax(0, 1fr)
-    minmax(0, min(57%, 380px))
+    minmax(0, min(51.2%, 350px))
     clamp(40px, calc(7.6 * var(--vh)), 72px);
 }
 
 html[data-screen='phone'] .sb-auction-right--roulette {
-  grid-template-rows: 32px minmax(0, 1fr) minmax(0, min(60%, 340px)) 42px;
+  grid-template-rows: 64px minmax(0, 1fr) minmax(0, min(55%, 340px)) 42px;
 }
 
 /* ============================================================================

@@ -48,7 +48,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
   return (
     <button
       type="button"
-      className={`abl-bar ${view.className}`}
+      className={`abl-bar abl-bar--snatch ${view.className}`}
       disabled={!canOpen}
       onClick={onOpenOverlay}
       title={view.title}

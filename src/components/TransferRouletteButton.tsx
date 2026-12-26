@@ -40,14 +40,14 @@ export const TransferRouletteButton: React.FC<TransferRouletteButtonProps> = ({
   return (
     <button
       type="button"
-      className={`abl-bar ${view.className}`}
+      className={`abl-bar abl-bar--roulette ${view.className}`}
       disabled={!activeSession && !canActivate}
       onClick={activeSession ? onResumeActive : onActivate}
       title={view.title}
       aria-label={view.title}
     >
       {myUsed && !activeSession ? <Check aria-hidden="true" /> : <Shuffle strokeWidth={2.8} aria-hidden="true" />}
-      <span>ROULETTE</span>
+      <span>Transfer Roulette</span>
       <small>{view.status}</small>
     </button>
   );
