@@ -2,13 +2,13 @@ import React from 'react';
 import type { HotRushMatchSnapshotState } from '../types/multiplayer';
 import { HotRushFlame } from './HotRushFlame';
 
-interface HotRushCountdownProps {
+interface HotRushButtonProps {
   hotRush: HotRushMatchSnapshotState;
   onTrigger: () => void;
 }
 
-/** Arena top bar button: lets each Mystery Mode participant trigger Hot Rush once per game. */
-export const HotRushCountdown: React.FC<HotRushCountdownProps> = ({ hotRush, onTrigger }) => {
+/** Button between the deck and the pick card: lets each Mystery Mode participant trigger Hot Rush once per game. */
+export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger }) => {
   const isLive = Boolean(hotRush.activeEvent);
   const canTrigger = !isLive && !hotRush.myUsed && hotRush.canTrigger;
   const isUsed = !isLive && hotRush.myUsed;
@@ -26,7 +26,7 @@ export const HotRushCountdown: React.FC<HotRushCountdownProps> = ({ hotRush, onT
   return (
     <button
       type="button"
-      className={`sb-rush-chip ${stateClass}`}
+      className={`sb-rush-btn ${stateClass}`}
       disabled={!canTrigger}
       onClick={canTrigger ? onTrigger : undefined}
       title={title}

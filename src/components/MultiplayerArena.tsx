@@ -92,7 +92,7 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { SpecPowerTradingCard } from './PowerTradingCard';
-import { HotRushCountdown } from './HotRushCountdown';
+import { HotRushButton } from './HotRushButton';
 import { HotRushOverlay } from './HotRushOverlay';
 import {
   LazySpecPowerActivationModal,
@@ -1352,15 +1352,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
                   {isHotRushActive ? 'HOT RUSH IN PROGRESS' : turnLabel}
                 </span>
-                {isMysteryMode && !isEnded && sm.hotRush && (
-                  <HotRushCountdown
-                    hotRush={sm.hotRush}
-                    onTrigger={() => {
-                      playCardPlace(settings.soundEnabled);
-                      sendWs({ type: 'HOT_RUSH_TRIGGER' });
-                    }}
-                  />
-                )}
               </div>
 
               <div className="flex items-center justify-end gap-[clamp(5px,calc(0.5*var(--vw)),8px)] min-w-0">
@@ -1536,7 +1527,11 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             </section>
 
             {/* Right: pick deck, open discard or drawn card, final whistle */}
-            <aside className="sb-auction-right sb-dock-stage">
+            <aside
+              className={`sb-auction-right sb-dock-stage ${
+                isMysteryMode && !isEnded && sm.hotRush ? 'sb-auction-right--rush' : ''
+              }`}
+            >
               <ArenaPanel
                 title="PLAYER'S DECK"
                 meta={
@@ -1557,6 +1552,16 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   {inlineFourPositionDecks}
                 </div>
               </ArenaPanel>
+
+              {isMysteryMode && !isEnded && sm.hotRush && (
+                <HotRushButton
+                  hotRush={sm.hotRush}
+                  onTrigger={() => {
+                    playCardPlace(settings.soundEnabled);
+                    sendWs({ type: 'HOT_RUSH_TRIGGER' });
+                  }}
+                />
+              )}
 
               <ArenaPanel
                 title={showcase.title}

@@ -2698,28 +2698,29 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   line-height: 1.2;
 }
 
-/* Hot Rush: arena top bar chip */
+/* Hot Rush: button between the deck and the pick card */
 .sb-rush-flame {
   flex-shrink: 0;
   width: 1.1em;
   height: 1.1em;
 }
 
-.sb-rush-chip {
+.sb-rush-btn {
   --flame: #ff4660;
   position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45em;
-  height: 28px;
-  padding: 0 0.72em;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
   border: 1.5px solid #ff4660;
-  border-radius: 6px;
+  border-radius: 12px;
   background: #0b2159;
   color: #fff;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 900;
   line-height: 1;
   text-transform: uppercase;
@@ -2727,14 +2728,22 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
-.sb-rush-chip strong {
+.sb-auction-right--rush {
+  grid-template-rows: minmax(0, 1fr) 42px minmax(0, min(55%, 400px)) clamp(40px, calc(8*var(--vh)), 76px);
+}
+
+html[data-screen='phone'] .sb-auction-right--rush {
+  grid-template-rows: minmax(0, 1fr) 36px minmax(0, min(57%, 370px)) 44px;
+}
+
+.sb-rush-btn strong {
   color: #facc15;
   font-size: 1.15em;
   font-weight: 900;
   letter-spacing: 0.02em;
 }
 
-.sb-rush-chip.is-ready {
+.sb-rush-btn.is-ready {
   --flame: #facc15;
   --flame-core: #fff;
   cursor: pointer;
@@ -2743,8 +2752,8 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   box-shadow: 0 0 10px rgba(255, 60, 90, 0.45);
 }
 
-.sb-rush-chip.is-ready:hover,
-.sb-rush-chip.is-ready:focus-visible {
+.sb-rush-btn.is-ready:hover,
+.sb-rush-btn.is-ready:focus-visible {
   border-color: #facc15;
   background: linear-gradient(180deg, #e8213f, #a80d29);
   box-shadow: 0 0 14px rgba(255, 70, 96, 0.75);
@@ -2752,11 +2761,11 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   outline: none;
 }
 
-.sb-rush-chip.is-ready:active {
+.sb-rush-btn.is-ready:active {
   transform: translateY(0);
 }
 
-.sb-rush-chip.is-live {
+.sb-rush-btn.is-live {
   --flame: #facc15;
   --flame-core: #fff;
   border-color: #facc15;
@@ -2764,7 +2773,7 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   box-shadow: 0 0 12px rgba(255, 60, 90, 0.8);
 }
 
-.sb-rush-chip.is-used {
+.sb-rush-btn.is-used {
   --flame: rgba(148, 163, 184, 0.7);
   --flame-core: rgba(226, 232, 240, 0.65);
   border-color: rgba(147, 184, 255, 0.3);
@@ -2772,18 +2781,16 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   color: rgba(203, 213, 225, 0.68);
 }
 
-.sb-rush-chip.is-used strong {
+.sb-rush-btn.is-used strong {
   color: rgba(203, 213, 225, 0.75);
 }
 
-.sb-rush-chip:disabled {
+.sb-rush-btn:disabled {
   cursor: default;
 }
 
-html[data-screen='phone'] .sb-auction-topbar .sb-rush-chip {
-  width: auto;
-  height: 25px;
-  font-size: 12px;
+html[data-screen='phone'] .sb-rush-btn {
+  font-size: 15px;
 }
 
 /* Hot Rush: full page */
