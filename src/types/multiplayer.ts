@@ -235,6 +235,18 @@ export interface SnatchResultSnapshot {
   givenCard?: PlayerCard | null;
 }
 
+/** A Snatch that found a player and waits for its manager to choose who leaves. Only that manager sees it. */
+export interface SnatchPendingSnapshot {
+  attemptId: string;
+  targetSeatIndex: number;
+  targetName: string;
+  snatchedCard: PlayerCard;
+  /** My squad slots that may be given: same position, equal or higher tier. */
+  slotKeys: string[];
+  /** Time left to choose when this snapshot was sent. */
+  msLeft: number;
+}
+
 export interface SnatchMatchSnapshotState {
   requiredBonusPowers: number;
   activeBonusPowerCount: number;
@@ -243,6 +255,7 @@ export interface SnatchMatchSnapshotState {
   usedBySeats: number[];
   buttonState: SnatchButtonState;
   canActivate: boolean;
+  myPending: SnatchPendingSnapshot | null;
   myLastResult: SnatchResultSnapshot | null;
   latestResult: SnatchResultSnapshot | null;
 }
@@ -466,6 +479,7 @@ export type ClientWsMessage =
   | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }
   // Mystery Mode Snatch action (strictly Mystery Mode only — once per player per match)
   | { type: 'MYSTERY_SNATCH_ATTEMPT'; targetSeatIndex: number }
+  | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
@@ -483,7 +497,6 @@ export type ClientWsMessage =
       sessionId: string;
       athleteId: string;
       slotKey: string;
-      formationId?: string;
     }
   // NBA match actions
   | { type: 'NBA_DRAW' }

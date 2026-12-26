@@ -5,6 +5,7 @@ import './index.css';
 import './pages.css';
 import './lobby.css';
 import './formation.css';
+import './ability.css';
 import { startScreenScale } from './lib/screenScale';
 
 startScreenScale();

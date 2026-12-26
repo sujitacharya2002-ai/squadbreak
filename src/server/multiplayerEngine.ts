@@ -124,6 +124,9 @@ import {
 const HOT_RUSH_RESULT_MS = 1_800;
 /** How long a rival manager takes to place its Hot Rush teammate. */
 const HOT_RUSH_BOT_MS = 1_800;
+const SNATCH_BUSY_MESSAGE = 'A Snatch swap is being decided. Try again in a moment.';
+/** How long a manager has to choose who leaves after a Snatch before the game chooses. */
+const SNATCH_CHOICE_MS = 30_000;
 
 const VALID_LEAGUES: LeagueName[] = [
   'Premier League',
@@ -340,8 +343,20 @@ interface InternalHotRushState {
   activeEvent: InternalHotRushEvent | null;
 }
 
+interface InternalSnatchPending {
+  attemptId: string;
+  seatIndex: number;
+  targetSeatIndex: number;
+  targetSlotKey: string;
+  /** The initiating manager's slots that may be given, smartest choice first. */
+  slotKeys: string[];
+  deadlineAt: number;
+}
+
 interface InternalSnatchState {
   usedBySeats: number[];
+  /** A Snatch that found a player and waits for its manager to choose who leaves. */
+  pending: InternalSnatchPending | null;
   snatchedAthleteIds: string[];
   lastResultBySeat: Record<number, SnatchResultSnapshot>;
   latestResult: SnatchResultSnapshot | null;
@@ -419,6 +434,7 @@ interface InternalRoom {
   turnTimer: ReturnType<typeof setTimeout> | null;
   hotRushBotTimer: ReturnType<typeof setTimeout> | null;
   hotRushCloseTimer: ReturnType<typeof setTimeout> | null;
+  snatchTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const ROOMS_STORE_PATH = path.resolve(process.cwd(), '.data', 'multiplayer-rooms.json');
@@ -496,6 +512,7 @@ export class MultiplayerRoomManager {
           turnTimer: null,
           hotRushBotTimer: null,
           hotRushCloseTimer: null,
+          snatchTimer: null,
         };
         if (room.match && room.match.kind === 'soccer') {
           const smMap = room.match.seatMatches || {};
@@ -542,6 +559,7 @@ export class MultiplayerRoomManager {
             const prevSnatch = room.match.snatch as Partial<InternalSnatchState> | undefined;
             room.match.snatch = {
               usedBySeats: Array.isArray(prevSnatch?.usedBySeats) ? prevSnatch.usedBySeats : [],
+              pending: prevSnatch?.pending?.attemptId ? prevSnatch.pending : null,
               snatchedAthleteIds: Array.isArray(prevSnatch?.snatchedAthleteIds)
                 ? prevSnatch.snatchedAthleteIds
                 : [],
@@ -587,6 +605,7 @@ export class MultiplayerRoomManager {
             turnTimer: _tt,
             hotRushBotTimer: _hrb,
             hotRushCloseTimer: _hrc,
+            snatchTimer: _st,
             ...rest
           }) => rest
         );
@@ -710,6 +729,7 @@ export class MultiplayerRoomManager {
       room.turnTimer = null;
     }
     this.clearHotRushTimers(room);
+    this.clearSnatchTimer(room);
   }
 
   private pruneOldRooms() {
@@ -835,6 +855,7 @@ export class MultiplayerRoomManager {
       turnTimer: null,
       hotRushBotTimer: null,
       hotRushCloseTimer: null,
+      snatchTimer: null,
     };
 
     this.rooms.set(code, room);
@@ -975,6 +996,7 @@ export class MultiplayerRoomManager {
     room.updatedAt = Date.now();
     if (room.status === 'PLAYING') {
       this.ensureHotRushTimers(room);
+      this.scheduleSnatchTimeout(room);
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
     }
@@ -1656,6 +1678,7 @@ export class MultiplayerRoomManager {
             modeDef.id === 'mode-mystery'
               ? {
                   usedBySeats: [],
+                  pending: null,
                   snatchedAthleteIds: [],
                   lastResultBySeat: {},
                   latestResult: null,
@@ -1935,6 +1958,7 @@ export class MultiplayerRoomManager {
     if (hr.activeEvent) {
       return 'A Hot Rush is already in progress.';
     }
+    if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
     if (hr.usedBySeats.includes(triggeredBySeat)) {
       return 'You have already used your Hot Rush in this match.';
     }
@@ -2198,6 +2222,7 @@ export class MultiplayerRoomManager {
     if (!match.snatch) {
       match.snatch = {
         usedBySeats: [],
+        pending: null,
         snatchedAthleteIds: [],
         lastResultBySeat: {},
         latestResult: null,
@@ -2221,6 +2246,7 @@ export class MultiplayerRoomManager {
     if (match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event before using Snatch.';
     }
+    if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
 
     const initiatorSm = match.seatMatches[seatIndex];
     if (!initiatorSm) return 'Invalid manager seat.';
@@ -2270,9 +2296,7 @@ export class MultiplayerRoomManager {
     const snatchedIdSet = new Set(snatch.snatchedAthleteIds);
 
     const eligibleCandidates = findEligibleSnatchCandidates({
-      initiatorFormationId: initiatorSm.formationId,
       initiatorPitchSlots: initiatorSm.pitchSlots,
-      targetFormationId: targetSm.formationId,
       targetPitchSlots: targetSm.pitchSlots,
       specialCard: match.specialCard,
       snatchedAthleteIds: snatchedIdSet,
@@ -2307,29 +2331,111 @@ export class MultiplayerRoomManager {
 
     // Randomly select 1 eligible Hot Player teammate from the opponent's squad
     const chosen = eligibleCandidates[crypto.randomInt(eligibleCandidates.length)];
-    const { targetCard, bestSwap } = chosen;
-    const { givenCard, initiatorApplied, targetApplied } = bestSwap;
+    snatch.pending = {
+      attemptId,
+      seatIndex,
+      targetSeatIndex,
+      targetSlotKey: chosen.targetSlotKey,
+      slotKeys: chosen.swaps.map((swap) => swap.initiatorSlotKey),
+      deadlineAt: now + SNATCH_CHOICE_MS,
+    };
 
-    if (
-      !initiatorApplied.nextPitchSlots ||
-      !initiatorApplied.formation ||
-      !targetApplied.nextPitchSlots ||
-      !targetApplied.formation
-    ) {
-      return 'Could not complete legal Snatch exchange.';
+    // Bots give their smartest card at once; a person chooses who leaves
+    if (room.seats.find((s) => s.seatIndex === seatIndex)?.isBot) {
+      return this.handleMysterySnatchConfirm(
+        room,
+        match,
+        seatIndex,
+        actorName,
+        attemptId,
+        snatch.pending.slotKeys[0]
+      );
     }
+    this.scheduleSnatchTimeout(room);
+    return null;
+  }
 
-    // Apply atomic 11-player legal formation exchange to BOTH squads (power cards are NOT consumed)
-    initiatorSm.pitchSlots = initiatorApplied.nextPitchSlots;
-    initiatorSm.formationId = initiatorApplied.formation.id;
-    const initiatorSeatObj = room.seats.find((s) => s.seatIndex === seatIndex);
-    if (initiatorSeatObj) {
-      initiatorSeatObj.formationId = initiatorApplied.formation.id;
+  private clearSnatchTimer(room: InternalRoom) {
+    if (!room.snatchTimer) return;
+    clearTimeout(room.snatchTimer);
+    room.snatchTimer = null;
+  }
+
+  /** Makes the smartest swap for a manager who runs out of time, so the match never waits forever. */
+  private scheduleSnatchTimeout(room: InternalRoom) {
+    this.clearSnatchTimer(room);
+    if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+    const match = room.match;
+    const pending = match.snatch?.pending;
+    if (!pending) return;
+
+    room.snatchTimer = setTimeout(
+      () => {
+        room.snatchTimer = null;
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        if (match.snatch?.pending?.attemptId !== pending.attemptId) return;
+        const seat = room.seats.find((s) => s.seatIndex === pending.seatIndex);
+        const err = this.handleMysterySnatchConfirm(
+          room,
+          match,
+          pending.seatIndex,
+          seat?.displayName ?? 'Manager',
+          pending.attemptId,
+          pending.slotKeys[0]
+        );
+        if (err && match.snatch) match.snatch.pending = null;
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+        this.scheduleBotIfNeeded(room);
+        this.scheduleSoccerTurnTimerIfNeeded(room);
+      },
+      Math.max(0, pending.deadlineAt - Date.now())
+    );
+  }
+
+  /** Second half of a Snatch: the manager gives the chosen same-position player and takes the snatched one. */
+  private handleMysterySnatchConfirm(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    attemptId: string,
+    slotKey: string
+  ): string | null {
+    const modeDef = getSoccerModeDef(match.ruleIds);
+    const snatch = this.ensureMysterySnatchState(match);
+    const pending = snatch.pending;
+    if (!pending || pending.seatIndex !== seatIndex || pending.attemptId !== attemptId) {
+      return 'No Snatch is waiting for your choice.';
     }
+    const { targetSeatIndex } = pending;
+    const initiatorSm = match.seatMatches[seatIndex];
+    const targetSm = match.seatMatches[targetSeatIndex];
+    const targetSeat = room.seats.find((s) => s.seatIndex === targetSeatIndex);
+    if (!initiatorSm || !targetSm || !targetSeat) return 'Selected opponent is not in this match.';
 
-    targetSm.pitchSlots = targetApplied.nextPitchSlots;
-    targetSm.formationId = targetApplied.formation.id;
-    targetSeat.formationId = targetApplied.formation.id;
+    // No squad can change while a Snatch is pending, so this finds the same exchanges again
+    const candidate = findEligibleSnatchCandidates({
+      initiatorPitchSlots: initiatorSm.pitchSlots,
+      targetPitchSlots: targetSm.pitchSlots,
+      specialCard: match.specialCard,
+      snatchedAthleteIds: new Set(snatch.snatchedAthleteIds),
+    }).find((c) => c.targetSlotKey === pending.targetSlotKey);
+    const swap = candidate?.swaps.find((s) => s.initiatorSlotKey === slotKey);
+    if (!candidate || !swap) {
+      return 'Choose a player in the same position with an equal or higher tier.';
+    }
+    const { targetCard } = candidate;
+    const { givenCard } = swap;
+    snatch.pending = null;
+    this.clearSnatchTimer(room);
+
+    // Exchange both players at once. Formations stay as they are and power cards are not consumed.
+    initiatorSm.pitchSlots = swap.nextInitiatorPitchSlots;
+    targetSm.pitchSlots = swap.nextTargetPitchSlots;
+    const initiatorFrm = resolveFormation(initiatorSm.formationId);
+    const targetFrm = resolveFormation(targetSm.formationId);
+    const initiatorPowerState = this.ensureSeatPowerState(initiatorSm);
 
     // Prevent this player from ever being snatched again in this match
     if (!snatch.snatchedAthleteIds.includes(targetCard.athleteId)) {
@@ -2339,7 +2445,7 @@ export class MultiplayerRoomManager {
     // Recalculate squad points, chemistry, power card conditions, and victory eligibility for BOTH squads
     const updatedInitiatorScore = scoreSinglePlayerSquad({
       pitchSlots: initiatorSm.pitchSlots,
-      formation: initiatorApplied.formation,
+      formation: initiatorFrm,
       mode: modeDef,
       league: match.league,
       specialCard: match.specialCard,
@@ -2352,7 +2458,7 @@ export class MultiplayerRoomManager {
     const targetPowerState = this.ensureSeatPowerState(targetSm);
     const updatedTargetScore = scoreSinglePlayerSquad({
       pitchSlots: targetSm.pitchSlots,
-      formation: targetApplied.formation,
+      formation: targetFrm,
       mode: modeDef,
       league: match.league,
       specialCard: match.specialCard,
@@ -2369,7 +2475,7 @@ export class MultiplayerRoomManager {
       targetSeatIndex,
       targetName: targetSeat.displayName,
       success: true,
-      timestamp: now,
+      timestamp: Date.now(),
       snatchedCard: targetCard,
       givenCard,
     };
@@ -2381,9 +2487,8 @@ export class MultiplayerRoomManager {
       targetSeatIndex,
       snatchedAthleteId: targetCard.athleteId,
       givenAthleteId: givenCard.athleteId,
-      initiatorFormation: initiatorApplied.formation.code,
-      targetFormation: targetApplied.formation.code,
-      activeBonusPowerIds: activeBonusIds,
+      initiatorFormation: initiatorFrm.code,
+      targetFormation: targetFrm.code,
     });
     match.logs.unshift(
       `🎯 ${actorName} executed a successful Snatch on ${targetSeat.displayName} — Hot teammate acquired!`
@@ -2397,7 +2502,7 @@ export class MultiplayerRoomManager {
         match,
         targetSeatIndex,
         targetSeat.displayName,
-        targetApplied.formation,
+        targetFrm,
         targetSm,
         { advanceTurn: false }
       );
@@ -2759,26 +2864,16 @@ export class MultiplayerRoomManager {
     }
 
     const applied = applyRouletteReplacement(
-      sm.formationId,
       sm.pitchSlots,
       msg.slotKey,
-      chosenCard,
-      msg.formationId
+      chosenCard
     );
-    if (!applied.ok || !applied.nextPitchSlots || !applied.formation || !applied.displacedCard) {
+    if (!applied.ok || !applied.nextPitchSlots || !applied.displacedCard) {
       return applied.error ?? 'Could not complete Transfer Roulette signing.';
     }
 
     const displaced = applied.displacedCard;
-    const prevFormationCode = resolveFormation(sm.formationId).code;
-
-    // Update squad & formation (if legally adjusted)
     sm.pitchSlots = applied.nextPitchSlots;
-    sm.formationId = applied.formation.id;
-    const seatObj = room.seats.find((s) => s.seatIndex === seatIndex);
-    if (seatObj) {
-      seatObj.formationId = applied.formation.id;
-    }
 
     // Transfer ownership of signed player; return displaced player to available pool with 0 coins awarded
     auc.ownershipByAthleteId[chosenCard.athleteId] = seatIndex;
@@ -2798,15 +2893,9 @@ export class MultiplayerRoomManager {
       sessionId: session.sessionId,
       signedAthleteId: chosenCard.athleteId,
       displacedAthleteId: displaced.athleteId,
-      formationChanged: Boolean(applied.changesFormation),
-      formationId: applied.formation.id,
     });
-
-    const formNote = applied.changesFormation
-      ? ` (formation ${prevFormationCode} → ${applied.formation.code})`
-      : '';
     match.logs.unshift(
-      `Transfer Roulette: ${actorName} signed ${chosenCard.name} (${chosenCard.position === 'ATK' ? 'ATT' : chosenCard.position}) replacing ${displaced.name}${formNote}.`
+      `Transfer Roulette: ${actorName} signed ${chosenCard.name} (${chosenCard.position === 'ATK' ? 'ATT' : chosenCard.position}) replacing ${displaced.name}.`
     );
     match.logs = match.logs.slice(0, 14);
 
@@ -2832,25 +2921,18 @@ export class MultiplayerRoomManager {
     let bestChoice: {
       athleteId: string;
       slotKey: string;
-      formationId: string;
       value: number;
     } | null = null;
 
     for (const option of session.options) {
-      const replacements = getLegalRouletteReplacements(sm.formationId, sm.pitchSlots, option);
+      const replacements = getLegalRouletteReplacements(sm.pitchSlots, option);
       for (const rep of replacements) {
-        const applied = applyRouletteReplacement(
-          sm.formationId,
-          sm.pitchSlots,
-          rep.slotKey,
-          option,
-          rep.targetFormation.id
-        );
-        if (!applied.ok || !applied.nextPitchSlots || !applied.formation) continue;
+        const applied = applyRouletteReplacement(sm.pitchSlots, rep.slotKey, option);
+        if (!applied.ok || !applied.nextPitchSlots) continue;
 
         const scored = scoreSinglePlayerSquad({
           pitchSlots: applied.nextPitchSlots,
-          formation: applied.formation,
+          formation: resolveFormation(sm.formationId),
           mode: AUCTION_MODE_DEF,
           league: match.league,
           specialCard: match.specialCard,
@@ -2865,14 +2947,12 @@ export class MultiplayerRoomManager {
           (scored.canCallFinalWhistle ? 500 : 0) +
           scored.totalMatchPoints * 4 +
           Math.min(3, scored.metrics.specialTeammatesCount) * 32 +
-          (scored.metrics.specialTeammatesCount >= 4 ? 12 : 0) -
-          (rep.changesFormation ? 1 : 0);
+          (scored.metrics.specialTeammatesCount >= 4 ? 12 : 0);
 
         if (!bestChoice || value > bestChoice.value) {
           bestChoice = {
             athleteId: option.athleteId,
             slotKey: rep.slotKey,
-            formationId: applied.formation.id,
             value,
           };
         }
@@ -2885,7 +2965,6 @@ export class MultiplayerRoomManager {
       sessionId: session.sessionId,
       athleteId: bestChoice.athleteId,
       slotKey: bestChoice.slotKey,
-      formationId: bestChoice.formationId,
     });
     return !err;
   }
@@ -3769,6 +3848,8 @@ export class MultiplayerRoomManager {
       this.returnUnsignedHotRushCardToDeck(match, match.hotRush.activeEvent);
       match.hotRush.activeEvent = null;
     }
+    if (match.snatch) match.snatch.pending = null;
+    this.clearSnatchTimer(room);
     match.phase = phase;
     match.callerSeat = callerSeat;
     match.finishReason = finishReason;
@@ -3891,11 +3972,22 @@ export class MultiplayerRoomManager {
         msg.targetSeatIndex
       );
     }
+    if (msg.type === 'MYSTERY_SNATCH_CONFIRM') {
+      return this.handleMysterySnatchConfirm(
+        room,
+        match,
+        seatIndex,
+        actorName,
+        msg.attemptId,
+        msg.slotKey
+      );
+    }
 
     // Prevent conflicts between an active Hot Rush reservation window and normal Mystery Mode actions
     if (modeDef.id === 'mode-mystery' && match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event first.';
     }
+    if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
 
     if (msg.type === 'SOCCER_POWER') {
       return 'Activate Power Cards manually using the Power Card panel.';
@@ -5196,6 +5288,10 @@ export class MultiplayerRoomManager {
       // Pause normal turn bot execution while Hot Rush event is active
       return;
     }
+    if (room.match.kind === 'soccer' && room.match.snatch?.pending) {
+      // The other managers wait while someone chooses who leaves in a Snatch
+      return;
+    }
 
     const activeSeat = room.seats.find((s) => s.seatIndex === room.match!.activeSeatIndex);
     if (!activeSeat || !activeSeat.isBot) return;
@@ -6026,6 +6122,7 @@ export class MultiplayerRoomManager {
                   !isEnded &&
                   Boolean(mySm.hotPlayerRevealed) &&
                   !hr.activeEvent &&
+                  !m.snatch?.pending &&
                   !myUsed &&
                   this.getAvailableHotRushTeammates(room, m).length > 0;
                 return {
@@ -6078,6 +6175,7 @@ export class MultiplayerRoomManager {
                   !isEnded &&
                   buttonState === 'READY' &&
                   !m.hotRush?.activeEvent &&
+                  !sn.pending &&
                   hasOpponent;
 
                 const redactResultForSeat = (
@@ -6096,6 +6194,12 @@ export class MultiplayerRoomManager {
                   };
                 };
 
+                const pending =
+                  sn.pending?.seatIndex === resolvedSeatIndex ? sn.pending : null;
+                const pendingCard = pending
+                  ? m.seatMatches[pending.targetSeatIndex]?.pitchSlots[pending.targetSlotKey]
+                  : null;
+
                 return {
                   requiredBonusPowers: SNATCH_REQUIRED_BONUS_POWERS,
                   activeBonusPowerCount,
@@ -6104,6 +6208,19 @@ export class MultiplayerRoomManager {
                   usedBySeats: [...sn.usedBySeats],
                   buttonState,
                   canActivate,
+                  myPending:
+                    pending && pendingCard
+                      ? {
+                          attemptId: pending.attemptId,
+                          targetSeatIndex: pending.targetSeatIndex,
+                          targetName:
+                            room.seats.find((s) => s.seatIndex === pending.targetSeatIndex)
+                              ?.displayName ?? 'Manager',
+                          snatchedCard: pendingCard,
+                          slotKeys: pending.slotKeys,
+                          msLeft: Math.max(0, pending.deadlineAt - Date.now()),
+                        }
+                      : null,
                   myLastResult: redactResultForSeat(sn.lastResultBySeat[resolvedSeatIndex] ?? null),
                   latestResult: redactResultForSeat(sn.latestResult),
                 } satisfies SnatchMatchSnapshotState;

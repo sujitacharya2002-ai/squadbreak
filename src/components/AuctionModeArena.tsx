@@ -1102,8 +1102,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const handleConfirmTransferRoulette = (
     sessionId: string,
     athleteId: string,
-    slotKey: string,
-    formationId: string
+    slotKey: string
   ) => {
     if (!activeRouletteSession || rouletteSubmitting) return;
     playCardPlace(settings.soundEnabled);
@@ -1113,7 +1112,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       sessionId,
       athleteId,
       slotKey,
-      formationId,
     });
   };
 
@@ -2585,9 +2583,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {/* TRANSFER ROULETTE OVERLAY (Multiplayer Auction Mode only) */}
         {activeRouletteSession && !rouletteMinimized && (
           <TransferRouletteOverlay
+            key={activeRouletteSession.sessionId}
             session={activeRouletteSession}
             myCoins={auctionState.myCoins}
-            myFormationId={sm.myFormationId}
             myPitchSlots={sm.myPitchSlots}
             specialCard={sm.specialCard}
             hasLiveAuction={Boolean(activeLot)}

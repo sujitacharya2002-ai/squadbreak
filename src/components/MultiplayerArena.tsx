@@ -283,6 +283,13 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     }
   }, [room.status]);
 
+  // A Snatch that still needs my choice opens by itself, for example after a page refresh
+  const pendingSnatchId =
+    room.match?.kind === 'soccer' ? room.match.snatch?.myPending?.attemptId ?? null : null;
+  useEffect(() => {
+    if (pendingSnatchId) setShowSnatchOverlay(true);
+  }, [pendingSnatchId]);
+
   // Notify targeted manager when an opponent successfully snatches one of their players
   useEffect(() => {
     if (
@@ -1783,12 +1790,20 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (
             <SnatchOverlay
               opponents={sm.seatSummaries.filter((s) => s.seatIndex !== sm.mySeatIndex)}
-              specialCardId={effectiveSpecialCard?.athleteId}
+              myPitchSlots={sm.myPitchSlots}
+              specialCard={effectiveSpecialCard ?? null}
+              pending={sm.snatch.myPending}
               myLastResult={sm.snatch.myLastResult}
               serverError={serverError}
               onAttemptSnatch={(targetSeatIndex) => {
                 playCardPlace(settings.soundEnabled);
+                onDismissError();
                 sendWs({ type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex });
+              }}
+              onConfirmSwap={(attemptId, slotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_SNATCH_CONFIRM', attemptId, slotKey });
               }}
               onClose={() => setShowSnatchOverlay(false)}
             />

@@ -1,9 +1,4 @@
-import {
-  resolveFormation,
-  type FormationSpec,
-  type LeagueName,
-  type PlayerCard,
-} from '../data/gddData.ts';
+import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry.ts';
 import {
@@ -16,10 +11,7 @@ import {
   evaluateAllPowerCards,
   type MatchPowerState,
 } from '../engine/powerCardEngine.ts';
-import {
-  applyRouletteReplacement,
-  type AppliedRouletteReplacement,
-} from './transferRouletteFormation.ts';
+import { applyRouletteReplacement } from './transferRouletteFormation.ts';
 
 export const SNATCH_REQUIRED_BONUS_POWERS = 2;
 
@@ -64,46 +56,35 @@ export function getActiveSnatchBonusPowerIds(
 export interface SnatchSwapPair {
   initiatorSlotKey: string;
   givenCard: PlayerCard;
-  initiatorApplied: AppliedRouletteReplacement;
-  targetApplied: AppliedRouletteReplacement;
+  nextInitiatorPitchSlots: Record<string, PlayerCard | null>;
+  nextTargetPitchSlots: Record<string, PlayerCard | null>;
   givesOwnHotTeammate: boolean;
   givenTierRank: number;
-  changesAnyFormation: boolean;
 }
 
 export interface EligibleSnatchCandidate {
   targetSlotKey: string;
   targetCard: PlayerCard;
-  bestSwap: SnatchSwapPair;
+  /** Every player the initiating manager may give, smartest choice first. Never empty. */
+  swaps: SnatchSwapPair[];
 }
 
 /**
  * Finds all eligible Hot Player teammates in the target opponent's squad that can be
- * legally exchanged for an equal-or-higher-tier player from the initiating manager's squad
- * while keeping both squads at exactly 11 players in valid formations with zero duplicates.
+ * exchanged for an equal-or-higher-tier player in the same position from the initiating
+ * manager's squad. Both squads keep their formation, 11 players and zero duplicates.
  */
 export function findEligibleSnatchCandidates(params: {
-  initiatorFormationId: string;
   initiatorPitchSlots: Record<string, PlayerCard | null>;
-  targetFormationId: string;
   targetPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   snatchedAthleteIds: ReadonlySet<string>;
 }): EligibleSnatchCandidate[] {
-  const {
-    initiatorFormationId,
-    initiatorPitchSlots,
-    targetFormationId,
-    targetPitchSlots,
-    specialCard,
-    snatchedAthleteIds,
-  } = params;
+  const { initiatorPitchSlots, targetPitchSlots, specialCard, snatchedAthleteIds } = params;
 
   if (!specialCard) return [];
 
   const specialNormName = specialCard.name.trim().toLowerCase();
-  const initiatorFormation = resolveFormation(initiatorFormationId);
-  const targetFormation = resolveFormation(targetFormationId);
 
   const initiatorEntries = Object.entries(initiatorPitchSlots).filter(
     (entry): entry is [string, PlayerCard] => entry[1] !== null
@@ -112,7 +93,7 @@ export function findEligibleSnatchCandidates(params: {
     (entry): entry is [string, PlayerCard] => entry[1] !== null
   );
 
-  // Both squads must have 11 players to guarantee legal 11-player post-exchange squads
+  // Both squads must have 11 players to guarantee 11-player squads after the exchange
   if (initiatorEntries.length !== 11 || targetEntries.length !== 11) {
     return [];
   }
@@ -173,51 +154,35 @@ export function findEligibleSnatchCandidates(params: {
       );
       if (dupInTarget) continue;
 
-      // Validate initiator's post-swap 11-player legal formation
-      const initiatorApplied = applyRouletteReplacement(
-        initiatorFormation.id,
+      // Same position on both sides, so neither formation changes
+      const nextInitiatorPitchSlots = applyRouletteReplacement(
         initiatorPitchSlots,
         initiatorSlotKey,
         targetCard
-      );
-      if (!initiatorApplied.ok || !initiatorApplied.nextPitchSlots || !initiatorApplied.formation) {
-        continue;
-      }
-
-      // Validate target opponent's post-swap 11-player legal formation
-      const targetApplied = applyRouletteReplacement(
-        targetFormation.id,
+      ).nextPitchSlots;
+      const nextTargetPitchSlots = applyRouletteReplacement(
         targetPitchSlots,
         targetSlotKey,
         givenCard
-      );
-      if (!targetApplied.ok || !targetApplied.nextPitchSlots || !targetApplied.formation) {
-        continue;
-      }
-
-      const givesOwnHotTeammate = isSpecialPlayerTeammate(givenCard, specialCard);
-      const changesAnyFormation = Boolean(
-        initiatorApplied.changesFormation || targetApplied.changesFormation
-      );
+      ).nextPitchSlots;
+      if (!nextInitiatorPitchSlots || !nextTargetPitchSlots) continue;
 
       validSwaps.push({
         initiatorSlotKey,
         givenCard,
-        initiatorApplied,
-        targetApplied,
-        givesOwnHotTeammate,
+        nextInitiatorPitchSlots,
+        nextTargetPitchSlots,
+        givesOwnHotTeammate: isSpecialPlayerTeammate(givenCard, specialCard),
         givenTierRank,
-        changesAnyFormation,
       });
     }
 
     if (validSwaps.length === 0) continue;
 
-    // Pick the smartest valid exchange card for the initiator:
+    // Smartest exchange first (used for bots and when the manager runs out of time):
     // 1) Avoid giving away an existing Hot teammate if a non-teammate equal-or-higher-tier card works
     // 2) Prefer closest equal-or-higher tier (don't waste a Legend on a Gold if a Gold works)
-    // 3) Prefer keeping both formations unchanged when possible
-    // 4) Prefer lowest FIFA rating within that tier
+    // 3) Prefer lowest FIFA rating within that tier
     validSwaps.sort((a, b) => {
       if (a.givesOwnHotTeammate !== b.givesOwnHotTeammate) {
         return a.givesOwnHotTeammate ? 1 : -1;
@@ -225,17 +190,10 @@ export function findEligibleSnatchCandidates(params: {
       if (a.givenTierRank !== b.givenTierRank) {
         return a.givenTierRank - b.givenTierRank;
       }
-      if (a.changesAnyFormation !== b.changesAnyFormation) {
-        return a.changesAnyFormation ? 1 : -1;
-      }
       return a.givenCard.fifaRating - b.givenCard.fifaRating;
     });
 
-    candidates.push({
-      targetSlotKey,
-      targetCard,
-      bestSwap: validSwaps[0],
-    });
+    candidates.push({ targetSlotKey, targetCard, swaps: validSwaps });
   }
 
   return candidates;

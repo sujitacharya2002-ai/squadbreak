@@ -1,405 +1,373 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  ArrowLeftRight,
-  Bot,
-  CheckCircle2,
-  Crosshair,
-  Flame,
-  ShieldAlert,
-  User,
-  X,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeftRight, Crosshair, Timer, X } from 'lucide-react';
+import type { PlayerCard } from '../data/gddData';
 import type {
   MultiplayerSeatSummary,
+  SnatchPendingSnapshot,
   SnatchResultSnapshot,
 } from '../types/multiplayer';
 import {
   getCardRarityKey,
   getSinglePlayerCardBasePoints,
+  isSpecialPlayerTeammate,
 } from '../data/playerMetadata';
-import { DeckCardBack } from './DeckCardBack';
-import { useGameCanvasPortalTarget } from './GameViewport';
+import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
+import {
+  AbilityActions,
+  AbilityStage,
+  Claws,
+  ConfirmButton,
+  CornerPill,
+  Crosshairs,
+  SnatchCardBack,
+  WhoLeaves,
+  cardRow,
+  onBoards,
+  type Box,
+} from './AbilityStage';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface SnatchOverlayProps {
   opponents: MultiplayerSeatSummary[];
-  specialCardId?: string;
+  myPitchSlots: Record<string, PlayerCard | null>;
+  specialCard: PlayerCard | null;
+  pending: SnatchPendingSnapshot | null;
   myLastResult: SnatchResultSnapshot | null;
   serverError: string | null;
   onAttemptSnatch: (targetSeatIndex: number) => void;
+  onConfirmSwap: (attemptId: string, slotKey: string) => void;
   onClose: () => void;
 }
 
-type OverlayStage = 'SELECT' | 'SUSPENSE' | 'RESULT';
+const SEARCH_MS = 1450;
+const MANAGER_RATIO = 0.76;
+const MANAGER_COLORS = ['#C8102E', '#1D4ED8', '#B8743C', '#15803D'];
+/** Snatch cards behind the search and miss titles: [offset in card widths, turn in degrees]. */
+const SEARCH_FAN = [[-1.62, -11], [1.62, 11], [-0.9, -6], [0.9, 6], [0, 0]] as const;
+const MISS_FAN = [[-1.1, -8], [1.1, 8], [0, 0]] as const;
 
-const formatRarity = (key: ReturnType<typeof getCardRarityKey>) => {
-  switch (key) {
-    case 'LEGEND':
-      return 'Legend';
-    case 'ELITE':
-      return 'Elite';
-    case 'GOLD':
-      return 'Gold';
-    case 'SILVER':
-      return 'Silver';
-    default:
-      return 'Bronze';
-  }
+const firstWord = (name: string) => name.trim().split(/\s+/)[0].toUpperCase();
+const initials = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('');
+const surname = (card: PlayerCard) => splitCardDisplayName(card.name).mainLine;
+
+const centred = (width: number, cx: number, cy: number, height: number): Box => [cx - width / 2, cy - height / 2, width, height];
+
+const CardFan: React.FC<{ fan: ReadonlyArray<readonly [number, number]>; laptopSize: [number, number]; phoneSize: [number, number]; footer?: string }> = ({
+  fan,
+  laptopSize,
+  phoneSize,
+  footer,
+}) => (
+  <>
+    {fan.map(([offset, turn]) => (
+      <div
+        key={offset}
+        className={`sbp-b abl-fan ${offset ? 'is-behind' : ''}`}
+        style={
+          {
+            ...onBoards((b, laptop) => {
+              const [cy, h] = laptop ? laptopSize : phoneSize;
+              const w = (h * 5) / 7;
+              return centred(w, b.width / 2 + offset * w, cy + Math.abs(offset) * h * 0.05, h);
+            }),
+            '--tilt': `${turn}deg`,
+            '--dim': offset ? 1 - Math.abs(offset) * 0.38 : 1,
+          } as React.CSSProperties
+        }
+      >
+        <SnatchCardBack footer={footer} />
+      </div>
+    ))}
+  </>
+);
+
+/** Seconds left to choose. The server makes the swap itself at zero. */
+const ChoiceTimer: React.FC<{ msLeft: number }> = ({ msLeft }) => {
+  const [seconds, setSeconds] = useState(() => Math.ceil(msLeft / 1000));
+  useEffect(() => {
+    const end = Date.now() + msLeft;
+    const timer = window.setInterval(() => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250);
+    return () => window.clearInterval(timer);
+    // The first value is the reference: later snapshots only repeat the same deadline
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <CornerPill side="right" label={`${seconds} seconds to choose`}>
+      <Timer aria-hidden="true" />
+      {seconds}
+    </CornerPill>
+  );
 };
 
-/**
- * Mystery Mode Snatch overlay:
- * 1) Opponent selection (never discloses which opponents hold eligible Hot teammates;
- *    opponents with hidden Hot Players remain fully targetable)
- * 2) Suspenseful scan animation while resolving the server-authoritative attempt
- * 3) Clear outcome reveal with exact messaging and exchanged cards on success
- */
+/** Snatch: aim at a manager, search their squad, choose who leaves from the same position, see the swap. */
 export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   opponents,
-  specialCardId,
+  myPitchSlots,
+  specialCard,
+  pending,
   myLastResult,
   serverError,
   onAttemptSnatch,
+  onConfirmSwap,
   onClose,
 }) => {
-  const portalTarget = useGameCanvasPortalTarget();
-  const initialResultIdRef = useRef<string | null>(myLastResult?.attemptId ?? null);
+  const firstResultId = useRef(myLastResult?.attemptId ?? null);
+  const [targetSeat, setTargetSeat] = useState<number | null>(opponents[0]?.seatIndex ?? null);
+  const [attempted, setAttempted] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [slotKey, setSlotKey] = useState('');
+  const [swapping, setSwapping] = useState(false);
 
-  const [selectedSeatIndex, setSelectedSeatIndex] = useState<number | null>(() =>
-    opponents.length === 1 ? opponents[0].seatIndex : null
-  );
-  const [stage, setStage] = useState<OverlayStage>('SELECT');
-  const [targetedName, setTargetedName] = useState<string>('');
-  const [suspenseDone, setSuspenseDone] = useState<boolean>(false);
-  const [resolvedResult, setResolvedResult] = useState<SnatchResultSnapshot | null>(null);
+  const target = opponents.find((o) => o.seatIndex === targetSeat) ?? null;
+  const result = myLastResult && myLastResult.attemptId !== firstResultId.current ? myLastResult : null;
+  const isHot = (card: PlayerCard) => isSpecialPlayerTeammate(card, specialCard);
+  const points = (card: PlayerCard) => getSinglePlayerCardBasePoints(card, specialCard?.athleteId);
 
-  // Detect the fresh authoritative result returned from the server for this attempt
+  const stage =
+    searching || (attempted && !result && !pending)
+      ? 'SEARCH'
+      : result
+      ? 'RESULT'
+      : pending
+      ? 'CHOOSE'
+      : 'SELECT';
+
   useEffect(() => {
-    if (stage !== 'SUSPENSE') return;
-    if (myLastResult && myLastResult.attemptId !== initialResultIdRef.current) {
-      setResolvedResult(myLastResult);
-    }
-  }, [stage, myLastResult]);
+    if (!searching) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => setSearching(false), reducedMotion ? 220 : SEARCH_MS);
+    return () => window.clearTimeout(timer);
+  }, [searching]);
 
-  // If the server rejected the attempt with an error (e.g. race condition), return cleanly
+  // The server refused: let the manager try again
   useEffect(() => {
-    if (stage === 'SUSPENSE' && serverError && !resolvedResult) {
-      setStage('SELECT');
-      setSuspenseDone(false);
-    }
-  }, [stage, serverError, resolvedResult]);
+    if (!serverError) return;
+    setAttempted(false);
+    setSearching(false);
+    setSwapping(false);
+  }, [serverError]);
 
-  // Transition from suspense animation to result reveal once BOTH suspense delay & server result complete
+  const canClose = stage === 'SELECT' || stage === 'RESULT';
   useEffect(() => {
-    if (stage === 'SUSPENSE' && suspenseDone && resolvedResult) {
-      setStage('RESULT');
-    }
-  }, [stage, suspenseDone, resolvedResult]);
-
-  // Allow Escape key to close when in SELECT or RESULT stage
-  useEffect(() => {
+    if (!canClose) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && stage !== 'SUSPENSE') {
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, onClose]);
+  }, [canClose, onClose]);
 
-  const selectedOpponent = useMemo(
-    () => opponents.find((o) => o.seatIndex === selectedSeatIndex) ?? null,
-    [opponents, selectedSeatIndex]
-  );
+  if (stage === 'SEARCH') {
+    return (
+      <AbilityStage tone="red" title="SNATCH">
+        {[1.7, 1.32].map((scale) => (
+          <div
+            key={scale}
+            aria-hidden="true"
+            className="sbp-b abl-radar"
+            style={onBoards((b, laptop) => {
+              const size = (laptop ? 536 : 304) * scale;
+              return centred(size, b.width / 2, laptop ? 400 : 224, size);
+            })}
+          />
+        ))}
+        <CardFan fan={SEARCH_FAN} laptopSize={[400, 360]} phoneSize={[224, 208]} />
+        <Crosshairs
+          className="sbp-b abl-aim"
+          strokeWidth={1.3}
+          style={onBoards((b, laptop) => {
+            const size = laptop ? 536 : 304;
+            return centred(size, b.width / 2, laptop ? 400 : 224, size);
+          })}
+        />
+      </AbilityStage>
+    );
+  }
 
-  const handleConfirmSnatch = () => {
-    if (stage !== 'SELECT' || !selectedOpponent) return;
-    setTargetedName(selectedOpponent.displayName);
-    setSuspenseDone(false);
-    setResolvedResult(null);
-    setStage('SUSPENSE');
-    onAttemptSnatch(selectedOpponent.seatIndex);
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const suspenseMs = prefersReducedMotion ? 220 : 1450;
-    window.setTimeout(() => {
-      setSuspenseDone(true);
-    }, suspenseMs);
-  };
-
-  const content = (
-    <div
-      className="sb-snatch-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sb-snatch-heading"
-    >
-      <div
-        className="sb-snatch-scrim"
-        onClick={stage !== 'SUSPENSE' ? onClose : undefined}
-        aria-hidden="true"
-      />
-
-      <div className="sb-snatch-panel">
-        <header className="sb-snatch-header">
-          <div className="sb-snatch-title-wrap">
-            <div className="sb-snatch-icon-box" aria-hidden="true">
-              <Crosshair className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 id="sb-snatch-heading" className="sb-snatch-heading">
-                Snatch
-              </h2>
-              <p className="sb-snatch-sub">
-                {stage === 'SELECT'
-                  ? 'Select any opponent to attempt a Hot Player teammate exchange · Once per match'
-                  : stage === 'SUSPENSE'
-                  ? `Targeting ${targetedName}'s squad...`
-                  : resolvedResult?.success
-                  ? `Exchange completed with ${resolvedResult.targetName}`
-                  : `Attempt against ${resolvedResult?.targetName ?? targetedName} resolved`}
-              </p>
-            </div>
-          </div>
-
-          {stage !== 'SUSPENSE' && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="sb-snatch-close-btn"
-              aria-label="Close Snatch overlay"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </header>
-
-        {/* STAGE 1: OPPONENT SELECTION */}
-        {stage === 'SELECT' && (
-          <>
-            <section className="sb-snatch-body" aria-label="Select an opponent">
-              <div
-                className="sb-snatch-opponents-grid"
-                role="radiogroup"
-                aria-label="Opponents"
-              >
-                {opponents.map((opp) => {
-                  const isSelected = selectedSeatIndex === opp.seatIndex;
-                  return (
-                    <button
-                      key={opp.seatIndex}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => setSelectedSeatIndex(opp.seatIndex)}
-                      className={`sb-snatch-opp-card ${isSelected ? 'is-selected' : ''}`}
-                    >
-                      <div className="sb-snatch-opp-top">
-                        <span className="sb-snatch-opp-avatar" aria-hidden="true">
-                          {opp.isBot ? (
-                            <Bot className="w-4 h-4" />
-                          ) : (
-                            <User className="w-4 h-4" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1 text-left">
-                          <div className="sb-snatch-opp-name">{opp.displayName}</div>
-                          <div className="sb-snatch-opp-meta">
-                            <span>{opp.isBot ? 'AI Manager' : 'Manager'}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{opp.formationCode || 'XI'}</span>
-                          </div>
-                        </div>
-                        <span className="sb-snatch-opp-radio" aria-hidden="true" />
-                      </div>
-
-                      <div className="sb-snatch-opp-foot">
-                        <span>
-                          {opp.hotPlayerRevealed
-                            ? 'Hot Player revealed'
-                            : 'Hot Player still hidden'}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>Squad hidden</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p className="sb-snatch-rule-note">
-                Equal-or-higher tier player exchanged if an eligible Hot teammate is found.
-                Active bonus power cards are not consumed. Both successful and failed attempts
-                use your only Snatch chance.
-              </p>
-            </section>
-
-            <footer className="sb-snatch-footer">
-              <button
-                type="button"
-                onClick={onClose}
-                className="sb-snatch-cancel-btn"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!selectedOpponent}
-                onClick={handleConfirmSnatch}
-                className="sb-snatch-confirm-btn"
-              >
-                <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {selectedOpponent
-                    ? `Snatch from ${selectedOpponent.displayName}`
-                    : 'Select an Opponent'}
-                </span>
-              </button>
-            </footer>
-          </>
-        )}
-
-        {/* STAGE 2: SUSPENSEFUL ANIMATION */}
-        {stage === 'SUSPENSE' && (
-          <section
-            className="sb-snatch-body sb-snatch-suspense"
-            aria-live="polite"
-            aria-busy="true"
+  if (stage === 'CHOOSE' && pending) {
+    const { snatchedCard } = pending;
+    const chosenSlot = pending.slotKeys.includes(slotKey) ? slotKey : pending.slotKeys[0];
+    const leaving = myPitchSlots[chosenSlot];
+    return (
+      <AbilityStage tone="red" title="WHO LEAVES?">
+        <ChoiceTimer msLeft={pending.msLeft} />
+        <WhoLeaves
+          incoming={snatchedCard}
+          incomingIsTeammate
+          incomingLabel={`${snatchedCard.position === 'ATK' ? 'ATT' : snatchedCard.position} · ${points(snatchedCard)} PTS`}
+          choices={Object.entries(myPitchSlots)
+            .filter(
+              (entry): entry is [string, PlayerCard] =>
+                entry[1] !== null && extractSlotPositionFromKey(entry[0]) === snatchedCard.position
+            )
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, card]) => {
+              const locked = !pending.slotKeys.includes(key);
+              return {
+                slotKey: key,
+                card,
+                isTeammate: isHot(card),
+                locked,
+                label: !locked
+                  ? `${points(card)} PTS`
+                  : card.athleteId === specialCard?.athleteId
+                  ? 'HOT PLAYER'
+                  : getCardRarityKey(card),
+              };
+            })}
+          selectedSlotKey={chosenSlot}
+          disabled={swapping}
+          onSelect={setSlotKey}
+        />
+        <AbilityActions>
+          <ConfirmButton
+            tone="red"
+            disabled={swapping || !leaving}
+            onClick={() => {
+              setSwapping(true);
+              onConfirmSwap(pending.attemptId, chosenSlot);
+            }}
           >
-            <div className="sb-snatch-radar-stage" aria-hidden="true">
-              <div className="sb-snatch-radar-ring sb-snatch-radar-ring--outer" />
-              <div className="sb-snatch-radar-ring sb-snatch-radar-ring--inner" />
-              <div className="sb-snatch-suspense-card">
-                <DeckCardBack
-                  variant="HIDDEN"
-                  subtitle="SCANNING"
-                  footerText="SNATCH"
-                  edgeLabel="MYSTERY"
-                  stackDepth={false}
-                  glow
-                />
-              </div>
-            </div>
-            <div className="sb-snatch-suspense-copy">
-              <p className="sb-snatch-suspense-title">
-                Searching {targetedName}&apos;s squad...
-              </p>
-              <p className="sb-snatch-suspense-sub">
-                Checking for an eligible Hot Player teammate
-              </p>
-            </div>
-          </section>
-        )}
+            SWAP WITH {leaving ? surname(leaving) : ''}
+          </ConfirmButton>
+        </AbilityActions>
+      </AbilityStage>
+    );
+  }
 
-        {/* STAGE 3: RESULT REVEAL */}
-        {stage === 'RESULT' && resolvedResult && (
+  if (stage === 'RESULT' && result) {
+    const { snatchedCard, givenCard } = result;
+    const won = result.success && snatchedCard && givenCard;
+    const swapBox = (side: 0 | 1) => (laptop: boolean, width: number): Box => {
+      const h = laptop ? 420 : 236;
+      const w = (h * 5) / 7;
+      const gap = laptop ? 170 : 104;
+      return [(width - 2 * w - gap) / 2 + side * (w + gap), laptop ? 172 : 86, w, h];
+    };
+    return (
+      <AbilityStage tone={won ? 'blue' : 'grey'} title={won ? 'SNATCHED!' : 'MISSED!'}>
+        {won ? (
           <>
-            <section className="sb-snatch-body sb-snatch-result" aria-live="assertive">
-              {resolvedResult.success ? (
-                <>
-                  <div className="sb-snatch-result-banner is-success">
-                    <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span>SNATCH SUCCESSFUL — Hot teammate acquired!</span>
-                  </div>
-
-                  {resolvedResult.snatchedCard && resolvedResult.givenCard && (
-                    <div className="sb-snatch-swap-stage">
-                      <div className="sb-snatch-swap-col">
-                        <span className="sb-snatch-swap-label is-gain">
-                          <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Acquired Hot Teammate</span>
-                        </span>
-                        <div className="sb-snatch-card-box is-gain">
-                          <PlayerTradingCard
-                            card={resolvedResult.snatchedCard}
-                            pointsOverride={getSinglePlayerCardBasePoints(
-                              resolvedResult.snatchedCard,
-                              specialCardId
-                            )}
-                            isTeammate
-                            disableInspect
-                          />
-                        </div>
-                        <div className="sb-snatch-swap-meta tabular-nums">
-                          <span>
-                            {splitCardDisplayName(resolvedResult.snatchedCard.name).mainLine}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {formatRarity(getCardRarityKey(resolvedResult.snatchedCard))}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="sb-snatch-swap-arrow" aria-hidden="true">
-                        <ArrowLeftRight className="w-5 h-5" />
-                      </div>
-
-                      <div className="sb-snatch-swap-col">
-                        <span className="sb-snatch-swap-label is-given">
-                          <span>Sent to {resolvedResult.targetName}</span>
-                        </span>
-                        <div className="sb-snatch-card-box">
-                          <PlayerTradingCard
-                            card={resolvedResult.givenCard}
-                            pointsOverride={getSinglePlayerCardBasePoints(
-                              resolvedResult.givenCard,
-                              specialCardId
-                            )}
-                            disableInspect
-                          />
-                        </div>
-                        <div className="sb-snatch-swap-meta tabular-nums">
-                          <span>
-                            {splitCardDisplayName(resolvedResult.givenCard.name).mainLine}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {formatRarity(getCardRarityKey(resolvedResult.givenCard))}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="sb-snatch-result-note">
-                    Squad points, chemistry, power card conditions, and victory eligibility
-                    have been recalculated. Your bonus power cards remain intact.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="sb-snatch-result-banner is-failed">
-                    <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
-                    <span>SNATCH FAILED — No eligible Hot teammate found!</span>
-                  </div>
-
-                  <p className="sb-snatch-result-note">
-                    {resolvedResult.targetName} had no eligible Hot Player teammate available
-                    for exchange. Your once-per-match Snatch attempt has been consumed, and your
-                    active power cards remain intact.
-                  </p>
-                </>
-              )}
-            </section>
-
-            <footer className="sb-snatch-footer sb-snatch-footer--end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="sb-snatch-confirm-btn"
-              >
-                Continue Match
-              </button>
-            </footer>
+            {([
+              [0, 'YOU GET', snatchedCard],
+              [1, `${firstWord(result.targetName)} GETS`, givenCard],
+            ] as const).map(([side, label, card]) => (
+              <React.Fragment key={side}>
+                <p
+                  className={`sbp-b abl-label ${side === 0 ? 'is-hot' : 'is-lost'}`}
+                  style={onBoards((b, laptop) => {
+                    const [x, , w] = swapBox(side)(laptop, b.width);
+                    return [x - 30, laptop ? 120 : 56, w + 60, b.label * 1.2, b.label];
+                  })}
+                >
+                  {label}
+                </p>
+                <div
+                  className={`sbp-b abl-swap-card ${side === 1 ? 'is-lost' : ''}`}
+                  style={onBoards((b, laptop) => swapBox(side)(laptop, b.width))}
+                >
+                  <PlayerTradingCard card={card} isTeammate={side === 0} disableInspect />
+                </div>
+              </React.Fragment>
+            ))}
+            <div
+              aria-hidden="true"
+              className="sbp-b abl-swap-icon"
+              style={onBoards((b, laptop) => {
+                const size = laptop ? 88 : 52;
+                return centred(size, b.width / 2, laptop ? 382 : 204, size);
+              })}
+            >
+              <ArrowLeftRight strokeWidth={2.8} />
+            </div>
+          </>
+        ) : (
+          <>
+            <CardFan fan={MISS_FAN} laptopSize={[380, 390]} phoneSize={[206, 226]} footer="NO MATCH" />
+            <X
+              aria-hidden="true"
+              className="sbp-b abl-miss"
+              strokeWidth={3}
+              style={onBoards((b, laptop) => {
+                const size = laptop ? 164 : 95;
+                return centred(size, b.width / 2, laptop ? 380 : 206, size);
+              })}
+            />
           </>
         )}
-      </div>
-    </div>
-  );
+        <AbilityActions>
+          <button type="button" autoFocus className="abl-btn abl-btn--gold abl-btn--mid" onClick={onClose}>
+            CONTINUE
+          </button>
+        </AbilityActions>
+      </AbilityStage>
+    );
+  }
 
-  return portalTarget ? createPortal(content, portalTarget) : content;
+  return (
+    <AbilityStage tone="red" title="SNATCH">
+      <CornerPill side="right" label="Close" onClick={onClose}>
+        <X aria-hidden="true" />
+      </CornerPill>
+      <div role="radiogroup" aria-label="Managers">
+        {opponents.map((opponent, i) => {
+          const aimed = opponent.seatIndex === targetSeat;
+          return (
+            <button
+              key={opponent.seatIndex}
+              type="button"
+              role="radio"
+              aria-checked={aimed}
+              aria-label={opponent.displayName}
+              className="sbp-b abl-manager"
+              onClick={() => setTargetSeat(opponent.seatIndex)}
+              style={
+                {
+                  ...onBoards((b, laptop) =>
+                    cardRow(opponents.length, i, laptop, laptop ? b : { ...b, top: 62, height: 258 }, MANAGER_RATIO)
+                  ),
+                  '--manager': MANAGER_COLORS[i % MANAGER_COLORS.length],
+                } as React.CSSProperties
+              }
+            >
+              <span className="abl-manager-face">
+                {aimed && <Claws />}
+                <span className="abl-avatar">{initials(opponent.displayName)}</span>
+                {aimed && <Crosshairs className="abl-manager-aim" strokeWidth={1.8} />}
+                <span className="abl-ribbon">
+                  <span>{opponent.displayName}</span>
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {serverError && (
+        <p
+          role="alert"
+          className="sbp-b abl-label is-lost"
+          style={onBoards((b, laptop) => [b.margin, laptop ? 592 : 321, b.width - 2 * b.margin, 24, laptop ? 20 : 13])}
+        >
+          {serverError}
+        </p>
+      )}
+      <AbilityActions>
+        <button
+          type="button"
+          className="abl-btn abl-btn--red abl-btn--wide"
+          disabled={!target}
+          onClick={() => {
+            if (!target) return;
+            setAttempted(true);
+            setSearching(true);
+            onAttemptSnatch(target.seatIndex);
+          }}
+        >
+          <Crosshair strokeWidth={2.6} aria-hidden="true" />
+          <span>SNATCH FROM {target ? firstWord(target.displayName) : ''}</span>
+        </button>
+      </AbilityActions>
+    </AbilityStage>
+  );
 };
