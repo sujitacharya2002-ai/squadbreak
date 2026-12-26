@@ -5,6 +5,8 @@ import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../
 import { MYSTERY_POWER_CARDS } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
+import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
+import modeMysteryPhoto from '../assets/images/mode_mystery_realistic_1798302546375.jpg';
 import { SpecPowerTradingCard } from './PowerTradingCard';
 import { WhistleIcon } from './SquadRulesPage';
 import { Stage, place } from './ui';
@@ -41,7 +43,7 @@ const MODES: Record<
   auction: {
     title: 'Auction Mode',
     goal: 'Bid coins to build your eleven.',
-    art: `${ART}/mode-auction.jpg`,
+    art: modeAuctionPhoto,
     icon: <Gavel color={YELLOW} />,
     rules: [
       {
@@ -79,7 +81,7 @@ const MODES: Record<
   mystery: {
     title: 'Mystery Mode',
     goal: 'Find the hidden Hot Player.',
-    art: `${ART}/mode-mystery.jpg`,
+    art: modeMysteryPhoto,
     icon: <CircleHelp color={PURPLE} />,
     rules: [
       {
@@ -223,7 +225,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
                 aria-pressed={id === mode}
                 onClick={() => setMode(id)}
               >
-                <img src={MODES[id].art} alt="" />
+                <img src={MODES[id].art} alt="" referrerPolicy="no-referrer" />
                 <i aria-hidden="true" />
                 {MODES[id].icon}
                 <span>
