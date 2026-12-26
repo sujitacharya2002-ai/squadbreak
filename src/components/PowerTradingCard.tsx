@@ -326,13 +326,13 @@ export const PowerTradingCard: React.FC<PowerTradingCardProps> = ({
   const interactive = Boolean(onClick) && (state === 'ready' || (allowActiveClick && state === 'active'));
 
   const titleLen = theme.title.length;
-  const titleFontSize = titleLen <= 10 ? 19 : titleLen <= 14 ? 16 : 14.2;
+  const titleFontSize = 15;
   const estTitleWidth = titleLen * titleFontSize * 0.62;
   const titleTextLength = estTitleWidth > 168 ? 168 : undefined;
 
   const subText = (statusSublabel || theme.subtitle).trim().toUpperCase();
   const subLen = subText.length;
-  const subFontSize = subLen <= 13 ? 11.4 : subLen <= 17 ? 10 : 8.8;
+  const subFontSize = 9.5;
   const estSubWidth = subLen * subFontSize * 0.64;
   const subTextLength = estSubWidth > 158 ? 158 : undefined;
 
@@ -652,7 +652,7 @@ export const PowerTradingCard: React.FC<PowerTradingCardProps> = ({
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
-              fontSize: theme.topCode.length > 3 ? '17px' : '21px',
+              fontSize: '17px',
               letterSpacing: '-0.02em',
             }}
           >
@@ -1646,11 +1646,8 @@ const SpecFallbackEmblem: React.FC<{
 
 const NAMEPLATE_PATH = 'M10 246H58L73 260H177L192 246H240V330L230 340H20L10 330Z';
 
-/** Largest font size, in card units, that keeps a title inside the nameplate. */
-function engravedFontSize(title: string): number {
-  const width = [...title].reduce((sum, c) => sum + ('MW'.includes(c) ? 0.95 : 'I '.includes(c) ? 0.3 : 0.72), 0);
-  return Math.min(title.length > 4 ? 46 : 58, 208 / width);
-}
+/** Uniform font size (in card units) shared across all power card titles so every card matches. */
+const UNIFORM_ENGRAVED_TITLE_SIZE = 28;
 
 export interface SpecPowerTradingCardProps {
   powerId: PowerCardId;
@@ -1719,7 +1716,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
     ? ['#FEF9C3', '#F59E0B']
     : theme.footerStops;
   const titleLines = titleText.length > 11 ? titleText.split(' ') : [titleText];
-  const titleSize = Math.min(...titleLines.map(engravedFontSize));
+  const titleSize = UNIFORM_ENGRAVED_TITLE_SIZE;
 
   const cardShell = (
     <div
