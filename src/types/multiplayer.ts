@@ -157,6 +157,11 @@ export type SoccerTelemetryEventType =
   | 'ACTIVATE_BONUS_POWER'
   | 'EXECUTE_TRADE_POWER'
   | 'HOT_PLAYER_REVEALED'
+  | 'HOT_RUSH_START'
+  | 'HOT_RUSH_CLAIM'
+  | 'HOT_RUSH_SIGN'
+  | 'HOT_RUSH_SKIP'
+  | 'HOT_RUSH_END'
   | 'AUCTION_BUY_MARKET'
   | 'AUCTION_BUY_DISCARD'
   | 'AUCTION_PICK_DECK'
@@ -174,6 +179,40 @@ export type SoccerTelemetryEventType =
   | 'CALL_FINAL_WHISTLE'
   | 'AUTO_KO'
   | 'MATCH_END';
+
+export type HotRushCardStatus = 'AVAILABLE' | 'CLAIMED' | 'SIGNED' | 'REJECTED';
+export type HotRushParticipantStatus = 'PENDING' | 'CLAIMED' | 'SIGNED' | 'SKIPPED';
+
+export interface HotRushCardSnapshot {
+  cardId: string;
+  position: Position;
+  status: HotRushCardStatus;
+  claimedBySeat: number | null;
+  claimedByName: string | null;
+  /** Only populated for the seat that claimed/signed this card; null for opponents while hidden */
+  revealedCard: PlayerCard | null;
+}
+
+export interface HotRushEventSnapshot {
+  eventId: string;
+  eventNumber: number;
+  startedAt: number;
+  expiresAt: number;
+  durationMs: number;
+  cards: HotRushCardSnapshot[];
+  participantState: Record<number, HotRushParticipantStatus>;
+  myStatus: HotRushParticipantStatus;
+  myClaimedCardId: string | null;
+}
+
+export interface HotRushMatchSnapshotState {
+  intervalMs: number;
+  durationMs: number;
+  eventNumber: number;
+  cycleStartedAt: number;
+  nextTriggerAt: number;
+  activeEvent: HotRushEventSnapshot | null;
+}
 
 export interface SoccerTelemetryEvent {
   timestamp: number;
@@ -271,6 +310,7 @@ export interface SoccerMatchSnapshot {
     }
   > | null;
   auctionState?: AuctionMatchSnapshotState | null;
+  hotRush?: HotRushMatchSnapshotState | null;
   logs: string[];
 }
 
@@ -386,6 +426,11 @@ export type ClientWsMessage =
   | { type: 'SOCCER_CALL_GAME_UP' }
   | { type: 'SOCCER_CALL_POWER_FINISH' }
   | { type: 'SOCCER_CALL_KNOCKOUT' }
+  // Mystery Mode Hot Rush actions (strictly Mystery Mode only)
+  | { type: 'HOT_RUSH_CLAIM_CARD'; eventId: string; cardId: string }
+  | { type: 'HOT_RUSH_ASSIGN_SLOT'; eventId: string; slotKey: string }
+  | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }
+  | { type: 'HOT_RUSH_SKIP'; eventId: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
