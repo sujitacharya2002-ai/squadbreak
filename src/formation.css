@@ -4,7 +4,9 @@
   --board-h: 720px;
   --extra: clamp(0px, 100 * var(--sh) - var(--board-h), 0.6 * var(--board-h));
   --c: calc(1px + 0.0005 * var(--extra));
+  --c-deck: calc(0.5px + 0.00025 * var(--extra));
   --mid: 360px;
+  --drop: 25px;
   --left: 57px;
   --kicker: 24px;
   --heading: 82px;
@@ -15,7 +17,9 @@
 html[data-screen='phone'] .frm {
   --board-h: 390px;
   --c: calc(0.575px + 0.0005 * var(--extra));
+  --c-deck: calc(0.2875px + 0.00025 * var(--extra));
   --mid: 195px;
+  --drop: 12px;
   --left: 32px;
   --kicker: 14px;
   --heading: 52px;
@@ -24,6 +28,7 @@ html[data-screen='phone'] .frm {
 html[data-screen='portrait'] .frm {
   /* Leaves room for the heading, the counts and START under the card */
   --c: clamp(0.44px, (100 * var(--sh) - 330px) / 631, 0.76px);
+  --c-deck: 0.38px;
   --left: 0px;
   --kicker: 15px;
   --heading: 50px;
@@ -60,9 +65,11 @@ html[data-screen='phone'] .frm-exit { left: 12px; top: 12px; width: 30px; height
 
 /* Face down */
 .frm-deck {
+  /* The face-down card is half the size of the revealed pitch, which grows out of it as it turns */
+  --c: var(--c-deck);
   position: absolute;
   left: calc(956px - 224 * var(--c));
-  top: calc(var(--mid) - 315.5 * var(--c));
+  top: calc(var(--mid) + var(--drop) - 315.5 * var(--c)); /* level with the heading */
   width: calc(448 * var(--c));
   height: calc(631 * var(--c));
   padding: 0;
@@ -115,24 +122,18 @@ html[data-screen='phone'] .frm-deck { left: calc(649px - 224 * var(--c)); }
   border: max(1px, 2 * var(--c)) solid rgba(255, 217, 107, 0.6);
   border-radius: calc(12 * var(--c));
 }
-.frm-back-title { position: absolute; left: 0; right: 0; top: calc(40 * var(--c)); font-size: calc(44 * var(--c)); line-height: calc(50 * var(--c)); letter-spacing: 0.06em; }
+.frm-back-title { position: absolute; left: 0; right: 0; top: calc(32 * var(--c)); font-size: calc(54 * var(--c)); line-height: calc(58 * var(--c)); letter-spacing: 0.04em; }
 
 /* TAP TO REVEAL is printed on the card in the same gold foil as its frame, with a light passing over it */
 .frm-tap {
   position: absolute;
-  left: calc(38 * var(--c));
-  right: calc(38 * var(--c));
-  top: calc(536 * var(--c));
-  display: flex;
-  align-items: center;
-  gap: calc(14 * var(--c));
-  font-size: calc(30 * var(--c));
-  line-height: calc(36 * var(--c));
-  letter-spacing: 0.06em;
+  left: 0;
+  right: 0;
+  top: calc(530 * var(--c));
+  font-size: calc(45 * var(--c));
+  line-height: calc(50 * var(--c));
+  letter-spacing: 0.02em;
 }
-.frm-tap::before,
-.frm-tap::after { content: ''; flex: 1; height: max(1px, 2 * var(--c)); background: linear-gradient(90deg, rgba(255, 217, 107, 0), rgba(255, 217, 107, 0.8)); }
-.frm-tap::after { transform: scaleX(-1); }
 .frm-tap > span {
   background: linear-gradient(100deg, #f5b841 0%, #ffd96b 40%, #fffbe6 50%, #ffd96b 60%, #f5b841 100%) 100% 0 / 300% 100%;
   background-clip: text;
@@ -266,7 +267,7 @@ html[data-screen='portrait'] .frm-start { width: 100%; max-width: 420px; height:
   100% { transform: translateY(0) scale(1.04) rotateY(90deg); }
 }
 @keyframes frm-turn-in {
-  from { transform: perspective(calc(1500 * var(--c))) scale(1.04) rotateY(-90deg); }
+  from { transform: perspective(calc(1500 * var(--c))) scale(0.52) rotateY(-90deg); }
   to { transform: perspective(calc(1500 * var(--c))) scale(1) rotateY(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
