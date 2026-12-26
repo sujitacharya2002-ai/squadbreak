@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Maximize2, Minimize2, SlidersHorizontal, User } from 'lucide-react';
+import { ArrowRight, BookOpen, GraduationCap, Maximize2, Minimize2, SlidersHorizontal, User } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { Stage, place } from './ui';
 
@@ -24,6 +24,7 @@ interface HomePageProps {
   onJoinCodeChange: (value: string) => void;
   onCreateRoom: () => void;
   onJoinRoom: () => void;
+  onOpenTutorial: () => void;
   onOpenProfile: () => void;
   onOpenRulebook: () => void;
   onOpenSettings: () => void;
@@ -39,6 +40,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onJoinCodeChange,
   onCreateRoom,
   onJoinRoom,
+  onOpenTutorial,
   onOpenProfile,
   onOpenRulebook,
   onOpenSettings,
@@ -55,6 +57,16 @@ export const HomePage: React.FC<HomePageProps> = ({
           <span>Multiplayer</span>
         </div>
         <nav aria-label="Main" className="sbp-nav">
+          <button
+            type="button"
+            className="sbp-btn sbp-btn--tut"
+            onClick={onOpenTutorial}
+            title="Interactive Tutorial"
+            aria-label="Tutorial"
+          >
+            <GraduationCap />
+            <span className="sbp-only-laptop">Tutorial</span>
+          </button>
           <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
             <User />
             <span className="sbp-only-laptop max-w-[9em] truncate">{managerName}</span>

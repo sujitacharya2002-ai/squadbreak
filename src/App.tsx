@@ -20,6 +20,7 @@ import { GameSettingsModal } from './components/GameSettingsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookPage } from './components/RulebookPage';
+import { TutorialModal } from './components/TutorialModal';
 import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { HomePage } from './components/HomePage';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -172,6 +173,7 @@ export default function App() {
   const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings());
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
+  const [showTutorial, setShowTutorial] = useState<boolean>(false);
   const [showProfile, setShowProfile] = useState<boolean>(false);
   const [xpResetNonce, setXpResetNonce] = useState<number>(0);
   const [isMatchPlaying, setIsMatchPlaying] = useState<boolean>(false);
@@ -461,6 +463,10 @@ export default function App() {
           onJoinCodeChange={setJoinCodeInput}
           onCreateRoom={handleCreateMultiplayerRoom}
           onJoinRoom={() => handleJoinMultiplayerRoom(joinCodeInput)}
+          onOpenTutorial={() => {
+            playCardPlace(settings.soundEnabled);
+            setShowTutorial(true);
+          }}
           onOpenProfile={() => setShowProfile(true)}
           onOpenRulebook={() => setShowRulebook(true)}
           onOpenSettings={() => setShowSettings(true)}
@@ -518,6 +524,21 @@ export default function App() {
                   <span className="sb-hub-nav-label font-mono font-extrabold text-amber-300 tabular-nums hidden md:inline">
                     {career.totalXp.toLocaleString()} XP
                   </span>
+                </Button>
+
+                <Button
+                  variant="chip"
+                  size="sm"
+                  onClick={() => {
+                    playCardPlace(settings.soundEnabled);
+                    setShowTutorial(true);
+                  }}
+                  title="Interactive Tutorial"
+                  aria-label="Tutorial"
+                  className="sb-hub-nav-btn border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30 px-2 sm:px-2.5"
+                  leftIcon={<GraduationCap className="w-3.5 h-3.5 text-amber-300" />}
+                >
+                  <span className="sb-hub-nav-label">Tutorial</span>
                 </Button>
 
                 <Button
@@ -1223,6 +1244,15 @@ export default function App() {
           />
           </Suspense>
         </ArenaShell>
+      )}
+
+      {/* Interactive Tutorial */}
+      {showTutorial && (
+        <TutorialModal
+          soundEnabled={settings.soundEnabled}
+          onClose={() => setShowTutorial(false)}
+          onCreateRoom={handleCreateMultiplayerRoom}
+        />
       )}
 
       {/* Rulebook */}
