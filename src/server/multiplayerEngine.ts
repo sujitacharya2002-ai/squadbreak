@@ -105,8 +105,8 @@ import type {
   SoccerTelemetryEventType,
 } from '../types/multiplayer.ts';
 
-const HOT_RUSH_INTERVAL_MS = 180_000;
-const HOT_RUSH_DURATION_MS = 15_000;
+/** How long everyone sees who signed a teammate before the match carries on. */
+const HOT_RUSH_RESULT_MS = 2_600;
 
 const VALID_LEAGUES: LeagueName[] = [
   'Premier League',
@@ -316,19 +316,16 @@ interface InternalHotRushCard {
 interface InternalHotRushEvent {
   eventId: string;
   eventNumber: number;
+  triggeredBySeat: number;
+  triggeredByName: string;
   startedAt: number;
-  expiresAt: number;
-  durationMs: number;
   cards: InternalHotRushCard[];
   participantState: Record<number, HotRushParticipantStatus>;
 }
 
 interface InternalHotRushState {
-  intervalMs: number;
-  durationMs: number;
   eventNumber: number;
-  cycleStartedAt: number;
-  nextTriggerAt: number;
+  usedBySeats: number[];
   activeEvent: InternalHotRushEvent | null;
 }
 
@@ -401,9 +398,8 @@ interface InternalRoom {
   updatedAt: number;
   botTimer: ReturnType<typeof setTimeout> | null;
   turnTimer: ReturnType<typeof setTimeout> | null;
-  hotRushTriggerTimer: ReturnType<typeof setTimeout> | null;
-  hotRushEndTimer: ReturnType<typeof setTimeout> | null;
   hotRushBotTimers: Array<ReturnType<typeof setTimeout>>;
+  hotRushCloseTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const ROOMS_STORE_PATH = path.resolve(process.cwd(), '.data', 'multiplayer-rooms.json');
@@ -479,9 +475,8 @@ export class MultiplayerRoomManager {
             : [],
           botTimer: null,
           turnTimer: null,
-          hotRushTriggerTimer: null,
-          hotRushEndTimer: null,
           hotRushBotTimers: [],
+          hotRushCloseTimer: null,
         };
         if (room.match && room.match.kind === 'soccer') {
           const smMap = room.match.seatMatches || {};
@@ -508,15 +503,12 @@ export class MultiplayerRoomManager {
             room.match.telemetryEvents = [];
           }
           const loadedModeId = resolveSoccerModeId(room.match.ruleIds?.[0]);
-          if (loadedModeId === 'mode-mystery' && room.status === 'PLAYING' && !room.match.hotRush) {
-            const now = Date.now();
+          if (loadedModeId === 'mode-mystery' && room.status === 'PLAYING') {
+            const prevHr = room.match.hotRush as Partial<InternalHotRushState> | undefined;
             room.match.hotRush = {
-              intervalMs: HOT_RUSH_INTERVAL_MS,
-              durationMs: HOT_RUSH_DURATION_MS,
-              eventNumber: 0,
-              cycleStartedAt: now,
-              nextTriggerAt: now + HOT_RUSH_INTERVAL_MS,
-              activeEvent: null,
+              eventNumber: typeof prevHr?.eventNumber === 'number' ? prevHr.eventNumber : 0,
+              usedBySeats: Array.isArray(prevHr?.usedBySeats) ? prevHr.usedBySeats : [],
+              activeEvent: prevHr?.activeEvent ?? null,
             };
           } else if (loadedModeId !== 'mode-mystery') {
             room.match.hotRush = undefined;
@@ -551,9 +543,8 @@ export class MultiplayerRoomManager {
           ({
             botTimer: _bt,
             turnTimer: _tt,
-            hotRushTriggerTimer: _hrt,
-            hotRushEndTimer: _hre,
             hotRushBotTimers: _hrb,
+            hotRushCloseTimer: _hrc,
             ...rest
           }) => rest
         );
@@ -646,13 +637,9 @@ export class MultiplayerRoomManager {
   }
 
   private clearHotRushTimers(room: InternalRoom) {
-    if (room.hotRushTriggerTimer) {
-      clearTimeout(room.hotRushTriggerTimer);
-      room.hotRushTriggerTimer = null;
-    }
-    if (room.hotRushEndTimer) {
-      clearTimeout(room.hotRushEndTimer);
-      room.hotRushEndTimer = null;
+    if (room.hotRushCloseTimer) {
+      clearTimeout(room.hotRushCloseTimer);
+      room.hotRushCloseTimer = null;
     }
     if (Array.isArray(room.hotRushBotTimers) && room.hotRushBotTimers.length > 0) {
       for (const t of room.hotRushBotTimers) clearTimeout(t);
@@ -793,9 +780,8 @@ export class MultiplayerRoomManager {
       updatedAt: Date.now(),
       botTimer: null,
       turnTimer: null,
-      hotRushTriggerTimer: null,
-      hotRushEndTimer: null,
       hotRushBotTimers: [],
+      hotRushCloseTimer: null,
     };
 
     this.rooms.set(code, room);
@@ -966,6 +952,7 @@ export class MultiplayerRoomManager {
     if (!seat) return;
     seat.connected = false;
     room.updatedAt = Date.now();
+    this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
     this.onRoomChanged(code);
   }
 
@@ -976,6 +963,7 @@ export class MultiplayerRoomManager {
     if (!seat || !seat.connected) return;
     seat.connected = false;
     room.updatedAt = Date.now();
+    this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
     this.onRoomChanged(code);
   }
 
@@ -988,6 +976,7 @@ export class MultiplayerRoomManager {
     if (room.status !== 'LOBBY') {
       seat.connected = false;
       room.updatedAt = Date.now();
+      this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
       this.onRoomChanged(code);
       return;
     }
@@ -1603,11 +1592,8 @@ export class MultiplayerRoomManager {
           hotRush:
             modeDef.id === 'mode-mystery'
               ? {
-                  intervalMs: HOT_RUSH_INTERVAL_MS,
-                  durationMs: HOT_RUSH_DURATION_MS,
                   eventNumber: 0,
-                  cycleStartedAt: now,
-                  nextTriggerAt: now + HOT_RUSH_INTERVAL_MS,
+                  usedBySeats: [],
                   activeEvent: null,
                 }
               : undefined,
@@ -1772,7 +1758,7 @@ export class MultiplayerRoomManager {
   }
 
   // ============================================================================
-  // HOT RUSH ENGINE — STRICTLY MYSTERY MODE ONLY
+  // HOT RUSH ENGINE — STRICTLY MYSTERY MODE ONLY (ONCE PER PLAYER PER MATCH)
   // ============================================================================
 
   private ensureHotRushTimers(room: InternalRoom) {
@@ -1787,73 +1773,50 @@ export class MultiplayerRoomManager {
     }
     const match = room.match;
     if (!match.hotRush) {
-      const now = Date.now();
       match.hotRush = {
-        intervalMs: HOT_RUSH_INTERVAL_MS,
-        durationMs: HOT_RUSH_DURATION_MS,
         eventNumber: 0,
-        cycleStartedAt: now,
-        nextTriggerAt: now + HOT_RUSH_INTERVAL_MS,
+        usedBySeats: [],
         activeEvent: null,
       };
     }
 
-    const hr = match.hotRush;
-    const now = Date.now();
-
-    if (hr.activeEvent) {
-      if (room.hotRushTriggerTimer) {
-        clearTimeout(room.hotRushTriggerTimer);
-        room.hotRushTriggerTimer = null;
+    const active = match.hotRush.activeEvent;
+    if (active) {
+      const hasPendingBots = room.seats.some(
+        (s) => s.isBot && active.participantState[s.seatIndex] === 'PENDING'
+      );
+      if (hasPendingBots && room.hotRushBotTimers.length === 0) {
+        this.scheduleHotRushBots(room, match, active.eventId);
       }
-      const remainingMs = hr.activeEvent.expiresAt - now;
-      if (remainingMs <= 0) {
-        this.finishHotRushEvent(room, match, 'TIMEOUT');
-        return;
+      if (this.areAllHotRushParticipantsDone(room, active)) {
+        this.closeHotRushSoon(room, active.eventId);
       }
-      if (!room.hotRushEndTimer) {
-        const expectedEventId = hr.activeEvent.eventId;
-        room.hotRushEndTimer = setTimeout(() => {
-          room.hotRushEndTimer = null;
-          if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
-          if (room.match.hotRush?.activeEvent?.eventId !== expectedEventId) return;
-          this.finishHotRushEvent(room, room.match, 'TIMEOUT');
-        }, remainingMs);
-      }
-      return;
     }
-
-    // No active event: ensure trigger timer is scheduled for nextTriggerAt
-    if (room.hotRushEndTimer) {
-      clearTimeout(room.hotRushEndTimer);
-      room.hotRushEndTimer = null;
-    }
-    if (room.hotRushTriggerTimer) return;
-
-    const delayMs = Math.max(50, hr.nextTriggerAt - now);
-    room.hotRushTriggerTimer = setTimeout(() => {
-      room.hotRushTriggerTimer = null;
-      if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
-      if (getSoccerModeDef(room.match.ruleIds).id !== 'mode-mystery') return;
-      this.startHotRushEvent(room, room.match);
-    }, delayMs);
   }
 
-  private startHotRushEvent(room: InternalRoom, match: InternalSoccerMatch) {
-    if (room.status !== 'PLAYING') return;
-    if (getSoccerModeDef(match.ruleIds).id !== 'mode-mystery') return;
-    if (!match.hotRush || match.hotRush.activeEvent) return;
-
-    const hr = match.hotRush;
-    const now = Date.now();
-
-    if (!match.specialCard) {
-      hr.cycleStartedAt = now;
-      hr.nextTriggerAt = now + hr.intervalMs;
-      this.ensureHotRushTimers(room);
-      this.onRoomChanged(room.code);
-      return;
+  private autoSkipDisconnectedSeatInHotRush(room: InternalRoom, seatIndex: number) {
+    if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+    const active = room.match.hotRush?.activeEvent;
+    if (!active) return;
+    const st = active.participantState[seatIndex];
+    if (st !== 'PENDING' && st !== 'CLAIMED') return;
+    if (st === 'CLAIMED') {
+      const claimed = active.cards.find(
+        (c) => c.claimedBySeat === seatIndex && c.status === 'CLAIMED'
+      );
+      if (claimed) claimed.status = 'REJECTED';
     }
+    active.participantState[seatIndex] = 'SKIPPED';
+    if (this.areAllHotRushParticipantsDone(room, active)) {
+      this.closeHotRushSoon(room, active.eventId);
+    }
+  }
+
+  private getAvailableHotRushTeammates(
+    room: InternalRoom,
+    match: InternalSoccerMatch
+  ): Array<{ pos: Position; card: PlayerCard }> {
+    if (!match.specialCard) return [];
 
     // Collect every athlete already fielded, drawn, or the Hot Player itself to guarantee zero duplicates
     const blockedIds = new Set<string>([match.specialCard.athleteId]);
@@ -1895,21 +1858,47 @@ export class MultiplayerRoomManager {
         }
       }
     }
+    return eligibleRefs;
+  }
 
+  private startHotRushEvent(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    triggeredBySeat: number,
+    triggeredByName: string
+  ): string | null {
+    if (room.status !== 'PLAYING') return 'Match is not active.';
+    if (getSoccerModeDef(match.ruleIds).id !== 'mode-mystery') {
+      return 'Hot Rush is only available in Mystery Mode.';
+    }
+    if (!match.hotRush) {
+      match.hotRush = {
+        eventNumber: 0,
+        usedBySeats: [],
+        activeEvent: null,
+      };
+    }
+    const hr = match.hotRush;
+    if (hr.activeEvent) {
+      return 'A Hot Rush is already in progress.';
+    }
+    if (hr.usedBySeats.includes(triggeredBySeat)) {
+      return 'You have already used your Hot Rush in this match.';
+    }
+    if (!match.specialCard) {
+      return 'Hot Rush is unavailable for this match.';
+    }
+
+    const eligibleRefs = this.getAvailableHotRushTeammates(room, match);
     const desiredCount = Math.max(2, room.seats.length);
     const chosenRefs = shuffle(eligibleRefs).slice(0, desiredCount);
 
     if (chosenRefs.length === 0) {
-      // No eligible teammates remain in the common deck — never fabricate duplicates; schedule next 3-min cycle
-      hr.cycleStartedAt = now;
-      hr.nextTriggerAt = now + hr.intervalMs;
-      match.logs.unshift('Hot Rush skipped — no eligible Hot Player teammates left in the deck.');
-      match.logs = match.logs.slice(0, 14);
-      this.schedulePersistRooms();
-      this.onRoomChanged(room.code);
-      this.ensureHotRushTimers(room);
-      return;
+      return 'No eligible Hot Player teammates remain in the shared deck.';
     }
+
+    // Consume this participant's once-per-game Hot Rush
+    hr.usedBySeats.push(triggeredBySeat);
 
     // Atomically remove reserved cards from the shared common deck so shuffling cannot conflict
     const reservedIds = new Set(chosenRefs.map((r) => r.card.athleteId));
@@ -1923,11 +1912,12 @@ export class MultiplayerRoomManager {
       room.botTimer = null;
     }
 
+    const now = Date.now();
     const nextEventNum = hr.eventNumber + 1;
     const eventId = `hr-${room.matchNumber}-${nextEventNum}-${crypto.randomBytes(3).toString('hex')}`;
     const participantState: Record<number, HotRushParticipantStatus> = {};
     for (const s of room.seats) {
-      participantState[s.seatIndex] = 'PENDING';
+      participantState[s.seatIndex] = !s.isBot && !s.connected ? 'SKIPPED' : 'PENDING';
     }
 
     const cards: InternalHotRushCard[] = chosenRefs.map((ref, idx) => ({
@@ -1943,26 +1933,27 @@ export class MultiplayerRoomManager {
     hr.activeEvent = {
       eventId,
       eventNumber: nextEventNum,
+      triggeredBySeat,
+      triggeredByName,
       startedAt: now,
-      expiresAt: now + hr.durationMs,
-      durationMs: hr.durationMs,
       cards,
       participantState,
     };
 
-    this.recordSoccerTelemetry(room, match, match.activeSeatIndex, 'HOT_RUSH_START', {
+    this.recordSoccerTelemetry(room, match, triggeredBySeat, 'HOT_RUSH_START', {
       eventId,
       eventNumber: nextEventNum,
+      triggeredBySeat,
       cardCount: cards.length,
       positions: cards.map((c) => c.position),
     });
-    match.logs.unshift(`🔥 HOT RUSH #${nextEventNum} started — ${cards.length} mystery teammate cards available!`);
+    match.logs.unshift(
+      `🔥 ${triggeredByName} triggered HOT RUSH — ${cards.length} mystery teammate cards available!`
+    );
     match.logs = match.logs.slice(0, 14);
 
-    this.schedulePersistRooms();
-    this.onRoomChanged(room.code);
-    this.ensureHotRushTimers(room);
     this.scheduleHotRushBots(room, match, eventId);
+    return null;
   }
 
   private scheduleHotRushBots(room: InternalRoom, match: InternalSoccerMatch, eventId: string) {
@@ -1972,7 +1963,7 @@ export class MultiplayerRoomManager {
     }
     const botSeats = room.seats.filter((s) => s.isBot);
     botSeats.forEach((botSeat, idx) => {
-      const delay = 2200 + idx * 1400;
+      const delay = 1400 + idx * 1000;
       const timer = setTimeout(() => {
         room.hotRushBotTimers = room.hotRushBotTimers.filter((t) => t !== timer);
         if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
@@ -2070,10 +2061,20 @@ export class MultiplayerRoomManager {
     }
   }
 
+  private closeHotRushSoon(room: InternalRoom, eventId: string) {
+    if (room.hotRushCloseTimer) return;
+    room.hotRushCloseTimer = setTimeout(() => {
+      room.hotRushCloseTimer = null;
+      if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+      if (room.match.hotRush?.activeEvent?.eventId !== eventId) return;
+      this.finishHotRushEvent(room, room.match, 'ALL_DONE');
+    }, HOT_RUSH_RESULT_MS);
+  }
+
   private finishHotRushEvent(
     room: InternalRoom,
     match: InternalSoccerMatch,
-    reason: 'ALL_DONE' | 'TIMEOUT'
+    reason: 'ALL_DONE'
   ) {
     const hr = match.hotRush;
     if (!hr || !hr.activeEvent) return;
@@ -2086,10 +2087,7 @@ export class MultiplayerRoomManager {
     const returnedCount = endedEvent.cards.length - signedCount;
 
     hr.activeEvent = null;
-    const now = Date.now();
-    hr.cycleStartedAt = now;
-    hr.nextTriggerAt = now + hr.intervalMs;
-    match.turnStartedAt = now;
+    match.turnStartedAt = Date.now();
 
     this.recordSoccerTelemetry(room, match, match.activeSeatIndex, 'HOT_RUSH_END', {
       eventId: endedEvent.eventId,
@@ -2106,7 +2104,6 @@ export class MultiplayerRoomManager {
     if (room.status === 'PLAYING') {
       this.schedulePersistRooms();
       this.onRoomChanged(room.code);
-      this.ensureHotRushTimers(room);
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
     }
@@ -2119,6 +2116,7 @@ export class MultiplayerRoomManager {
     actorName: string,
     msg: Extract<
       ClientWsMessage,
+      | { type: 'HOT_RUSH_TRIGGER' }
       | { type: 'HOT_RUSH_CLAIM_CARD' }
       | { type: 'HOT_RUSH_ASSIGN_SLOT' }
       | { type: 'HOT_RUSH_REJECT_CARD' }
@@ -2129,14 +2127,15 @@ export class MultiplayerRoomManager {
     if (modeDef.id !== 'mode-mystery') {
       return 'Hot Rush is only available in Mystery Mode.';
     }
+
+    if (msg.type === 'HOT_RUSH_TRIGGER') {
+      return this.startHotRushEvent(room, match, seatIndex, actorName);
+    }
+
     const hr = match.hotRush;
     const active = hr?.activeEvent;
     if (!hr || !active || active.eventId !== msg.eventId) {
       return 'No active Hot Rush event.';
-    }
-    if (Date.now() > active.expiresAt + 350) {
-      this.finishHotRushEvent(room, match, 'TIMEOUT');
-      return 'Hot Rush selection window has expired.';
     }
 
     const sm = match.seatMatches[seatIndex];
@@ -2151,7 +2150,7 @@ export class MultiplayerRoomManager {
         hadClaimedCard: false,
       });
       if (this.areAllHotRushParticipantsDone(room, active)) {
-        this.finishHotRushEvent(room, match, 'ALL_DONE');
+        this.closeHotRushSoon(room, active.eventId);
       }
       return null;
     }
@@ -2199,7 +2198,7 @@ export class MultiplayerRoomManager {
         returnedAthleteId: claimed?.card.athleteId ?? null,
       });
       if (this.areAllHotRushParticipantsDone(room, active)) {
-        this.finishHotRushEvent(room, match, 'ALL_DONE');
+        this.closeHotRushSoon(room, active.eventId);
       }
       return null;
     }
@@ -2257,7 +2256,7 @@ export class MultiplayerRoomManager {
       }
 
       if (this.areAllHotRushParticipantsDone(room, active)) {
-        this.finishHotRushEvent(room, match, 'ALL_DONE');
+        this.closeHotRushSoon(room, active.eventId);
       }
       return null;
     }
@@ -3143,17 +3142,19 @@ export class MultiplayerRoomManager {
     });
 
     if (!victoryRes.shouldEndMatch || !victoryRes.victoryType) {
-      // Mystery Mode: immediate Knockout Victory when achieving 85+ total points AND 3+ Hot Player teammates in a legal 11-player XI
+      // Mystery Mode: immediate Knockout Victory when achieving 85+ points (strictly without victory points) AND 3+ Hot Player teammates in a legal 11-player XI
       if (modeDef.id === 'mode-mystery') {
         const sc = victoryRes.score;
+        const rawPointsWithoutVictory =
+          sc.baseSquadPoints + sc.teammateBonusPoints + sc.directBonusPoints;
         if (
           sc.metrics.isLegalXI &&
-          sc.totalMatchPoints >= 85 &&
+          rawPointsWithoutVictory >= 85 &&
           sc.metrics.specialTeammatesCount >= 3
         ) {
           const reason = '85+ PTS & 3 Hot Player Teammates Knockout';
           this.recordSoccerTelemetry(room, match, seatIndex, 'AUTO_KO', {
-            totalMatchPoints: sc.totalMatchPoints,
+            totalMatchPoints: rawPointsWithoutVictory,
             specialTeammatesCount: sc.metrics.specialTeammatesCount,
             koThreshold: 85,
           });
@@ -3311,6 +3312,7 @@ export class MultiplayerRoomManager {
 
     // Mystery Mode Hot Rush simultaneous actions (strictly Mystery Mode only)
     if (
+      msg.type === 'HOT_RUSH_TRIGGER' ||
       msg.type === 'HOT_RUSH_CLAIM_CARD' ||
       msg.type === 'HOT_RUSH_ASSIGN_SLOT' ||
       msg.type === 'HOT_RUSH_REJECT_CARD' ||
@@ -4839,6 +4841,26 @@ export class MultiplayerRoomManager {
       return;
     }
 
+    // Mystery Mode bot: optionally trigger its once-per-game Hot Rush mid-match when it still needs teammates
+    if (
+      modeDef.id === 'mode-mystery' &&
+      match.hotRush &&
+      !match.hotRush.activeEvent &&
+      !match.hotRush.usedBySeats.includes(seatIndex) &&
+      match.turnNumber >= 4 &&
+      match.specialCard
+    ) {
+      const botTeammatesCount = Object.values(sm.pitchSlots).filter(
+        (c) => c && isSpecialPlayerTeammate(c, match.specialCard)
+      ).length;
+      if (botTeammatesCount < 3 && Math.random() < 0.25) {
+        const triggerErr = this.startHotRushEvent(room, match, seatIndex, botName);
+        if (!triggerErr) {
+          return;
+        }
+      }
+    }
+
     // Mystery Mode bot execution (unchanged)
     const otherSquadsPool = this.buildSoccerUnavailablePool(room, match, seatIndex, false);
 
@@ -5335,37 +5357,45 @@ export class MultiplayerRoomManager {
             : null,
         hotRush:
           modeDef.id === 'mode-mystery' && m.hotRush
-            ? ({
-                intervalMs: m.hotRush.intervalMs,
-                durationMs: m.hotRush.durationMs,
-                eventNumber: m.hotRush.eventNumber,
-                cycleStartedAt: m.hotRush.cycleStartedAt,
-                nextTriggerAt: m.hotRush.nextTriggerAt,
-                activeEvent: m.hotRush.activeEvent
-                  ? {
-                      eventId: m.hotRush.activeEvent.eventId,
-                      eventNumber: m.hotRush.activeEvent.eventNumber,
-                      startedAt: m.hotRush.activeEvent.startedAt,
-                      expiresAt: m.hotRush.activeEvent.expiresAt,
-                      durationMs: m.hotRush.activeEvent.durationMs,
-                      cards: m.hotRush.activeEvent.cards.map((c) => ({
-                        cardId: c.cardId,
-                        position: c.position,
-                        status: c.status,
-                        claimedBySeat: c.claimedBySeat,
-                        claimedByName: c.claimedByName,
-                        revealedCard: c.claimedBySeat === resolvedSeatIndex ? c.card : null,
-                      })),
-                      participantState: { ...m.hotRush.activeEvent.participantState },
-                      myStatus:
-                        m.hotRush.activeEvent.participantState[resolvedSeatIndex] ?? 'PENDING',
-                      myClaimedCardId:
-                        m.hotRush.activeEvent.cards.find(
-                          (c) => c.claimedBySeat === resolvedSeatIndex
-                        )?.cardId ?? null,
-                    }
-                  : null,
-              } satisfies HotRushMatchSnapshotState)
+            ? (() => {
+                const hr = m.hotRush!;
+                const myUsed = hr.usedBySeats.includes(resolvedSeatIndex);
+                const canTrigger =
+                  !isEnded &&
+                  !hr.activeEvent &&
+                  !myUsed &&
+                  this.getAvailableHotRushTeammates(room, m).length > 0;
+                return {
+                  eventNumber: hr.eventNumber,
+                  usedBySeats: [...hr.usedBySeats],
+                  myUsed,
+                  canTrigger,
+                  activeEvent: hr.activeEvent
+                    ? {
+                        eventId: hr.activeEvent.eventId,
+                        eventNumber: hr.activeEvent.eventNumber,
+                        triggeredBySeat: hr.activeEvent.triggeredBySeat,
+                        triggeredByName: hr.activeEvent.triggeredByName,
+                        startedAt: hr.activeEvent.startedAt,
+                        cards: hr.activeEvent.cards.map((c) => ({
+                          cardId: c.cardId,
+                          position: c.position,
+                          status: c.status,
+                          claimedBySeat: c.claimedBySeat,
+                          claimedByName: c.claimedByName,
+                          revealedCard: c.claimedBySeat === resolvedSeatIndex ? c.card : null,
+                        })),
+                        participantState: { ...hr.activeEvent.participantState },
+                        myStatus:
+                          hr.activeEvent.participantState[resolvedSeatIndex] ?? 'PENDING',
+                        myClaimedCardId:
+                          hr.activeEvent.cards.find(
+                            (c) => c.claimedBySeat === resolvedSeatIndex
+                          )?.cardId ?? null,
+                      }
+                    : null,
+                } satisfies HotRushMatchSnapshotState;
+              })()
             : null,
         logs: m.logs,
       };

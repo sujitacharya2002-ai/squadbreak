@@ -104,6 +104,7 @@ export const MODE_SCORING_RULES = {
   },
   MYSTERY: {
     koThreshold: 100,
+    winningPointsTarget: 85,
     callerBonus: 20,
     defeatPenalty: 20,
     incompleteObjectivesPenalty: 0,

@@ -57,7 +57,7 @@ const MYSTERY_STEPS: RuleStep[] = [
   {
     icon: <WhistleIcon color="#2EE8B5" />,
     title: 'Blow the final whistle',
-    text: `Earn ${MYSTERY.callerBonus} bonus points, or win at once with ${MYSTERY.koThreshold} points.`,
+    text: `Reach ${MYSTERY.winningPointsTarget}+ points (before victory bonus) with ${TEAMMATES} teammates, or win at once with ${MYSTERY.koThreshold} KO.`,
   },
 ];
 

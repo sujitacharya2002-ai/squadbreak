@@ -1,36 +1,40 @@
 import React from 'react';
-import { formatClock, useServerNow } from '../hooks/useServerNow';
 import type { HotRushMatchSnapshotState } from '../types/multiplayer';
 import { HotRushFlame } from './HotRushFlame';
 
 interface HotRushCountdownProps {
   hotRush: HotRushMatchSnapshotState;
-  serverNow: number;
+  onTrigger: () => void;
 }
 
-/** Arena top bar chip: time until the next Hot Rush, or time left in the live one. */
-export const HotRushCountdown: React.FC<HotRushCountdownProps> = ({ hotRush, serverNow }) => {
-  const now = useServerNow(serverNow, 250);
-  const active = hotRush.activeEvent;
+/** Arena top bar button: lets each Mystery Mode participant trigger Hot Rush once per game. */
+export const HotRushCountdown: React.FC<HotRushCountdownProps> = ({ hotRush, onTrigger }) => {
+  const isLive = Boolean(hotRush.activeEvent);
+  const canTrigger = !isLive && !hotRush.myUsed && hotRush.canTrigger;
+  const isUsed = !isLive && hotRush.myUsed;
 
-  const remainingMs = Math.max(0, (active ? active.expiresAt : hotRush.nextTriggerAt) - now);
-  const share = Math.min(1, remainingMs / Math.max(1000, active ? active.durationMs : hotRush.intervalMs));
-  const progress = active ? share : 1 - share;
-  const clock = formatClock(remainingMs);
+  const badge = isLive ? 'LIVE' : canTrigger ? '1×' : isUsed ? 'USED' : 'EMPTY';
+  const stateClass = isLive ? 'is-live' : canTrigger ? 'is-ready' : 'is-used';
+  const title = isLive
+    ? 'Hot Rush is live now'
+    : canTrigger
+    ? 'Trigger Hot Rush (once per game)'
+    : isUsed
+    ? 'Hot Rush already used this game'
+    : 'No Hot Player teammates remaining in the deck';
 
   return (
-    <div
-      className={`sb-rush-chip ${active ? 'is-live' : ''}`}
-      role="timer"
-      aria-live="off"
-      aria-label={active ? `Hot Rush active, ${clock} remaining` : `Next Hot Rush in ${clock}`}
+    <button
+      type="button"
+      className={`sb-rush-chip ${stateClass}`}
+      disabled={!canTrigger}
+      onClick={canTrigger ? onTrigger : undefined}
+      title={title}
+      aria-label={title}
     >
       <HotRushFlame />
-      <span>{active ? 'Hot Rush' : 'Next Hot Rush'}</span>
-      <strong>{clock}</strong>
-      <i aria-hidden="true">
-        <i style={{ width: `${(progress * 100).toFixed(1)}%` }} />
-      </i>
-    </div>
+      <span>Hot Rush</span>
+      <strong>{badge}</strong>
+    </button>
   );
 };

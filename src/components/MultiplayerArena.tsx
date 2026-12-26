@@ -157,6 +157,12 @@ async function copyShareUrl(code: string): Promise<boolean> {
   }
 }
 
+const MYSTERY_OBJECTIVE_LABELS: Record<string, string> = {
+  GOLD_OR_HIGHER: 'Gold+ cards',
+  MIN_TOTAL_POINTS: 'Points',
+  SPECIAL_TEAMMATES: 'Teammates',
+};
+
 export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   room,
   wsConnected,
@@ -207,6 +213,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
+  const [revealedInHotRush, setRevealedInHotRush] = useState(false);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
@@ -236,6 +243,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     if (prev && prev.matchKey === key && !prev.revealed && soccerHotRevealed && soccerSpecialCardObj) {
       playCardPlace(settings.soundEnabled);
       setHotPlayerRevealModalCard(soccerSpecialCardObj);
+      setRevealedInHotRush(soccerHotRushActive);
     }
     prevRevealedKeyRef.current = { matchKey: key, revealed: soccerHotRevealed };
   }, [
@@ -898,12 +906,12 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         meta={`${displayedObjectivesCompleted}/${displayedObjectivesTotal}`}
         bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
       >
-        {displayedScore.objectiveEval.objectives.map((obj, i) => {
+        {displayedScore.objectiveEval.objectives.map((obj) => {
           const done = obj.statusLabel === 'COMPLETE' || obj.statusLabel === 'WAIVED';
           return (
             <ArenaMeter
               key={obj.rule.id}
-              label={(isMysteryMode && ['Gold+ cards', 'Teammates'][i]) || obj.rule.label}
+              label={(isMysteryMode && MYSTERY_OBJECTIVE_LABELS[obj.rule.kind]) || obj.rule.label}
               done={done}
               progress={done ? 1 : obj.current / Math.max(1, obj.target)}
               value={
@@ -1345,7 +1353,13 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   {isHotRushActive ? 'HOT RUSH IN PROGRESS' : turnLabel}
                 </span>
                 {isMysteryMode && !isEnded && sm.hotRush && (
-                  <HotRushCountdown hotRush={sm.hotRush} serverNow={sm.serverNow} />
+                  <HotRushCountdown
+                    hotRush={sm.hotRush}
+                    onTrigger={() => {
+                      playCardPlace(settings.soundEnabled);
+                      sendWs({ type: 'HOT_RUSH_TRIGGER' });
+                    }}
+                  />
                 )}
               </div>
 
@@ -1636,7 +1650,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       finalWhistleUnlocked
                         ? 'Call the final whistle now'
                         : isMysteryMode
-                        ? 'Reveal your Hot Player with 5 Gold+ cards, then field 3 of their teammates'
+                        ? 'Reach 85+ PTS (excluding victory bonus), 5+ Gold+, and 3+ Hot Player teammates — or 100+ PTS KO'
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -1664,7 +1678,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       {finalWhistleUnlocked
                         ? `CALL NOW · +${isBalancedMode || isMysteryMode ? 20 : 15}P`
                         : isMysteryMode
-                        ? `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+ · ${myLiveScore.metrics.specialTeammatesCount}/3 TEAMMATES`
+                        ? isHotRevealed
+                          ? `${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`
+                          : `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+ · ${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS`
                         : `${myObjectivesCompleted}/${myObjectivesTotal} OBJECTIVES`}
                     </span>
                   </button>
@@ -1676,7 +1692,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode && !isEnded && hotRushEvent && (
             <HotRushOverlay
               event={hotRushEvent}
-              serverNow={sm.serverNow}
               myPitchSlots={sm.myPitchSlots}
               mySeatIndex={sm.mySeatIndex}
               seats={room.seats}
@@ -1797,12 +1812,12 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             }}
           />
         )}
-        {hotPlayerRevealModalCard && (
+        {hotPlayerRevealModalCard && !isHotRushActive && (
           <HotPlayerModal
             card={hotPlayerRevealModalCard}
             teammates={myLiveScore.metrics.specialTeammatesCount}
             title="Hot Player revealed"
-            note={`Your turn is over. Keep ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold or better cards.`}
+            note={`${revealedInHotRush ? '' : 'Your turn is over. '}Now reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget} points.`}
             onClose={() => setHotPlayerRevealModalCard(null)}
           />
         )}

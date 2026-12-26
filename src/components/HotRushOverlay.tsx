@@ -8,14 +8,12 @@ import type {
   RoomSeatInfo,
 } from '../types/multiplayer';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
-import { formatClock, useServerNow } from '../hooks/useServerNow';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import { HotRushFlame } from './HotRushFlame';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface HotRushOverlayProps {
   event: HotRushEventSnapshot;
-  serverNow: number;
   myPitchSlots: Record<string, PlayerCard | null>;
   mySeatIndex: number;
   seats: RoomSeatInfo[];
@@ -74,7 +72,6 @@ const MysteryCard: React.FC<{ item: HotRushCardSnapshot; disabled: boolean; onPi
 /** Full-screen Hot Rush: pick a mystery teammate, swap it into the squad, then wait for the others. */
 export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
   event,
-  serverNow,
   myPitchSlots,
   mySeatIndex,
   seats,
@@ -83,11 +80,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
   onRejectCard,
   onSkip,
 }) => {
-  const now = useServerNow(serverNow, 100);
   const portalTarget = useGameCanvasPortalTarget();
-
-  const remainingMs = Math.max(0, event.expiresAt - now);
-  const timeUp = remainingMs === 0;
   const myCard = event.cards.find((c) => c.cardId === event.myClaimedCardId)?.revealedCard ?? null;
 
   let subtitle: string;
@@ -117,7 +110,10 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
           <path d="M4 12h15M13 6l6 6-6 6" />
         </svg>
         <section className="sb-ft-panel">
-          <h2>Tap {myCard.position === 'GK' ? 'your' : myCard.position === 'ATK' ? 'an' : 'a'} {POSITION_NAME[myCard.position]} to swap</h2>
+          <h2>
+            Tap {myCard.position === 'GK' ? 'your' : myCard.position === 'ATK' ? 'an' : 'a'}{' '}
+            {POSITION_NAME[myCard.position]} to swap
+          </h2>
           <ul style={cardCount(slots.length)}>
             {slots.map(([slotKey, current]) => (
               <li key={slotKey}>
@@ -126,14 +122,12 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
                     card={current}
                     pitchSize
                     disableInspect
-                    disabled={timeUp}
                     onClick={() => onAssignSlot(event.eventId, slotKey)}
                   />
                 ) : (
                   <button
                     type="button"
                     className="sb-rush-empty"
-                    disabled={timeUp}
                     onClick={() => onAssignSlot(event.eventId, slotKey)}
                   >
                     Empty
@@ -149,7 +143,6 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
       <button
         type="button"
         className="sb-ft-btn sb-ft-btn--blue"
-        disabled={timeUp}
         onClick={() => onRejectCard(event.eventId)}
       >
         Return card
@@ -190,8 +183,12 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
       </div>
     );
   } else {
-    const canPick = event.myStatus === 'PENDING' && !timeUp;
-    subtitle = 'Pick one mystery teammate';
+    const canPick = event.myStatus === 'PENDING';
+    const triggeredBy =
+      event.triggeredBySeat === mySeatIndex
+        ? 'You triggered Hot Rush'
+        : `${event.triggeredByName} triggered Hot Rush`;
+    subtitle = `${triggeredBy} · Pick one mystery teammate`;
     body = (
       <ul className="sb-rush-cards" style={cardCount(event.cards.length)}>
         {event.cards.map((item) => (
@@ -228,14 +225,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
         <header>
           <h1 id="sb-rush-heading">Hot Rush</h1>
           <p aria-live="polite">{subtitle}</p>
-          <div className="sb-rush-clock" role="timer">
-            <HotRushFlame />
-            <span>{formatClock(remainingMs)}</span>
-          </div>
         </header>
-        <div className="sb-rush-track" aria-hidden="true">
-          <i style={{ width: `${Math.min(100, (remainingMs / Math.max(1000, event.durationMs)) * 100).toFixed(1)}%` }} />
-        </div>
         <main key={event.myStatus}>{body}</main>
         <footer>{action}</footer>
       </div>
