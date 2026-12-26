@@ -28,6 +28,10 @@ export const AUCTION_DEFAULT_RARITY_PRICES: AuctionRarityPriceMap = {
   ...AUCTION_RULES.rarityPrices,
 };
 
+export const AUCTION_DIRECT_PURCHASE_PRICES: Record<CardRarityKey, number | null> = {
+  ...AUCTION_RULES.directPurchasePrices,
+};
+
 export const AUCTION_DEFAULT_CONFIG: AuctionModeConfig = {
   startingCoins: AUCTION_RULES.startingCoins,
   rarityPrices: { ...AUCTION_DEFAULT_RARITY_PRICES },
@@ -87,6 +91,11 @@ export function getPlayerMinDiscardPrice(
   config: AuctionModeConfig = AUCTION_DEFAULT_CONFIG
 ): number {
   return getPlayerMarketPrice(card, config);
+}
+
+export function getPlayerDirectPurchasePrice(card: PlayerCard): number | null {
+  const rarity = getCardRarityKey(card);
+  return AUCTION_DIRECT_PURCHASE_PRICES[rarity] ?? null;
 }
 
 export function getRarityDisplayLabel(rarity: CardRarityKey): string {

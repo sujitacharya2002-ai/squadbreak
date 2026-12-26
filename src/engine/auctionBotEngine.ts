@@ -131,7 +131,7 @@ export function chooseAuctionBotRegularTurnAction(params: {
             entry.card,
             league,
             curScore.metrics.cards,
-            { restrictToSelectedLeague: restrictForPower, unavailablePool, specialCard }
+            { restrictToSelectedLeague: restrictForPower, unavailablePool, specialCard: null }
           );
           for (const leg of candidates) {
             const impact = previewTradeImpact(
@@ -171,32 +171,6 @@ export function chooseAuctionBotRegularTurnAction(params: {
       }
     }
     if (bestTrade) return bestTrade.decision;
-
-    for (const bonusId of [
-      'EURO_GLORY',
-      'AMERICAN_CAPTAIN',
-      'SAVANNAH',
-      'RISING_SUN',
-      'VIKINGS',
-      'ELITE_SQUAD',
-    ] as PowerCardId[]) {
-      const bonusEval = curScore.powerEvals[bonusId];
-      if (bonusEval && bonusEval.status === 'READY' && bonusEval.effectiveBonusPoints > 0) {
-        const res = activateBonusPowerCard(
-          bonusId,
-          mode,
-          league,
-          botPitchSlots,
-          botFormation,
-          specialCard,
-          botPowerState,
-          turnNumber
-        );
-        if (res.ok && res.awardedBonus > 0) {
-          return { kind: 'ACTIVATE_BONUS_POWER', powerId: bonusId };
-        }
-      }
-    }
   }
 
   // Evaluate affordable candidates from BOTH Shared Open Discard & Player Market

@@ -8,9 +8,11 @@ import {
   SlidersHorizontal,
   Store,
   X,
+  Zap,
 } from 'lucide-react';
 import type { PlayerCard, Position } from '../data/gddData';
 import { isSpecialPlayerTeammate } from '../data/playerMetadata';
+import { getPlayerDirectPurchasePrice } from '../config/auctionConfig';
 import { indexAuctionListings, normalizeSearchText } from '../utils/auctionMarketIndex';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
@@ -36,12 +38,14 @@ interface AuctionMarketModalProps {
   marketPlayers: AuctionMarketListing[];
   discardMarket: AuctionDiscardListing[];
   myCoins: number;
+  myDirectPurchaseUsed?: boolean;
   myPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   isMyTurn: boolean;
   unavailableAthleteIds: string[];
   unavailableNames: string[];
   onNominatePlayer: (source: 'MARKET' | 'DISCARD', athleteId: string) => void;
+  onDirectPurchase?: (source: 'MARKET' | 'DISCARD', athleteId: string) => void;
   onClose: () => void;
 }
 
@@ -69,12 +73,14 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   marketPlayers,
   discardMarket,
   myCoins,
+  myDirectPurchaseUsed = false,
   myPitchSlots,
   specialCard,
   isMyTurn,
   unavailableAthleteIds,
   unavailableNames,
   onNominatePlayer,
+  onDirectPurchase,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'MARKET' | 'DISCARD'>(initialTab);
@@ -333,6 +339,19 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     : false;
   const canStartBid =
     Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected;
+  const selectedDirectPrice = selectedListing
+    ? getPlayerDirectPurchasePrice(selectedListing.player)
+    : null;
+  const canAffordDirectSelected =
+    selectedDirectPrice !== null ? myCoins >= selectedDirectPrice : false;
+  const canDirectBuy =
+    Boolean(selectedListing) &&
+    Boolean(onDirectPurchase) &&
+    isMyTurn &&
+    !myDirectPurchaseUsed &&
+    selectedDirectPrice !== null &&
+    canAffordDirectSelected &&
+    !isDuplicateSelected;
 
   return (
     <Modal
@@ -374,8 +393,26 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             />
           )}
 
-          {/* Right Coin Balance + Close */}
+          {/* Right Direct Buy Status + Coin Balance + Close */}
           <div className="flex items-center gap-2 shrink-0">
+            {onDirectPurchase && (
+              <div
+                title={
+                  myDirectPurchaseUsed
+                    ? 'Direct Purchase already used in this match'
+                    : 'Direct Purchase (1 per match, skips bidding): Bronze 100C · Silver 200C · Gold 350C · Elite 500C'
+                }
+                className={`hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-[11px] font-extrabold ${
+                  myDirectPurchaseUsed
+                    ? 'border-white/15 bg-[#06153C] text-slate-400'
+                    : 'border-emerald-400/75 bg-emerald-500/15 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                }`}
+              >
+                <Zap className={`w-3.5 h-3.5 ${myDirectPurchaseUsed ? 'text-slate-500' : 'text-emerald-300'}`} />
+                <span>{myDirectPurchaseUsed ? 'Direct Buy Used' : '1× Direct Buy Ready'}</span>
+              </div>
+            )}
+
             <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] shadow-[0_0_14px_rgba(250,204,21,0.16)] whitespace-nowrap shrink-0">
               <GoldenCoinIcon className="w-4 h-4" />
               <span className="font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
@@ -711,7 +748,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 ml-auto shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 ml-auto shrink-0">
                   {!isMyTurn && (
                     <span className="font-mono text-xs sm:text-sm font-bold text-amber-200">
                       Wait for Your Turn
@@ -721,6 +758,39 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">
                       Insufficient Coins
                     </span>
+                  )}
+                  {onDirectPurchase && (
+                    <button
+                      type="button"
+                      disabled={!canDirectBuy}
+                      onClick={() => {
+                        if (!selectedListing || !canDirectBuy) return;
+                        onDirectPurchase(selectedListing.source, selectedListing.player.athleteId);
+                      }}
+                      title={
+                        myDirectPurchaseUsed
+                          ? 'You already used your 1 Direct Purchase for this match'
+                          : selectedDirectPrice === null
+                          ? 'Legends are not available for Direct Purchase'
+                          : !canAffordDirectSelected
+                          ? `Need ${selectedDirectPrice} coins for Direct Purchase (you have ${myCoins}C)`
+                          : `Buy ${selectedListing.player.name} immediately for ${selectedDirectPrice} coins (no bidding · 1 per match)`
+                      }
+                      className={`h-10 px-3.5 sm:px-4 rounded-xl border font-display text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                        canDirectBuy
+                          ? 'border-emerald-300 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-slate-950 shadow-[0_0_18px_rgba(16,185,129,0.45)] hover:brightness-110 cursor-pointer'
+                          : 'border-white/15 bg-white/5 text-slate-400 opacity-60 cursor-not-allowed'
+                      }`}
+                    >
+                      <Zap className="w-4 h-4 shrink-0" />
+                      <span>
+                        {myDirectPurchaseUsed
+                          ? 'Direct Buy Used'
+                          : selectedDirectPrice === null
+                          ? 'Direct Buy N/A'
+                          : `Direct Buy (${selectedDirectPrice}C)`}
+                      </span>
+                    </button>
                   )}
                   <Button
                     variant="gold"
@@ -741,7 +811,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               <div className="w-full flex items-center justify-between gap-3">
                 <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
                   {isMyTurn
-                    ? 'Click any footballer above to nominate for auction — click again or press Start Bid.'
+                    ? myDirectPurchaseUsed
+                      ? 'Click any footballer above to nominate for auction — click again or press Start Bid.'
+                      : 'Select any footballer to Start Bid or use your 1× Direct Buy (Bronze 100 · Silver 200 · Gold 350 · Elite 500C).'
                     : 'Browsing pool — you can bring up a player for bid on your turn.'}
                 </span>
                 <Button variant="secondary" size="sm" onClick={onClose}>

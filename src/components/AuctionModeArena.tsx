@@ -642,7 +642,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {
           restrictToSelectedLeague: restrictLegendsToLeague,
           unavailablePool: matchUnavailablePool,
-          specialCard: sm.specialCard,
+          specialCard: null,
         }
       ).length,
     [sm.league, myCards, sm.specialCard, restrictLegendsToLeague, matchUnavailablePool]
@@ -655,7 +655,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
     if (remainingExchangeLegendsCount === 0 && (prev === null || prev > 0)) {
       setLegendsFinishedNotice(
-        `All ${scopeLabel} Legend & Hot Teammate cards for exchange are finished! No eligible players remain in the trade pool.`
+        `All ${scopeLabel} Legend cards for exchange are finished! No eligible Legends remain in the trade pool.`
       );
     } else if (remainingExchangeLegendsCount > 0) {
       setLegendsFinishedNotice(null);
@@ -1063,6 +1063,16 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     if (!canUsePositionDecks) return;
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_NOMINATE_PLAYER', athleteId, openingBid });
+    setMarketModalOpen(false);
+  };
+
+  const handleDirectPurchase = (
+    _source: 'MARKET' | 'DISCARD',
+    athleteId: string
+  ) => {
+    if (!canUsePositionDecks || auctionState.myDirectPurchaseUsed) return;
+    playCardPlace(settings.soundEnabled);
+    sendWs({ type: 'AUCTION_DIRECT_PURCHASE', athleteId });
     setMarketModalOpen(false);
   };
 
@@ -1890,37 +1900,50 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <div className="sb-auction-power-row flex flex-nowrap items-center">
                   {MYSTERY_POWER_CARDS.map((pid) => {
                     const ev = panelScore.powerEvals[pid];
-                    const isTradeCard = POWER_CARD_BY_ID[pid].category === 'TRADE';
+                    const def = POWER_CARD_BY_ID[pid];
+                    const isTradeCard = def.category === 'TRADE';
+                    const isBonusCard = def.category === 'BONUS';
                     const rawStatus = ev?.status ?? 'UNAVAILABLE';
-                    const effectiveStatus = inspectingOther
+                    const effectiveStatus = isBonusCard
+                      ? rawStatus
+                      : inspectingOther
                       ? rawStatus === 'SELECTING'
                         ? 'READY'
                         : rawStatus
                       : !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
                       ? 'RESTRICTED'
                       : rawStatus;
+                    const isBonusActive = isBonusCard && effectiveStatus === 'ACTIVE';
                     const isActiveHighlight =
-                      effectiveStatus === 'READY' || effectiveStatus === 'SELECTING';
-                    const effectiveTooltip = inspectingOther
-                      ? `${inspectedSeatInfo?.displayName ?? 'Opponent'} · ${ev?.progressText ?? POWER_CARD_BY_ID[pid].activationCondition}`
+                      isBonusActive || effectiveStatus === 'READY' || effectiveStatus === 'SELECTING';
+                    const effectiveTooltip = isBonusCard
+                      ? isBonusActive
+                        ? `${def.title} ACTIVE (+${ev?.effectiveBonusPoints ?? def.baseBonusPoints} PTS auto-applied · ${ev?.progressText ?? def.activationCondition})`
+                        : `${def.title}: ${ev?.progressText ?? def.activationCondition} — activates automatically when met (+${def.baseBonusPoints} PTS)`
+                      : inspectingOther
+                      ? `${inspectedSeatInfo?.displayName ?? 'Opponent'} · ${ev?.progressText ?? def.activationCondition}`
                       : !canUsePowerCards
-                      ? 'Power Cards can only be used on your turn when choosing a player to bid.'
+                      ? 'Trade Power Cards can only be used on your turn when choosing a player to bid.'
                       : legendsFinished && isTradeCard
-                      ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend & Hot Teammate cards for exchange are finished!`
+                      ? `All ${restrictLegendsToLeague ? sm.league : 'Match'} Legend cards for exchange are finished!`
                       : ev?.disabledReason;
 
                     return (
                       <div
                         key={pid}
-                        onMouseEnter={prefetchSpecPowerActivationModal}
-                        onFocusCapture={prefetchSpecPowerActivationModal}
-                        className={`sb-auction-power-slot rounded-[13px] transition-transform duration-150 ${
-                          isActiveHighlight
+                        onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                        onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                        className={`sb-auction-power-slot rounded-[13px] transition-all duration-200 ${
+                          isBonusActive
+                            ? 'ring-2 ring-[#FEF08A] shadow-[0_0_22px_rgba(253,224,71,0.75)]'
+                            : isActiveHighlight
                             ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]'
                             : ''
                         } ${
-                          !inspectingOther && canUsePowerCards
+                          isTradeCard && !inspectingOther && canUsePowerCards
                             ? 'hover:scale-[1.04] hover:z-20'
+                            : isBonusActive
+                            ? ''
                             : 'opacity-85'
                         }`}
                       >
@@ -1931,22 +1954,26 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           tooltip={effectiveTooltip}
                           backgroundImage={AUCTION_POWER_CARD_ART[pid]}
                           matchPlayerAspect
-                          onClick={() => {
-                            if (inspectingOther) return;
-                            if (legendsFinished && isTradeCard) {
-                              const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
-                              setLegendsFinishedNotice(
-                                `All ${scopeLabel} Legend & Hot Teammate cards for exchange are finished! No eligible players remain in the trade pool.`
-                              );
-                            }
-                            if (!canUsePowerCards) {
-                              setTurnPowerToast(
-                                'Power Cards can only be used on your turn when choosing a player to bid.'
-                              );
-                              return;
-                            }
-                            setSelectingPowerId(pid);
-                          }}
+                          onClick={
+                            isTradeCard
+                              ? () => {
+                                  if (inspectingOther) return;
+                                  if (legendsFinished) {
+                                    const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
+                                    setLegendsFinishedNotice(
+                                      `All ${scopeLabel} Legend cards for exchange are finished! No eligible Legends remain in the trade pool.`
+                                    );
+                                  }
+                                  if (!canUsePowerCards) {
+                                    setTurnPowerToast(
+                                      'Power Cards can only be used on your turn when choosing a player to bid.'
+                                    );
+                                    return;
+                                  }
+                                  setSelectingPowerId(pid);
+                                }
+                              : undefined
+                          }
                         />
                       </div>
                     );
@@ -2491,19 +2518,23 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               marketPlayers={auctionState.marketPlayers}
               discardMarket={auctionState.discardMarket}
               myCoins={auctionState.myCoins}
+              myDirectPurchaseUsed={Boolean(auctionState.myDirectPurchaseUsed)}
               myPitchSlots={sm.myPitchSlots}
               specialCard={sm.specialCard}
               isMyTurn={canUsePositionDecks}
               unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
               unavailableNames={sm.unavailableNames ?? []}
               onNominatePlayer={handleNominatePlayer}
+              onDirectPurchase={handleDirectPurchase}
               onClose={() => setMarketModalOpen(false)}
             />
           </Suspense>
         )}
 
-        {/* POWER CARD ACTIVATION MODAL */}
-        {selectingPowerId && myLiveScore.powerEvals[selectingPowerId] && (() => {
+        {/* POWER CARD ACTIVATION MODAL (Trade Power Cards only) */}
+        {selectingPowerId &&
+          POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' &&
+          myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =
             !canUsePowerCards && (rawEval.status === 'READY' || rawEval.status === 'SELECTING')

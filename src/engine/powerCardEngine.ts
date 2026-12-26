@@ -26,10 +26,11 @@ import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/te
 
 export type PowerRuntimeStatus =
   | 'UNAVAILABLE' // Outside mode's cumulative allowed level list
+  | 'ACTIVE' // Bonus power card condition met & automatically active
   | 'READY' // Conditions met & limits allow activation
   | 'SELECTING' // Trade or confirmation modal open
   | 'USED' // Reached max uses per match (e.g. 1/1)
-  | 'RESTRICTED' // Mode activation limit reached OR remaining direct bonus cap <= 0
+  | 'RESTRICTED' // Mode activation limit reached OR condition not yet met
   | 'NO_ELIGIBLE_TRADE'; // Trade condition met, but 0 eligible DB Legends remain
 
 export interface PowerTradeGroup {
@@ -334,6 +335,8 @@ export function evaluateAllPowerCards(
   );
 
   const results = {} as Record<PowerCardId, PowerCardEvaluation>;
+  const tradeSpecialCard = mode.id === 'mode-auction' ? null : specialCard;
+  let autoBonusConsumed = 0;
 
   for (const def of POWER_CARDS_REGISTRY) {
     const usesCount = powerState.usageCounts[def.id] ?? 0;
@@ -343,7 +346,7 @@ export function evaluateAllPowerCards(
     const cardLegendOptions = {
       restrictToSelectedLeague: restrictForCard,
       unavailablePool,
-      specialCard,
+      specialCard: tradeSpecialCard,
     };
 
     let conditionMet = false;
@@ -469,10 +472,45 @@ export function evaluateAllPowerCards(
       }
     }
 
-    const effectiveBonusPoints =
-      def.category === 'BONUS' ? Math.min(nominalBonus, remainingBonusCap) : 0;
-    const wasTruncatedByCap =
-      def.category === 'BONUS' && nominalBonus > 0 && effectiveBonusPoints < nominalBonus;
+    if (def.category === 'BONUS') {
+      const remainingAutoBonus = Math.max(0, limits.maxDirectBonus - autoBonusConsumed);
+      const bonusEffective = conditionMet ? Math.min(nominalBonus, remainingAutoBonus) : 0;
+      const bonusTruncated = conditionMet && nominalBonus > 0 && bonusEffective < nominalBonus;
+      let bonusStatus: PowerRuntimeStatus = 'UNAVAILABLE';
+      let bonusDisabledReason: string | undefined;
+
+      if (!isAllowedInMode) {
+        bonusStatus = 'UNAVAILABLE';
+        bonusDisabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
+      } else if (conditionMet) {
+        autoBonusConsumed += bonusEffective;
+        bonusStatus = 'ACTIVE';
+        bonusDisabledReason = undefined;
+      } else {
+        bonusStatus = 'RESTRICTED';
+        bonusDisabledReason = `Requires: ${def.activationCondition}`;
+      }
+
+      results[def.id] = {
+        id: def.id,
+        status: bonusStatus,
+        conditionMet,
+        progressText,
+        usesCount: conditionMet ? 1 : 0,
+        maxUses: def.maxUsesPerMatch,
+        nominalBonusPoints: nominalBonus,
+        effectiveBonusPoints: bonusEffective,
+        wasTruncatedByCap: bonusTruncated,
+        accruedBonusPoints: bonusEffective,
+        tradeGroups,
+        eligibleTradeCandidatesCount: 0,
+        disabledReason: bonusDisabledReason,
+      };
+      continue;
+    }
+
+    const effectiveBonusPoints = 0;
+    const wasTruncatedByCap = false;
 
     let status: PowerRuntimeStatus = 'UNAVAILABLE';
     let disabledReason: string | undefined;
@@ -480,33 +518,19 @@ export function evaluateAllPowerCards(
     if (!isAllowedInMode) {
       status = 'UNAVAILABLE';
       disabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
-    } else if (
-      (def.id === 'EURO_GLORY' ||
-        def.id === 'AMERICAN_CAPTAIN' ||
-        def.id === 'SAVANNAH' ||
-        def.id === 'RISING_SUN' ||
-        def.id === 'VIKINGS') &&
-      usesCount >= def.maxUsesPerMatch &&
-      !conditionMet
-    ) {
-      status = 'RESTRICTED';
-      disabledReason = `Condition broken — restore (${def.activationCondition}) for +${def.baseBonusPoints} PTS`;
     } else if (usesCount >= def.maxUsesPerMatch) {
       status = 'USED';
       disabledReason = 'Used in this match';
     } else if (remainingActivations <= 0) {
       status = 'RESTRICTED';
       disabledReason = `Max ${limits.maxActivations} power activations reached`;
-    } else if (def.category === 'BONUS' && remainingBonusCap <= 0) {
-      status = 'RESTRICTED';
-      disabledReason = `Direct bonus cap (${limits.maxDirectBonus} PTS) reached`;
     } else if (!conditionMet) {
       status = 'RESTRICTED';
       disabledReason =
         def.id === 'LEGEND_TRADE' && tradeGroups.length > 0
           ? 'Eligible club already used this match — build 3 players from a different club'
           : `Requires: ${def.activationCondition}`;
-    } else if (def.category === 'TRADE' && eligibleCandidatesCount === 0) {
+    } else if (eligibleCandidatesCount === 0) {
       status = 'NO_ELIGIBLE_TRADE';
       disabledReason = restrictForCard
         ? `No available ${league} Legends match this slot's position`
@@ -754,13 +778,14 @@ export function executeLegendaryTradePower(
     league,
     powerId
   );
+  const tradeSpecialCard = mode.id === 'mode-auction' ? null : specialCard;
   const eligible = getMatchingLegendsForReplacement(
     powerId,
     groupKey,
     replacedCard,
     league,
     metrics.cards,
-    { restrictToSelectedLeague, unavailablePool, specialCard }
+    { restrictToSelectedLeague, unavailablePool, specialCard: tradeSpecialCard }
   );
   if (!eligible.some((l) => l.athleteId === incomingLegend.athleteId)) {
     return {

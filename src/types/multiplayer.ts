@@ -140,6 +140,7 @@ export interface AuctionMatchSnapshotState {
   marketUnchanged?: boolean;
   discardMarket: AuctionDiscardListing[];
   myCoins: number;
+  myDirectPurchaseUsed?: boolean;
   seatCoins: Record<number, number>;
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
@@ -160,6 +161,7 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_BUY_DISCARD'
   | 'AUCTION_PICK_DECK'
   | 'AUCTION_NOMINATE_PLAYER'
+  | 'AUCTION_DIRECT_PURCHASE'
   | 'AUCTION_PLACE_BID'
   | 'AUCTION_PASS_BID'
   | 'AUCTION_BID_TIMEOUT'
@@ -387,6 +389,7 @@ export type ClientWsMessage =
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
+  | { type: 'AUCTION_DIRECT_PURCHASE'; athleteId: string }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }
