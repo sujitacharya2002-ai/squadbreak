@@ -3,7 +3,6 @@ import {
   getAllEligibleLegendsForPool,
   type MatchUnavailablePool,
 } from '../engine/powerCardEngine';
-import { isLegendCard } from '../data/playerMetadata';
 import { normalizeSearchText } from './auctionMarketIndex';
 
 export interface IndexedLegendEntry {
@@ -35,9 +34,8 @@ function searchBlobFor(leg: PlayerCard): string {
   const cached = searchBlobByLegendId.get(id);
   if (cached) return cached;
   const posLabel = leg.position === 'ATK' ? 'att atk' : leg.position.toLowerCase();
-  const kindLabel = isLegendCard(leg) ? 'legend' : `teammate hot ${leg.tier.toLowerCase()}`;
   const blob = normalizeSearchText(
-    `${leg.name} ${leg.club} ${leg.nationality} ${posLabel} ${kindLabel}`
+    `${leg.name} ${leg.club} ${leg.nationality} ${posLabel} legend`
   );
   searchBlobByLegendId.set(id, blob);
   return blob;
@@ -59,7 +57,7 @@ function remember(key: string, entries: IndexedLegendEntry[]): IndexedLegendEntr
 }
 
 /**
- * Eligible trade catalog (Legends + revealed Hot Player teammates) for a league, restriction, and exclusion pool.
+ * Eligible Legends trade catalog for a league, restriction, and exclusion pool.
  * The same pool returns the previously indexed array, including search blobs.
  */
 export function getIndexedEligibleLegendCatalog(args: {

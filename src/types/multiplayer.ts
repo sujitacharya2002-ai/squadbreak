@@ -125,6 +125,21 @@ export interface AuctionActiveLot {
   lastBidAt: number;
 }
 
+export interface AuctionTransferRouletteSession {
+  sessionId: string;
+  startedAt: number;
+  options: PlayerCard[];
+}
+
+export interface AuctionTransferRouletteSnapshotState {
+  cost: number;
+  myUsed: boolean;
+  canActivate: boolean;
+  insufficientCoins: boolean;
+  poolTooSmall: boolean;
+  activeSession: AuctionTransferRouletteSession | null;
+}
+
 export interface AuctionMatchSnapshotState {
   config: AuctionModeConfig;
   activeLot: AuctionActiveLot | null;
@@ -146,6 +161,7 @@ export interface AuctionMatchSnapshotState {
   purchaseHistory: AuctionPurchaseRecord[];
   ownedAthleteIdsCount: number;
   eliminatedSeats?: number[];
+  transferRoulette?: AuctionTransferRouletteSnapshotState | null;
 }
 
 export type SoccerTelemetryEventType =
@@ -161,11 +177,15 @@ export type SoccerTelemetryEventType =
   | 'HOT_RUSH_SIGN'
   | 'HOT_RUSH_SKIP'
   | 'HOT_RUSH_END'
+  | 'SNATCH_SUCCESS'
+  | 'SNATCH_FAILED'
   | 'AUCTION_BUY_MARKET'
   | 'AUCTION_BUY_DISCARD'
   | 'AUCTION_PICK_DECK'
   | 'AUCTION_NOMINATE_PLAYER'
   | 'AUCTION_DIRECT_PURCHASE'
+  | 'AUCTION_TRANSFER_ROULETTE_ACTIVATE'
+  | 'AUCTION_TRANSFER_ROULETTE_CONFIRM'
   | 'AUCTION_PLACE_BID'
   | 'AUCTION_PASS_BID'
   | 'AUCTION_BID_TIMEOUT'
@@ -199,6 +219,32 @@ export interface HotRushMatchSnapshotState {
   myUsed: boolean;
   canTrigger: boolean;
   activeEvent: HotRushEventSnapshot | null;
+}
+
+export type SnatchButtonState = 'LOCKED' | 'PROGRESS' | 'READY' | 'USED';
+
+export interface SnatchResultSnapshot {
+  attemptId: string;
+  initiatorSeatIndex: number;
+  initiatorName: string;
+  targetSeatIndex: number;
+  targetName: string;
+  success: boolean;
+  timestamp: number;
+  snatchedCard?: PlayerCard | null;
+  givenCard?: PlayerCard | null;
+}
+
+export interface SnatchMatchSnapshotState {
+  requiredBonusPowers: number;
+  activeBonusPowerCount: number;
+  activeBonusPowerIds: PowerCardId[];
+  myUsed: boolean;
+  usedBySeats: number[];
+  buttonState: SnatchButtonState;
+  canActivate: boolean;
+  myLastResult: SnatchResultSnapshot | null;
+  latestResult: SnatchResultSnapshot | null;
 }
 
 export interface SoccerTelemetryEvent {
@@ -298,6 +344,7 @@ export interface SoccerMatchSnapshot {
   > | null;
   auctionState?: AuctionMatchSnapshotState | null;
   hotRush?: HotRushMatchSnapshotState | null;
+  snatch?: SnatchMatchSnapshotState | null;
   logs: string[];
 }
 
@@ -417,6 +464,8 @@ export type ClientWsMessage =
   | { type: 'HOT_RUSH_TRIGGER' }
   | { type: 'HOT_RUSH_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }
+  // Mystery Mode Snatch action (strictly Mystery Mode only — once per player per match)
+  | { type: 'MYSTERY_SNATCH_ATTEMPT'; targetSeatIndex: number }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
@@ -428,6 +477,14 @@ export type ClientWsMessage =
   | { type: 'AUCTION_BUY_DISCARD'; athleteId: string; slotKey: string }
   | { type: 'AUCTION_SET_FORMATION'; formationId: string }
   | { type: 'AUCTION_PASS_TURN' }
+  | { type: 'AUCTION_TRANSFER_ROULETTE_ACTIVATE' }
+  | {
+      type: 'AUCTION_TRANSFER_ROULETTE_CONFIRM';
+      sessionId: string;
+      athleteId: string;
+      slotKey: string;
+      formationId?: string;
+    }
   // NBA match actions
   | { type: 'NBA_DRAW' }
   | { type: 'NBA_TAKE_DISCARD' }

@@ -16,6 +16,8 @@ export interface AuctionModeConfig {
 
 export const AUCTION_BID_INCREMENT = AUCTION_RULES.minBidIncrement;
 export const AUCTION_BID_TURN_SECONDS = AUCTION_RULES.bidTurnSeconds;
+export const AUCTION_TRANSFER_ROULETTE_COST = 200;
+export const AUCTION_TRANSFER_ROULETTE_OPTIONS = 3;
 
 export const AUCTION_BIDDABLE_RARITIES: readonly CardRarityKey[] = [
   'BRONZE',

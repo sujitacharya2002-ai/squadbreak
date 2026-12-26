@@ -1,8 +1,10 @@
 import React from 'react';
+import { Lock } from 'lucide-react';
 import type { HotRushMatchSnapshotState } from '../types/multiplayer';
 
 interface HotRushButtonProps {
   hotRush: HotRushMatchSnapshotState;
+  hotPlayerRevealed: boolean;
   onTrigger: () => void;
 }
 
@@ -45,13 +47,20 @@ const RushFire: React.FC = () => (
   </span>
 );
 
-/** Bar above the deck: each Mystery Mode manager can use it once per game to get a random Hot Player teammate. */
-export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger }) => {
+/** Bar above the deck: each Mystery Mode manager unlocks it after revealing the Hot Player and can use it once per game. */
+export const HotRushButton: React.FC<HotRushButtonProps> = ({
+  hotRush,
+  hotPlayerRevealed,
+  onTrigger,
+}) => {
+  const isLocked = !hotPlayerRevealed;
   const isUsed = hotRush.myUsed;
-  const isLive = !isUsed && Boolean(hotRush.activeEvent);
-  const canTrigger = !isUsed && !isLive && hotRush.canTrigger;
+  const isLive = !isLocked && !isUsed && Boolean(hotRush.activeEvent);
+  const canTrigger = !isLocked && !isUsed && !isLive && hotRush.canTrigger;
 
-  const title = isUsed
+  const title = isLocked
+    ? 'Reveal the Hot Player (5+ Gold, Elite, or Legend cards) to unlock Hot Rush'
+    : isUsed
     ? 'Hot Rush already used this game'
     : isLive
     ? 'Another manager is using Hot Rush'
@@ -59,16 +68,25 @@ export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger
     ? 'Use Hot Rush: get a random Hot Player teammate (once per game)'
     : 'No Hot Player teammates remaining in the deck';
 
+  const stateClass = isLocked
+    ? 'is-locked'
+    : canTrigger
+    ? 'is-ready'
+    : isLive
+    ? 'is-live'
+    : '';
+
   return (
     <button
       type="button"
-      className={`sb-rush-btn ${canTrigger ? 'is-ready' : isLive ? 'is-live' : ''}`}
+      className={`sb-rush-btn ${stateClass}`}
       disabled={!canTrigger}
       onClick={canTrigger ? onTrigger : undefined}
       title={title}
       aria-label={title}
     >
       {(canTrigger || isLive) && <RushFire />}
+      {isLocked && <Lock className="sb-rush-lock" aria-hidden="true" />}
       <span>Hot Rush</span>
     </button>
   );

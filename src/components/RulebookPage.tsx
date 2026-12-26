@@ -144,7 +144,7 @@ const POWER_GROUPS = [
   {
     category: 'TRADE',
     title: 'Trade cards',
-    text: 'On your turn, swap one for a Legend or a Hot Player teammate.',
+    text: 'On your turn, swap one for a Legend.',
     className: 'sbp-book-trade',
     box: place([48, 112, 356, 572, 19], [20, 66, 238, 312, 13]),
   },

@@ -54,6 +54,8 @@ import {
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
+  AUCTION_TRANSFER_ROULETTE_COST,
+  AUCTION_TRANSFER_ROULETTE_OPTIONS,
   getPlayerDirectPurchasePrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
@@ -63,6 +65,10 @@ import {
   type AuctionModeConfig,
   type AuctionRarityPriceMap,
 } from '../config/auctionConfig.ts';
+import {
+  applyRouletteReplacement,
+  getLegalRouletteReplacements,
+} from '../utils/transferRouletteFormation.ts';
 import {
   chooseAuctionBotBidDecision,
   chooseAuctionBotRegularTurnAction,
@@ -87,6 +93,8 @@ import type {
   AuctionDiscardListing,
   AuctionMarketListing,
   AuctionPurchaseRecord,
+  AuctionTransferRouletteSession,
+  AuctionTransferRouletteSnapshotState,
   ClientWsMessage,
   HotRushMatchSnapshotState,
   HotRushStatus,
@@ -97,12 +105,20 @@ import type {
   RoomLeaderboardEntry,
   RoomSeatInfo,
   RoomSport,
+  SnatchButtonState,
+  SnatchMatchSnapshotState,
+  SnatchResultSnapshot,
   SoccerMatchPhase,
   SoccerMatchSnapshot,
   SoccerScoreBreakdown,
   SoccerTelemetryEvent,
   SoccerTelemetryEventType,
 } from '../types/multiplayer.ts';
+import {
+  SNATCH_REQUIRED_BONUS_POWERS,
+  findEligibleSnatchCandidates,
+  getActiveSnatchBonusPowerIds,
+} from '../utils/mysterySnatch.ts';
 
 /** How long you see your new teammate before the match carries on. */
 const HOT_RUSH_RESULT_MS = 1_800;
@@ -283,6 +299,8 @@ interface InternalSoccerSeatMatch {
   hotPlayerRevealedAt: number | null;
   coins?: number;
   directPurchaseUsed?: boolean;
+  transferRouletteUsed?: boolean;
+  transferRouletteSession?: AuctionTransferRouletteSession | null;
 }
 
 interface InternalAuctionMatchData {
@@ -322,6 +340,13 @@ interface InternalHotRushState {
   activeEvent: InternalHotRushEvent | null;
 }
 
+interface InternalSnatchState {
+  usedBySeats: number[];
+  snatchedAthleteIds: string[];
+  lastResultBySeat: Record<number, SnatchResultSnapshot>;
+  latestResult: SnatchResultSnapshot | null;
+}
+
 interface InternalSoccerMatch {
   kind: 'soccer';
   league: LeagueName;
@@ -344,6 +369,7 @@ interface InternalSoccerMatch {
   telemetryEvents: SoccerTelemetryEvent[];
   auctionData?: InternalAuctionMatchData;
   hotRush?: InternalHotRushState;
+  snatch?: InternalSnatchState;
   logs: string[];
 }
 
@@ -481,6 +507,16 @@ export class MultiplayerRoomManager {
                 sm.hotPlayerRevealedTurn = null;
                 sm.hotPlayerRevealedAt = null;
               }
+              if (typeof sm.transferRouletteUsed !== 'boolean') {
+                sm.transferRouletteUsed = false;
+              }
+              if (
+                !sm.transferRouletteSession ||
+                !Array.isArray(sm.transferRouletteSession.options) ||
+                sm.transferRouletteSession.options.length === 0
+              ) {
+                sm.transferRouletteSession = null;
+              }
             }
           }
           if (typeof room.match.matchStartedAt !== 'number') {
@@ -503,8 +539,21 @@ export class MultiplayerRoomManager {
               usedBySeats: Array.isArray(prevHr?.usedBySeats) ? prevHr.usedBySeats : [],
               activeEvent: prevHr?.activeEvent?.card ? prevHr.activeEvent : null,
             };
+            const prevSnatch = room.match.snatch as Partial<InternalSnatchState> | undefined;
+            room.match.snatch = {
+              usedBySeats: Array.isArray(prevSnatch?.usedBySeats) ? prevSnatch.usedBySeats : [],
+              snatchedAthleteIds: Array.isArray(prevSnatch?.snatchedAthleteIds)
+                ? prevSnatch.snatchedAthleteIds
+                : [],
+              lastResultBySeat:
+                prevSnatch?.lastResultBySeat && typeof prevSnatch.lastResultBySeat === 'object'
+                  ? prevSnatch.lastResultBySeat
+                  : {},
+              latestResult: prevSnatch?.latestResult ?? null,
+            };
           } else if (loadedModeId !== 'mode-mystery') {
             room.match.hotRush = undefined;
+            room.match.snatch = undefined;
           }
         }
         if ((room.status === 'PLAYING' || room.status === 'ENDED') && !room.match) {
@@ -557,7 +606,11 @@ export class MultiplayerRoomManager {
     }
   }
 
-  private hashAuctionMarket(auc: InternalAuctionMatchData, specialId: string): number {
+  private hashAuctionMarket(
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    specialId: string
+  ): number {
     let hash = 2166136261;
     const feed = (token: string) => {
       for (let i = 0; i < token.length; i++) {
@@ -574,6 +627,13 @@ export class MultiplayerRoomManager {
     for (const id of auc.retiredAthleteIds) feed(id);
     const owned = Object.keys(auc.ownershipByAthleteId).sort();
     for (const id of owned) feed(`${id}:${auc.ownershipByAthleteId[id]}`);
+    for (const sm of Object.values(match.seatMatches)) {
+      if (sm?.transferRouletteSession?.options) {
+        for (const opt of sm.transferRouletteSession.options) {
+          feed(`tr:${opt.athleteId}`);
+        }
+      }
+    }
     feed(specialId);
     feed(String(auc.config.rarityPrices.BRONZE));
     feed(String(auc.config.rarityPrices.SILVER));
@@ -587,7 +647,7 @@ export class MultiplayerRoomManager {
     match: InternalSoccerMatch
   ): { version: number; listings: AuctionMarketListing[] } {
     const auc = match.auctionData!;
-    const version = this.hashAuctionMarket(auc, match.specialCard?.athleteId ?? '');
+    const version = this.hashAuctionMarket(match, auc, match.specialCard?.athleteId ?? '');
     const cached = this.auctionMarketCache.get(auc);
     if (cached && cached.version === version) return cached;
     const listings = [
@@ -1348,6 +1408,8 @@ export class MultiplayerRoomManager {
             hotPlayerRevealedAt: Date.now(),
             coins: auctionConfig.startingCoins,
             directPurchaseUsed: false,
+            transferRouletteUsed: false,
+            transferRouletteSession: null,
           };
         });
 
@@ -1588,6 +1650,15 @@ export class MultiplayerRoomManager {
                   eventNumber: 0,
                   usedBySeats: [],
                   activeEvent: null,
+                }
+              : undefined,
+          snatch:
+            modeDef.id === 'mode-mystery'
+              ? {
+                  usedBySeats: [],
+                  snatchedAthleteIds: [],
+                  lastResultBySeat: {},
+                  latestResult: null,
                 }
               : undefined,
           logs: [
@@ -1857,6 +1928,10 @@ export class MultiplayerRoomManager {
       };
     }
     const hr = match.hotRush;
+    const sm = match.seatMatches[triggeredBySeat];
+    if (!sm || !sm.hotPlayerRevealed) {
+      return 'Reveal the Hot Player first to unlock Hot Rush.';
+    }
     if (hr.activeEvent) {
       return 'A Hot Rush is already in progress.';
     }
@@ -2119,6 +2194,228 @@ export class MultiplayerRoomManager {
     return 'Unsupported Hot Rush action.';
   }
 
+  private ensureMysterySnatchState(match: InternalSoccerMatch): InternalSnatchState {
+    if (!match.snatch) {
+      match.snatch = {
+        usedBySeats: [],
+        snatchedAthleteIds: [],
+        lastResultBySeat: {},
+        latestResult: null,
+      };
+    }
+    return match.snatch;
+  }
+
+  private handleMysterySnatchAttempt(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    targetSeatIndex: number
+  ): string | null {
+    if (room.status !== 'PLAYING') return 'Match is not active.';
+    const modeDef = getSoccerModeDef(match.ruleIds);
+    if (modeDef.id !== 'mode-mystery') {
+      return 'Snatch is only available in Mystery Mode.';
+    }
+    if (match.hotRush?.activeEvent) {
+      return 'Finish the active Hot Rush event before using Snatch.';
+    }
+
+    const initiatorSm = match.seatMatches[seatIndex];
+    if (!initiatorSm) return 'Invalid manager seat.';
+    if (!initiatorSm.hotPlayerRevealed || !match.specialCard) {
+      return 'Reveal your Hot Player before attempting Snatch.';
+    }
+
+    const snatch = this.ensureMysterySnatchState(match);
+    if (snatch.usedBySeats.includes(seatIndex)) {
+      return 'You have already used your Snatch attempt in this match.';
+    }
+
+    if (
+      typeof targetSeatIndex !== 'number' ||
+      !Number.isInteger(targetSeatIndex) ||
+      targetSeatIndex === seatIndex
+    ) {
+      return 'Select a valid opponent to target with Snatch.';
+    }
+
+    const targetSeat = room.seats.find((s) => s.seatIndex === targetSeatIndex);
+    const targetSm = match.seatMatches[targetSeatIndex];
+    if (!targetSeat || !targetSm) {
+      return 'Selected opponent is not in this match.';
+    }
+
+    // Verify at least 2 currently active bonus-based power cards (Clubside & Countrymen excluded)
+    const initiatorFrm = resolveFormation(initiatorSm.formationId);
+    const initiatorPowerState = this.ensureSeatPowerState(initiatorSm);
+    const activeBonusIds = getActiveSnatchBonusPowerIds(
+      modeDef,
+      match.league,
+      initiatorSm.pitchSlots,
+      initiatorFrm,
+      match.specialCard,
+      initiatorPowerState
+    );
+    if (activeBonusIds.length < SNATCH_REQUIRED_BONUS_POWERS) {
+      return `Snatch requires at least ${SNATCH_REQUIRED_BONUS_POWERS} active bonus power cards (${activeBonusIds.length}/${SNATCH_REQUIRED_BONUS_POWERS}). Clubside and Countrymen do not count.`;
+    }
+
+    // Consume the manager's single Snatch opportunity regardless of outcome
+    snatch.usedBySeats.push(seatIndex);
+
+    const attemptId = `snatch-${room.matchNumber}-${seatIndex}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = Date.now();
+    const snatchedIdSet = new Set(snatch.snatchedAthleteIds);
+
+    const eligibleCandidates = findEligibleSnatchCandidates({
+      initiatorFormationId: initiatorSm.formationId,
+      initiatorPitchSlots: initiatorSm.pitchSlots,
+      targetFormationId: targetSm.formationId,
+      targetPitchSlots: targetSm.pitchSlots,
+      specialCard: match.specialCard,
+      snatchedAthleteIds: snatchedIdSet,
+    });
+
+    if (eligibleCandidates.length === 0) {
+      const failedResult: SnatchResultSnapshot = {
+        attemptId,
+        initiatorSeatIndex: seatIndex,
+        initiatorName: actorName,
+        targetSeatIndex,
+        targetName: targetSeat.displayName,
+        success: false,
+        timestamp: now,
+        snatchedCard: null,
+        givenCard: null,
+      };
+      snatch.lastResultBySeat[seatIndex] = failedResult;
+      snatch.latestResult = failedResult;
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'SNATCH_FAILED', {
+        attemptId,
+        targetSeatIndex,
+        activeBonusPowerIds: activeBonusIds,
+      });
+      match.logs.unshift(
+        `🎯 ${actorName} attempted Snatch on ${targetSeat.displayName} — no eligible Hot teammate found.`
+      );
+      match.logs = match.logs.slice(0, 14);
+      return null;
+    }
+
+    // Randomly select 1 eligible Hot Player teammate from the opponent's squad
+    const chosen = eligibleCandidates[crypto.randomInt(eligibleCandidates.length)];
+    const { targetCard, bestSwap } = chosen;
+    const { givenCard, initiatorApplied, targetApplied } = bestSwap;
+
+    if (
+      !initiatorApplied.nextPitchSlots ||
+      !initiatorApplied.formation ||
+      !targetApplied.nextPitchSlots ||
+      !targetApplied.formation
+    ) {
+      return 'Could not complete legal Snatch exchange.';
+    }
+
+    // Apply atomic 11-player legal formation exchange to BOTH squads (power cards are NOT consumed)
+    initiatorSm.pitchSlots = initiatorApplied.nextPitchSlots;
+    initiatorSm.formationId = initiatorApplied.formation.id;
+    const initiatorSeatObj = room.seats.find((s) => s.seatIndex === seatIndex);
+    if (initiatorSeatObj) {
+      initiatorSeatObj.formationId = initiatorApplied.formation.id;
+    }
+
+    targetSm.pitchSlots = targetApplied.nextPitchSlots;
+    targetSm.formationId = targetApplied.formation.id;
+    targetSeat.formationId = targetApplied.formation.id;
+
+    // Prevent this player from ever being snatched again in this match
+    if (!snatch.snatchedAthleteIds.includes(targetCard.athleteId)) {
+      snatch.snatchedAthleteIds.push(targetCard.athleteId);
+    }
+
+    // Recalculate squad points, chemistry, power card conditions, and victory eligibility for BOTH squads
+    const updatedInitiatorScore = scoreSinglePlayerSquad({
+      pitchSlots: initiatorSm.pitchSlots,
+      formation: initiatorApplied.formation,
+      mode: modeDef,
+      league: match.league,
+      specialCard: match.specialCard,
+      powerState: initiatorPowerState,
+      isCaller: false,
+      hotPlayerUnlocked: initiatorSm.hotPlayerRevealed,
+    });
+    initiatorSm.powerBonusPts = updatedInitiatorScore.directBonusPoints;
+
+    const targetPowerState = this.ensureSeatPowerState(targetSm);
+    const updatedTargetScore = scoreSinglePlayerSquad({
+      pitchSlots: targetSm.pitchSlots,
+      formation: targetApplied.formation,
+      mode: modeDef,
+      league: match.league,
+      specialCard: match.specialCard,
+      powerState: targetPowerState,
+      isCaller: false,
+      hotPlayerUnlocked: targetSm.hotPlayerRevealed,
+    });
+    targetSm.powerBonusPts = updatedTargetScore.directBonusPoints;
+
+    const successResult: SnatchResultSnapshot = {
+      attemptId,
+      initiatorSeatIndex: seatIndex,
+      initiatorName: actorName,
+      targetSeatIndex,
+      targetName: targetSeat.displayName,
+      success: true,
+      timestamp: now,
+      snatchedCard: targetCard,
+      givenCard,
+    };
+    snatch.lastResultBySeat[seatIndex] = successResult;
+    snatch.latestResult = successResult;
+
+    this.recordSoccerTelemetry(room, match, seatIndex, 'SNATCH_SUCCESS', {
+      attemptId,
+      targetSeatIndex,
+      snatchedAthleteId: targetCard.athleteId,
+      givenAthleteId: givenCard.athleteId,
+      initiatorFormation: initiatorApplied.formation.code,
+      targetFormation: targetApplied.formation.code,
+      activeBonusPowerIds: activeBonusIds,
+    });
+    match.logs.unshift(
+      `🎯 ${actorName} executed a successful Snatch on ${targetSeat.displayName} — Hot teammate acquired!`
+    );
+    match.logs = match.logs.slice(0, 14);
+
+    // If the target opponent received a Gold+ card that reaches 5+ Gold+, reveal their Hot Player without advancing turns
+    if (!targetSm.hotPlayerRevealed) {
+      this.checkAndHandleHotPlayerReveal(
+        room,
+        match,
+        targetSeatIndex,
+        targetSeat.displayName,
+        targetApplied.formation,
+        targetSm,
+        { advanceTurn: false }
+      );
+    }
+
+    if (room.status === 'PLAYING') {
+      if (!this.checkAutoVictoryAfterSoccerAction(room, match, seatIndex, actorName)) {
+        this.checkAutoVictoryAfterSoccerAction(
+          room,
+          match,
+          targetSeatIndex,
+          targetSeat.displayName
+        );
+      }
+    }
+    return null;
+  }
+
   private scheduleSoccerTurnTimerIfNeeded(room: InternalRoom) {
     if (room.turnTimer) {
       clearTimeout(room.turnTimer);
@@ -2196,12 +2493,9 @@ export class MultiplayerRoomManager {
     if (includeDecksAndDiscard) {
       for (const pos of POSITIONS) {
         for (const c of match.decks[pos]) {
-          // Leave un-drawn Legends and revealed Hot Player teammates tradable via Clubside / Countrymen
+          // Leave un-drawn Legends tradable via Clubside / Countrymen
           // (when claimed via trade, they are immediately removed from match.decks to prevent duplicates).
-          if (
-            !isLegendCard(c) &&
-            !(includeSpecialCard && match.specialCard && isSpecialPlayerTeammate(c, match.specialCard))
-          ) {
+          if (!isLegendCard(c)) {
             cards.push(c);
           }
         }
@@ -2218,6 +2512,11 @@ export class MultiplayerRoomManager {
       if (match.hotRush?.activeEvent) {
         cards.push(match.hotRush.activeEvent.card);
       }
+      for (const seatSm of Object.values(match.seatMatches)) {
+        if (seatSm?.transferRouletteSession?.options) {
+          cards.push(...seatSm.transferRouletteSession.options);
+        }
+      }
     }
     const pool = buildUnavailablePool(cards);
     if (match.auctionData) {
@@ -2229,6 +2528,411 @@ export class MultiplayerRoomManager {
       }
     }
     return pool;
+  }
+
+  private isAuctionCardReservedInRoulette(match: InternalSoccerMatch, card: PlayerCard): boolean {
+    const norm = card.name.trim().toLowerCase();
+    for (const seatSm of Object.values(match.seatMatches)) {
+      const opts = seatSm?.transferRouletteSession?.options;
+      if (!opts) continue;
+      for (const opt of opts) {
+        if (opt.athleteId === card.athleteId || opt.name.trim().toLowerCase() === norm) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private getSeatAvailableCoinsForRoulette(
+    auc: InternalAuctionMatchData,
+    sm: InternalSoccerSeatMatch,
+    seatIndex: number
+  ): number {
+    const reservedForLeadingBid =
+      auc.activeLot &&
+      auc.activeLot.phase === 'BIDDING' &&
+      auc.activeLot.highestBidderSeat === seatIndex
+        ? auc.activeLot.currentBid
+        : 0;
+    return Math.max(0, (sm.coins ?? 0) - reservedForLeadingBid);
+  }
+
+  private getAvailableTransferRoulettePool(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData
+  ): PlayerCard[] {
+    const blockedIds = new Set<string>(Object.keys(auc.ownershipByAthleteId));
+    const blockedNames = new Set<string>(auc.retiredNames);
+    for (const id of auc.retiredAthleteIds) blockedIds.add(id);
+
+    if (match.specialCard) {
+      blockedIds.add(match.specialCard.athleteId);
+      blockedNames.add(match.specialCard.name.trim().toLowerCase());
+    }
+    if (auc.activeLot) {
+      blockedIds.add(auc.activeLot.player.athleteId);
+      blockedNames.add(auc.activeLot.player.name.trim().toLowerCase());
+    }
+    for (const queued of auc.pendingDiscardBidQueue ?? []) {
+      blockedIds.add(queued.player.athleteId);
+      blockedNames.add(queued.player.name.trim().toLowerCase());
+    }
+    for (const seat of room.seats) {
+      const seatSm = match.seatMatches[seat.seatIndex];
+      if (!seatSm) continue;
+      for (const c of Object.values(seatSm.pitchSlots)) {
+        if (!c) continue;
+        blockedIds.add(c.athleteId);
+        blockedNames.add(c.name.trim().toLowerCase());
+      }
+      if (seatSm.transferRouletteSession?.options) {
+        for (const opt of seatSm.transferRouletteSession.options) {
+          blockedIds.add(opt.athleteId);
+          blockedNames.add(opt.name.trim().toLowerCase());
+        }
+      }
+    }
+
+    const eligible: PlayerCard[] = [];
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+
+    const consider = (card: PlayerCard) => {
+      if (isLegendCard(card)) return;
+      const norm = card.name.trim().toLowerCase();
+      if (
+        blockedIds.has(card.athleteId) ||
+        blockedNames.has(norm) ||
+        seenIds.has(card.athleteId) ||
+        seenNames.has(norm)
+      ) {
+        return;
+      }
+      seenIds.add(card.athleteId);
+      seenNames.add(norm);
+      eligible.push(card);
+    };
+
+    for (const pos of POSITIONS) {
+      for (const card of auc.auctionDecks[pos]) {
+        consider(card);
+      }
+    }
+    for (const listing of auc.discardMarket) {
+      consider(listing.player);
+    }
+
+    return eligible;
+  }
+
+  private returnCardToAuctionAvailablePool(auc: InternalAuctionMatchData, card: PlayerCard) {
+    if (isLegendCard(card)) return;
+    const norm = card.name.trim().toLowerCase();
+    // Ensure not already in discardMarket or auctionDecks
+    auc.discardMarket = auc.discardMarket.filter(
+      (d) => d.player.athleteId !== card.athleteId && d.player.name.trim().toLowerCase() !== norm
+    );
+    const deck = auc.auctionDecks[card.position];
+    if (
+      deck.some(
+        (existing) =>
+          existing.athleteId === card.athleteId || existing.name.trim().toLowerCase() === norm
+      )
+    ) {
+      return;
+    }
+    auc.auctionDecks[card.position] = shuffle([...deck, card]);
+  }
+
+  private handleAuctionTransferRouletteActivate(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string
+  ): string | null {
+    const auc = match.auctionData;
+    if (!auc) return 'Auction state unavailable.';
+    if (auc.eliminatedSeats?.includes(seatIndex)) {
+      return 'Eliminated managers cannot use Transfer Roulette.';
+    }
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return 'Invalid player seat.';
+    if (sm.transferRouletteSession) {
+      return 'Transfer Roulette is already active for your squad.';
+    }
+    if (sm.transferRouletteUsed) {
+      return 'You have already used your 1 Transfer Roulette for this match.';
+    }
+    if (
+      auc.activeLot &&
+      auc.activeLot.phase === 'ASSIGN_SLOT' &&
+      auc.activeLot.winnerSeatIndex === seatIndex
+    ) {
+      return 'Place your won auction player before activating Transfer Roulette.';
+    }
+
+    const availableCoins = this.getSeatAvailableCoinsForRoulette(auc, sm, seatIndex);
+    if (availableCoins < AUCTION_TRANSFER_ROULETTE_COST) {
+      return availableCoins < (sm.coins ?? 0)
+        ? `Your coins are committed to your active leading bid — need ${AUCTION_TRANSFER_ROULETTE_COST} free coins for Transfer Roulette.`
+        : `You need ${AUCTION_TRANSFER_ROULETTE_COST} coins to activate Transfer Roulette.`;
+    }
+
+    const pool = this.getAvailableTransferRoulettePool(room, match, auc);
+    if (pool.length < AUCTION_TRANSFER_ROULETTE_OPTIONS) {
+      return 'Not enough available players remain in the league pool for Transfer Roulette.';
+    }
+
+    // Uniform unbiased partial Fisher-Yates sample using crypto.randomInt (exact equal probability)
+    const mutablePool = [...pool];
+    for (let i = 0; i < AUCTION_TRANSFER_ROULETTE_OPTIONS; i++) {
+      const swapIdx = crypto.randomInt(i, mutablePool.length);
+      const tmp = mutablePool[i];
+      mutablePool[i] = mutablePool[swapIdx];
+      mutablePool[swapIdx] = tmp;
+    }
+    const pickedOptions = mutablePool.slice(0, AUCTION_TRANSFER_ROULETTE_OPTIONS);
+
+    // Deduct 200 coins immediately and mark once-per-match allowance consumed
+    sm.coins = Math.max(0, (sm.coins ?? 0) - AUCTION_TRANSFER_ROULETTE_COST);
+    sm.transferRouletteUsed = true;
+
+    // Reserve all three selected cards immediately by removing them from active pools
+    const pickedIds = new Set(pickedOptions.map((c) => c.athleteId));
+    const pickedNames = new Set(pickedOptions.map((c) => c.name.trim().toLowerCase()));
+    for (const pos of POSITIONS) {
+      auc.auctionDecks[pos] = auc.auctionDecks[pos].filter(
+        (c) => !pickedIds.has(c.athleteId) && !pickedNames.has(c.name.trim().toLowerCase())
+      );
+    }
+    auc.discardMarket = auc.discardMarket.filter(
+      (d) => !pickedIds.has(d.player.athleteId) && !pickedNames.has(d.player.name.trim().toLowerCase())
+    );
+
+    const sessionId = `tr-${room.matchNumber}-${seatIndex}-${crypto.randomBytes(4).toString('hex')}`;
+    sm.transferRouletteSession = {
+      sessionId,
+      startedAt: Date.now(),
+      options: pickedOptions,
+    };
+
+    this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_TRANSFER_ROULETTE_ACTIVATE', {
+      sessionId,
+      cost: AUCTION_TRANSFER_ROULETTE_COST,
+      optionIds: pickedOptions.map((c) => c.athleteId),
+      poolSize: pool.length,
+    });
+    match.logs.unshift(
+      `${actorName} activated Transfer Roulette (${AUCTION_TRANSFER_ROULETTE_COST}C) — picking 1 of 3 mystery signings!`
+    );
+    match.logs = match.logs.slice(0, 14);
+    return null;
+  }
+
+  private handleAuctionTransferRouletteConfirm(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    msg: Extract<ClientWsMessage, { type: 'AUCTION_TRANSFER_ROULETTE_CONFIRM' }>
+  ): string | null {
+    const auc = match.auctionData;
+    if (!auc) return 'Auction state unavailable.';
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return 'Invalid player seat.';
+    const session = sm.transferRouletteSession;
+    if (!session || session.sessionId !== msg.sessionId) {
+      return 'No active Transfer Roulette selection found.';
+    }
+
+    const chosenCard = session.options.find((c) => c.athleteId === msg.athleteId);
+    if (!chosenCard) {
+      return 'Selected player is not one of your Transfer Roulette options.';
+    }
+    if (
+      chosenCard.athleteId in auc.ownershipByAthleteId &&
+      auc.ownershipByAthleteId[chosenCard.athleteId] !== seatIndex
+    ) {
+      return 'That player is already owned by another manager.';
+    }
+
+    const applied = applyRouletteReplacement(
+      sm.formationId,
+      sm.pitchSlots,
+      msg.slotKey,
+      chosenCard,
+      msg.formationId
+    );
+    if (!applied.ok || !applied.nextPitchSlots || !applied.formation || !applied.displacedCard) {
+      return applied.error ?? 'Could not complete Transfer Roulette signing.';
+    }
+
+    const displaced = applied.displacedCard;
+    const prevFormationCode = resolveFormation(sm.formationId).code;
+
+    // Update squad & formation (if legally adjusted)
+    sm.pitchSlots = applied.nextPitchSlots;
+    sm.formationId = applied.formation.id;
+    const seatObj = room.seats.find((s) => s.seatIndex === seatIndex);
+    if (seatObj) {
+      seatObj.formationId = applied.formation.id;
+    }
+
+    // Transfer ownership of signed player; return displaced player to available pool with 0 coins awarded
+    auc.ownershipByAthleteId[chosenCard.athleteId] = seatIndex;
+    delete auc.ownershipByAthleteId[displaced.athleteId];
+    this.returnCardToAuctionAvailablePool(auc, displaced);
+
+    // Return the two unselected options to the available pool
+    for (const opt of session.options) {
+      if (opt.athleteId === chosenCard.athleteId) continue;
+      this.returnCardToAuctionAvailablePool(auc, opt);
+    }
+
+    // Clear active session
+    sm.transferRouletteSession = null;
+
+    this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_TRANSFER_ROULETTE_CONFIRM', {
+      sessionId: session.sessionId,
+      signedAthleteId: chosenCard.athleteId,
+      displacedAthleteId: displaced.athleteId,
+      formationChanged: Boolean(applied.changesFormation),
+      formationId: applied.formation.id,
+    });
+
+    const formNote = applied.changesFormation
+      ? ` (formation ${prevFormationCode} → ${applied.formation.code})`
+      : '';
+    match.logs.unshift(
+      `Transfer Roulette: ${actorName} signed ${chosenCard.name} (${chosenCard.position === 'ATK' ? 'ATT' : chosenCard.position}) replacing ${displaced.name}${formNote}.`
+    );
+    match.logs = match.logs.slice(0, 14);
+
+    if (!this.checkAutoVictoryAfterSoccerAction(room, match, seatIndex, actorName)) {
+      this.evaluateAuctionBankruptcyForSeat(room, match, seatIndex, false);
+    }
+    return null;
+  }
+
+  private resolveBotTransferRouletteSession(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    botName: string
+  ): boolean {
+    const sm = match.seatMatches[seatIndex];
+    const session = sm?.transferRouletteSession;
+    if (!sm || !session || session.options.length === 0) return false;
+
+    const powerState = this.ensureSeatPowerState(sm);
+    const unavailablePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+
+    let bestChoice: {
+      athleteId: string;
+      slotKey: string;
+      formationId: string;
+      value: number;
+    } | null = null;
+
+    for (const option of session.options) {
+      const replacements = getLegalRouletteReplacements(sm.formationId, sm.pitchSlots, option);
+      for (const rep of replacements) {
+        const applied = applyRouletteReplacement(
+          sm.formationId,
+          sm.pitchSlots,
+          rep.slotKey,
+          option,
+          rep.targetFormation.id
+        );
+        if (!applied.ok || !applied.nextPitchSlots || !applied.formation) continue;
+
+        const scored = scoreSinglePlayerSquad({
+          pitchSlots: applied.nextPitchSlots,
+          formation: applied.formation,
+          mode: AUCTION_MODE_DEF,
+          league: match.league,
+          specialCard: match.specialCard,
+          powerState,
+          isCaller: false,
+          finishType: null,
+          unavailablePool,
+          hotPlayerUnlocked: true,
+        });
+
+        const value =
+          (scored.canCallFinalWhistle ? 500 : 0) +
+          scored.totalMatchPoints * 4 +
+          Math.min(3, scored.metrics.specialTeammatesCount) * 32 +
+          (scored.metrics.specialTeammatesCount >= 4 ? 12 : 0) -
+          (rep.changesFormation ? 1 : 0);
+
+        if (!bestChoice || value > bestChoice.value) {
+          bestChoice = {
+            athleteId: option.athleteId,
+            slotKey: rep.slotKey,
+            formationId: applied.formation.id,
+            value,
+          };
+        }
+      }
+    }
+
+    if (!bestChoice) return false;
+    const err = this.handleAuctionTransferRouletteConfirm(room, match, seatIndex, botName, {
+      type: 'AUCTION_TRANSFER_ROULETTE_CONFIRM',
+      sessionId: session.sessionId,
+      athleteId: bestChoice.athleteId,
+      slotKey: bestChoice.slotKey,
+      formationId: bestChoice.formationId,
+    });
+    return !err;
+  }
+
+  private tryBotTransferRoulette(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    botName: string
+  ): boolean {
+    const auc = match.auctionData;
+    const sm = match.seatMatches[seatIndex];
+    if (!auc || !sm || room.status !== 'PLAYING') return false;
+    if (auc.eliminatedSeats?.includes(seatIndex)) return false;
+
+    // Resolve any pending restored bot session first
+    if (sm.transferRouletteSession) {
+      return this.resolveBotTransferRouletteSession(room, match, seatIndex, botName);
+    }
+
+    if (sm.transferRouletteUsed || match.turnNumber < 3) return false;
+    const availCoins = this.getSeatAvailableCoinsForRoulette(auc, sm, seatIndex);
+    const coinFloor = match.turnNumber >= 6 ? AUCTION_TRANSFER_ROULETTE_COST : 250;
+    if (availCoins < coinFloor) return false;
+
+    // Skip if bot already meets Final Whistle objectives
+    const curScored = scoreSinglePlayerSquad({
+      pitchSlots: sm.pitchSlots,
+      formation: resolveFormation(sm.formationId),
+      mode: AUCTION_MODE_DEF,
+      league: match.league,
+      specialCard: match.specialCard,
+      powerState: this.ensureSeatPowerState(sm),
+      isCaller: false,
+      finishType: null,
+      unavailablePool: this.buildSoccerUnavailablePool(room, match, seatIndex, true),
+      hotPlayerUnlocked: true,
+    });
+    if (curScored.canCallFinalWhistle) return false;
+
+    const pool = this.getAvailableTransferRoulettePool(room, match, auc);
+    if (pool.length < AUCTION_TRANSFER_ROULETTE_OPTIONS) return false;
+    if (Math.random() >= 0.3) return false;
+
+    const actErr = this.handleAuctionTransferRouletteActivate(room, match, seatIndex, botName);
+    if (actErr) return false;
+    return this.resolveBotTransferRouletteSession(room, match, seatIndex, botName);
   }
 
   private isAuctionCardRetiredOrOwned(
@@ -2246,6 +2950,9 @@ export class MultiplayerRoomManager {
       return true;
     }
     if (auc.retiredAthleteIds.includes(card.athleteId) || auc.retiredNames.includes(norm)) {
+      return true;
+    }
+    if (this.isAuctionCardReservedInRoulette(match, card)) {
       return true;
     }
     return false;
@@ -2348,6 +3055,8 @@ export class MultiplayerRoomManager {
 
     const sm = match.seatMatches[seatIndex];
     if (!sm) return false;
+    // Never eliminate while this seat is actively completing Transfer Roulette
+    if (sm.transferRouletteSession) return false;
 
     const coins = sm.coins ?? 0;
     const minCardPrice = this.getMinAvailableAuctionPrice(match, auc);
@@ -3172,6 +3881,17 @@ export class MultiplayerRoomManager {
       return this.handleHotRushAction(room, match, seatIndex, actorName, msg);
     }
 
+    // Mystery Mode Snatch action (strictly Mystery Mode only)
+    if (msg.type === 'MYSTERY_SNATCH_ATTEMPT') {
+      return this.handleMysterySnatchAttempt(
+        room,
+        match,
+        seatIndex,
+        actorName,
+        msg.targetSeatIndex
+      );
+    }
+
     // Prevent conflicts between an active Hot Rush reservation window and normal Mystery Mode actions
     if (modeDef.id === 'mode-mystery' && match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event first.';
@@ -3234,14 +3954,12 @@ export class MultiplayerRoomManager {
 
       const effectiveSpecial =
         modeDef.id === 'mode-mystery' && !sm.hotPlayerRevealed ? null : match.specialCard;
-      // Auction Mode power card trades are strictly Legends-only (no Hot Player teammates)
-      const tradeSpecialCard = modeDef.id === 'mode-auction' ? null : effectiveSpecial;
       const tradeUnavailablePool = this.buildSoccerUnavailablePool(
         room,
         match,
         seatIndex,
         true,
-        Boolean(tradeSpecialCard)
+        true
       );
       const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
         modeDef,
@@ -3258,7 +3976,7 @@ export class MultiplayerRoomManager {
         {
           restrictToSelectedLeague,
           unavailablePool: tradeUnavailablePool,
-          specialCard: tradeSpecialCard,
+          specialCard: effectiveSpecial,
         }
       );
       const chosenLegend = eligibleLegends.find(
@@ -3301,7 +4019,7 @@ export class MultiplayerRoomManager {
           // Cards exchanged via Trade Power Cards are discarded permanently from the game (never sent to discard bidding)
           this.retireAuctionCard(auc, tradeRes.displacedCard);
         }
-        // Strip the claimed Legend or Hot Player teammate from auction decks so it cannot be nominated again
+        // Strip the claimed Legend from auction decks so it cannot be nominated again
         for (const pos of POSITIONS) {
           auc.auctionDecks[pos] = auc.auctionDecks[pos].filter(
             (c) =>
@@ -3311,7 +4029,7 @@ export class MultiplayerRoomManager {
         }
         auc.ownershipByAthleteId[chosenLegend.athleteId] = seatIndex;
       } else {
-        // Strip the claimed Legend or Hot Player teammate from Mystery/Classic decks so no duplicate can be drawn
+        // Strip the claimed Legend from Mystery/Classic decks so no duplicate can be drawn
         for (const pos of POSITIONS) {
           match.decks[pos] = match.decks[pos].filter(
             (c) =>
@@ -3398,6 +4116,14 @@ export class MultiplayerRoomManager {
 
       if (msg.type === 'AUCTION_SET_FORMATION') {
         return 'Team formations are randomized and locked in Auction Mode.';
+      }
+
+      if (msg.type === 'AUCTION_TRANSFER_ROULETTE_ACTIVATE') {
+        return this.handleAuctionTransferRouletteActivate(room, match, seatIndex, actorName);
+      }
+
+      if (msg.type === 'AUCTION_TRANSFER_ROULETTE_CONFIRM') {
+        return this.handleAuctionTransferRouletteConfirm(room, match, seatIndex, actorName, msg);
       }
 
       if (msg.type === 'AUCTION_NOMINATE_PLAYER') {
@@ -4510,6 +5236,10 @@ export class MultiplayerRoomManager {
 
       // A. Bot's Regular Turn (no active lot) — guaranteed forward progress
       if (!auc.activeLot && seatIndex === auc.nominatorSeatIndex) {
+        this.tryBotTransferRoulette(room, match, seatIndex, botName);
+        if (room.status !== 'PLAYING' || auc.eliminatedSeats?.includes(seatIndex)) {
+          return;
+        }
         let skipPowerCards = false;
         for (let step = 0; step < 4; step++) {
           if (
@@ -4692,9 +5422,49 @@ export class MultiplayerRoomManager {
       return;
     }
 
-    // Mystery Mode bot: optionally trigger its once-per-game Hot Rush mid-match when it still needs teammates
+    // Mystery Mode bot: optionally attempt Snatch once unlocked (fair targeting without peeking at opponents' squads)
     if (
       modeDef.id === 'mode-mystery' &&
+      sm.hotPlayerRevealed &&
+      match.specialCard &&
+      !match.hotRush?.activeEvent &&
+      !(match.snatch?.usedBySeats ?? []).includes(seatIndex)
+    ) {
+      const botTeammatesCount = Object.values(sm.pitchSlots).filter(
+        (c) => c && isSpecialPlayerTeammate(c, match.specialCard)
+      ).length;
+      const botActiveBonusIds = getActiveSnatchBonusPowerIds(
+        modeDef,
+        match.league,
+        sm.pitchSlots,
+        frm,
+        match.specialCard,
+        powerState
+      );
+      if (botActiveBonusIds.length >= SNATCH_REQUIRED_BONUS_POWERS && botTeammatesCount < 3) {
+        const opponentSeats = room.seats.filter(
+          (s) => s.seatIndex !== seatIndex && Boolean(match.seatMatches[s.seatIndex])
+        );
+        if (opponentSeats.length > 0 && Math.random() < 0.45) {
+          const pickedTarget = opponentSeats[crypto.randomInt(opponentSeats.length)];
+          this.handleMysterySnatchAttempt(
+            room,
+            match,
+            seatIndex,
+            botName,
+            pickedTarget.seatIndex
+          );
+          if (room.status !== 'PLAYING') {
+            return;
+          }
+        }
+      }
+    }
+
+    // Mystery Mode bot: optionally trigger its once-per-game Hot Rush after revealing the Hot Player when it still needs teammates
+    if (
+      modeDef.id === 'mode-mystery' &&
+      sm.hotPlayerRevealed &&
       match.hotRush &&
       !match.hotRush.activeEvent &&
       !match.hotRush.usedBySeats.includes(seatIndex) &&
@@ -5056,7 +5826,11 @@ export class MultiplayerRoomManager {
             hotPlayerRevealed: Boolean(sm.hotPlayerRevealed),
             hotPlayerRevealedTurn: sm.hotPlayerRevealedTurn ?? null,
             teammatesCount:
-              sm.hotPlayerRevealed || isEnded ? sc.metrics.specialTeammatesCount : 0,
+              modeDef.id === 'mode-mystery' && !isEnded && s.seatIndex !== resolvedSeatIndex
+                ? undefined
+                : sm.hotPlayerRevealed || isEnded
+                ? sc.metrics.specialTeammatesCount
+                : 0,
             coins: modeDef.id === 'mode-auction' ? sm.coins ?? 0 : undefined,
             matchPoints: sc.totalMatchPoints,
             eliminated:
@@ -5204,6 +5978,43 @@ export class MultiplayerRoomManager {
                   : m.auctionData.purchaseHistory.filter((p) => p.seatIndex === resolvedSeatIndex),
                 ownedAthleteIdsCount: Object.keys(m.auctionData.ownershipByAthleteId).length,
                 eliminatedSeats: m.auctionData.eliminatedSeats ?? [],
+                transferRoulette: (() => {
+                  const myUsed = Boolean(mySm.transferRouletteUsed);
+                  const activeSession = mySm.transferRouletteSession ?? null;
+                  const isElim = Boolean(
+                    m.auctionData!.eliminatedSeats?.includes(resolvedSeatIndex)
+                  );
+                  const isSlottingWon =
+                    m.auctionData!.activeLot?.phase === 'ASSIGN_SLOT' &&
+                    m.auctionData!.activeLot.winnerSeatIndex === resolvedSeatIndex;
+                  const availCoins = this.getSeatAvailableCoinsForRoulette(
+                    m.auctionData!,
+                    mySm,
+                    resolvedSeatIndex
+                  );
+                  const insufficientCoins = availCoins < AUCTION_TRANSFER_ROULETTE_COST;
+                  const poolTooSmall =
+                    !myUsed &&
+                    !activeSession &&
+                    this.getAvailableTransferRoulettePool(room, m, m.auctionData!).length <
+                      AUCTION_TRANSFER_ROULETTE_OPTIONS;
+                  const canActivate =
+                    !isEnded &&
+                    !isElim &&
+                    !myUsed &&
+                    !activeSession &&
+                    !isSlottingWon &&
+                    !insufficientCoins &&
+                    !poolTooSmall;
+                  return {
+                    cost: AUCTION_TRANSFER_ROULETTE_COST,
+                    myUsed,
+                    canActivate,
+                    insufficientCoins,
+                    poolTooSmall,
+                    activeSession,
+                  } satisfies AuctionTransferRouletteSnapshotState;
+                })(),
               }
             : null,
         hotRush:
@@ -5213,6 +6024,7 @@ export class MultiplayerRoomManager {
                 const myUsed = hr.usedBySeats.includes(resolvedSeatIndex);
                 const canTrigger =
                   !isEnded &&
+                  Boolean(mySm.hotPlayerRevealed) &&
                   !hr.activeEvent &&
                   !myUsed &&
                   this.getAvailableHotRushTeammates(room, m).length > 0;
@@ -5236,6 +6048,65 @@ export class MultiplayerRoomManager {
                       }
                     : null,
                 } satisfies HotRushMatchSnapshotState;
+              })()
+            : null,
+        snatch:
+          modeDef.id === 'mode-mystery'
+            ? (() => {
+                const sn = this.ensureMysterySnatchState(m);
+                const myUsed = sn.usedBySeats.includes(resolvedSeatIndex);
+                const activeBonusPowerIds = getActiveSnatchBonusPowerIds(
+                  modeDef,
+                  m.league,
+                  mySm.pitchSlots,
+                  myFrm,
+                  m.specialCard,
+                  myPowerState
+                );
+                const activeBonusPowerCount = activeBonusPowerIds.length;
+                const hasOpponent = room.seats.some(
+                  (s) => s.seatIndex !== resolvedSeatIndex && Boolean(m.seatMatches[s.seatIndex])
+                );
+                const buttonState: SnatchButtonState = myUsed
+                  ? 'USED'
+                  : !mySm.hotPlayerRevealed
+                  ? 'LOCKED'
+                  : activeBonusPowerCount < SNATCH_REQUIRED_BONUS_POWERS
+                  ? 'PROGRESS'
+                  : 'READY';
+                const canActivate =
+                  !isEnded &&
+                  buttonState === 'READY' &&
+                  !m.hotRush?.activeEvent &&
+                  hasOpponent;
+
+                const redactResultForSeat = (
+                  res: SnatchResultSnapshot | null | undefined
+                ): SnatchResultSnapshot | null => {
+                  if (!res) return null;
+                  const involved =
+                    isEnded ||
+                    res.initiatorSeatIndex === resolvedSeatIndex ||
+                    res.targetSeatIndex === resolvedSeatIndex;
+                  if (involved) return res;
+                  return {
+                    ...res,
+                    snatchedCard: null,
+                    givenCard: null,
+                  };
+                };
+
+                return {
+                  requiredBonusPowers: SNATCH_REQUIRED_BONUS_POWERS,
+                  activeBonusPowerCount,
+                  activeBonusPowerIds,
+                  myUsed,
+                  usedBySeats: [...sn.usedBySeats],
+                  buttonState,
+                  canActivate,
+                  myLastResult: redactResultForSeat(sn.lastResultBySeat[resolvedSeatIndex] ?? null),
+                  latestResult: redactResultForSeat(sn.latestResult),
+                } satisfies SnatchMatchSnapshotState;
               })()
             : null,
         logs: m.logs,

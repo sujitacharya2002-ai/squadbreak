@@ -92,6 +92,8 @@ import { SquadRulesPage } from './SquadRulesPage';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
+import { TransferRouletteButton } from './TransferRouletteButton';
+import { TransferRouletteOverlay } from './TransferRouletteOverlay';
 
 const AuctionCountdownText: React.FC<{
   expiresAt?: number | null;
@@ -545,6 +547,34 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       setHoveredSwapSlotKey(null);
     }
   }, [isWaitingForMySlot]);
+
+  const transferRoulette = !isLocalSolo ? auctionState.transferRoulette ?? null : null;
+  const activeRouletteSession = !isEnded ? transferRoulette?.activeSession ?? null : null;
+  const [rouletteMinimized, setRouletteMinimized] = useState(false);
+  const [rouletteActivating, setRouletteActivating] = useState(false);
+  const [rouletteSubmitting, setRouletteSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (activeRouletteSession) {
+      setRouletteMinimized(false);
+      setRouletteActivating(false);
+    } else {
+      setRouletteMinimized(false);
+      setRouletteSubmitting(false);
+    }
+  }, [activeRouletteSession?.sessionId]);
+
+  useEffect(() => {
+    if (!rouletteActivating) return;
+    const t = window.setTimeout(() => setRouletteActivating(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [rouletteActivating]);
+
+  useEffect(() => {
+    if (!rouletteSubmitting) return;
+    const t = window.setTimeout(() => setRouletteSubmitting(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [rouletteSubmitting]);
 
   const inspectedRevealed =
     isEnded && sm.revealedSquads ? sm.revealedSquads[inspectedSeatIndex] : null;
@@ -1059,6 +1089,32 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_DIRECT_PURCHASE', athleteId });
     setMarketModalOpen(false);
+  };
+
+  const handleActivateTransferRoulette = () => {
+    if (!transferRoulette || !transferRoulette.canActivate || rouletteActivating) return;
+    playCardPlace(settings.soundEnabled);
+    setRouletteActivating(true);
+    setMarketModalOpen(false);
+    sendWs({ type: 'AUCTION_TRANSFER_ROULETTE_ACTIVATE' });
+  };
+
+  const handleConfirmTransferRoulette = (
+    sessionId: string,
+    athleteId: string,
+    slotKey: string,
+    formationId: string
+  ) => {
+    if (!activeRouletteSession || rouletteSubmitting) return;
+    playCardPlace(settings.soundEnabled);
+    setRouletteSubmitting(true);
+    sendWs({
+      type: 'AUCTION_TRANSFER_ROULETTE_CONFIRM',
+      sessionId,
+      athleteId,
+      slotKey,
+      formationId,
+    });
   };
 
   const handlePlaceBid = (amount: number) => {
@@ -1966,8 +2022,21 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             </div>
           </section>
 
-          {/* RIGHT COLUMN (27%): PLAYER'S DECK | LIVE BIDDING | FINAL WHISTLE */}
-          <aside className="sb-auction-right sb-dock-stage">
+          {/* RIGHT COLUMN (27%): TRANSFER ROULETTE | PLAYER'S DECK | LIVE BIDDING | FINAL WHISTLE */}
+          <aside
+            className={`sb-auction-right sb-dock-stage ${
+              transferRoulette && !isEnded ? 'sb-auction-right--roulette' : ''
+            }`}
+          >
+            {transferRoulette && !isEnded && (
+              <TransferRouletteButton
+                transferRoulette={transferRoulette}
+                activating={rouletteActivating}
+                onActivate={handleActivateTransferRoulette}
+                onResumeActive={() => setRouletteMinimized(false)}
+              />
+            )}
+
             {/* A. PLAYER'S DECK (lit on your pick turn, dimmed while a player is being auctioned) */}
             <div className="sb-auction-deck-panel h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center justify-between gap-1.5">
@@ -2511,6 +2580,21 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               onClose={() => setMarketModalOpen(false)}
             />
           </Suspense>
+        )}
+
+        {/* TRANSFER ROULETTE OVERLAY (Multiplayer Auction Mode only) */}
+        {activeRouletteSession && !rouletteMinimized && (
+          <TransferRouletteOverlay
+            session={activeRouletteSession}
+            myCoins={auctionState.myCoins}
+            myFormationId={sm.myFormationId}
+            myPitchSlots={sm.myPitchSlots}
+            specialCard={sm.specialCard}
+            hasLiveAuction={Boolean(activeLot)}
+            submitting={rouletteSubmitting}
+            onConfirmSigning={handleConfirmTransferRoulette}
+            onMinimize={() => setRouletteMinimized(true)}
+          />
         )}
 
         {/* POWER CARD ACTIVATION MODAL (Trade Power Cards only) */}

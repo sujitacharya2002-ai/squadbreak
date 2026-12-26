@@ -94,6 +94,8 @@ import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { SpecPowerTradingCard } from './PowerTradingCard';
 import { HotRushButton } from './HotRushButton';
 import { HotRushOverlay } from './HotRushOverlay';
+import { SnatchButton } from './SnatchButton';
+import { SnatchOverlay } from './SnatchOverlay';
 import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
@@ -214,6 +216,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
   const [revealedInHotRush, setRevealedInHotRush] = useState(false);
+  const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
+  const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
+    attemptId: string;
+    initiatorName: string;
+    snatchedName: string;
+    givenName: string;
+  } | null>(null);
+  const lastSeenIncomingSnatchRef = useRef<string | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
@@ -255,6 +265,51 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     soccerSpecialCardObj,
     settings.soundEnabled,
   ]);
+
+  // Reset Mystery Mode Snatch UI when switching matches or when a match finishes
+  const latestSnatchResult =
+    room.match?.kind === 'soccer' ? room.match.snatch?.latestResult ?? null : null;
+  const soccerMySeatIdx = room.match?.kind === 'soccer' ? room.match.mySeatIndex : -1;
+
+  useEffect(() => {
+    setShowSnatchOverlay(false);
+    setIncomingSnatchNotice(null);
+    lastSeenIncomingSnatchRef.current = null;
+  }, [room.code, room.matchNumber]);
+
+  useEffect(() => {
+    if (room.status !== 'PLAYING') {
+      setShowSnatchOverlay(false);
+    }
+  }, [room.status]);
+
+  // Notify targeted manager when an opponent successfully snatches one of their players
+  useEffect(() => {
+    if (
+      room.status !== 'PLAYING' ||
+      !latestSnatchResult ||
+      !latestSnatchResult.success ||
+      latestSnatchResult.targetSeatIndex !== soccerMySeatIdx ||
+      latestSnatchResult.initiatorSeatIndex === soccerMySeatIdx ||
+      lastSeenIncomingSnatchRef.current === latestSnatchResult.attemptId
+    ) {
+      return;
+    }
+    lastSeenIncomingSnatchRef.current = latestSnatchResult.attemptId;
+    playCardDiscard(settings.soundEnabled);
+    setIncomingSnatchNotice({
+      attemptId: latestSnatchResult.attemptId,
+      initiatorName: latestSnatchResult.initiatorName,
+      snatchedName: latestSnatchResult.snatchedCard?.name ?? 'a Hot teammate',
+      givenName: latestSnatchResult.givenCard?.name ?? 'a replacement player',
+    });
+    const timer = window.setTimeout(() => {
+      setIncomingSnatchNotice((cur) =>
+        cur?.attemptId === latestSnatchResult.attemptId ? null : cur
+      );
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [room.status, latestSnatchResult, soccerMySeatIdx, settings.soundEnabled]);
 
   const soccerIsMyDraw =
     room.status === 'PLAYING' &&
@@ -881,9 +936,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+${
             s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0}/3 TM` : ' · ?'
           }`
-        : `${s.goldOrHigherCount ?? 0}/5 G+${
-            s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0}/3 TM` : ' · ?'
-          }`;
+        : `${s.goldOrHigherCount ?? 0}/5 G+`;
 
       return {
         id: s.seatIndex,
@@ -1529,17 +1582,35 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             {/* Right: pick deck, open discard or drawn card, final whistle */}
             <aside
               className={`sb-auction-right sb-dock-stage ${
-                isMysteryMode && !isEnded && sm.hotRush ? 'sb-auction-right--rush' : ''
+                isMysteryMode && !isEnded && (sm.hotRush || sm.snatch)
+                  ? 'sb-auction-right--rush'
+                  : ''
               }`}
             >
-              {isMysteryMode && !isEnded && sm.hotRush && (
-                <HotRushButton
-                  hotRush={sm.hotRush}
-                  onTrigger={() => {
-                    playCardPlace(settings.soundEnabled);
-                    sendWs({ type: 'HOT_RUSH_TRIGGER' });
-                  }}
-                />
+              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch) && (
+                <div className="sb-mystery-ability-row">
+                  {sm.hotRush && (
+                    <HotRushButton
+                      hotRush={sm.hotRush}
+                      hotPlayerRevealed={sm.myHotPlayerRevealed}
+                      onTrigger={() => {
+                        playCardPlace(settings.soundEnabled);
+                        sendWs({ type: 'HOT_RUSH_TRIGGER' });
+                      }}
+                    />
+                  )}
+                  {sm.snatch && (
+                    <SnatchButton
+                      snatch={sm.snatch}
+                      hotRushActive={isHotRushActive}
+                      onOpenOverlay={() => {
+                        playCardPlace(settings.soundEnabled);
+                        onDismissError();
+                        setShowSnatchOverlay(true);
+                      }}
+                    />
+                  )}
+                </div>
               )}
 
               <ArenaPanel
@@ -1707,6 +1778,38 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 sendWs({ type: 'HOT_RUSH_REJECT_CARD', eventId });
               }}
             />
+          )}
+
+          {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (
+            <SnatchOverlay
+              opponents={sm.seatSummaries.filter((s) => s.seatIndex !== sm.mySeatIndex)}
+              specialCardId={effectiveSpecialCard?.athleteId}
+              myLastResult={sm.snatch.myLastResult}
+              serverError={serverError}
+              onAttemptSnatch={(targetSeatIndex) => {
+                playCardPlace(settings.soundEnabled);
+                sendWs({ type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex });
+              }}
+              onClose={() => setShowSnatchOverlay(false)}
+            />
+          )}
+
+          {isMysteryMode && !isEnded && incomingSnatchNotice && (
+            <div className="sb-snatch-incoming-toast" role="status" aria-live="polite">
+              <div className="min-w-0">
+                <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
+                snatched <strong>{incomingSnatchNotice.snatchedName}</strong> from your XI — you
+                received <strong>{incomingSnatchNotice.givenName}</strong>.
+              </div>
+              <button
+                type="button"
+                onClick={() => setIncomingSnatchNotice(null)}
+                className="sb-snatch-incoming-close"
+                aria-label="Dismiss Snatch notification"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           )}
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL (Trade cards only) */}

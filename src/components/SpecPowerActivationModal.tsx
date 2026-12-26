@@ -4,8 +4,6 @@ import {
   Check,
   ChevronDown,
   Crown,
-  Flame,
-  Lock,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -24,7 +22,6 @@ import {
 } from '../engine/powerCardEngine';
 import {
   getSinglePlayerCardBasePoints,
-  isLegendCard,
   isSpecialPlayerTeammate,
 } from '../data/playerMetadata';
 import { normalizeSearchText } from '../utils/auctionMarketIndex';
@@ -60,7 +57,6 @@ interface SpecPowerActivationModalProps {
 
 type PositionFilter = 'ALL' | Position;
 type LegendSortOrder = 'RATING_DESC' | 'NAME_ASC' | 'CLUB_ASC';
-type TradePoolTab = 'LEGENDS' | 'HOT_TEAMMATES';
 
 interface FlattenedEligibleEntry {
   groupKey: string;
@@ -94,9 +90,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 }) => {
   const def = POWER_CARD_BY_ID[powerId];
   const isTrade = def.category === 'TRADE';
-  // Auction Mode power card trades are strictly Legends-only (no Hot Player teammates)
-  const allowHotTeammateTrade = mode.id !== 'mode-auction';
-  const tradeSpecialCard = allowHotTeammateTrade ? specialCard : null;
   const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
     mode,
     league,
@@ -104,9 +97,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   );
   const tradeNeed = POWER_NEEDS[powerId];
   const tradeRuleSummary = [
-    `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take ${
-      tradeSpecialCard ? 'a Legend or a Hot Player teammate' : 'a Legend'
-    }.`,
+    `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take a Legend.`,
     tradeNeed?.limit && `${tradeNeed.limit}.`,
   ]
     .filter(Boolean)
@@ -153,10 +144,10 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
             restrictToSelectedLeague,
             pitchCards,
             unavailablePool,
-            specialCard: tradeSpecialCard,
+            specialCard,
           })
         : emptyLegendCatalog(),
-    [isTrade, league, restrictToSelectedLeague, pitchCards, unavailablePool, tradeSpecialCard]
+    [isTrade, league, restrictToSelectedLeague, pitchCards, unavailablePool, specialCard]
   );
 
   const allTradableLegends = useMemo(() => {
@@ -164,24 +155,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return legendCatalog.filter((entry) => eligiblePositionsSet.has(entry.position));
   }, [isTrade, legendCatalog, eligiblePositionsSet]);
 
-  const legendEntries = useMemo(
-    () => allTradableLegends.filter(({ leg }) => isLegendCard(leg)),
-    [allTradableLegends]
-  );
-
-  const hotTeammateEntries = useMemo(
-    () =>
-      tradeSpecialCard
-        ? allTradableLegends.filter(({ leg }) => isSpecialPlayerTeammate(leg, tradeSpecialCard))
-        : emptyLegendCatalog(),
-    [allTradableLegends, tradeSpecialCard]
-  );
-
-  const [tradePoolTab, setTradePoolTab] = useState<TradePoolTab>(() =>
-    legendEntries.length === 0 && tradeSpecialCard && hotTeammateEntries.length > 0
-      ? 'HOT_TEAMMATES'
-      : 'LEGENDS'
-  );
   const [posFilter, setPosFilter] = useState<PositionFilter>('ALL');
   const [clubFilter, setClubFilter] = useState<string>('ALL');
   const [nationFilter, setNationFilter] = useState<string>('ALL');
@@ -191,63 +164,31 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   const [selectedLegendId, setSelectedLegendId] = useState<string>('');
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>('');
 
-  // Keep active tab valid if Hot Player is locked/disallowed or one pool becomes empty
-  useEffect(() => {
-    if (!tradeSpecialCard && tradePoolTab === 'HOT_TEAMMATES') {
-      setTradePoolTab('LEGENDS');
-    } else if (
-      tradePoolTab === 'LEGENDS' &&
-      legendEntries.length === 0 &&
-      tradeSpecialCard &&
-      hotTeammateEntries.length > 0
-    ) {
-      setTradePoolTab('HOT_TEAMMATES');
-    }
-  }, [tradeSpecialCard, tradePoolTab, legendEntries.length, hotTeammateEntries.length]);
-
-  const activeTabEntries = useMemo(
-    () =>
-      tradePoolTab === 'HOT_TEAMMATES' && tradeSpecialCard ? hotTeammateEntries : legendEntries,
-    [tradePoolTab, tradeSpecialCard, hotTeammateEntries, legendEntries]
-  );
-
   const positionCounts = useMemo(() => {
     const counts: Record<PositionFilter, number> = {
-      ALL: activeTabEntries.length,
+      ALL: allTradableLegends.length,
       GK: 0,
       DEF: 0,
       MID: 0,
       ATK: 0,
     };
-    for (const { leg } of activeTabEntries) {
+    for (const { leg } of allTradableLegends) {
       counts[leg.position] += 1;
     }
     return counts;
-  }, [activeTabEntries]);
+  }, [allTradableLegends]);
 
   const availableClubs = useMemo(() => {
     const set = new Set<string>();
-    for (const { leg } of activeTabEntries) set.add(leg.club);
+    for (const { leg } of allTradableLegends) set.add(leg.club);
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeTabEntries]);
+  }, [allTradableLegends]);
 
   const availableNations = useMemo(() => {
     const set = new Set<string>();
-    for (const { leg } of activeTabEntries) set.add(leg.nationality);
+    for (const { leg } of allTradableLegends) set.add(leg.nationality);
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeTabEntries]);
-
-  const handleSwitchTradeTab = (nextTab: TradePoolTab) => {
-    if (nextTab === 'HOT_TEAMMATES' && !tradeSpecialCard) return;
-    if (nextTab === tradePoolTab) return;
-    setTradePoolTab(nextTab);
-    setClubFilter('ALL');
-    setNationFilter('ALL');
-    const nextEntries = nextTab === 'HOT_TEAMMATES' ? hotTeammateEntries : legendEntries;
-    if (posFilter !== 'ALL' && !nextEntries.some(({ leg }) => leg.position === posFilter)) {
-      setPosFilter('ALL');
-    }
-  };
+  }, [allTradableLegends]);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -285,7 +226,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     const normalizedQuery = normalizeSearchText(legendSearch);
     const searchTokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
 
-    return activeTabEntries
+    return allTradableLegends
       .filter(({ leg, searchBlob }) => {
         if (posFilter !== 'ALL' && leg.position !== posFilter) return false;
         if (clubFilter !== 'ALL' && leg.club !== clubFilter) return false;
@@ -305,17 +246,13 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
         if (sortOrder === 'CLUB_ASC') {
           return a.club.localeCompare(b.club) || b.fifaRating - a.fifaRating || a.name.localeCompare(b.name);
         }
-        const aTm = isSpecialPlayerTeammate(a, specialCard) ? 1 : 0;
-        const bTm = isSpecialPlayerTeammate(b, specialCard) ? 1 : 0;
-        if (bTm !== aTm) return bTm - aTm;
         return b.fifaRating - a.fifaRating || a.name.localeCompare(b.name);
       });
   }, [
-    activeTabEntries,
+    allTradableLegends,
     posFilter,
     clubFilter,
     nationFilter,
-    specialCard,
     legendSearch,
     sortOrder,
   ]);
@@ -324,7 +261,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
-  }, [tradePoolTab, posFilter, clubFilter, nationFilter, legendSearch, sortOrder]);
+  }, [posFilter, clubFilter, nationFilter, legendSearch, sortOrder]);
 
   const hasActiveFilters =
     posFilter !== 'ALL' ||
@@ -393,7 +330,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       getAllEligibleLegendsForPool(league, pitchCards, specialCard ? [specialCard] : [], {
         restrictToSelectedLeague,
         unavailablePool,
-        specialCard: tradeSpecialCard,
+        specialCard,
       }).length === 0;
     return (
       <Modal
@@ -469,62 +406,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               <span className="truncate">{tradeRuleSummary}</span>
             </div>
 
-            {/* FILTER BAR ROW 1: LEGENDS / HOT TEAMMATES SWITCH + SEARCH + RESET */}
+            {/* FILTER BAR ROW 1: SEARCH + FILTERS + RESET */}
             <div className="sb-picker-tools shrink-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
-              {/* Segmented Switch: Legends vs Hot Teammates (Mystery / non-Auction modes only) */}
-              {allowHotTeammateTrade && (
-                <div
-                  role="tablist"
-                  aria-label="Switch between Legends and Hot Teammates"
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-[#2563EB]/65 bg-[#041133] shrink-0"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tradePoolTab === 'LEGENDS'}
-                    onClick={() => handleSwitchTradeTab('LEGENDS')}
-                    className={`h-7 lg:h-9 px-2.5 lg:px-3 rounded-lg font-mono text-xs lg:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                      tradePoolTab === 'LEGENDS'
-                        ? 'bg-gradient-to-r from-[#D97706] via-[#EAB308] to-[#CA8A04] text-[#2A1702] shadow-[0_0_12px_rgba(250,204,21,0.35)]'
-                        : 'text-amber-200/85 hover:text-white hover:bg-[#0A225A]/75'
-                    }`}
-                  >
-                    <Crown className="w-3.5 h-3.5 shrink-0" />
-                    <span>Legends</span>
-                    <span className="tabular-nums opacity-90">({legendEntries.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tradePoolTab === 'HOT_TEAMMATES'}
-                    disabled={!tradeSpecialCard}
-                    title={
-                      tradeSpecialCard
-                        ? `Switch to available teammates of ${tradeSpecialCard.name} (${tradeSpecialCard.club})`
-                        : 'Reveal your Hot Player (5+ Gold+) to unlock Hot Teammates'
-                    }
-                    onClick={() => handleSwitchTradeTab('HOT_TEAMMATES')}
-                    className={`h-7 lg:h-9 px-2.5 lg:px-3 rounded-lg font-mono text-xs lg:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                      !tradeSpecialCard
-                        ? 'text-slate-400/70 opacity-60 cursor-not-allowed'
-                        : tradePoolTab === 'HOT_TEAMMATES'
-                        ? 'bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#2563EB] text-white shadow-[0_0_12px_rgba(56,189,248,0.4)] cursor-pointer'
-                        : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/75 cursor-pointer'
-                    }`}
-                  >
-                    {tradeSpecialCard ? (
-                      <Flame className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                    ) : (
-                      <Lock className="w-3 h-3 shrink-0" />
-                    )}
-                    <span>Hot Teammates</span>
-                    {tradeSpecialCard && (
-                      <span className="tabular-nums opacity-90">({hotTeammateEntries.length})</span>
-                    )}
-                  </button>
-                </div>
-              )}
-
               <div className="relative flex-1 min-w-[min(200px,100%)]">
                 <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -532,12 +415,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   type="text"
                   value={legendSearch}
                   onChange={(e) => setLegendSearch(e.target.value)}
-                  placeholder="Search name, club or country"
-                  aria-label={
-                    allowHotTeammateTrade
-                      ? 'Search Legend, Hot Teammate, club, nationality, or position'
-                      : 'Search Legend, club, nationality, or position'
-                  }
+                  placeholder="Search Legend, club or country"
+                  aria-label="Search Legend, club, nationality, or position"
                   className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
                 />
                 {legendSearch ? (
@@ -676,15 +555,9 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               >
                 {filteredLegends.length === 0 ? (
                   <div className="h-full min-h-[200px] flex flex-col items-center justify-center gap-3 text-center px-4">
-                    {tradePoolTab === 'HOT_TEAMMATES' ? (
-                      <Flame className="w-10 h-10 text-sky-300/70" />
-                    ) : (
-                      <Crown className="w-10 h-10 text-amber-300/60" />
-                    )}
+                    <Crown className="w-10 h-10 text-amber-300/60" />
                     <p className="text-base text-sky-100/85 max-w-xl">
-                      {tradePoolTab === 'HOT_TEAMMATES'
-                        ? `No available Hot Player teammates match your current search or eligible positions.`
-                        : `No available ${restrictToSelectedLeague ? league : 'Match'} Legends match your current search or filters.`}
+                      No available {restrictToSelectedLeague ? league : 'Match'} Legends match your current search or filters.
                     </p>
                     {hasActiveFilters && (
                       <button
@@ -700,7 +573,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--pick-w),1fr))] gap-1.5 lg:gap-2.5 justify-items-center">
                     {filteredLegends.map((leg) => {
                       const isSel = selectedLegendId === leg.athleteId;
-                      const isLeg = isLegendCard(leg);
                       const isSpecialTm = isSpecialPlayerTeammate(leg, specialCard);
                       const legPts = getSinglePlayerCardBasePoints(leg, specialCard?.athleteId);
                       return (
@@ -708,13 +580,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           key={leg.variantId || leg.athleteId}
                           type="button"
                           onClick={() => handleSelectLegend(leg)}
-                          title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P${isLeg ? ' · Legend' : ' · Hot Teammate'})`}
+                          title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P · Legend)`}
                           className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                             isSel
                               ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
-                              : isLeg
-                              ? 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464]'
-                              : 'border-sky-400/50 bg-[#071D4E]/80 hover:border-sky-300 hover:bg-[#0B2A6E]'
+                              : 'border-[#2563EB]/40 bg-[#061844]/75 hover:border-amber-300 hover:bg-[#0A2464]'
                           }`}
                         >
                           {isSel && (
@@ -737,24 +607,14 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                             className={`w-full rounded-md border px-1 py-0.5 flex items-center justify-center gap-1 ${
                               isSel
                                 ? 'border-amber-300 bg-amber-400/20'
-                                : isLeg
-                                ? 'border-amber-400/55 bg-[#030C24]'
-                                : 'border-sky-400/60 bg-[#03122E]'
+                                : 'border-amber-400/55 bg-[#030C24]'
                             }`}
                           >
-                            <span
-                              className={`font-display text-xs font-extrabold tabular-nums leading-tight ${
-                                isLeg ? 'text-amber-300' : 'text-sky-300'
-                              }`}
-                            >
+                            <span className="font-display text-xs font-extrabold tabular-nums leading-tight text-amber-300">
                               {legPts}P
                             </span>
-                            <span
-                              className={`font-mono text-xs font-bold leading-tight ${
-                                isLeg ? 'text-amber-200/85' : 'text-sky-200/90'
-                              }`}
-                            >
-                              {isLeg ? 'LEGEND' : 'HOT TM'}
+                            <span className="font-mono text-xs font-bold leading-tight text-amber-200/85">
+                              LEGEND
                             </span>
                           </div>
                         </button>
