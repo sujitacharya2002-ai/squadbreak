@@ -1,97 +1,46 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerCard, Position } from '../data/gddData';
-import type {
-  HotRushCardSnapshot,
-  HotRushEventSnapshot,
-  HotRushParticipantStatus,
-  RoomSeatInfo,
-} from '../types/multiplayer';
+import type { HotRushEventSnapshot } from '../types/multiplayer';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import { useGameCanvasPortalTarget } from './GameViewport';
-import { HotRushFlame } from './HotRushFlame';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface HotRushOverlayProps {
   event: HotRushEventSnapshot;
   myPitchSlots: Record<string, PlayerCard | null>;
-  mySeatIndex: number;
-  seats: RoomSeatInfo[];
-  onClaimCard: (eventId: string, cardId: string) => void;
   onAssignSlot: (eventId: string, slotKey: string) => void;
   onRejectCard: (eventId: string) => void;
-  onSkip: (eventId: string) => void;
 }
 
-const POSITION_CODE: Record<Position, string> = { GK: 'GK', DEF: 'DEF', MID: 'MID', ATK: 'ATT' };
 const POSITION_NAME: Record<Position, string> = {
   GK: 'keeper',
   DEF: 'defender',
   MID: 'midfielder',
   ATK: 'attacker',
 };
-const STATUS_LABEL: Record<HotRushParticipantStatus, string> = {
-  PENDING: 'Picking',
-  CLAIMED: 'Picking',
-  SIGNED: 'Signed',
-  SKIPPED: 'Skipped',
-};
-
 const cardCount = (n: number) => ({ '--rush-n': Math.max(1, n) }) as React.CSSProperties;
 
-const MysteryCard: React.FC<{ item: HotRushCardSnapshot; disabled: boolean; onPick: () => void }> = ({
-  item,
-  disabled,
-  onPick,
-}) => {
-  const taken = item.claimedBySeat !== null;
-  const code = POSITION_CODE[item.position];
-  return (
-    <li>
-      <button
-        type="button"
-        className={`sb-rush-mystery sb-rush-mystery--${item.position.toLowerCase()} ${taken ? 'is-taken' : ''}`}
-        disabled={disabled || taken}
-        aria-label={
-          taken ? `${code} card taken by ${item.claimedByName ?? 'another manager'}` : `Pick mystery ${code} card`
-        }
-        onClick={onPick}
-      >
-        <span className="sb-rush-mystery-top">
-          {code}
-          <HotRushFlame />
-        </span>
-        <span className="sb-rush-mystery-mark">?</span>
-        <span className="sb-rush-mystery-foot">{taken ? 'Taken' : 'Pick card'}</span>
-      </button>
-      {taken && <p className="truncate">{item.claimedByName}</p>}
-    </li>
-  );
-};
-
-/** Full-screen Hot Rush: pick a mystery teammate, swap it into the squad, then wait for the others. */
+/** Full-screen Hot Rush: you are dealt a random Hot Player teammate, then swap it into the squad. */
 export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
   event,
   myPitchSlots,
-  mySeatIndex,
-  seats,
-  onClaimCard,
   onAssignSlot,
   onRejectCard,
-  onSkip,
 }) => {
   const portalTarget = useGameCanvasPortalTarget();
-  const myCard = event.cards.find((c) => c.cardId === event.myClaimedCardId)?.revealedCard ?? null;
+  const { myCard } = event;
+  if (!myCard || event.status === 'RETURNED') return null;
 
   let subtitle: string;
   let body: React.ReactNode;
   let action: React.ReactNode = null;
 
-  if (event.myStatus === 'CLAIMED' && myCard) {
+  if (event.status === 'DEALT') {
     const slots = Object.entries(myPitchSlots)
       .filter(([slotKey]) => extractSlotPositionFromKey(slotKey) === myCard.position)
       .sort(([a], [b]) => a.localeCompare(b));
-    subtitle = 'You got a teammate';
+    subtitle = `${splitCardDisplayName(myCard.name).mainLine} is your new teammate`;
     body = (
       <div className="sb-rush-swap">
         <div className="sb-rush-new-card sb-rush-new-card--blue">
@@ -148,68 +97,12 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
         Return card
       </button>
     );
-  } else if (event.myStatus === 'SIGNED' || event.myStatus === 'SKIPPED') {
-    const signedCard = event.myStatus === 'SIGNED' ? myCard : null;
-    const me = seats.filter((s) => s.seatIndex === mySeatIndex);
-    const ordered = [...me, ...seats.filter((s) => s.seatIndex !== mySeatIndex)];
-    subtitle = signedCard
-      ? `${splitCardDisplayName(signedCard.name).mainLine} joins your squad`
-      : event.myStatus === 'SIGNED'
-      ? 'New teammate signed'
-      : 'You skipped this one';
-    body = (
-      <div className={`sb-rush-done ${signedCard ? '' : 'sb-rush-done--no-card'}`}>
-        {[0, 1].map((side) => (
-          <ul key={side}>
-            {ordered
-              .filter((_, index) => index % 2 === side)
-              .map((seat) => {
-                const status = event.participantState[seat.seatIndex] ?? 'PENDING';
-                const isMe = seat.seatIndex === mySeatIndex;
-                return (
-                  <li key={seat.seatIndex} className={isMe ? 'is-me' : ''}>
-                    <span className="truncate">{isMe ? 'You' : seat.displayName}</span>
-                    <strong data-status={status}>{STATUS_LABEL[status]}</strong>
-                  </li>
-                );
-              })}
-          </ul>
-        ))}
-        {signedCard && (
-          <div className="sb-rush-new-card sb-rush-new-card--gold">
-            <PlayerTradingCard card={signedCard} isTeammate disableInspect />
-          </div>
-        )}
-      </div>
-    );
   } else {
-    const canPick = event.myStatus === 'PENDING';
-    const triggeredBy =
-      event.triggeredBySeat === mySeatIndex
-        ? 'You triggered Hot Rush'
-        : `${event.triggeredByName} triggered Hot Rush`;
-    subtitle = `${triggeredBy} · Pick one mystery teammate`;
+    subtitle = `${splitCardDisplayName(myCard.name).mainLine} joins your squad`;
     body = (
-      <ul className="sb-rush-cards" style={cardCount(event.cards.length)}>
-        {event.cards.map((item) => (
-          <MysteryCard
-            key={item.cardId}
-            item={item}
-            disabled={!canPick}
-            onPick={() => onClaimCard(event.eventId, item.cardId)}
-          />
-        ))}
-      </ul>
-    );
-    action = (
-      <button
-        type="button"
-        className="sb-ft-btn sb-ft-btn--blue"
-        disabled={!canPick}
-        onClick={() => onSkip(event.eventId)}
-      >
-        Skip
-      </button>
+      <div className="sb-rush-new-card sb-rush-new-card--gold mx-auto">
+        <PlayerTradingCard card={myCard} isTeammate disableInspect />
+      </div>
     );
   }
 
@@ -226,7 +119,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
           <h1 id="sb-rush-heading">Hot Rush</h1>
           <p aria-live="polite">{subtitle}</p>
         </header>
-        <main key={event.myStatus}>{body}</main>
+        <main key={event.status}>{body}</main>
         <footer>{action}</footer>
       </div>
     </div>

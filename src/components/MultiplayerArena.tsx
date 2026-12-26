@@ -1350,7 +1350,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
               <div className="sb-auction-topbar-info flex items-center justify-center gap-2 min-w-0 max-w-[calc(46*var(--vw))]">
                 <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
-                  {isHotRushActive ? 'HOT RUSH IN PROGRESS' : turnLabel}
+                  {hotRushEvent ? `HOT RUSH · ${hotRushEvent.myCard ? 'YOU' : hotRushEvent.triggeredByName}` : turnLabel}
                 </span>
               </div>
 
@@ -1532,6 +1532,16 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 isMysteryMode && !isEnded && sm.hotRush ? 'sb-auction-right--rush' : ''
               }`}
             >
+              {isMysteryMode && !isEnded && sm.hotRush && (
+                <HotRushButton
+                  hotRush={sm.hotRush}
+                  onTrigger={() => {
+                    playCardPlace(settings.soundEnabled);
+                    sendWs({ type: 'HOT_RUSH_TRIGGER' });
+                  }}
+                />
+              )}
+
               <ArenaPanel
                 title="PLAYER'S DECK"
                 meta={
@@ -1552,16 +1562,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   {inlineFourPositionDecks}
                 </div>
               </ArenaPanel>
-
-              {isMysteryMode && !isEnded && sm.hotRush && (
-                <HotRushButton
-                  hotRush={sm.hotRush}
-                  onTrigger={() => {
-                    playCardPlace(settings.soundEnabled);
-                    sendWs({ type: 'HOT_RUSH_TRIGGER' });
-                  }}
-                />
-              )}
 
               <ArenaPanel
                 title={showcase.title}
@@ -1698,12 +1698,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             <HotRushOverlay
               event={hotRushEvent}
               myPitchSlots={sm.myPitchSlots}
-              mySeatIndex={sm.mySeatIndex}
-              seats={room.seats}
-              onClaimCard={(eventId, cardId) => {
-                playCardDraw(settings.soundEnabled);
-                sendWs({ type: 'HOT_RUSH_CLAIM_CARD', eventId, cardId });
-              }}
               onAssignSlot={(eventId, slotKey) => {
                 playCardPlace(settings.soundEnabled);
                 sendWs({ type: 'HOT_RUSH_ASSIGN_SLOT', eventId, slotKey });
@@ -1711,9 +1705,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               onRejectCard={(eventId) => {
                 playCardDiscard(settings.soundEnabled);
                 sendWs({ type: 'HOT_RUSH_REJECT_CARD', eventId });
-              }}
-              onSkip={(eventId) => {
-                sendWs({ type: 'HOT_RUSH_SKIP', eventId });
               }}
             />
           )}

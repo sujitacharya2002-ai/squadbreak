@@ -46,26 +46,25 @@ const RushFire: React.FC = () => (
   </span>
 );
 
-/** Button between the deck and the pick card: lets each Mystery Mode participant trigger Hot Rush once per game. */
+/** Bar above the deck: each Mystery Mode manager can use it once per game to get a random Hot Player teammate. */
 export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger }) => {
-  const isLive = Boolean(hotRush.activeEvent);
-  const canTrigger = !isLive && !hotRush.myUsed && hotRush.canTrigger;
-  const isUsed = !isLive && hotRush.myUsed;
+  const isUsed = hotRush.myUsed;
+  const isLive = !isUsed && Boolean(hotRush.activeEvent);
+  const canTrigger = !isUsed && !isLive && hotRush.canTrigger;
 
-  const badge = isLive ? 'LIVE' : canTrigger ? '1×' : isUsed ? 'USED' : 'EMPTY';
-  const stateClass = isLive ? 'is-live' : canTrigger ? 'is-ready' : 'is-used';
-  const title = isLive
-    ? 'Hot Rush is live now'
-    : canTrigger
-    ? 'Trigger Hot Rush (once per game)'
-    : isUsed
+  const badge = isUsed ? 'USED' : isLive ? 'LIVE' : canTrigger ? '1×' : 'EMPTY';
+  const title = isUsed
     ? 'Hot Rush already used this game'
+    : isLive
+    ? 'Another manager is using Hot Rush'
+    : canTrigger
+    ? 'Use Hot Rush: get a random Hot Player teammate (once per game)'
     : 'No Hot Player teammates remaining in the deck';
 
   return (
     <button
       type="button"
-      className={`sb-rush-btn ${stateClass}`}
+      className={`sb-rush-btn ${canTrigger ? 'is-ready' : isLive ? 'is-live' : ''}`}
       disabled={!canTrigger}
       onClick={canTrigger ? onTrigger : undefined}
       title={title}

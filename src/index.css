@@ -2706,7 +2706,8 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
 }
 
 .sb-rush-btn {
-  --flame: #ff4660;
+  --flame: #facc15;
+  --flame-core: #fff;
   position: relative;
   display: flex;
   align-items: center;
@@ -2715,9 +2716,9 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   width: 100%;
   min-width: 0;
   height: 100%;
-  border: 1.5px solid #ff4660;
+  border: 1.5px solid #ff6b81;
   border-radius: 12px;
-  background: #0b2159;
+  background: linear-gradient(180deg, #b91636, #7a0c23);
   color: #fff;
   font-family: var(--font-display);
   font-size: 18px;
@@ -2729,11 +2730,11 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
 }
 
 .sb-auction-right--rush {
-  grid-template-rows: minmax(0, 1fr) 42px minmax(0, min(55%, 400px)) clamp(40px, calc(8*var(--vh)), 76px);
+  grid-template-rows: 42px minmax(0, 1fr) minmax(0, min(55%, 400px)) clamp(40px, calc(8*var(--vh)), 76px);
 }
 
 html[data-screen='phone'] .sb-auction-right--rush {
-  grid-template-rows: minmax(0, 1fr) 36px minmax(0, min(57%, 370px)) 44px;
+  grid-template-rows: 36px minmax(0, 1fr) minmax(0, min(57%, 370px)) 44px;
 }
 
 .sb-rush-btn strong {
@@ -2744,11 +2745,7 @@ html[data-screen='phone'] .sb-auction-right--rush {
 }
 
 .sb-rush-btn.is-ready {
-  --flame: #facc15;
-  --flame-core: #fff;
   cursor: pointer;
-  background: linear-gradient(180deg, #b91636, #7a0c23);
-  border-color: #ff6b81;
   box-shadow: 0 0 10px rgba(255, 60, 90, 0.45);
 }
 
@@ -2766,23 +2763,9 @@ html[data-screen='phone'] .sb-auction-right--rush {
 }
 
 .sb-rush-btn.is-live {
-  --flame: #facc15;
-  --flame-core: #fff;
   border-color: #facc15;
   background: linear-gradient(180deg, #e8213f, #a80d29);
   box-shadow: 0 0 12px rgba(255, 60, 90, 0.8);
-}
-
-.sb-rush-btn.is-used {
-  --flame: rgba(148, 163, 184, 0.7);
-  --flame-core: rgba(226, 232, 240, 0.65);
-  border-color: rgba(147, 184, 255, 0.3);
-  background: rgba(7, 22, 62, 0.78);
-  color: rgba(203, 213, 225, 0.68);
-}
-
-.sb-rush-btn.is-used strong {
-  color: rgba(203, 213, 225, 0.75);
 }
 
 .sb-rush-btn:disabled {
@@ -2873,9 +2856,6 @@ html[data-screen='phone'] .sb-rush-btn {
   --rush-inset: 20px;
   --rush-swap-gap: 20px;
   --rush-arrow: 72px;
-  --rush-seat-w: 300px;
-  --rush-seat-h: 70px;
-  --rush-seat-text: 22px;
   --ft-title-glow: rgba(255, 60, 90, 0.8);
   --ft-glow: rgba(225, 29, 56, 0.34);
   --ft-btn-h: 64px;
@@ -2892,9 +2872,6 @@ html[data-screen='phone'] .sb-rush {
   --rush-inset: 12px;
   --rush-swap-gap: 12px;
   --rush-arrow: 42px;
-  --rush-seat-w: 220px;
-  --rush-seat-h: 42px;
-  --rush-seat-text: 14px;
   --ft-btn-h: 36px;
   --ft-btn-text: 16px;
 }
@@ -2952,115 +2929,7 @@ html[data-screen='phone'] .sb-rush-board {
   cursor: default;
 }
 
-/* 1. Pick a card */
-.sb-rush-cards {
-  display: flex;
-  justify-content: center;
-  gap: var(--rush-gap);
-}
-
-.sb-rush-cards > li {
-  position: relative;
-  width: min(
-    calc(var(--rush-card-h) * 5 / 7),
-    calc((100% - (var(--rush-n) - 1) * var(--rush-gap)) / var(--rush-n))
-  );
-  container-type: inline-size;
-}
-
-.sb-rush-cards > li > p {
-  position: absolute;
-  inset: 100% calc(var(--rush-gap) * -0.4) auto;
-  font-size: var(--rush-name);
-  font-weight: 800;
-  line-height: 1.35;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.sb-rush-mystery {
-  --c: #60a5fa;
-  --dark: #0b3a86;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  overflow: hidden;
-  border: 3px solid var(--c);
-  border-radius: 8.4cqw;
-  background: linear-gradient(170deg, var(--dark) 0%, #0b1740 45%, #050c22 100%);
-  box-shadow: 0 0 10cqw color-mix(in srgb, var(--c) 40%, transparent);
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 180ms, filter 150ms;
-}
-
-.sb-rush-mystery--gk {
-  --c: #fbbf24;
-  --dark: #5a3a05;
-}
-
-.sb-rush-mystery--mid {
-  --c: #d0935c;
-  --dark: #5a2e10;
-}
-
-.sb-rush-mystery--atk {
-  --c: #ff6b81;
-  --dark: #7a0f24;
-}
-
-.sb-rush-mystery:not(:disabled):hover {
-  transform: translateY(-2%);
-  filter: brightness(1.12);
-}
-
-.sb-rush-mystery.is-taken {
-  opacity: 0.45;
-}
-
-.sb-rush-mystery-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 8cqw 9cqw 0;
-  color: var(--c);
-  font-size: 14.7cqw;
-}
-
-.sb-rush-mystery-top svg {
-  width: 13cqw;
-  height: 13cqw;
-}
-
-.sb-rush-mystery-mark {
-  display: grid;
-  place-items: center;
-  width: 55cqw;
-  height: 55cqw;
-  border: 3px solid #ff9aa8;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #e8213f, #6e0a1e);
-  box-shadow: 0 0 12.6cqw rgba(255, 60, 90, 0.7);
-  font-size: 38cqw;
-}
-
-.sb-rush-mystery-foot {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 20%;
-  background: linear-gradient(180deg, var(--c), var(--dark));
-  font-size: 10cqw;
-  letter-spacing: 0.5px;
-}
-
-/* 2. Swap it in */
+/* Swap the new teammate in */
 .sb-rush-new-card {
   width: calc(var(--rush-card-h) * 5 / 7);
   flex-shrink: 0;
@@ -3142,90 +3011,9 @@ html[data-screen='phone'] .sb-rush-board {
   cursor: pointer;
 }
 
-/* 3. Signed or skipped, waiting for the others */
-.sb-rush-done {
-  display: grid;
-  grid-template-columns: var(--rush-seat-w) minmax(0, 1fr) var(--rush-seat-w);
-  align-items: center;
-  justify-items: center;
-}
-
-.sb-rush-done > ul {
-  display: grid;
-  gap: var(--rush-swap-gap);
-  width: 100%;
-  grid-row: 1;
-  grid-column: 1;
-}
-
-.sb-rush-done > ul + ul {
-  grid-column: 3;
-}
-
-.sb-rush-done > .sb-rush-new-card {
-  grid-row: 1;
-  grid-column: 2;
-}
-
-.sb-rush-done--no-card {
-  grid-template-columns: repeat(2, var(--rush-seat-w));
-  gap: var(--rush-swap-gap);
-  justify-content: center;
-}
-
-.sb-rush-done--no-card > ul {
-  align-self: start;
-}
-
-.sb-rush-done--no-card > ul + ul {
-  grid-column: 2;
-}
-
-.sb-rush-done li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6em;
-  height: var(--rush-seat-h);
-  padding: 0 0.8em;
-  border: 2px solid rgba(96, 165, 250, 0.35);
-  border-radius: calc(var(--rush-seat-h) * 0.22);
-  background: #0b2159;
-  font-size: var(--rush-seat-text);
-  font-weight: 800;
-}
-
-.sb-rush-done li.is-me {
-  border-color: #ff9aa8;
-  background: linear-gradient(180deg, #e8213f, #a80d29);
-}
-
-.sb-rush-done li strong {
-  color: #facc15;
-  font-size: 0.85em;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.sb-rush-done li strong[data-status='SIGNED'] {
-  color: #4ade80;
-}
-
-.sb-rush-done li strong[data-status='SKIPPED'] {
-  color: #c7d7f5;
-}
-
-.sb-rush-done li.is-me strong {
-  color: #fff;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sb-rush-new-card {
     animation: none;
-  }
-
-  .sb-rush-mystery {
-    transition: none;
   }
 }
 

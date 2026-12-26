@@ -158,7 +158,6 @@ export type SoccerTelemetryEventType =
   | 'EXECUTE_TRADE_POWER'
   | 'HOT_PLAYER_REVEALED'
   | 'HOT_RUSH_START'
-  | 'HOT_RUSH_CLAIM'
   | 'HOT_RUSH_SIGN'
   | 'HOT_RUSH_SKIP'
   | 'HOT_RUSH_END'
@@ -180,18 +179,8 @@ export type SoccerTelemetryEventType =
   | 'AUTO_KO'
   | 'MATCH_END';
 
-export type HotRushCardStatus = 'AVAILABLE' | 'CLAIMED' | 'SIGNED' | 'REJECTED';
-export type HotRushParticipantStatus = 'PENDING' | 'CLAIMED' | 'SIGNED' | 'SKIPPED';
-
-export interface HotRushCardSnapshot {
-  cardId: string;
-  position: Position;
-  status: HotRushCardStatus;
-  claimedBySeat: number | null;
-  claimedByName: string | null;
-  /** Only populated for the seat that claimed/signed this card; null for opponents while hidden */
-  revealedCard: PlayerCard | null;
-}
+/** DEALT: waiting to be placed. SIGNED: in the squad. RETURNED: sent back to the deck. */
+export type HotRushStatus = 'DEALT' | 'SIGNED' | 'RETURNED';
 
 export interface HotRushEventSnapshot {
   eventId: string;
@@ -199,10 +188,9 @@ export interface HotRushEventSnapshot {
   triggeredBySeat: number;
   triggeredByName: string;
   startedAt: number;
-  cards: HotRushCardSnapshot[];
-  participantState: Record<number, HotRushParticipantStatus>;
-  myStatus: HotRushParticipantStatus;
-  myClaimedCardId: string | null;
+  status: HotRushStatus;
+  /** The teammate dealt to you; null when another manager triggered the event */
+  myCard: PlayerCard | null;
 }
 
 export interface HotRushMatchSnapshotState {
@@ -427,10 +415,8 @@ export type ClientWsMessage =
   | { type: 'SOCCER_CALL_KNOCKOUT' }
   // Mystery Mode Hot Rush actions (strictly Mystery Mode only — once per player per match)
   | { type: 'HOT_RUSH_TRIGGER' }
-  | { type: 'HOT_RUSH_CLAIM_CARD'; eventId: string; cardId: string }
   | { type: 'HOT_RUSH_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }
-  | { type: 'HOT_RUSH_SKIP'; eventId: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
