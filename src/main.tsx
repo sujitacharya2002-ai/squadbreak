@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import './pages.css';
+import './lobby.css';
 import { startScreenScale } from './lib/screenScale';
 
 startScreenScale();

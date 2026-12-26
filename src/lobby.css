@@ -1,0 +1,750 @@
+/* Room lobby. Sizes come from the design boards: 1280x720 first, then the phone and upright-phone values. */
+.lob {
+  --bar-h: 52px;
+  --label: 17px;
+  --label-h: 22px;
+  --text: 18px;
+  --tag: 15px;
+  --name: 20px;
+  --num: 28px;
+  --icon: 22px;
+  --r: 12px;
+  --gap: 8px;
+  --pad: 18px;
+  --section: 20px;
+  --row-h: 46px;
+  --coins-h: 54px;
+  --bids-btn-h: 52px;
+  --avatar: 49px;
+  --seat-max: 96px;
+  --ai-h: 50px;
+  --start-h: 92px;
+  --line: rgba(122, 162, 255, 0.32);
+  --panel: rgba(6, 18, 58, 0.86);
+  background: #020a22;
+  font-family: var(--font-display);
+}
+html[data-screen='phone'] .lob {
+  --bar-h: 34px;
+  --label: 11.5px;
+  --label-h: 14px;
+  --text: 12.5px;
+  --tag: 10px;
+  --name: 13px;
+  --num: 17px;
+  --icon: 15px;
+  --r: 8px;
+  --gap: 5px;
+  --pad: 11px;
+  --section: 8px;
+  --row-h: 28px;
+  --coins-h: 32px;
+  --bids-btn-h: 32px;
+  --avatar: 23px;
+  --seat-max: 48px;
+  --ai-h: 30px;
+  --start-h: 52px;
+}
+html[data-screen='portrait'] .lob {
+  --bar-h: 46px;
+  --label: 14px;
+  --label-h: 18px;
+  --text: 15px;
+  --tag: 12.5px;
+  --name: 16px;
+  --num: 21px;
+  --icon: 18px;
+  --r: 10px;
+  --gap: 8px;
+  --pad: 14px;
+  --section: 20px;
+  --row-h: 44px;
+  --coins-h: 48px;
+  --bids-btn-h: 46px;
+  --avatar: 36px;
+  --seat-max: 56px;
+  --ai-h: 48px;
+  --start-h: 66px;
+}
+
+.lob-shade {
+  background:
+    radial-gradient(ellipse 60% 90% at 0% 45%, rgba(29, 78, 216, 0.5), rgba(29, 78, 216, 0)),
+    radial-gradient(ellipse 60% 90% at 100% 45%, rgba(200, 16, 46, 0.45), rgba(200, 16, 46, 0)),
+    rgba(2, 10, 34, 0.72);
+}
+.lob .sbp-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 33px;
+  box-sizing: border-box;
+  padding: 11px 40px 24px;
+}
+html[data-screen='phone'] .lob .sbp-stage {
+  gap: 14px;
+  padding: 6px 16px 8px;
+}
+html[data-screen='portrait'] .lob .sbp-stage {
+  width: min(100%, 560px);
+  gap: 18px;
+  padding: 12px 14px 28px;
+}
+.lob .lucide {
+  width: var(--icon);
+  height: var(--icon);
+}
+
+/* Shared button look */
+.lob-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: #fff;
+  font: 700 var(--text) / 1 var(--font-display);
+  white-space: nowrap;
+  transition: filter 120ms, background-color 120ms;
+}
+.lob-btn[aria-pressed='true'],
+.lob-btn.is-on {
+  border-color: #8fb6ff;
+  background: #2563eb;
+}
+.lob-btn:hover:not(:disabled),
+.lob-start:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.lob-btn:disabled:not([aria-pressed='true'], [role='switch']) {
+  opacity: 0.6;
+}
+.lob-btn b {
+  font-size: var(--num);
+  font-weight: 800;
+}
+.lob-label {
+  flex: none;
+  margin: 0;
+  font-size: var(--label);
+  font-weight: 800;
+  line-height: var(--label-h);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Top bar */
+.lob-bar {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 27px;
+  height: var(--bar-h);
+  margin: 0 -19px 0 -17px;
+}
+.lob-back {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  margin-right: -15px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: #fff;
+}
+/* A finger-sized tap area around the small pill */
+.lob-back::after {
+  content: '';
+  position: absolute;
+  inset: -11px -7px;
+}
+.lob-title {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.lob-title span,
+.lob-seat b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lob-rename {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.lob .lob-rename .lucide {
+  width: calc(var(--icon) * 0.8);
+  height: calc(var(--icon) * 0.8);
+  color: #8fb6ff;
+}
+.lob-rename-field {
+  width: 100%;
+  max-width: 14em;
+  height: 100%;
+  padding: 0 0.45em;
+  border-radius: var(--r);
+}
+.lob-square {
+  width: var(--bar-h);
+  height: var(--bar-h);
+}
+.lob-code {
+  width: 184px;
+  height: 100%;
+}
+.lob-code b {
+  font-size: 24px;
+  letter-spacing: 0.1em;
+  color: #ffd23f;
+}
+.lob-code .lucide {
+  color: #8fb6ff;
+}
+.lob-invite {
+  width: 132px;
+  height: 100%;
+  text-transform: uppercase;
+}
+html[data-screen='phone'] .lob-bar {
+  gap: 9px;
+  margin: 0 -4px;
+}
+html[data-screen='phone'] .lob-back {
+  width: 30px;
+  height: 22px;
+  margin-right: -1px;
+  border-radius: 9px;
+}
+html[data-screen='phone'] .lob-title {
+  font-size: 20px;
+}
+html[data-screen='phone'] .lob-rename {
+  gap: 10px;
+}
+html[data-screen='phone'] .lob-code {
+  width: 118px;
+}
+html[data-screen='phone'] .lob-code b {
+  font-size: 15px;
+}
+html[data-screen='phone'] .lob-invite {
+  width: 88px;
+}
+html[data-screen='portrait'] .lob-bar {
+  flex-wrap: wrap;
+  gap: 10px;
+  height: auto;
+  margin: 0;
+}
+html[data-screen='portrait'] .lob-back {
+  margin-right: 0;
+}
+html[data-screen='portrait'] .lob-title {
+  flex: 1 1 40%;
+  height: var(--bar-h);
+  font-size: 22px;
+}
+html[data-screen='portrait'] .lob-rename {
+  gap: 10px;
+}
+html[data-screen='portrait'] :is(.lob-code, .lob-invite) {
+  order: 1;
+  flex: 1 1 40%;
+  height: var(--bar-h);
+}
+
+/* Columns: mode, settings, managers */
+.lob-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 380fr 392fr 380fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 24px;
+}
+.lob-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.lob-col--wide {
+  grid-column: span 2;
+}
+.lob-col > .lob-label:not(:first-child) {
+  margin-top: calc(var(--section) - 8px);
+}
+html[data-screen='phone'] .lob-cols {
+  grid-template-columns: 250fr 278fr 260fr;
+  gap: 12px;
+}
+html[data-screen='phone'] .lob-col {
+  gap: 5px;
+}
+html[data-screen='phone'] .lob-col > .lob-label:not(:first-child) {
+  margin-top: calc(var(--section) - 5px);
+}
+html[data-screen='portrait'] .lob-cols {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+}
+html[data-screen='portrait'] .lob-col--wide {
+  grid-column: auto;
+}
+
+/* Game mode */
+.lob-label--modes {
+  padding-left: 6px;
+}
+.lob-modes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+.lob-mode {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border: 3px solid var(--line);
+  border-radius: calc(var(--r) * 1.3);
+  background: #06123a;
+  color: #fff;
+}
+.lob-mode img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.6;
+  transition: opacity 160ms;
+}
+.lob-mode::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(2, 10, 34, 0.1) 30%, rgba(2, 10, 34, 0.92) 100%);
+}
+.lob-mode[aria-pressed='true'] {
+  border-color: #ffd23f;
+  box-shadow: 0 0 28px rgba(255, 210, 63, 0.35);
+}
+.lob-mode[aria-pressed='true'] img,
+.lob-mode:hover:not(:disabled) img {
+  opacity: 1;
+}
+.lob-mode strong {
+  position: absolute;
+  z-index: 1;
+  left: var(--pad);
+  bottom: var(--pad);
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.lob-mode i {
+  position: absolute;
+  z-index: 1;
+  right: var(--pad);
+  top: var(--pad);
+  display: grid;
+  place-items: center;
+  width: calc(var(--icon) * 1.5);
+  height: calc(var(--icon) * 1.5);
+  border-radius: 50%;
+  background: #ffd23f;
+  color: #0a1433;
+}
+html:not([data-screen='wide']) .lob-label--modes {
+  padding-left: 3px;
+}
+html[data-screen='phone'] .lob-modes {
+  gap: 8px;
+}
+html:not([data-screen='wide']) .lob-mode {
+  border-width: 2px;
+}
+html:not([data-screen='wide']) .lob-mode strong {
+  font-size: 21px;
+}
+html[data-screen='portrait'] .lob-modes {
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  height: 118px;
+}
+
+/* League, starting coins, minimum bids */
+.lob-leagues {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--row-h);
+  gap: var(--gap);
+}
+.lob-leagues > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* Mystery has no other settings, so the leagues fill the column */
+html:not([data-screen='portrait']) .lob-leagues--list {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+}
+html[data-screen='wide'] .lob-leagues--list .lob-btn {
+  font-size: 22px;
+}
+html[data-screen='phone'] .lob-leagues--list .lob-btn {
+  font-size: 14px;
+}
+.lob-coins {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  height: var(--coins-h);
+}
+.lob .lob-coins input,
+.lob .lob-bid input {
+  width: 100%;
+  border-color: #ffd23f;
+  border-radius: var(--r);
+  font: 800 var(--num) / 1 var(--font-display);
+  text-align: center;
+}
+.lob-coins input::placeholder {
+  font-size: var(--text);
+}
+.lob-ad {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  color: #ffd23f;
+}
+.lob-custom-coins,
+.lob-custom-bids {
+  text-transform: uppercase;
+}
+.lob-custom-coins {
+  background: rgba(255, 81, 116, 0.86);
+}
+.lob-custom-bids {
+  flex: none;
+  height: var(--bids-btn-h);
+  background: rgba(240, 19, 86, 0.86);
+}
+.lob-ad,
+.lob-ai {
+  text-transform: uppercase;
+}
+.lob-bids {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.lob-bid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-top: 4px solid currentColor;
+  border-radius: var(--r);
+  background: var(--panel);
+  line-height: 1;
+}
+.lob-bid span {
+  font-size: var(--tag);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lob-bid b {
+  color: #fff;
+  font-size: var(--num);
+  font-weight: 800;
+}
+.lob .lob-bid input {
+  height: 1.7em;
+  padding: 0;
+  border-width: 1px;
+  border-color: var(--line);
+}
+html:not([data-screen='wide']) .lob-bid {
+  gap: 5px;
+  border-top-width: 3px;
+}
+html[data-screen='phone'] .lob .lob-bid input {
+  height: 1.4em;
+}
+html[data-screen='portrait'] .lob-bids {
+  flex: none;
+  height: 78px;
+}
+.lob-nba {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(var(--row-h), 1fr);
+  gap: var(--gap);
+}
+
+/* Managers */
+.lob-counts {
+  flex: none;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--gap);
+  height: var(--row-h);
+}
+.lob-seats {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin-block: 4px;
+}
+.lob-seats--five {
+  --avatar: 40px;
+}
+.lob-seat {
+  flex: 1;
+  min-height: 0;
+  max-height: var(--seat-max);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0 var(--pad) 0 12px;
+  border: 1px dashed rgba(143, 182, 255, 0.5);
+  border-radius: var(--r);
+  background: rgba(6, 18, 58, 0.55);
+  font-size: var(--name);
+  line-height: 1.2;
+}
+.lob-seat.is-in {
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.lob-seat.is-you {
+  border: 3px solid #ffd23f;
+  background: linear-gradient(90deg, #1d4ed8, #14307f);
+}
+.lob-seat > b,
+.lob-seat > .lob-rename {
+  flex: 1;
+  gap: 0.5em;
+  font-weight: 700;
+}
+.lob-seat:not(.is-in) > b {
+  color: #c6d6ff;
+}
+.lob-seat .lob-rename-field {
+  flex: 1;
+  min-width: 0;
+  height: 80%;
+}
+.lob-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: 50%;
+  background: rgba(143, 182, 255, 0.14);
+  font-size: calc(var(--avatar) * 0.4);
+  font-weight: 800;
+}
+.is-in > .lob-avatar {
+  background: #fff;
+  color: #14307f;
+}
+.lob .lob-avatar .lucide {
+  width: 60%;
+  height: 60%;
+}
+.lob-seat small {
+  flex: none;
+  color: #8fb6ff;
+  font-size: var(--tag);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lob-seat small.is-host {
+  color: #ffd23f;
+}
+.lob-seat small.is-ready {
+  color: #5ee08a;
+}
+.lob-seat small.is-off {
+  color: #ff9aab;
+}
+.lob-kick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: calc(var(--icon) * 1.8);
+  margin: 0 calc(var(--pad) * -0.7) 0 -0.4em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffb3bd;
+}
+html[data-screen='phone'] .lob-seats {
+  margin-block: 1px;
+}
+html[data-screen='phone'] .lob-seats--five {
+  --avatar: 19px;
+}
+html:not([data-screen='wide']) .lob-seat {
+  padding-left: 7px;
+}
+html:not([data-screen='wide']) .lob-seat.is-you {
+  border-width: 2px;
+}
+html[data-screen='portrait'] .lob-seats {
+  flex: none;
+  --avatar: 36px;
+}
+html[data-screen='portrait'] .lob-seat {
+  flex: none;
+  height: var(--seat-max);
+}
+.lob-ai {
+  flex: none;
+  justify-content: space-between;
+  height: var(--ai-h);
+  padding: 0 var(--pad);
+}
+.lob-ai i {
+  box-sizing: border-box;
+  width: calc(var(--icon) * 2.14);
+  height: calc(var(--icon) * 1.18);
+  padding: calc(var(--icon) * 0.14);
+  border-radius: var(--icon);
+  background: #3a4e7e;
+  transition: background-color 160ms;
+}
+.lob-ai i::after {
+  content: '';
+  display: block;
+  width: calc(var(--icon) * 0.9);
+  height: calc(var(--icon) * 0.9);
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms;
+}
+.lob-ai[aria-checked='true'] i {
+  background: #2563eb;
+}
+.lob-ai[aria-checked='true'] i::after {
+  transform: translateX(calc(var(--icon) * 0.96));
+}
+.lob-start {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--start-h);
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--r);
+  background: linear-gradient(180deg, #ffe066, #ffc21f);
+  color: #0a1433;
+  box-shadow: 0 0 34px rgba(255, 194, 31, 0.4);
+  font: 800 32px / 1 var(--font-display);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lob .lob-start .lucide {
+  width: 36px;
+  height: 36px;
+}
+.lob-start:disabled {
+  background: #54607f;
+  color: #d5dcee;
+  box-shadow: none;
+}
+.lob-start[aria-pressed='true'] {
+  background: #1f8a4c;
+  color: #fff;
+  box-shadow: none;
+}
+.lob-status {
+  flex: none;
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffd23f;
+  font-size: var(--label);
+  font-weight: 800;
+  line-height: var(--label-h);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lob-status.is-ready {
+  color: #5ee08a;
+}
+html:not([data-screen='wide']) .lob-start {
+  gap: 6px;
+  font-size: 20px;
+}
+html:not([data-screen='wide']) .lob .lob-start .lucide {
+  width: 21px;
+  height: 21px;
+}
+html[data-screen='phone'] :is(.lob-start, .lob-status) {
+  margin-top: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lob * {
+    transition: none !important;
+  }
+}
