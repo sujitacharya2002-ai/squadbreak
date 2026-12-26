@@ -1,0 +1,104 @@
+import React from 'react';
+import { BookOpen } from 'lucide-react';
+import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import type { PlayerCard } from '../data/gddData';
+import { CountryFlag } from './CountryFlag';
+import { SpecialHeroCard } from './PlayerTradingCard';
+import { Button, Modal } from './ui';
+
+export const getStatLabels = (card: PlayerCard): string[] =>
+  card.position === 'GK' ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS'] : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+
+/** The six ratings of a player, as big numbers. */
+export const PlayerStats: React.FC<{ card: PlayerCard }> = ({ card }) => (
+  <dl className="sb-stats">
+    {getStatLabels(card).map((label, i) => (
+      <div key={label}>
+        <dt>{label}</dt>
+        <dd>{card.stats[i] ?? 70}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+interface HotPlayerModalProps {
+  card: PlayerCard;
+  teammates: number;
+  title?: string;
+  note?: string;
+  actionLabel?: string;
+  onOpenRulebook?: () => void;
+  onClose: () => void;
+}
+
+/** Who the Hot Player is, and how many of their club mates you still need. */
+export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
+  card,
+  teammates,
+  title = 'Hot Player',
+  note,
+  actionLabel = 'Back to match',
+  onOpenRulebook,
+  onClose,
+}) => {
+  const { requiredForFinalWhistle: needed, bonusThreshold, bonusPoints, tier2BonusThreshold, tier2BonusPoints } =
+    TEAMMATE_SYNERGY_RULES;
+
+  return (
+    <Modal
+      ariaLabel={title}
+      size="md"
+      zLayer="overlay"
+      onClose={onClose}
+      title={title}
+      panelClassName="sb-pop-wide"
+      bodyClassName="sb-hot-pop"
+      footer={
+        <div className="flex justify-end gap-3">
+          {onOpenRulebook && (
+            <Button variant="secondary" size="md" leftIcon={<BookOpen />} onClick={onOpenRulebook}>
+              Rulebook
+            </Button>
+          )}
+          <Button variant="gold" size="md" onClick={onClose}>
+            {actionLabel}
+          </Button>
+        </div>
+      }
+    >
+      <div className="sb-hot-pop-card">
+        <SpecialHeroCard card={card} fireGlow />
+      </div>
+      <div className="sb-hot-pop-info">
+        <div>
+          <h3>{card.name}</h3>
+          <p>
+            <b>{card.club}</b>
+            <span>{card.fc27Position || card.position}</span>
+            <span>
+              <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
+            </span>
+          </p>
+        </div>
+        <PlayerStats card={card} />
+        <div className="sb-hot-pop-goal">
+          <div>
+            <strong>
+              {teammates}/{needed}
+            </strong>
+            <span>{card.club} teammates to win</span>
+          </div>
+          <ul>
+            <li>
+              <b>+{bonusPoints}</b> {bonusThreshold} teammates
+            </li>
+            <li>
+              <b>+{tier2BonusPoints}</b> {tier2BonusThreshold} or more
+            </li>
+          </ul>
+        </div>
+        {note && <p className="sb-hot-pop-note">{note}</p>}
+      </div>
+    </Modal>
+  );
+};

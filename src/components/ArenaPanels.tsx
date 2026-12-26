@@ -1,7 +1,7 @@
 import React from 'react';
 import { getRowTrackFraction } from '../hooks/useAdaptiveArena';
 
-const TEXT = 'text-[clamp(11px,calc(0.84*var(--vw)),14px)]';
+const TEXT = 'text-[clamp(12px,calc(1.02*var(--vw)),17px)]';
 
 /** Blue or red titled box, the building block of both match arenas. */
 export const ArenaPanel: React.FC<{

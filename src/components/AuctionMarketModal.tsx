@@ -58,7 +58,7 @@ const POSITION_BUTTONS: Array<{ key: PositionFilter; label: string }> = [
 ];
 
 const RARITY_BUTTONS: Array<{ key: RarityFilter; label: string }> = [
-  { key: 'ALL', label: 'RANK' },
+  { key: 'ALL', label: 'ALL' },
   { key: 'BRONZE', label: 'Bronze' },
   { key: 'SILVER', label: 'Silver' },
   { key: 'GOLD', label: 'Gold' },
@@ -366,13 +366,13 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
       bodyClassName="flex flex-col overflow-hidden"
     >
         {/* COMPACT SINGLE-LINE TOP HEADER */}
-        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#3B82F6]/50 bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#3B82F6]/50 bg-[#051438] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
               <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight truncate">
-              Pick a Player to Start Bidding
+            <h2 className="font-display sb-modal-title font-extrabold uppercase tracking-tight text-white leading-tight truncate">
+              Pick a player
             </h2>
           </div>
 
@@ -402,18 +402,18 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     ? 'Direct Purchase already used in this match'
                     : 'Direct Purchase (1 per match, skips bidding): Bronze 100C · Silver 200C · Gold 350C · Elite 500C'
                 }
-                className={`hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-[11px] font-extrabold ${
+                className={`hidden sm:inline-flex items-center gap-1.5 h-8 lg:h-10 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-xs font-extrabold ${
                   myDirectPurchaseUsed
                     ? 'border-white/15 bg-[#06153C] text-slate-400'
                     : 'border-emerald-400/75 bg-emerald-500/15 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
                 }`}
               >
                 <Zap className={`w-3.5 h-3.5 ${myDirectPurchaseUsed ? 'text-slate-500' : 'text-emerald-300'}`} />
-                <span>{myDirectPurchaseUsed ? 'Direct Buy Used' : '1× Direct Buy Ready'}</span>
+                <span>{myDirectPurchaseUsed ? 'Direct Buy Used' : '1 direct buy left'}</span>
               </div>
             )}
 
-            <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] shadow-[0_0_14px_rgba(250,204,21,0.16)] whitespace-nowrap shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-8 lg:h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] shadow-[0_0_14px_rgba(250,204,21,0.16)] whitespace-nowrap shrink-0">
               <GoldenCoinIcon className="w-4 h-4" />
               <span className="font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
                 {myCoins.toLocaleString()} Coins
@@ -424,7 +424,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close Player Pool"
-              className="w-8 h-8 rounded-xl border border-[#3B82F6]/60 bg-[#0A225A] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl border border-[#3B82F6]/60 bg-[#0A225A] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               <X className="w-4 h-4" />
             </button>
@@ -443,9 +443,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search player, club, nation, or position (e.g. 'arsenal gk')..."
+                placeholder="Search name, club or country"
                 aria-label="Search player, club, nationality, or position"
-                className="w-full h-8 sm:h-9 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
+                className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
               />
               {searchQuery ? (
                 <button
@@ -460,7 +460,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <kbd className="hidden md:inline-flex items-center justify-center px-1.5 h-5 rounded border border-[#3B82F6]/40 bg-[#071A4B] font-mono text-[10px] font-bold text-sky-300/75 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <kbd className="hidden md:inline-flex items-center justify-center px-1.5 h-5 rounded border border-[#3B82F6]/40 bg-[#071A4B] font-mono text-xs font-bold text-sky-300/75 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
                   /
                 </kbd>
               )}
@@ -471,7 +471,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               type="button"
               onClick={() => setTeammatesOnly((prev) => !prev)}
               aria-pressed={teammatesOnly}
-              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`h-8 lg:h-10 px-2.5 sm:px-3 rounded-xl border font-mono text-xs lg:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 teammatesOnly
                   ? 'border-sky-300 bg-sky-500/25 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
                   : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white hover:border-[#60A5FA]/70'
@@ -486,7 +486,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               type="button"
               onClick={() => setFiltersOpen((prev) => !prev)}
               aria-expanded={filtersOpen}
-              className={`sb-picker-filter-toggle h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`sb-picker-filter-toggle h-8 lg:h-10 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 filtersOpen
                   ? 'border-sky-300 bg-sky-500/25 text-sky-100'
                   : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white'
@@ -502,7 +502,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               onClick={handleResetFilters}
               disabled={!hasActiveFilters && sortOrder === 'PRICE_ASC'}
               title="Reset all filters"
-              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 lg:h-10 px-2.5 sm:px-3 rounded-xl border font-mono text-xs lg:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                 hasActiveFilters
                   ? 'border-rose-400/60 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30 cursor-pointer'
                   : 'border-white/15 bg-white/5 text-slate-300/75 hover:bg-white/10 cursor-pointer disabled:opacity-45 disabled:cursor-default'
@@ -532,7 +532,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                       key={btn.key}
                       type="button"
                       onClick={() => setPosFilter(btn.key)}
-                      className={`h-7 px-2 sm:px-2.5 rounded-lg font-display text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`h-7 lg:h-9 px-2 lg:px-3 rounded-lg font-display text-xs sm:text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.45)]'
                           : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/70'
@@ -556,7 +556,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                       key={btn.key}
                       type="button"
                       onClick={() => setRarityFilter(btn.key)}
-                      className={`h-7 px-2 rounded-lg font-mono text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`h-7 lg:h-9 px-2 lg:px-3 rounded-lg font-mono text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-[#E11D38] text-white shadow-[0_0_10px_rgba(225,29,56,0.4)]'
                           : 'text-slate-200 hover:text-white hover:bg-[#0A225A]/70'
@@ -575,7 +575,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 aria-label="Filter by Club"
                 value={clubFilter}
                 onChange={(e) => setClubFilter(e.target.value)}
-                className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
               >
                 <option value="ALL">All Clubs</option>
                 {availableClubs.map((club) => (
@@ -589,7 +589,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 aria-label="Filter by Nationality"
                 value={nationFilter}
                 onChange={(e) => setNationFilter(e.target.value)}
-                className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
               >
                 <option value="ALL">All Nations</option>
                 {availableNations.map((nat) => (
@@ -603,9 +603,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 aria-label="Filter by Min Bid"
                 value={priceFilter}
                 onChange={(e) => setPriceFilter(e.target.value as PriceRangeFilter)}
-                className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
               >
-                <option value="ALL">Any Min Bid</option>
+                <option value="ALL">Any bid</option>
                 <option value="UP_TO_50">Up to 50 Coins</option>
                 <option value="UP_TO_100">Up to 100 Coins</option>
                 <option value="UP_TO_200">Up to 200 Coins</option>
@@ -615,11 +615,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 aria-label="Sort Players"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
               >
-                <option value="PRICE_ASC">Bid: Low to High</option>
-                <option value="PRICE_DESC">Bid: High to Low</option>
-                <option value="RATING_DESC">Highest OVR</option>
+                <option value="PRICE_ASC">Lowest bid</option>
+                <option value="PRICE_DESC">Highest bid</option>
+                <option value="RATING_DESC">Best rating</option>
                 <option value="NAME_ASC">Name A–Z</option>
               </select>
             </div>
@@ -650,7 +650,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] gap-1.5 sm:gap-2 justify-items-center">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--pick-w),1fr))] gap-1.5 lg:gap-2.5 justify-items-center">
                   {filteredItems.map(({ source, player, price }) => {
                     const affordable = myCoins >= price;
                     const isHotTm = isSpecialPlayerTeammate(player, specialCard);
@@ -680,7 +680,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
                             : `${player.name} — Min Bid ${price}C`
                         }
-                        className={`relative w-[114px] flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                        className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                           disabled
                             ? 'border-white/10 bg-[#04102E]/60 opacity-50 cursor-not-allowed'
                             : isSelected
@@ -693,7 +693,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             <Check className="w-3 h-3 stroke-[3]" />
                           </div>
                         )}
-                        <div className="w-[100px] h-[150px] shrink-0 [&>div]:w-[100px] [&>div]:h-[150px] [&>div]:aspect-auto">
+                        <div className="w-full shrink-0">
                           <PlayerTradingCard
                             card={player}
                             compact
@@ -713,7 +713,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                           <span className="font-display text-xs font-extrabold text-amber-300 tabular-nums leading-tight">
                             {price}
                           </span>
-                          <span className="font-mono text-[9px] font-bold text-amber-200/85 leading-tight">
+                          <span className="font-mono text-xs font-bold text-amber-200/85 leading-tight">
                             {isDup ? 'OWNED' : affordable ? 'MIN' : 'LOW'}
                           </span>
                         </div>
@@ -740,7 +740,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   <div className="font-display text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2 min-w-0 truncate">
                     <span className="truncate">{selectedListing.player.name}</span>
                     {isSpecialPlayerTeammate(selectedListing.player, specialCard) && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#3A2A06] border border-[#F59E0B] font-mono text-[10px] font-extrabold text-[#FEF08A] shrink-0">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#3A2A06] border border-[#F59E0B] font-mono text-xs font-extrabold text-[#FEF08A] shrink-0">
                         HOT TEAMMATE
                       </span>
                     )}
@@ -802,7 +802,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     leftIcon={<Gavel className="w-4 h-4" />}
                     className="uppercase tracking-wider"
                   >
-                    Start Bid ({selectedListing.price} Coins)
+                    Start Bid ({selectedListing.price} coins)
                   </Button>
                 </div>
               </>
@@ -811,9 +811,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
                   {isMyTurn
                     ? myDirectPurchaseUsed
-                      ? 'Click any footballer above to nominate for auction — click again or press Start Bid.'
-                      : 'Select any footballer to Start Bid or use your 1× Direct Buy (Bronze 100 · Silver 200 · Gold 350 · Elite 500C).'
-                    : 'Browsing pool — you can bring up a player for bid on your turn.'}
+                      ? 'Pick a player to start the bid.'
+                      : 'Pick a player to start the bid, or buy one player at once without bidding.'
+                    : 'You can start a bid when it is your turn.'}
                 </span>
                 <Button variant="secondary" size="sm" onClick={onClose}>
                   Close

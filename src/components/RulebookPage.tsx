@@ -127,7 +127,7 @@ function scoreRows(mode: RulebookMode) {
 }
 
 /** What each power card asks for. Both online modes use the same cards. */
-const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; limit?: string }>> = {
+export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; limit?: string }>> = {
   LEGEND_TRADE: { count: 3, who: 'same club', limit: 'Once per club' },
   COUNTRYMEN: { count: 3, who: 'same country', limit: 'Once per country' },
   ELITE_SQUAD: { count: 2, who: 'rated Elite' },

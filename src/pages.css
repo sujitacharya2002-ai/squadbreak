@@ -155,7 +155,7 @@
 .sbp .sbp-seat > svg { width: 2.2em; height: 2.2em; color: #8fb6ff; }
 .sbp-avatar { width: 2.5em; height: 2.5em; border-radius: 50%; background: #fff; color: #0e3a9e; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 1.3em; }
 .sbp-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: 700; line-height: 1.15; }
-.sbp-seat small { font-size: 0.8em; font-weight: 600; color: #c3d3f5; white-space: nowrap; }
+.sbp-seat small { font-size: 0.88em; font-weight: 600; color: #c3d3f5; white-space: nowrap; }
 .sbp-seat--you small { color: #ffe08a; }
 .sbp-seat-x { position: absolute; right: 0; top: 0; width: 2.4em; height: 2.4em; display: grid; place-items: center; border: 0; background: transparent; color: #ffb3bd; }
 .sbp-seat-name { border: 0; padding: 0.35em 0.2em; background: transparent; color: #fff; max-width: 100%; display: flex; align-items: center; gap: 0.3em; }

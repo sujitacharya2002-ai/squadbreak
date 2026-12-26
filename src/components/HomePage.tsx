@@ -101,7 +101,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       ))}
     </div>
 
-    <h1 className="sbp-b sbp-title" style={place([49, 244, 520, undefined, 58], [24, 144, 390, undefined, 32])}>
+    <h1 className="sbp-b sbp-title" style={place([62, 244, 520, undefined, 58], [24, 144, 390, undefined, 32])}>
       Draft your eleven
       <br />
       Beat your friends

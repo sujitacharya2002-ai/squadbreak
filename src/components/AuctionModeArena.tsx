@@ -3,37 +3,25 @@ import { FormationRevealStage } from './FormationRevealStage';
 import {
   AlertTriangle,
   Award,
-  BookOpen,
   Check,
   Clock,
-  Copy,
-  Flame,
   Gavel,
-  Home,
   Lock,
-  LogOut,
   Maximize2,
   Menu,
   Minimize2,
   Minus,
-  Play,
   Plus,
   RotateCcw,
-  Settings,
   Shield,
   Trophy,
-  User,
   Users,
-  Volume2,
-  VolumeX,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import {
   FORMATIONS,
-  LEAGUE_HOME_NATION,
-  LeagueName,
   PlayerCard,
   Position,
   RuleCardSpec,
@@ -85,7 +73,6 @@ import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
 import { WhistleIcon } from './ArenaVisuals';
 import {
-  MatchIntroOverlay,
   MatchRankingRow,
   VictoryResultsOverlay,
 } from './GameOverlays';
@@ -102,9 +89,9 @@ import {
 } from './lazyArenaModals';
 import { DeckCardBack } from './DeckCardBack';
 import { SquadRulesPage } from './SquadRulesPage';
-import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
+import { HotPlayerModal } from './HotPlayerModal';
+import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
-import { Button, Modal } from './ui';
 
 const AuctionCountdownText: React.FC<{
   expiresAt?: number | null;
@@ -317,7 +304,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const [hoveredSwapSlotKey, setHoveredSwapSlotKey] = useState<string | null>(null);
   const [selectingPowerId, setSelectingPowerId] = useState<PowerCardId | null>(null);
   const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
-  const [showAuctionRulesOverlay, setShowAuctionRulesOverlay] = useState<boolean>(false);
   const [preMatchStage, setPreMatchStage] = useState<'NONE' | 'RULES' | 'FORMATION'>('NONE');
   const [formationRevealed, setFormationRevealed] = useState<boolean>(false);
   const [isDrawingFormation, setIsDrawingFormation] = useState<boolean>(false);
@@ -521,7 +507,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const localOverlayPaused =
     showMenuModal ||
-    showAuctionRulesOverlay ||
     showRulebook ||
     showRulesModal ||
     isDrawingFormation ||
@@ -1204,7 +1189,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* Center: Current Game Status & Active Turn / Live Bidding Pill */}
             <div className="sb-auction-topbar-info flex items-center justify-center min-w-0 max-w-[calc(42*var(--vw))] relative z-10">
               <span
-                className={`inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm ${
+                className={`inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm ${
                   timerPaused && isLiveBidding
                     ? 'border-sky-300/75 bg-sky-500/20 text-sky-100'
                     : isLiveBidding
@@ -1245,10 +1230,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             <div className="flex items-center justify-end gap-[clamp(5px,calc(0.5*var(--vw)),8px)] min-w-0 relative z-10">
               <div className="inline-flex items-center gap-1.5 h-[clamp(20px,calc(2.9*var(--vh)),30px)] px-[clamp(7px,calc(0.75*var(--vw)),12px)] rounded-full border-[1.2px] border-[#EAB308]/80 bg-[#0A225A] shadow-[0_0_14px_rgba(234,179,8,0.2)] shrink-0">
                 <GoldenCoinIcon className="w-[clamp(12px,calc(1.5*var(--vh)),15px)] h-[clamp(12px,calc(1.5*var(--vh)),15px)] shrink-0" />
-                <span className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FDE047] tabular-nums leading-none">
+                <span className="font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold text-[#FDE047] tabular-nums leading-none">
                   {auctionState.myCoins.toLocaleString()}
                 </span>
-                <span className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FDE047]/90 leading-none">
+                <span className="font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold text-[#FDE047]/90 leading-none">
                   Coins
                 </span>
               </div>
@@ -1339,7 +1324,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </span>
                   {p.subtitle && !isEnded && (
                     <span
-                      className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold tabular-nums shrink-0 ${
+                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold tabular-nums shrink-0 ${
                         isHighlighted ? 'text-[#FEF08A]' : 'text-[#93C5FD]'
                       }`}
                     >
@@ -1362,7 +1347,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <span className="font-display text-xs font-extrabold uppercase tracking-wide text-amber-200 shrink-0">
                     ELIMINATED — OUT OF COINS
                   </span>
-                  <span className="text-rose-100 text-[11px] font-medium truncate">
+                  <span className="text-rose-100 text-xs font-medium truncate">
                     Spectating remaining managers.
                   </span>
                 </div>
@@ -1371,7 +1356,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     <button
                       type="button"
                       onClick={() => sendWs({ type: 'REMATCH' })}
-                      className="h-6 px-2.5 rounded-lg bg-amber-300 text-slate-950 font-display text-[11px] font-extrabold uppercase hover:brightness-105 cursor-pointer"
+                      className="h-6 px-2.5 rounded-lg bg-amber-300 text-slate-950 font-display text-xs font-extrabold uppercase hover:brightness-105 cursor-pointer"
                     >
                       New Match
                     </button>
@@ -1379,7 +1364,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <button
                     type="button"
                     onClick={onLeaveRoom}
-                    className="h-6 px-2.5 rounded-lg border border-white/30 bg-black/25 text-white font-display text-[11px] font-extrabold uppercase hover:bg-black/40 cursor-pointer"
+                    className="h-6 px-2.5 rounded-lg border border-white/30 bg-black/25 text-white font-display text-xs font-extrabold uppercase hover:bg-black/40 cursor-pointer"
                   >
                     {isLocalSolo ? 'Exit' : 'Leave'}
                   </button>
@@ -1454,14 +1439,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* A. SQUAD POINTS (Clean Points-Only Readout — Figma Artboard 1) */}
             <div className="min-w-0 min-h-[clamp(38px,calc(8.5*var(--vh)),96px)] rounded-xl border border-[#E11D38]/75 bg-gradient-to-br from-[#4A1033] via-[#0B2A70] to-[#071948] px-[clamp(8px,calc(0.75*var(--vw)),12px)] py-[clamp(6px,calc(1*var(--vh)),12px)] flex flex-col items-center justify-center gap-1 relative overflow-hidden">
               {inspectedRevealed && (
-                <div className="relative z-10 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold uppercase tracking-wider text-sky-200 truncate max-w-full">
+                <div className="relative z-10 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold uppercase tracking-wider text-sky-200 truncate max-w-full">
                   {inspectedSeatInfo?.displayName ?? 'Opponent'} · {displayedFormation.code}
                 </div>
               )}
 
               <div className="relative z-10 font-display text-[clamp(22px,calc(2.45*var(--vw)),38px)] font-black text-white tabular-nums leading-none tracking-tight flex items-baseline justify-center gap-1.5 whitespace-nowrap">
                 <span>{displayedTotalPoints}</span>
-                <span className="text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-extrabold lowercase tracking-normal text-[#BFDBFE]">
+                <span className="text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-extrabold lowercase tracking-normal text-[#BFDBFE]">
                   points
                 </span>
               </div>
@@ -1470,7 +1455,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectedSeatIndex(sm.mySeatIndex)}
-                  className="relative z-10 font-mono text-[10px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
+                  className="relative z-10 font-mono text-xs text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
                 >
                   Back to My XI
                 </button>
@@ -1480,22 +1465,22 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* B. AUCTION OBJECTIVES (Blue Header + Required Bars + Bonus Footer) */}
             <div className="min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider uppercase text-white truncate">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider uppercase text-white truncate">
                   OBJECTIVES
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold text-[#FEF08A] tabular-nums shrink-0">
+                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold text-[#FEF08A] tabular-nums shrink-0">
                   {`${panelScore.objectiveEval.objectives.filter((o) => o.passed).length}/${panelScore.objectiveEval.objectives.length || 2}`}
                 </span>
               </div>
 
               <div className="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)] leading-tight">
+                  <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
                     <span className="font-semibold text-white truncate">
                       Points
                     </span>
                     <span
-                      className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold shrink-0 tabular-nums ${
+                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
                         panelSquadPoints >= targetPoints ? 'text-[#FDE047]' : 'text-[#93C5FD]'
                       }`}
                     >
@@ -1515,12 +1500,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)] leading-tight">
+                  <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
                     <span className="font-semibold text-white truncate">
                       Teammates
                     </span>
                     <span
-                      className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold shrink-0 tabular-nums ${
+                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
                         panelScore.metrics.specialTeammatesCount >=
                         TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
                           ? 'text-[#FDE047]'
@@ -1547,7 +1532,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
 
                 <div title="Bonus points for having 4 or 5 Hot Player teammates"
-                  className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]">
+                  className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)]">
                   <span className="text-sky-200/85 font-semibold truncate">
                     {TEAMMATE_SYNERGY_RULES.bonusThreshold}: +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}: +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
                   </span>
@@ -1569,7 +1554,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* C. HOT PLAYER (Crimson Header + Gold REVEALED Badge + Centered Card) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#C8102E] to-[#E11D38] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-wider text-white truncate">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white truncate">
                   HOT PLAYER
                 </span>
               </div>
@@ -1596,11 +1581,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* D. HOT TEAMMATES (Blue Header + Checkmarked Rows + Helper Hint) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider uppercase text-white truncate">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider uppercase text-white truncate">
                   HOT TEAMMATES
                 </span>
                 <span
-                  className={`sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tabular-nums shrink-0 ${
+                  className={`sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tabular-nums shrink-0 ${
                     displayedScore.metrics.specialTeammatesCount >= 3
                       ? 'text-[#34D399]'
                       : 'text-[#FEF08A]'
@@ -1617,7 +1602,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       {displayedHotTeammates.map(([key, card]) => (
                         <div
                           key={key}
-                          className="flex items-center justify-between gap-1.5 py-[clamp(2.5px,calc(0.42*var(--vh)),5px)] text-[clamp(11px,calc(0.84*var(--vw)),14px)] leading-tight text-white"
+                          className="flex items-center justify-between gap-1.5 py-[clamp(2.5px,calc(0.42*var(--vh)),5px)] text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight text-white"
                           title={card.name}
                         >
                           <span className="truncate font-semibold">{card.name}</span>
@@ -1626,7 +1611,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       ))}
                     </div>
                     {displayedScore.metrics.specialTeammatesCount < 3 && (
-                      <div className="shrink-0 text-[clamp(11px,calc(0.84*var(--vw)),14px)] text-[#9FB6E3] leading-tight pt-0.5">
+                      <div className="shrink-0 text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-tight pt-0.5">
                         Need {3 - displayedScore.metrics.specialTeammatesCount} more{' '}
                         {sm.specialCard?.club ?? 'Hot Club'} teammate
                         {3 - displayedScore.metrics.specialTeammatesCount === 1 ? '' : 's'}
@@ -1635,7 +1620,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </>
                 ) : (
                   <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1">
-                    <p className="text-[clamp(11px,calc(0.84*var(--vw)),14px)] text-[#9FB6E3] leading-snug">
+                    <p className="text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-snug">
                       Need 3 {sm.specialCard?.club ?? 'Hot Club'} teammates
                     </p>
                   </div>
@@ -1702,16 +1687,15 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-3 border-b border-amber-500/60 shadow-[0_6px_20px_rgba(250,204,21,0.35)]">
                   <div className="flex items-center gap-2 min-w-0">
                     <Gavel className="w-4 h-4 text-slate-950 shrink-0" />
-                    <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),14px)] font-black uppercase tracking-wide truncate">
-                      WON FOR {activeLot.currentBid}C! CLICK A GLOWING{' '}
-                      {activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position}{' '}
-                      CARD TO PLACE {activeLot.player.name}
+                    <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
+                      WON FOR {activeLot.currentBid}. TAP A GLOWING{' '}
+                      {activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position} CARD
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {activeHoveredSwapPreview && (
                       <span
-                        className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-black tabular-nums border shadow-sm ${
+                        className={`px-2.5 py-0.5 rounded-full font-mono text-xs font-black tabular-nums border shadow-sm ${
                           activeHoveredSwapPreview.delta > 0
                             ? 'bg-emerald-950 text-emerald-300 border-emerald-400/70'
                             : activeHoveredSwapPreview.delta < 0
@@ -1724,8 +1708,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         {activeHoveredSwapPreview.delta}P)
                       </span>
                     )}
-                    <span className="font-mono text-[12px] font-extrabold uppercase whitespace-nowrap">
-                      Replaced → Discard Bid
+                    <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap">
+                      The player you drop goes to bidding
                     </span>
                   </div>
                 </div>
@@ -1747,12 +1731,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   } right-2 z-20 flex items-center gap-1.5`}
                 >
                   {inspectedRevealed && (
-                    <span className="rounded-full bg-[#071A4A]/92 border border-[#3B82F6]/80 px-2.5 py-0.5 shadow-md font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wide uppercase text-sky-100">
+                    <span className="rounded-full bg-[#071A4A]/92 border border-[#3B82F6]/80 px-2.5 py-0.5 shadow-md font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide uppercase text-sky-100">
                       {inspectedSeatInfo?.displayName ?? 'Opponent'}&apos;s XI
                     </span>
                   )}
                   {outOfPosCount > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/95 border border-rose-300/60 text-white font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold shadow-md">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/95 border border-rose-300/60 text-white font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold shadow-md">
                       <AlertTriangle className="w-3 h-3" />
                       <span>{outOfPosCount} OUT OF POS</span>
                     </span>
@@ -1801,7 +1785,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             width: `${pitchCardMetrics.cardWidth}px`,
                             flexShrink: 0,
                           }}
-                          className={`relative aspect-[5/7] rounded-xl border border-dashed flex items-center justify-center font-mono text-[10px] font-bold ${
+                          className={`relative aspect-[5/7] rounded-xl border border-dashed flex items-center justify-center font-mono text-xs font-bold ${
                             isEligibleSwapSlot
                               ? 'border-amber-300 bg-amber-400/20 text-amber-200 cursor-pointer animate-pulse'
                               : 'border-[#3B82F6]/50 bg-[#041236]/80 text-sky-200'
@@ -1809,7 +1793,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         >
                           {pos === 'ATK' ? 'ATT' : pos}
                           {isEligibleSwapSlot && isHoveredSwap && swapPreview && (
-                            <span className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-slate-950/95 border border-amber-300 text-amber-200 font-mono text-[10px] font-black whitespace-nowrap">
+                            <span className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-slate-950/95 border border-amber-300 text-amber-200 font-mono text-xs font-black whitespace-nowrap">
                               {swapPreview.beforePts}P→{swapPreview.afterPts}P
                             </span>
                           )}
@@ -1864,7 +1848,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         />
                         {isEligibleSwapSlot && (
                           <div
-                            className={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-40 px-2 py-0.5 rounded-full font-mono text-[10px] font-black uppercase tracking-wider shadow whitespace-nowrap border ${
+                            className={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 z-40 px-2 py-0.5 rounded-full font-mono text-xs font-black uppercase tracking-wider shadow whitespace-nowrap border ${
                               isHoveredSwap && swapPreview
                                 ? swapPreview.delta > 0
                                   ? 'bg-emerald-950/95 text-emerald-300 border-emerald-300'
@@ -1882,7 +1866,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           </div>
                         )}
                         {isOutOfPos && !isEligibleSwapSlot && (
-                          <div className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-black uppercase tracking-wider shadow whitespace-nowrap">
+                          <div className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black uppercase tracking-wider shadow whitespace-nowrap">
                             OUT OF POS
                           </div>
                         )}
@@ -1987,10 +1971,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             {/* A. PLAYER'S DECK (lit on your pick turn, dimmed while a player is being auctioned) */}
             <div className="sb-auction-deck-panel h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center justify-between gap-1.5">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-wider text-white truncate">
+                <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white truncate">
                   PLAYER&apos;S DECK
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase truncate text-[#FEF08A]">
+                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase truncate text-[#FEF08A]">
                   {isEnded
                     ? 'ENDED'
                     : amEliminated
@@ -2042,13 +2026,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 >
                   {/* Top Header Bar: LIVE BIDDING + Amber Timer Pill */}
                   <div className="sb-auction-panel-hdr shrink-0 px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center justify-between gap-2 bg-gradient-to-r from-[#C8102E] to-[#E11D38]">
-                    <span className="sb-auction-panel-hdr-title font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5 truncate">
+                    <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5 truncate">
                       <Gavel className="w-4 h-4 text-[#FCD34D] shrink-0" />
                       <span className="truncate">{firstDiscard && !activeLot ? 'OPEN DISCARD' : 'LIVE BIDDING'}</span>
                     </span>
 
                     {isLiveBidding ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#F59E0B] bg-[#020A22]/60 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-[#FEF3C7] shrink-0 tabular-nums">
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#F59E0B] bg-[#020A22]/60 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-[#FEF3C7] shrink-0 tabular-nums">
                         <Clock className="w-[clamp(9px,calc(1.1*var(--vh)),11.5px)] h-[clamp(9px,calc(1.1*var(--vh)),11.5px)] text-[#FCD34D]" />
                         <AuctionCountdownText
                           expiresAt={activeLot?.bidTurnExpiresAt}
@@ -2060,11 +2044,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         />
                       </span>
                     ) : activeLot?.phase === 'ASSIGN_SLOT' ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300/75 bg-black/30 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-amber-200 shrink-0">
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300/75 bg-black/30 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-amber-200 shrink-0">
                         SLOTTING
                       </span>
                     ) : !firstDiscard || !canUsePositionDecks ? null : (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-white/30 bg-black/25 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wider text-white shrink-0">
+                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-white/30 bg-black/25 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-white shrink-0">
                         <Check className="w-[clamp(9px,calc(1.1*var(--vh)),12px)] h-[clamp(9px,calc(1.1*var(--vh)),12px)] text-emerald-300" />
                         <span>YOUR TURN</span>
                       </span>
@@ -2098,7 +2082,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           ) : (
                             <div className="sb-auction-card-fit-lot aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
                               <Gavel className="w-[clamp(16px,calc(2.6*var(--vh)),28px)] h-[clamp(16px,calc(2.6*var(--vh)),28px)] text-sky-300" />
-                              <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-bold text-sky-100 leading-tight whitespace-nowrap">
+                              <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100 leading-tight whitespace-nowrap">
                                 No player yet
                               </span>
                             </div>
@@ -2330,12 +2314,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       className="sb-auction-bidder-box shrink-0 max-h-[42%] border-t border-[#2563EB]/45 pt-[clamp(5px,calc(0.6*var(--vh)),8px)] flex flex-col gap-[clamp(4px,calc(0.5*var(--vh)),6px)] overflow-hidden"
                     >
                       <div className="shrink-0 flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase text-white tracking-wider">
+                        <span className="inline-flex items-center gap-1.5 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase text-white tracking-wider">
                           <Users className="w-[clamp(10px,calc(1.2*var(--vh)),12px)] h-[clamp(10px,calc(1.2*var(--vh)),12px)] text-[#60A5FA] shrink-0" />
                           <span>BIDDER STATUS</span>
                         </span>
                         {activeLot && (
-                          <span className="font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold text-[#93C5FD] tabular-nums">
+                          <span className="font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold text-[#93C5FD] tabular-nums">
                             {activeLot.passedSeatIndices.length} Passed
                           </span>
                         )}
@@ -2401,13 +2385,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           return (
                             <div
                               key={seat.seatIndex}
-                              className={`min-h-[24px] rounded-md border px-1.5 py-1 flex items-center justify-between gap-1.5 text-[clamp(11px,calc(0.84*var(--vw)),14px)] leading-tight ${pillClass}`}
+                              className={`min-h-[24px] rounded-md border px-1.5 py-1 flex items-center justify-between gap-1.5 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight ${pillClass}`}
                             >
                               <span className={`font-semibold ${isMeSeat ? 'shrink-0' : 'truncate min-w-0'}`}>
                                 {isMeSeat ? 'You' : seat.displayName.split(' ')[0]}
                               </span>
                               <span
-                                className={`font-display text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tracking-tight shrink-0 tabular-nums ${statusTextClass}`}
+                                className={`font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-tight shrink-0 tabular-nums ${statusTextClass}`}
                               >
                                 {statusText}
                               </span>
@@ -2428,7 +2412,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <button
                     type="button"
                     onClick={() => sendWs({ type: 'REMATCH' })}
-                    className={`inline-flex items-center justify-center gap-1.5 h-full px-3 text-[clamp(10px,calc(0.8*var(--vw)),14px)] font-display font-extrabold rounded-xl cursor-pointer whitespace-nowrap shadow-md ${
+                    className={`inline-flex items-center justify-center gap-1.5 h-full px-3 text-[clamp(12px,calc(1*var(--vw)),17px)] font-display font-extrabold rounded-xl cursor-pointer whitespace-nowrap shadow-md ${
                       room.isHost || myRematchVoted
                         ? 'bg-gradient-to-b from-[#E11D38] to-[#B91C1C] text-white hover:brightness-110'
                         : 'border border-[#3B82F6]/70 bg-[#0A225A]/90 text-white hover:bg-[#12337E]'
@@ -2446,7 +2430,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowResultsModal(true)}
-                    className="inline-flex items-center justify-center gap-1.5 h-full px-3 text-[clamp(10px,calc(0.8*var(--vw)),14px)] font-display font-extrabold rounded-xl bg-[#ECC953] text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap shadow-md"
+                    className="inline-flex items-center justify-center gap-1.5 h-full px-3 text-[clamp(12px,calc(1*var(--vw)),17px)] font-display font-extrabold rounded-xl bg-[#ECC953] text-slate-950 hover:bg-amber-300 cursor-pointer whitespace-nowrap shadow-md"
                   >
                     <Trophy className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)] shrink-0" />
                     <span>Results</span>
@@ -2487,7 +2471,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     </span>
                   </div>
                   <span
-                    className={`relative z-10 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+                    className={`relative z-10 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
                       canCallFinalWhistle ? 'text-[#3A2304]/80' : 'text-[#FFD9DF]'
                     }`}
                   >
@@ -2608,30 +2592,15 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           />
         )}
 
-        {/* IN-MATCH AUCTION MODE RULES OVERLAY */}
-        {showAuctionRulesOverlay && (
-          <MultiplayerModeRulesModal
-            modeId="mode-auction"
-            league={sm.league}
-            playerCount={sm.seatSummaries.length}
-            auctionConfig={auctionState.config}
-            onContinue={() => setShowAuctionRulesOverlay(false)}
-            onClose={() => setShowAuctionRulesOverlay(false)}
-          />
-        )}
-
-        {/* HOT PLAYER DETAIL & POWER CHART OVERLAY (When Clicking Revealed Hot Player Card) */}
         {showRulesModal && sm.specialCard && (
-          <MatchIntroOverlay
-            league={sm.league}
-            formationCode={myFormationSpec.code}
-            formationName={myFormationSpec.name}
-            playerCount={sm.seatSummaries.length}
-            specialCard={sm.specialCard}
-            activeRules={[activeRuleForIntro]}
-            isPracticeMode={false}
-            inMatch
-            onKickOff={() => setShowRulesModal(false)}
+          <HotPlayerModal
+            card={sm.specialCard}
+            teammates={panelScore.metrics.specialTeammatesCount}
+            onOpenRulebook={() => {
+              setShowRulesModal(false);
+              setShowRulebook(true);
+            }}
+            onClose={() => setShowRulesModal(false)}
           />
         )}
 
@@ -2662,159 +2631,27 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           />
         )}
 
-        {/* ROOM OPTIONS MENU MODAL */}
-        <Modal
+        <RoomMenuModal
           open={showMenuModal}
           onClose={() => setShowMenuModal(false)}
-          ariaLabel="Room Options Menu"
-          title={`${room.roomName} · ${room.code}`}
-          subtitle={`Match #${room.matchNumber || 1} · Auction Mode · ${LEAGUE_HOME_NATION[sm.league as LeagueName]?.label ?? sm.league}`}
-          size="sm"
-          zLayer="overlay"
-          bodyClassName="p-5"
-        >
-          <div className="space-y-2">
-            <Button
-              variant="secondary"
-              size="full"
-              onClick={() => {
-                setShowMenuModal(false);
-                setShowAuctionRulesOverlay(true);
-              }}
-              leftIcon={<Flame className="w-4 h-4 text-[#FB923C]" />}
-            >
-              Auction Rules &amp; Hot Player
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="full"
-              onClick={() => {
-                setShowMenuModal(false);
-                setShowRulebook(true);
-              }}
-              leftIcon={<BookOpen className="w-4 h-4 text-sky-300" />}
-            >
-              Open Official Rulebook
-            </Button>
-
-            {!isLocalSolo && (
-              <Button
-                variant="chip"
-                size="full"
-                active={copiedLink}
-                onClick={handleCopyInvite}
-                leftIcon={copiedLink ? <Check className="w-4 h-4 text-sky-300" /> : <Copy className="w-4 h-4" />}
-              >
-                {copiedLink ? 'Invite Link Copied!' : `Copy Invite Link (?room=${room.code})`}
-              </Button>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  onOpenProfile();
-                }}
-                leftIcon={<User className="w-4 h-4 text-amber-300" />}
-              >
-                Profile
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-fullscreen-toggle="true"
-                onClick={handleToggleFullscreen}
-                leftIcon={isFsActive ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              >
-                {isFsActive ? 'Exit Fullscreen' : 'Fullscreen'}
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-                leftIcon={
-                  settings.soundEnabled ? (
-                    <Volume2 className="w-4 h-4 text-sky-300" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-slate-400" />
-                  )
-                }
-              >
-                {settings.soundEnabled ? 'SFX On' : 'SFX Muted'}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  onOpenSettings();
-                }}
-                leftIcon={<Settings className="w-4 h-4 text-sky-300" />}
-              >
-                Settings
-              </Button>
-            </div>
-
-            {isEnded && room.isHost && (
-              <Button
-                variant="gold"
-                size="full"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  sendWs({ type: 'REMATCH' });
-                }}
-                leftIcon={<Play className="w-4 h-4 fill-current" />}
-              >
-                Instant Rematch
-              </Button>
-            )}
-
-            {room.isHost && isDevUiEnabled() && (
-              <Button
-                variant="primary"
-                size="full"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  sendWs({ type: 'RETURN_TO_LOBBY' });
-                }}
-                leftIcon={<Users className="w-4 h-4" />}
-              >
-                Return Room to Lobby
-              </Button>
-            )}
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  onLeaveRoom();
-                }}
-                leftIcon={<LogOut className="w-3.5 h-3.5" />}
-              >
-                Leave Room
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setShowMenuModal(false);
-                  onReturnHome();
-                }}
-                leftIcon={<Home className="w-3.5 h-3.5" />}
-              >
-                Home
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          roomName={room.roomName}
+          roomCode={isLocalSolo ? undefined : room.code}
+          subtitle={`Auction Mode, ${sm.league}`}
+          copied={copiedLink}
+          soundEnabled={settings.soundEnabled}
+          fullscreen={isFsActive}
+          onHotPlayer={sm.specialCard ? () => setShowRulesModal(true) : undefined}
+          onRulebook={() => setShowRulebook(true)}
+          onCopyInvite={handleCopyInvite}
+          onProfile={onOpenProfile}
+          onToggleFullscreen={handleToggleFullscreen}
+          onToggleSound={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+          onSettings={onOpenSettings}
+          onRematch={isEnded && room.isHost ? () => sendWs({ type: 'REMATCH' }) : undefined}
+          onReturnToLobby={room.isHost && isDevUiEnabled() ? () => sendWs({ type: 'RETURN_TO_LOBBY' }) : undefined}
+          onLeave={onLeaveRoom}
+          onHome={onReturnHome}
+        />
 
         {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
       </div>

@@ -32,6 +32,8 @@ import {
   emptyLegendCatalog,
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
+import { POWER_NEEDS } from './RulebookPage';
+import { SpecPowerTradingCard } from './PowerTradingCard';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
 
@@ -100,13 +102,15 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     league,
     powerId
   );
-  const tradeTargetLabel = tradeSpecialCard ? 'Legend or Hot Player teammate' : 'Legend';
-  const tradeRuleSummary =
-    powerId === 'LEGEND_TRADE'
-      ? `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · trade 1 for an available ${tradeTargetLabel} · once per club per match · the other 2 stay`
-      : powerId === 'COUNTRYMEN'
-      ? `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · trade 1 for an available ${tradeTargetLabel} · once per nation per match · the other 2 stay`
-      : `Rule: ${def.title} needs ${def.activationCondition.toLowerCase()} · ${def.effectDescription}`;
+  const tradeNeed = POWER_NEEDS[powerId];
+  const tradeRuleSummary = [
+    `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take ${
+      tradeSpecialCard ? 'a Legend or a Hot Player teammate' : 'a Legend'
+    }.`,
+    tradeNeed?.limit && `${tradeNeed.limit}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const unusedGroups = useMemo(
     () => evaluation.tradeGroups.filter((g) => !g.alreadyUsedThisGroup),
@@ -384,6 +388,38 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return null;
   }
 
+  if (!isModalActivatable || allEligibleOutgoingEntries.length === 0) {
+    const poolIsEmpty =
+      getAllEligibleLegendsForPool(league, pitchCards, specialCard ? [specialCard] : [], {
+        restrictToSelectedLeague,
+        unavailablePool,
+        specialCard: tradeSpecialCard,
+      }).length === 0;
+    return (
+      <Modal
+        ariaLabel={def.title}
+        title={def.title}
+        size="sm"
+        zLayer="overlay"
+        closeOnEscape={false}
+        onClose={onCancel}
+        bodyClassName="sb-power-pop"
+      >
+        <div>
+          <SpecPowerTradingCard powerId={powerId} runtimeStatus="READY" matchPlayerAspect />
+        </div>
+        <p>
+          {poolIsEmpty
+            ? 'Every card you could trade for is already taken.'
+            : `You need ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who}.`}
+        </p>
+        <Button variant="gold" size="md" onClick={onCancel} className="min-w-40">
+          Back to match
+        </Button>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open
@@ -393,24 +429,24 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
       zLayer="overlay"
       closeOnEscape={false}
       hideHeader
-      panelClassName="border-2 sb-picker-modal border-[#EAB308]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99 shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
+      panelClassName="sb-picker-modal border-2 border-[#3B82F6]/85 bg-gradient-to-b from-[#0A2563]/97 via-[#071844]/98 to-[#041033]/99 shadow-[0_28px_90px_rgba(0,0,0,0.92)]"
       bodyClassName="flex flex-col overflow-hidden"
     >
         {/* Top Header */}
-        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-amber-300/60 bg-gradient-to-r from-[#8A5A06] via-[#C9970F] to-[#8A5A06] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#3B82F6]/50 bg-[#051438] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#FDE047] bg-[#3A2A06] flex items-center justify-center text-[#FDE047] shrink-0 shadow">
               <Crown className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <h2 className="font-display text-sm sm:text-xl lg:text-2xl font-black tracking-tight text-white leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-              Trade · {def.title}
+            <h2 className="font-display sb-modal-title font-extrabold uppercase tracking-tight text-white leading-tight truncate">
+              Trade with {def.title}
             </h2>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[#FDE047] bg-[#3A2A06] shadow-sm whitespace-nowrap shrink-0">
-              <span className="font-mono text-[11px] font-extrabold text-[#FEF08A] tabular-nums">
-                Available: {allTradableLegends.length} Left
+            <div className="inline-flex items-center gap-1.5 h-8 lg:h-10 px-3 rounded-xl border border-[#FDE047] bg-[#3A2A06] shadow-sm whitespace-nowrap shrink-0">
+              <span className="font-mono text-xs font-extrabold text-[#FEF08A] tabular-nums">
+                {allTradableLegends.length} cards left
               </span>
             </div>
 
@@ -418,7 +454,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               type="button"
               onClick={onCancel}
               aria-label="Close modal"
-              className="w-8 h-8 rounded-xl border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#E11D38] hover:border-[#FB7185] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               <X className="w-4 h-4" />
             </button>
@@ -426,39 +462,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
         </header>
 
         {/* Body */}
-        {!isModalActivatable || allEligibleOutgoingEntries.length === 0 ? (
-          /* INELIGIBLE TRADE STATE */
-          (() => {
-            const totalLegendsRemaining = getAllEligibleLegendsForPool(
-              league,
-              pitchCards,
-              specialCard ? [specialCard] : [],
-              { restrictToSelectedLeague, unavailablePool, specialCard: tradeSpecialCard }
-            ).length;
-            const allLegendsExhausted = totalLegendsRemaining === 0;
-            const scopeLabel = restrictToSelectedLeague ? league : 'Match';
-            return (
-              <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-8 gap-5">
-                <div className="max-w-lg w-full rounded-2xl border border-rose-400/40 bg-rose-950/25 p-6 text-center space-y-2">
-                  <div className="text-xl font-display font-bold text-rose-200">
-                    {allLegendsExhausted
-                      ? `All ${scopeLabel} ${tradeSpecialCard ? 'Trade Cards' : 'Legends'} Finished`
-                      : `${def.title} Unavailable`}
-                  </div>
-                  <p className="text-sm text-rose-100/85">
-                    {allLegendsExhausted
-                      ? `All ${scopeLabel} ${tradeSpecialCard ? 'Legend and Hot Teammate' : 'Legend'} cards for exchange have been claimed in this match.`
-                      : evaluation.disabledReason ?? `No eligible ${def.title} available right now.`}
-                  </p>
-                </div>
-                <Button variant="secondary" size="md" onClick={onCancel}>
-                  Close
-                </Button>
-              </div>
-            );
-          })()
-        ) : (
-          /* PICK-A-PLAYER STYLE LEGEND TRADE GALLERY + COMPACT BOTTOM TRADE DOCK */
           <div className="sb-picker-body flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
             {/* TRADE RULE SUMMARY BANNER */}
             <div className="sb-picker-footer-hint shrink-0 rounded-xl border border-[#EAB308]/70 bg-[#3A2A06]/55 px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-[#FEF08A]">
@@ -480,7 +483,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     role="tab"
                     aria-selected={tradePoolTab === 'LEGENDS'}
                     onClick={() => handleSwitchTradeTab('LEGENDS')}
-                    className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    className={`h-7 lg:h-9 px-2.5 lg:px-3 rounded-lg font-mono text-xs lg:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                       tradePoolTab === 'LEGENDS'
                         ? 'bg-gradient-to-r from-[#D97706] via-[#EAB308] to-[#CA8A04] text-[#2A1702] shadow-[0_0_12px_rgba(250,204,21,0.35)]'
                         : 'text-amber-200/85 hover:text-white hover:bg-[#0A225A]/75'
@@ -501,7 +504,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                         : 'Reveal your Hot Player (5+ Gold+) to unlock Hot Teammates'
                     }
                     onClick={() => handleSwitchTradeTab('HOT_TEAMMATES')}
-                    className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg font-mono text-xs font-extrabold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                    className={`h-7 lg:h-9 px-2.5 lg:px-3 rounded-lg font-mono text-xs lg:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
                       !tradeSpecialCard
                         ? 'text-slate-400/70 opacity-60 cursor-not-allowed'
                         : tradePoolTab === 'HOT_TEAMMATES'
@@ -529,17 +532,13 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   type="text"
                   value={legendSearch}
                   onChange={(e) => setLegendSearch(e.target.value)}
-                  placeholder={
-                    tradePoolTab === 'HOT_TEAMMATES' && tradeSpecialCard
-                      ? `Search ${tradeSpecialCard.club} / ${tradeSpecialCard.nationality} Hot Teammates...`
-                      : "Search Legend, club, nation, or position (e.g. 'arsenal mid')..."
-                  }
+                  placeholder="Search name, club or country"
                   aria-label={
                     allowHotTeammateTrade
                       ? 'Search Legend, Hot Teammate, club, nationality, or position'
                       : 'Search Legend, club, nationality, or position'
                   }
-                  className="w-full h-8 sm:h-9 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
+                  className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
                 />
                 {legendSearch ? (
                   <button
@@ -554,7 +553,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <kbd className="hidden md:inline-flex items-center justify-center px-1.5 h-5 rounded border border-[#3B82F6]/40 bg-[#071A4B] font-mono text-[10px] font-bold text-sky-300/75 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                  <kbd className="hidden md:inline-flex items-center justify-center px-1.5 h-5 rounded border border-[#3B82F6]/40 bg-[#071A4B] font-mono text-xs font-bold text-sky-300/75 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
                     /
                   </kbd>
                 )}
@@ -565,7 +564,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 type="button"
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
-                className={`sb-picker-filter-toggle h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`sb-picker-filter-toggle h-8 lg:h-10 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   filtersOpen
                     ? 'border-sky-300 bg-sky-500/25 text-sky-100'
                     : 'border-[#2563EB]/45 bg-[#061844] text-sky-200 hover:text-white'
@@ -581,7 +580,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                 onClick={handleResetFilters}
                 disabled={!hasActiveFilters && sortOrder === 'RATING_DESC'}
                 title="Reset all filters"
-                className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl border font-mono text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                className={`h-8 lg:h-10 px-2.5 sm:px-3 rounded-xl border font-mono text-xs lg:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                   hasActiveFilters
                     ? 'border-rose-400/60 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30 cursor-pointer'
                     : 'border-white/15 bg-white/5 text-slate-300/75 hover:bg-white/10 cursor-pointer disabled:opacity-45 disabled:cursor-default'
@@ -612,7 +611,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       type="button"
                       disabled={isEmpty}
                       onClick={() => setPosFilter(btn.key)}
-                      className={`h-7 px-2 sm:px-2.5 rounded-lg font-display text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap ${
+                      className={`h-7 lg:h-9 px-2 lg:px-3 rounded-lg font-display text-xs sm:text-sm font-extrabold transition-colors whitespace-nowrap ${
                         isEmpty
                           ? 'text-slate-500 opacity-45 cursor-not-allowed'
                           : active
@@ -632,7 +631,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   aria-label="Filter by Club"
                   value={clubFilter}
                   onChange={(e) => setClubFilter(e.target.value)}
-                  className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                  className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
                 >
                   <option value="ALL">All Clubs</option>
                   {availableClubs.map((club) => (
@@ -646,7 +645,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   aria-label="Filter by Nationality"
                   value={nationFilter}
                   onChange={(e) => setNationFilter(e.target.value)}
-                  className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                  className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
                 >
                   <option value="ALL">All Nations</option>
                   {availableNations.map((nat) => (
@@ -660,9 +659,9 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   aria-label="Sort Legends"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as LegendSortOrder)}
-                  className="w-full min-w-0 h-8 px-2 rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
+                  className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
                 >
-                  <option value="RATING_DESC">Highest OVR</option>
+                  <option value="RATING_DESC">Best rating</option>
                   <option value="NAME_ASC">Name A–Z</option>
                   <option value="CLUB_ASC">Club A–Z</option>
                 </select>
@@ -698,7 +697,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(114px,1fr))] gap-1.5 sm:gap-2 justify-items-center">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--pick-w),1fr))] gap-1.5 lg:gap-2.5 justify-items-center">
                     {filteredLegends.map((leg) => {
                       const isSel = selectedLegendId === leg.athleteId;
                       const isLeg = isLegendCard(leg);
@@ -710,7 +709,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           type="button"
                           onClick={() => handleSelectLegend(leg)}
                           title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P${isLeg ? ' · Legend' : ' · Hot Teammate'})`}
-                          className={`relative w-[114px] flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                          className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                             isSel
                               ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
                               : isLeg
@@ -724,7 +723,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                             </div>
                           )}
 
-                          <div className="w-[100px] h-[150px] shrink-0 [&>div]:w-[100px] [&>div]:h-[150px] [&>div]:aspect-auto">
+                          <div className="w-full shrink-0">
                             <PlayerTradingCard
                               card={leg}
                               compact
@@ -751,7 +750,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                               {legPts}P
                             </span>
                             <span
-                              className={`font-mono text-[9px] font-bold leading-tight ${
+                              className={`font-mono text-xs font-bold leading-tight ${
                                 isLeg ? 'text-amber-200/85' : 'text-sky-200/90'
                               }`}
                             >
@@ -814,7 +813,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                       <ArrowLeftRight className="w-4 h-4" />
                     </div>
                     <span className="sb-picker-footer-hint font-mono text-xs sm:text-sm text-sky-200/90">
-                      Click any {specialCard ? 'Legend or Hot Teammate' : 'Legend'} above, then confirm which eligible squad player to trade.
+                      Pick a card, then choose who leaves your squad.
                     </span>
                   </div>
                 )}
@@ -831,7 +830,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                     className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#3B82F6]/60 bg-[#051438] text-xs sm:text-sm font-bold text-white appearance-none focus:outline-none focus:border-[#60A5FA] cursor-pointer"
                   >
                     <option value="" className="bg-[#051438] text-slate-300">
-                      Select Player to Trade
+                      Who leaves?
                     </option>
                     {compatibleOutgoingEntries.map((entry) => {
                       const pts = getSinglePlayerCardBasePoints(
@@ -875,7 +874,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               </div>
             </div>
           </div>
-        )}
     </Modal>
   );
 };

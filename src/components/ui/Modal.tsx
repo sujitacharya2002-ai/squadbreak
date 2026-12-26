@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useGameCanvasPortalTarget } from '../GameViewport';
-import { StadiumBackdropLayer } from '../StadiumBackdropLayer';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 export type ModalZLayer = 'base' | 'overlay' | 'priority';
@@ -80,11 +79,9 @@ export const Modal: React.FC<ModalProps> = ({
       aria-modal="true"
       aria-label={ariaLabel}
       onClick={closeOnBackdrop && onClose ? onClose : undefined}
-      className={`sb-modal-backdrop ${Z_LAYER_CLASSES[zLayer]} bg-[#020A22]/85 backdrop-blur-md`}
+      className={`sb-modal-backdrop ${Z_LAYER_CLASSES[zLayer]} ${showBackdropArt ? 'bg-[#030D2B]' : 'bg-[#020A22]/85 backdrop-blur-md'}`}
     >
-      {showBackdropArt && (
-        <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-35" />
-      )}
+      {showBackdropArt && <img src="/assets/squadbreak/stadium-night.jpg" alt="" className="sb-modal-art" />}
 
       <div
         onClick={(e) => e.stopPropagation()}
@@ -94,12 +91,12 @@ export const Modal: React.FC<ModalProps> = ({
           <div className="sb-modal-header shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-blue-400/25 bg-[#051438]/90">
             <div className="min-w-0">
               {title && (
-                <h2 className="font-display font-extrabold text-base sm:text-xl text-white truncate">
+                <h2 className="sb-modal-title truncate">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <div className="text-xs sm:text-sm text-blue-200/80 truncate">
+                <div className="mt-0.5 text-sm text-blue-200 truncate">
                   {subtitle}
                 </div>
               )}
@@ -112,9 +109,9 @@ export const Modal: React.FC<ModalProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label={`Close ${ariaLabel}`}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-[var(--radius-control)] border border-blue-400/35 bg-[#081F56]/90 text-blue-100 hover:bg-[#E11D38] hover:border-red-300 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-control)] border border-blue-400/35 bg-[#081F56]/90 text-blue-100 hover:bg-[#E11D38] hover:border-red-300 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               )}
             </div>

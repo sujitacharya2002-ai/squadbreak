@@ -6,30 +6,22 @@ import {
   ArrowRight,
   Award,
   BarChart3,
-  BookOpen,
   Bot,
   Check,
-  Copy,
   Crown,
   Flame,
-  Home,
   Link2,
   Lock,
-  LogOut,
   Maximize2,
   Menu,
   Minimize2,
-  Play,
   RotateCcw,
-  Settings,
   Shield,
   Sparkles,
   Star,
   Trophy,
   User,
   Users,
-  Volume2,
-  VolumeX,
   Wand2,
   Wifi,
   WifiOff,
@@ -37,8 +29,6 @@ import {
 } from 'lucide-react';
 import {
   FORMATIONS,
-  LEAGUE_HOME_NATION,
-  LeagueName,
   PlayerCard,
   Position,
   RuleCardSpec,
@@ -97,7 +87,6 @@ import { DeckCardBack } from './DeckCardBack';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
 import { WhistleIcon } from './ArenaVisuals';
 import {
-  MatchIntroOverlay,
   MatchRankingRow,
   VictoryResultsOverlay,
 } from './GameOverlays';
@@ -115,7 +104,9 @@ import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
 import { SquadRulesPage } from './SquadRulesPage';
-import { MultiplayerModeRulesModal } from './MultiplayerModeRulesModal';
+import { MODE_SCORING_RULES } from '../config/rulesConfig';
+import { HotPlayerModal } from './HotPlayerModal';
+import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal, Tabs } from './ui';
 
@@ -215,7 +206,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [pendingNbaLegend, setPendingNbaLegend] = useState<NbaPlayerCard | null>(null);
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
-  const [showMysteryRulesModal, setShowMysteryRulesModal] = useState<boolean>(false);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
 
@@ -274,7 +264,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
   useEffect(() => {
     if (!soccerIsMyDraw || soccerHotRushActive || !soccerDeckCounts) return;
-    if (showMenuModal || showRulebook || selectingPowerId || showMysteryRulesModal || showMatchIntro) {
+    if (showMenuModal || showRulebook || selectingPowerId || showMatchIntro) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -303,7 +293,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
     showMenuModal,
     showRulebook,
     selectingPowerId,
-    showMysteryRulesModal,
     showMatchIntro,
     settings.soundEnabled,
     sendWs,
@@ -386,12 +375,10 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         setIsDrawingFormation(false);
         setPreMatchStage('FORMATION');
         setShowMatchIntro(false);
-        setShowMysteryRulesModal(false);
       }
     } else if (room.status !== 'PLAYING' || isAuction) {
       setPreMatchStage('NONE');
       setShowMatchIntro(false);
-      setShowMysteryRulesModal(false);
     }
   }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey]);
 
@@ -514,8 +501,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       if (e.key !== 'Escape') return;
       if (hotPlayerRevealModalCard) {
         setHotPlayerRevealModalCard(null);
-      } else if (showMysteryRulesModal) {
-        setShowMysteryRulesModal(false);
       } else if (preMatchStage === 'SPECIAL' || showMatchIntro) {
         setPreMatchStage('NONE');
         setShowMatchIntro(false);
@@ -713,10 +698,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
     const allowedPowerIds = activeModeDef.allowedPowerCards;
 
-    const mySquadPoints =
-      myLiveScore.baseSquadPoints +
-      myLiveScore.teammateBonusPoints +
-      myLiveScore.directBonusPoints;
     const canCallFinalWhistle =
       isMyDraw &&
       !isEnded &&
@@ -798,7 +779,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               width: `${soccerPitchCardMetrics.cardWidth}px`,
               flexShrink: 0,
             }}
-            className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/45 bg-[#06153C]/75 flex items-center justify-center font-mono text-[10px] font-bold text-sky-200/80"
+            className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/45 bg-[#06153C]/75 flex items-center justify-center font-mono text-xs font-bold text-sky-200/80"
           >
             {pos === 'ATK' ? 'ATT' : pos}
           </div>
@@ -940,7 +921,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {(isBalancedMode || isMysteryMode) && (
           <div
             title="Bonus points for having 4 or 5 Hot Player teammates"
-            className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(11px,calc(0.84*var(--vw)),14px)]"
+            className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)]"
           >
             <span className="text-sky-200/85 font-semibold truncate">4: +10P · 5: +20P</span>
             <span
@@ -975,7 +956,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 footerText={`${displayedScore.metrics.goldOrHigherCount}/5 GOLD+`}
                 stackDepth={false}
                 glow={displayedScore.metrics.goldOrHigherCount === 4}
-                onClick={() => setShowMysteryRulesModal(true)}
+                onClick={() => setShowRulebook(true)}
               />
             ) : (
               <div className="aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70" />
@@ -996,7 +977,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         }
         meta={teammatesLocked ? <Lock aria-label="Locked" className="w-[1em] h-[1em]" /> : `${teammateCount}/3`}
         className="h-full"
-        bodyClassName="px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col text-[clamp(11px,calc(0.84*var(--vw)),14px)]"
+        bodyClassName="px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col text-[clamp(12px,calc(1.02*var(--vw)),17px)]"
       >
         {!teammatesLocked && displayedPowerTeammates.length > 0 ? (
           <div className="sb-auction-thin-scroll flex-1 min-h-0 divide-y divide-white/10 overflow-y-auto pr-0.5">
@@ -1014,7 +995,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         ) : (
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
-              ? 'Get 5 Gold+ cards to reveal your Hot Player'
+              ? 'Need 5 Gold+ cards'
               : `Need 3 ${effectiveSpecialCard?.club ?? 'Hot Club'} teammates`}
           </div>
         )}
@@ -1112,12 +1093,11 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-3 border-b border-amber-500/60 shadow-[0_6px_20px_rgba(250,204,21,0.35)]">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
-              <span className="font-display text-[clamp(11px,calc(0.9*var(--vw)),14px)] font-black uppercase tracking-wide truncate">
-                CLICK A GLOWING {swapPromptCard.position === 'ATK' ? 'ATT' : swapPromptCard.position} CARD TO SWAP{' '}
-                {swapPromptCard.name}
+              <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
+                TAP A GLOWING {swapPromptCard.position === 'ATK' ? 'ATT' : swapPromptCard.position} CARD TO SWAP
               </span>
             </div>
-            <span className="font-mono text-[12px] font-extrabold uppercase whitespace-nowrap shrink-0">
+            <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0">
               {sm.pickedFromDiscardId === swapPromptCard.variantId ? 'Must swap on pitch' : 'Or throw card'}
             </span>
           </div>
@@ -1361,7 +1341,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
 
               <div className="sb-auction-topbar-info flex items-center justify-center gap-2 min-w-0 max-w-[calc(46*var(--vw))]">
-                <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
+                <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
                   {isHotRushActive ? 'HOT RUSH IN PROGRESS' : turnLabel}
                 </span>
                 {isMysteryMode && !isEnded && sm.hotRush && (
@@ -1385,7 +1365,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 </span>
                 <ArenaIconButton
                   onClick={() =>
-                    sm.specialCard && isHotRevealed ? setShowMatchIntro(true) : setShowMysteryRulesModal(true)
+                    sm.specialCard && isHotRevealed ? setShowMatchIntro(true) : setShowRulebook(true)
                   }
                   aria-label="Hot Player and rules"
                   title="Hot Player and rules"
@@ -1455,13 +1435,13 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             <aside className="sb-auction-left">
               <div className="min-w-0 min-h-[clamp(38px,calc(8.5*var(--vh)),96px)] rounded-xl border border-[#E11D38]/75 bg-gradient-to-br from-[#4A1033] via-[#0B2A70] to-[#071948] px-[clamp(8px,calc(0.75*var(--vw)),12px)] py-[clamp(6px,calc(1*var(--vh)),12px)] flex flex-col items-center justify-center gap-1 overflow-hidden">
                 {inspectedRevealed && (
-                  <div className="font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-bold uppercase tracking-wider text-sky-200 truncate max-w-full">
+                  <div className="font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold uppercase tracking-wider text-sky-200 truncate max-w-full">
                     {inspectedSeatInfo?.displayName ?? 'Opponent'}
                   </div>
                 )}
                 <div className="font-display text-[clamp(22px,calc(2.45*var(--vw)),38px)] font-black text-white tabular-nums leading-none tracking-tight flex items-baseline justify-center gap-1.5 whitespace-nowrap">
                   <span>{displayedTotalPoints}</span>
-                  <span className="text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-extrabold tracking-normal text-[#BFDBFE]">
+                  <span className="text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-extrabold tracking-normal text-[#BFDBFE]">
                     points
                   </span>
                 </div>
@@ -1469,7 +1449,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   <button
                     type="button"
                     onClick={() => setInspectedSeatIndex(sm.mySeatIndex)}
-                    className="font-mono text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
+                    className="font-mono text-xs text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
                   >
                     Back to My XI
                   </button>
@@ -1594,7 +1574,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                         onInspectAction={showcase.action}
                       />
                     ) : (
-                      <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex items-center justify-center text-center px-2 font-display text-[clamp(11px,calc(0.9*var(--vw)),15px)] font-bold text-sky-100">
+                      <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex items-center justify-center text-center px-2 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100">
                         No card yet
                       </div>
                     )}
@@ -1677,7 +1657,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       </span>
                     </div>
                     <span
-                      className={`font-mono text-[clamp(11px,calc(0.84*var(--vw)),14px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
                         finalWhistleUnlocked ? 'text-[#3A2304]/80' : 'text-[#FFD9DF]'
                       }`}
                     >
@@ -1796,78 +1776,35 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           />
         )}
 
-        {/* STAGE 3: HOT PLAYER, RULES & POWER CHART OVERLAY (Shown when unlocked & reopened) */}
+        {/* The Hot Player: before the match when already known, on demand, and at the moment of the reveal */}
         {(preMatchStage === 'SPECIAL' || showMatchIntro) && sm.specialCard && isHotRevealed && (
-          <MatchIntroOverlay
-            league={sm.league}
-            formationCode={resolveFormation(sm.myFormationId).code}
-            formationName={resolveFormation(sm.myFormationId).name}
-            playerCount={sm.seatSummaries.length}
-            specialCard={sm.specialCard}
-            activeRules={[activeRuleForIntro]}
-            isPracticeMode={false}
-            inMatch={hasEnteredArena && preMatchStage !== 'SPECIAL'}
-            onKickOff={() => {
+          <HotPlayerModal
+            card={sm.specialCard}
+            teammates={myLiveScore.metrics.specialTeammatesCount}
+            actionLabel={hasEnteredArena && preMatchStage !== 'SPECIAL' ? undefined : 'Kickoff'}
+            onOpenRulebook={
+              preMatchStage === 'SPECIAL'
+                ? undefined
+                : () => {
+                    setShowMatchIntro(false);
+                    setShowRulebook(true);
+                  }
+            }
+            onClose={() => {
               setPreMatchStage('NONE');
               setShowMatchIntro(false);
               setHasEnteredArena(true);
             }}
           />
         )}
-
-        {/* MYSTERY MODE RULES & HIDDEN HOT PLAYER OVERLAY (Before Unlock) */}
-        {showMysteryRulesModal && (
-          <MultiplayerModeRulesModal
-            modeId="mode-mystery"
-            league={sm.league}
-            playerCount={sm.seatSummaries.length}
-            hotPlayerUnlocked={isHotRevealed}
-            goldPlusCount={myLiveScore.metrics.goldOrHigherCount}
-            teammatesCount={myLiveScore.metrics.specialTeammatesCount}
-            squadPoints={mySquadPoints}
-            onContinue={() => setShowMysteryRulesModal(false)}
-            onClose={() => setShowMysteryRulesModal(false)}
-          />
-        )}
-
-        {/* HOT PLAYER UNLOCK REVEAL ANIMATION MODAL */}
         {hotPlayerRevealModalCard && (
-          <Modal
-            open
+          <HotPlayerModal
+            card={hotPlayerRevealModalCard}
+            teammates={myLiveScore.metrics.specialTeammatesCount}
+            title="Hot Player revealed"
+            note={`Your turn is over. Keep ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal} Gold or better cards.`}
             onClose={() => setHotPlayerRevealModalCard(null)}
-            ariaLabel="Hot Player Revealed"
-            size="sm"
-            hideHeader
-            zLayer="overlay"
-            panelClassName="border-2 border-amber-300/80 bg-gradient-to-b from-[#0C2566]/95 via-[#051438]/95 to-[#020B24]/98"
-            bodyClassName="p-3 lg:p-6 text-center space-y-2 lg:space-y-4"
-          >
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-400/50 bg-blue-500/20 font-mono text-[11px] font-bold text-blue-200 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>5+ Gold+ Achieved · Hot Player Unlocked!</span>
-            </div>
-            <div className="w-[104px] lg:w-[172px] mx-auto">
-              <SpecialHeroCard card={hotPlayerRevealModalCard} />
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-display text-2xl font-extrabold text-white">
-                {hotPlayerRevealModalCard.name}
-              </h3>
-              <p className="font-mono text-xs font-bold text-blue-300">
-                {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
-              </p>
-              <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
-              </p>
-            </div>
-            <Button
-              variant="gold"
-              size="full"
-              onClick={() => setHotPlayerRevealModalCard(null)}
-            >
-              Continue Match
-            </Button>
-          </Modal>
+          />
         )}
 
         {/* SHARED WIDESCREEN VICTORY & RESULTS OVERLAY (100% Single Player Parity + Room Leaderboard) */}
@@ -1913,7 +1850,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           setInspectedSeatIndex,
           activeRuleLabels: [modeShortLabel],
           leagueInfo:
-            LEAGUE_HOME_NATION[sm.league as LeagueName]?.label ?? sm.league,
+            sm.league,
           onOpenRulebook: () => setShowRulebook(true),
           careerXpToast,
         })}
@@ -2049,7 +1986,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
     return (
       <div className="sb-nba-card flex flex-col items-center gap-0.5">
-        <span className="font-mono text-[9px] font-extrabold text-white/90 bg-black/65 px-1.5 rounded">
+        <span className="font-mono text-xs font-extrabold text-white/90 bg-black/65 px-1.5 rounded">
           {pos}
         </span>
         <NbaJerseyTradingCard
@@ -2100,8 +2037,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         <div
           className={`shrink-0 border-b border-white/15 ${theme.hudBgClass} px-3 py-1 flex items-center justify-between gap-2 flex-nowrap`}
         >
-          <div className="flex items-center gap-2 min-w-0 overflow-hidden text-[11px]">
-            <span className="font-mono font-bold text-amber-300 bg-amber-950/60 border border-amber-400/40 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0">
+          <div className="flex items-center gap-2 min-w-0 overflow-hidden text-xs">
+            <span className="font-mono font-bold text-amber-300 bg-amber-950/60 border border-amber-400/40 px-1.5 py-0.5 rounded text-xs whitespace-nowrap shrink-0">
               ROOM {room.code}
             </span>
             <span className="font-display text-[13px] font-bold text-white whitespace-nowrap shrink-0">
@@ -2113,7 +2050,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             </span>
             <span className="text-white/25 shrink-0">·</span>
             <span
-              className={`font-mono text-[10.5px] font-bold truncate ${
+              className={`font-mono text-xs font-bold truncate ${
                 isEnded
                   ? 'text-amber-300'
                   : isMyDraw
@@ -2145,7 +2082,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   setNbaRearrangePos(null);
                 }}
                 title="Auto-Fit Starting 5 into optimal legal court slots"
-                className={`inline-flex items-center gap-1 h-7 px-2.5 text-[10.5px] font-bold rounded-md border whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 h-7 px-2.5 text-xs font-bold rounded-md border whitespace-nowrap shrink-0 ${
                   isMyTurn
                     ? 'border-sky-300/45 bg-sky-500/20 text-sky-100 hover:bg-sky-500/35 cursor-pointer'
                     : 'border-white/10 bg-white/5 text-slate-400 cursor-not-allowed'
@@ -2198,12 +2135,12 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                     : 'border-white/15 bg-black/25'
                 } ${isEnded ? 'cursor-pointer hover:border-white/40' : 'cursor-default'}`}
               >
-                <span className="text-[11px] font-bold text-white whitespace-nowrap flex items-center gap-1.5">
+                <span className="text-xs font-bold text-white whitespace-nowrap flex items-center gap-1.5">
                   <User className="w-3 h-3 text-blue-300 shrink-0" aria-hidden="true" />
                   {formatManagerLabel(s.displayName, isMe)}
                 </span>
                 {(isMe || isEnded) && (
-                  <span className="font-mono text-[10px] font-bold text-amber-200 tabular-nums shrink-0">
+                  <span className="font-mono text-xs font-bold text-amber-200 tabular-nums shrink-0">
                     {s.liveScore}P
                   </span>
                 )}
@@ -2239,7 +2176,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           {/* Top-Left NBA Score HUD (Locked 1920x1080 Floating Rail) */}
           <div className="z-20 block absolute top-3 left-3 w-[238px]">
             <div className="rounded-lg border border-sky-300/30 bg-slate-900/75 backdrop-blur-md px-3 py-2 space-y-1">
-              <div className="flex items-center justify-between gap-1 font-mono text-[10px] uppercase text-sky-300 font-bold">
+              <div className="flex items-center justify-between gap-1 font-mono text-xs uppercase text-sky-300 font-bold">
                 <span>Starting 5</span>
                 <span className={displayedNbaScore.isLegalLineup || displayedNbaScore.eliteMaxUsed ? 'text-sky-300' : 'text-amber-300'}>
                   {displayedNbaScore.legalPositionCount}/5 Legal
@@ -2247,28 +2184,28 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </div>
               <div className="font-display text-xl font-extrabold text-amber-300 tabular-nums leading-tight">
                 {displayedNbaScore.totalScore}{' '}
-                <span className="text-[10px] text-amber-200">PTS</span>
+                <span className="text-xs text-amber-200">PTS</span>
               </div>
-              <div className="text-[10px] text-slate-200">
+              <div className="text-xs text-slate-200">
                 East: {displayedEastCount} · West: {displayedWestCount}
               </div>
               {displayedNbaScore.featuredMultiplierBonus > 0 && (
-                <div className="font-mono text-[9.5px] text-sky-300 tabular-nums">
+                <div className="font-mono text-xs text-sky-300 tabular-nums">
                   +{displayedNbaScore.featuredMultiplierBonus}P featured 2X
                 </div>
               )}
               {displayedNbaScore.allStarModeBonus > 0 && (
-                <div className="font-mono text-[9.5px] text-amber-300 tabular-nums">
+                <div className="font-mono text-xs text-amber-300 tabular-nums">
                   +{displayedNbaScore.allStarModeBonus}P All-Star ({displayedNbaScore.allStarCount})
                 </div>
               )}
               {displayedNbaScore.conferenceSynergyBonus > 0 && (
-                <div className="font-mono text-[9.5px] text-blue-300 tabular-nums">
+                <div className="font-mono text-xs text-blue-300 tabular-nums">
                   +{displayedNbaScore.conferenceSynergyBonus}P conf 4/5
                 </div>
               )}
               {displayedNbaScore.powerCardBonus > 0 && (
-                <div className="font-mono text-[9.5px] text-sky-300 tabular-nums">
+                <div className="font-mono text-xs text-sky-300 tabular-nums">
                   +{displayedNbaScore.powerCardBonus}P powers
                 </div>
               )}
@@ -2278,7 +2215,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           {/* Top-Right Featured NBA Player (Always Visible Inside 1920x1080 Canvas) */}
           {nm.featuredPlayer && (
             <div className="flex flex-col items-center gap-1 absolute top-3 right-3 z-20 sb-special-card">
-              <div className="font-mono text-[8.5px] font-extrabold tracking-wider text-amber-300 bg-black/75 border border-amber-400/50 px-1.5 py-0.5 rounded uppercase whitespace-nowrap">
+              <div className="font-mono text-xs font-extrabold tracking-wider text-amber-300 bg-black/75 border border-amber-400/50 px-1.5 py-0.5 rounded uppercase whitespace-nowrap">
                 Featured · 2X
               </div>
               <NbaJerseyTradingCard
@@ -2329,7 +2266,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <div className="relative z-10 grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-sky-300/30 bg-slate-900/55 backdrop-blur-md p-2 flex flex-col justify-between gap-1.5 shadow-lg">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="font-mono text-[10px] font-bold text-sky-300 uppercase">
+                <span className="font-mono text-xs font-bold text-sky-300 uppercase">
                   {nm.myDrawnCard ? 'Drawn Card' : 'NBA Deck'}
                 </span>
                 {isMySwap && nm.myDrawnCard ? (
@@ -2340,7 +2277,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       playCardDiscard(settings.soundEnabled);
                       sendWs({ type: 'NBA_THROW_DRAWN' });
                     }}
-                    className={`h-7 px-2.5 rounded-md text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`h-7 px-2.5 rounded-md text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
                       nm.pickedFromDiscardId === nm.myDrawnCard.id
                         ? 'bg-white/10 text-white/40 cursor-not-allowed'
                         : 'bg-rose-600 text-white hover:bg-rose-500'
@@ -2349,7 +2286,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                     {nm.pickedFromDiscardId === nm.myDrawnCard.id ? 'Must Swap' : 'Throw'}
                   </button>
                 ) : (
-                  <span className="font-mono text-[10px] text-amber-300 font-bold">
+                  <span className="font-mono text-xs text-amber-300 font-bold">
                     {nm.deckCount} left
                   </span>
                 )}
@@ -2399,7 +2336,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             >
               <div className="flex items-center justify-between gap-1.5">
                 <span
-                  className={`font-mono text-[10px] font-bold uppercase ${
+                  className={`font-mono text-xs font-bold uppercase ${
                     isMyDraw && nm.topDiscard ? 'text-amber-300' : 'text-slate-400'
                   }`}
                 >
@@ -2412,7 +2349,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       playCardDraw(settings.soundEnabled);
                       sendWs({ type: 'NBA_TAKE_DISCARD' });
                     }}
-                    className="h-7 px-2.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-extrabold hover:bg-amber-300 cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-7 px-2.5 rounded-md bg-amber-400 text-slate-950 text-xs font-extrabold hover:bg-amber-300 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Pick
                   </button>
@@ -2454,7 +2391,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
           {/* NBA Power Cards */}
           <div className="relative z-10 rounded-xl border border-white/15 bg-black/35 p-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono">
+            <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-display text-xs font-bold text-white">NBA Power Cards</span>
               <span className="text-amber-300 font-bold">+{nm.myPowerBonusPts} PTS Bonus</span>
             </div>
@@ -2598,7 +2535,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               </button>
             )}
 
-            <div className="rounded-lg border border-white/10 bg-black/45 px-2.5 py-1.5 text-[10.5px] font-mono text-slate-300 truncate">
+            <div className="rounded-lg border border-white/10 bg-black/45 px-2.5 py-1.5 text-xs font-mono text-slate-300 truncate">
               {nm.logs[0] ?? 'Match in progress...'}
             </div>
           </div>
@@ -2664,7 +2601,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 if (!slotCard) return null;
                 return (
                   <div key={pos} className="space-y-1 max-w-[128px] w-full mx-auto">
-                    <div className="text-center font-mono text-[10px] font-bold text-amber-300">
+                    <div className="text-center font-mono text-xs font-bold text-amber-300">
                       Replace {pos}
                     </div>
                     <NbaJerseyTradingCard
@@ -2825,147 +2762,26 @@ function renderMenuAndResultsModals(params: {
 
   return (
     <>
-      {/* THREE-BAR ROOM MENU MODAL */}
-      <Modal
+      <RoomMenuModal
         open={showMenuModal}
         onClose={() => setShowMenuModal(false)}
-        ariaLabel="Room Menu"
-        title={`${room.roomName} · ${room.code}`}
-        subtitle={`Match #${room.matchNumber || 1} · ${activeRuleLabels.join(' · ')} · ${leagueInfo}`}
-        size="sm"
-        zLayer="overlay"
-        bodyClassName="p-4 sm:p-5"
-      >
-        <div className="space-y-2">
-          {onOpenRulebook && (
-            <Button
-              variant="secondary"
-              size="full"
-              onClick={() => {
-                setShowMenuModal(false);
-                onOpenRulebook();
-              }}
-              leftIcon={<BookOpen className="w-4 h-4 text-sky-300" />}
-            >
-              Open Official Rulebook
-            </Button>
-          )}
-
-          <Button
-            variant="chip"
-            size="full"
-            active={copiedLink}
-            onClick={handleCopyInvite}
-            leftIcon={copiedLink ? <Check className="w-4 h-4 text-blue-300" /> : <Copy className="w-4 h-4" />}
-          >
-            {copiedLink ? 'Invite Link Copied!' : `Copy Invite Link (?room=${room.code})`}
-          </Button>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setShowMenuModal(false);
-                onOpenProfile();
-              }}
-              leftIcon={<User className="w-4 h-4 text-amber-300" />}
-            >
-              Profile
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              data-fullscreen-toggle="true"
-              onClick={handleToggleFullscreen}
-              leftIcon={isOverlayMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            >
-              {isOverlayMode ? 'Exit Fullscreen' : 'Fullscreen'}
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-              leftIcon={
-                settings.soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-blue-300" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-slate-400" />
-                )
-              }
-            >
-              {settings.soundEnabled ? 'SFX On' : 'SFX Muted'}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setShowMenuModal(false);
-                onOpenSettings();
-              }}
-              leftIcon={<Settings className="w-4 h-4 text-sky-300" />}
-            >
-              Settings
-            </Button>
-          </div>
-
-          {isEnded && room.isHost && (
-            <Button
-              variant="gold"
-              size="full"
-              onClick={() => {
-                setShowMenuModal(false);
-                sendWs({ type: 'REMATCH' });
-              }}
-              leftIcon={<Play className="w-4 h-4 fill-current" />}
-            >
-              Instant Rematch
-            </Button>
-          )}
-
-          {room.isHost && isDevUiEnabled() && (
-            <Button
-              variant="primary"
-              size="full"
-              onClick={() => {
-                setShowMenuModal(false);
-                sendWs({ type: 'RETURN_TO_LOBBY' });
-              }}
-              leftIcon={<RotateCcw className="w-4 h-4" />}
-            >
-              Return Room to Lobby
-            </Button>
-          )}
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                setShowMenuModal(false);
-                onLeaveRoom();
-              }}
-              leftIcon={<LogOut className="w-3.5 h-3.5" />}
-            >
-              Leave Room
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setShowMenuModal(false);
-                onReturnHome();
-              }}
-              leftIcon={<Home className="w-3.5 h-3.5" />}
-            >
-              Home
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        roomName={room.roomName}
+        roomCode={room.code}
+        subtitle={[...activeRuleLabels, leagueInfo].join(', ')}
+        copied={copiedLink}
+        soundEnabled={settings.soundEnabled}
+        fullscreen={isOverlayMode}
+        onRulebook={onOpenRulebook}
+        onCopyInvite={handleCopyInvite}
+        onProfile={onOpenProfile}
+        onToggleFullscreen={handleToggleFullscreen}
+        onToggleSound={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+        onSettings={onOpenSettings}
+        onRematch={isEnded && room.isHost ? () => sendWs({ type: 'REMATCH' }) : undefined}
+        onReturnToLobby={room.isHost && isDevUiEnabled() ? () => sendWs({ type: 'RETURN_TO_LOBBY' }) : undefined}
+        onLeave={onLeaveRoom}
+        onHome={onReturnHome}
+      />
 
       {/* POST-MATCH RESULTS, ROOM LEADERBOARD & REMATCH MODAL */}
       {isEnded && room.match && (
@@ -3059,7 +2875,7 @@ function renderMenuAndResultsModals(params: {
                       <Award className="w-4 h-4 text-amber-300 shrink-0" />
                       <div>
                         <span className="font-bold text-white">+{careerXpToast.xpEarned} Career XP Earned</span>
-                        <span className="text-slate-300 ml-2 font-mono text-[11px]">({careerXpToast.breakdown})</span>
+                        <span className="text-slate-300 ml-2 font-mono text-xs">({careerXpToast.breakdown})</span>
                       </div>
                     </div>
                     <span className="font-mono text-xs font-bold text-amber-300 tabular-nums">
@@ -3095,7 +2911,7 @@ function renderMenuAndResultsModals(params: {
                               {s.isBot && <Bot className="w-3.5 h-3.5 text-sky-300" />}
                               {isWinner && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                             </div>
-                            <div className="font-mono text-[10.5px] text-slate-300 truncate">
+                            <div className="font-mono text-xs text-slate-300 truncate">
                               {s.formationCode} ·{' '}
                               {s.objectivesPassed ?? s.xpEligible
                                 ? 'Objectives Cleared'
@@ -3133,7 +2949,7 @@ function renderMenuAndResultsModals(params: {
                               setInspectedSeatIndex(s.seatIndex);
                               setShowResultsModal(false);
                             }}
-                            className="px-2.5 py-1 rounded-lg border border-white/20 bg-white/10 text-[11px] font-bold text-white hover:bg-white/20 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg border border-white/20 bg-white/10 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
                           >
                             Inspect
                           </button>
@@ -3174,7 +2990,7 @@ function renderMenuAndResultsModals(params: {
                             <span>{formatManagerLabel(entry.displayName, isMe)}</span>
                             {entry.isBot && <Bot className="w-3.5 h-3.5 text-sky-300 shrink-0" />}
                           </div>
-                          <div className="font-mono text-[10.5px] text-slate-300 tabular-nums">
+                          <div className="font-mono text-xs text-slate-300 tabular-nums">
                             {entry.wins} {entry.wins === 1 ? 'Win' : 'Wins'} · {entry.matchesPlayed} MP · Best {entry.bestScore}P · Last {entry.lastScore}P
                           </div>
                         </div>
@@ -3184,7 +3000,7 @@ function renderMenuAndResultsModals(params: {
                         <div className="font-display text-lg font-black text-amber-300 tabular-nums">
                           {entry.totalPoints}P
                         </div>
-                        <div className="font-mono text-[10px] text-slate-400">
+                        <div className="font-mono text-xs text-slate-400">
                           Total
                         </div>
                       </div>
