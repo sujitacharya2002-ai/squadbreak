@@ -572,16 +572,23 @@ export const MYSTERY_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '8.5/10',
   difficultyNumeric: 8.5,
-  shortSummary: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold/Elite/Legend (Reveal Hot Player) · ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates · 8 Powers`,
+  shortSummary: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ (Reveal Hot Player) · ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ PTS · ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates · ${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`,
   winningConditionSummary:
-    `Collect ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold (5P), Elite (7P), or Legendary (10P) footballers to reveal the hidden Hot Player (turn immediately ends), then collect ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates while keeping ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ in a legal XI.`,
-  ko100Summary: `${MODE_SCORING_RULES.MYSTERY.koThreshold}+ total squad points in a legal XI (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS KO bonus, -${MODE_SCORING_RULES.MYSTERY.defeatPenalty} PTS to rivals)`,
+    `Collect ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold (5P), Elite (7P), or Legendary (10P) footballers to reveal the hidden Hot Player (turn immediately ends), then reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ Squad PTS (excluding victory bonus) and ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates in a legal XI, or hit ${MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS for an instant KO.`,
+  ko100Summary: `${MODE_SCORING_RULES.MYSTERY.koThreshold}+ squad points (excluding victory bonus) in a legal XI (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS KO bonus, -${MODE_SCORING_RULES.MYSTERY.defeatPenalty} PTS to rivals)`,
   objectives: [
     {
       id: 'mys-gold-plus',
       kind: 'GOLD_OR_HIGHER',
       label: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold or Higher (Unlock Hot Player)`,
       target: MODE_SCORING_RULES.MYSTERY.goldPlusToReveal,
+      cannotBypassByRuleBreak: true,
+    },
+    {
+      id: 'mys-pts-85',
+      kind: 'MIN_TOTAL_POINTS',
+      label: `${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ Squad Points`,
+      target: MODE_SCORING_RULES.MYSTERY.winningPointsTarget,
       cannotBypassByRuleBreak: true,
     },
     {

@@ -105,12 +105,12 @@ const MODES: Record<
       {
         icon: <WhistleIcon color={GREEN} />,
         title: 'Blow the final whistle',
-        text: `Keep your ${MYSTERY.goldPlusToReveal} top cards and ${TEAMMATES} teammates to call it.`,
+        text: `Reach ${MYSTERY.winningPointsTarget}+ points (before victory bonus), ${MYSTERY.goldPlusToReveal} top cards, and ${TEAMMATES} teammates.`,
       },
       {
         icon: <Trophy color={YELLOW} />,
         title: 'Or win by knockout',
-        text: `Reach ${MYSTERY.koThreshold} points and the match ends at once.`,
+        text: `Reach ${MYSTERY.koThreshold} points (before victory bonus) and the match ends at once.`,
       },
     ],
   },

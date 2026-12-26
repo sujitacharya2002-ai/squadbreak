@@ -67,9 +67,9 @@ const MYSTERY_RULE_STEPS: ModeRuleStep[] = [
   },
   {
     step: '03. Win Conditions',
-    title: `Call Final Whistle or ${MODE_SCORING_RULES.MYSTERY.koThreshold}-Point Knockout`,
+    title: `${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ PTS & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Teammates, or ${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`,
     description:
-      `Hold ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ cards AND ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates from the Hot Player’s club to call Final Whistle (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS bonus; -${MODE_SCORING_RULES.MYSTERY.defeatPenalty}P to rivals), or hit ${MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS for an instant KO.`,
+      `Reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ Squad PTS (excluding victory bonus) with ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ cards and ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ teammates from the Hot Player’s club (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS victory bonus; -${MODE_SCORING_RULES.MYSTERY.defeatPenalty}P to rivals), or hit ${MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS (excluding victory bonus) for an instant KO.`,
   },
 ];
 
@@ -272,10 +272,10 @@ export const MultiplayerModeRulesModal: React.FC<MultiplayerModeRulesModalProps>
               <span>Win / Knockout</span>
             </div>
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-1">
-              {`${squadPoints}/${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`}
+              {`${squadPoints}/${MODE_SCORING_RULES.MYSTERY.winningPointsTarget} · ${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`}
             </div>
             <div className="text-xs sm:text-sm text-slate-200 mt-1">
-              +{MODE_SCORING_RULES.MYSTERY.callerBonus}P Caller · Rivals -
+              Excl. victory bonus · +{MODE_SCORING_RULES.MYSTERY.callerBonus}P Win · Rivals -
               {MODE_SCORING_RULES.MYSTERY.defeatPenalty}P
             </div>
           </Panel>

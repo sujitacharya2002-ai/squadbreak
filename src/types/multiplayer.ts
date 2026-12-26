@@ -196,9 +196,9 @@ export interface HotRushCardSnapshot {
 export interface HotRushEventSnapshot {
   eventId: string;
   eventNumber: number;
+  triggeredBySeat: number;
+  triggeredByName: string;
   startedAt: number;
-  expiresAt: number;
-  durationMs: number;
   cards: HotRushCardSnapshot[];
   participantState: Record<number, HotRushParticipantStatus>;
   myStatus: HotRushParticipantStatus;
@@ -206,11 +206,10 @@ export interface HotRushEventSnapshot {
 }
 
 export interface HotRushMatchSnapshotState {
-  intervalMs: number;
-  durationMs: number;
   eventNumber: number;
-  cycleStartedAt: number;
-  nextTriggerAt: number;
+  usedBySeats: number[];
+  myUsed: boolean;
+  canTrigger: boolean;
   activeEvent: HotRushEventSnapshot | null;
 }
 
@@ -426,7 +425,8 @@ export type ClientWsMessage =
   | { type: 'SOCCER_CALL_GAME_UP' }
   | { type: 'SOCCER_CALL_POWER_FINISH' }
   | { type: 'SOCCER_CALL_KNOCKOUT' }
-  // Mystery Mode Hot Rush actions (strictly Mystery Mode only)
+  // Mystery Mode Hot Rush actions (strictly Mystery Mode only — once per player per match)
+  | { type: 'HOT_RUSH_TRIGGER' }
   | { type: 'HOT_RUSH_CLAIM_CARD'; eventId: string; cardId: string }
   | { type: 'HOT_RUSH_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }

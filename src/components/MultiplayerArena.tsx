@@ -1365,7 +1365,13 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   {isHotRushActive ? 'HOT RUSH IN PROGRESS' : turnLabel}
                 </span>
                 {isMysteryMode && !isEnded && sm.hotRush && (
-                  <HotRushCountdown hotRush={sm.hotRush} serverNow={sm.serverNow} />
+                  <HotRushCountdown
+                    hotRush={sm.hotRush}
+                    onTrigger={() => {
+                      playCardPlace(settings.soundEnabled);
+                      sendWs({ type: 'HOT_RUSH_TRIGGER' });
+                    }}
+                  />
                 )}
               </div>
 
@@ -1656,7 +1662,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       finalWhistleUnlocked
                         ? 'Call the final whistle now'
                         : isMysteryMode
-                        ? 'Reveal your Hot Player with 5 Gold+ cards, then field 3 of their teammates'
+                        ? 'Reach 85+ PTS (excluding victory bonus), 5+ Gold+, and 3+ Hot Player teammates — or 100+ PTS KO'
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -1684,7 +1690,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                       {finalWhistleUnlocked
                         ? `CALL NOW · +${isBalancedMode || isMysteryMode ? 20 : 15}P`
                         : isMysteryMode
-                        ? `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+ · ${myLiveScore.metrics.specialTeammatesCount}/3 TEAMMATES`
+                        ? isHotRevealed
+                          ? `${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`
+                          : `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+ · ${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS`
                         : `${myObjectivesCompleted}/${myObjectivesTotal} OBJECTIVES`}
                     </span>
                   </button>
@@ -1696,7 +1704,6 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode && !isEnded && hotRushEvent && (
             <HotRushOverlay
               event={hotRushEvent}
-              serverNow={sm.serverNow}
               myPitchSlots={sm.myPitchSlots}
               mySeatIndex={sm.mySeatIndex}
               seats={room.seats}
@@ -1857,7 +1864,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
               </p>
               <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
+                Reach <strong className="text-white">85+ PTS (excluding victory bonus)</strong> and collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>), or hit <strong className="text-white">100+ PTS KO</strong>. Your turn has passed to the next participant.
               </p>
             </div>
             <Button

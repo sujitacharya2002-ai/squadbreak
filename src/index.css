@@ -2723,12 +2723,12 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
 .sb-rush-chip {
   --flame: #ff4660;
   position: relative;
-  display: flex;
+  display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.45em;
   height: 24px;
-  padding: 0 0.7em 3px;
+  padding: 0 0.72em;
   border: 1.5px solid #ff4660;
   border-radius: 6px;
   background: #0b2159;
@@ -2739,31 +2739,34 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
 .sb-rush-chip strong {
-  min-width: 2.75em;
   color: #facc15;
-  font-size: 1.25em;
-  font-variant-numeric: tabular-nums;
+  font-size: 1.15em;
   font-weight: 900;
-  text-align: right;
+  letter-spacing: 0.02em;
 }
 
-.sb-rush-chip > i {
-  position: absolute;
-  inset: auto 0.7em 2px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(147, 184, 255, 0.3);
+.sb-rush-chip.is-ready {
+  cursor: pointer;
+  background: linear-gradient(180deg, #b91636, #7a0c23);
+  border-color: #ff6b81;
+  box-shadow: 0 0 10px rgba(255, 60, 90, 0.45);
 }
 
-.sb-rush-chip > i > i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #ff4660;
+.sb-rush-chip.is-ready:hover,
+.sb-rush-chip.is-ready:focus-visible {
+  border-color: #facc15;
+  background: linear-gradient(180deg, #e8213f, #a80d29);
+  box-shadow: 0 0 14px rgba(255, 70, 96, 0.75);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.sb-rush-chip.is-ready:active {
+  transform: translateY(0);
 }
 
 .sb-rush-chip.is-live {
@@ -2774,8 +2777,20 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   box-shadow: 0 0 12px rgba(255, 60, 90, 0.8);
 }
 
-.sb-rush-chip.is-live > i > i {
-  background: #facc15;
+.sb-rush-chip.is-used {
+  --flame: rgba(148, 163, 184, 0.7);
+  --flame-core: rgba(226, 232, 240, 0.65);
+  border-color: rgba(147, 184, 255, 0.3);
+  background: rgba(7, 22, 62, 0.78);
+  color: rgba(203, 213, 225, 0.68);
+}
+
+.sb-rush-chip.is-used strong {
+  color: rgba(203, 213, 225, 0.75);
+}
+
+.sb-rush-chip:disabled {
+  cursor: default;
 }
 
 html[data-screen='phone'] .sb-rush-chip {
@@ -2787,10 +2802,6 @@ html[data-screen='phone'] .sb-rush-chip {
 .sb-rush {
   --rush-title: 88px;
   --rush-sub: 26px;
-  --rush-clock-w: 190px;
-  --rush-clock-h: 64px;
-  --rush-clock: 34px;
-  --rush-track: 10px;
   --rush-card-h: 372px;
   --rush-gap: 32px;
   --rush-name: 20px;
@@ -2810,10 +2821,6 @@ html[data-screen='phone'] .sb-rush-chip {
 html[data-screen='phone'] .sb-rush {
   --rush-title: 50px;
   --rush-sub: 16px;
-  --rush-clock-w: 108px;
-  --rush-clock-h: 38px;
-  --rush-clock: 19px;
-  --rush-track: 6px;
   --rush-card-h: 212px;
   --rush-gap: 18px;
   --rush-name: 13px;
@@ -2830,7 +2837,7 @@ html[data-screen='phone'] .sb-rush {
 
 .sb-rush-board {
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) var(--ft-btn-h) / minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) var(--ft-btn-h) / minmax(0, 1fr);
   padding-top: 24px;
   padding-bottom: 24px;
 }
@@ -2860,42 +2867,6 @@ html[data-screen='phone'] .sb-rush-board {
   font-weight: 800;
   letter-spacing: 1px;
   line-height: 1.3;
-}
-
-.sb-rush-clock {
-  --flame: #facc15;
-  --flame-core: #fff;
-  position: absolute;
-  top: 0.4em;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35em;
-  width: var(--rush-clock-w);
-  height: var(--rush-clock-h);
-  border: 2px solid #ff9aa8;
-  border-radius: calc(var(--rush-clock-h) * 0.28);
-  background: linear-gradient(180deg, #e8213f, #a80d29);
-  font-size: var(--rush-clock);
-  font-variant-numeric: tabular-nums;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.sb-rush-track {
-  height: var(--rush-track);
-  margin-top: calc(var(--rush-track) * 1.2);
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(147, 184, 255, 0.25);
-}
-
-.sb-rush-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #e11d38, #facc15);
 }
 
 .sb-rush-board > main {
