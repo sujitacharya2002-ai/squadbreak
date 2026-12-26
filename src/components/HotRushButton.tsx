@@ -1,6 +1,5 @@
 import React from 'react';
 import type { HotRushMatchSnapshotState } from '../types/multiplayer';
-import { HotRushFlame } from './HotRushFlame';
 
 interface HotRushButtonProps {
   hotRush: HotRushMatchSnapshotState;
@@ -52,7 +51,6 @@ export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger
   const isLive = !isUsed && Boolean(hotRush.activeEvent);
   const canTrigger = !isUsed && !isLive && hotRush.canTrigger;
 
-  const badge = isUsed ? 'USED' : isLive ? 'LIVE' : canTrigger ? '1×' : 'EMPTY';
   const title = isUsed
     ? 'Hot Rush already used this game'
     : isLive
@@ -71,9 +69,7 @@ export const HotRushButton: React.FC<HotRushButtonProps> = ({ hotRush, onTrigger
       aria-label={title}
     >
       {(canTrigger || isLive) && <RushFire />}
-      <HotRushFlame />
       <span>Hot Rush</span>
-      <strong>{badge}</strong>
     </button>
   );
 };

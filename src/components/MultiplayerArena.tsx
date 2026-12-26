@@ -1567,8 +1567,8 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                 title={showcase.title}
                 meta={showcase.meta}
                 tone="red"
-                className="h-full"
-                bodyClassName="p-[clamp(5px,calc(0.9*var(--vh)),10px)] flex flex-col gap-[clamp(5px,calc(0.9*var(--vh)),10px)]"
+                className="sb-open-discard h-full"
+                bodyClassName="flex flex-col"
               >
                 <div className="sb-auction-card-stage flex-1 min-h-0">
                   <div className="sb-mystery-card-fit-drawn">
@@ -1603,7 +1603,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                   type="button"
                   disabled={!showcase.action}
                   onClick={showcase.action}
-                  className={`shrink-0 w-full h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
+                  className={`sb-open-discard-action shrink-0 h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
                     showcase.action && isMySwap
                       ? 'bg-gradient-to-r from-[#DC2626] via-[#E11D38] to-[#BE123C] text-white shadow-[0_4px_14px_rgba(225,29,56,0.4)] hover:brightness-110 cursor-pointer'
                       : showcase.action

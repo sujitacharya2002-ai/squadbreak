@@ -2699,20 +2699,11 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
 }
 
 /* Hot Rush: button between the deck and the pick card */
-.sb-rush-flame {
-  flex-shrink: 0;
-  width: 1.1em;
-  height: 1.1em;
-}
-
 .sb-rush-btn {
-  --flame: #facc15;
-  --flame-core: #fff;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45em;
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -2729,19 +2720,52 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
+/* Hot Rush | Player's Deck | Open Discard | Final Whistle, spaced as on the design board */
 .sb-auction-right--rush {
-  grid-template-rows: 42px minmax(0, 1fr) minmax(0, min(55%, 400px)) clamp(40px, calc(8*var(--vh)), 76px);
+  --right-gap: 9px;
+  grid-template-rows: 42px minmax(0, 1fr) minmax(0, min(51.4%, 370px)) clamp(40px, calc(8*var(--vh)), 76px);
+  gap: var(--right-gap);
+  padding-top: var(--right-gap);
+}
+
+.sb-auction-right--rush > .sb-rush-btn + * {
+  margin-top: calc(var(--right-gap) * 0.67);
+  height: auto;
 }
 
 html[data-screen='phone'] .sb-auction-right--rush {
-  grid-template-rows: 36px minmax(0, 1fr) minmax(0, min(57%, 370px)) 44px;
+  --right-gap: 6px;
+  grid-template-rows: 36px minmax(0, 1fr) minmax(0, min(50%, 330px)) 44px;
 }
 
-.sb-rush-btn strong {
-  color: #facc15;
-  font-size: 1.15em;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+/* The discard has no box: a red title strip, the card, and its button */
+.sb-open-discard {
+  --discard-gap: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding-bottom: var(--discard-gap);
+}
+
+.sb-open-discard .sb-auction-card-stage {
+  margin-block: var(--discard-gap) calc(var(--discard-gap) * 1.6);
+  overflow: visible;
+}
+
+.sb-open-discard .sb-mystery-card-fit-drawn {
+  width: min(calc(var(--sb-hot-card-w, 160px) * 0.89), 84cqw, calc(100cqh * 5 / 7));
+}
+
+.sb-open-discard-action {
+  margin-inline: 7px;
+}
+
+html[data-screen='phone'] .sb-open-discard {
+  --discard-gap: 6px;
+}
+
+html[data-screen='phone'] .sb-open-discard .sb-mystery-card-fit-drawn {
+  width: min(84cqw, calc(100cqh * 5 / 7));
 }
 
 .sb-rush-btn.is-ready {
@@ -2816,12 +2840,14 @@ html[data-screen='phone'] .sb-rush-btn {
   animation: sb-rush-ember 2s linear infinite;
 }
 
+/* The label sits just above the middle, clear of the flames */
 .sb-rush-btn > :not(.sb-rush-fire) {
   position: relative;
 }
 
 .sb-rush-btn.is-ready > :not(.sb-rush-fire),
 .sb-rush-btn.is-live > :not(.sb-rush-fire) {
+  top: -0.3em;
   filter: drop-shadow(0 1px 1px rgba(60, 0, 10, 0.95)) drop-shadow(0 0 3px rgba(60, 0, 10, 0.8));
 }
 
