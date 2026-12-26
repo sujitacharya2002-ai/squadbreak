@@ -197,6 +197,8 @@ export interface ShieldTierSpec {
   jerseyShoulderStripes?: string;
   jerseyNumberFill: string;
   jerseyNumberStroke: string;
+  /** Baseline of the shirt number, in card units (default 153) */
+  jerseyNumberY?: number;
   // Tier flourishes
   flareColor?: string;
   sparkleColor?: string;
@@ -390,6 +392,7 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     jerseyShoulderStripes: '#F3E8FF',
     jerseyNumberFill: '#FFFFFF',
     jerseyNumberStroke: '#1D0433',
+    jerseyNumberY: 156.5,
     flareColor: '#F0ABFC',
     sparkleColor: '#FAE8FF',
     showSparkles: true,
@@ -426,8 +429,9 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     jerseyCollarPiping: '#FFFFFF',
     jerseyInnerNeck: '#4B2F04',
     jerseyCuffTrim: '#8A5A08',
-    jerseyNumberFill: '#FFD700',
-    jerseyNumberStroke: '#FFFDF5',
+    jerseyNumberFill: '#FFFFFF',
+    jerseyNumberStroke: '#1D0433',
+    jerseyNumberY: 156.5,
     flareColor: '#FEF9C3',
     sparkleColor: '#FFFFFF',
     showSparkles: true,
@@ -1141,7 +1145,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
         <text
           x="110"
-          y="153"
+          y={spec.jerseyNumberY ?? 153}
           textAnchor="middle"
           fill={spec.jerseyNumberFill}
           stroke={spec.jerseyNumberStroke}
