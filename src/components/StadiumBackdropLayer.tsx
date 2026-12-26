@@ -1,7 +1,7 @@
 import React from 'react';
 
-export const DARK_STADIUM_IMAGE = '/assets/aistudio/image_c83a11fa.png';
-export const HOME_STADIUM_IMAGE = '/assets/aistudio/image_c83a11fa.png';
+export const DARK_STADIUM_IMAGE = '/assets/squadbreak/stadium-night.jpg';
+export const HOME_STADIUM_IMAGE = '/assets/squadbreak/stadium-night.jpg';
 
 interface StadiumBackdropLayerProps {
   variant?: 'dark' | 'crimson-blue' | 'bright';
@@ -23,10 +23,10 @@ export const StadiumBackdropLayer: React.FC<StadiumBackdropLayerProps> = ({
 
   const scrimClass =
     variant === 'crimson-blue'
-      ? 'bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.22)_0%,rgba(2,8,26,0.68)_100%)]'
+      ? 'bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.44)_0%,rgba(2,8,26,0.78)_100%)] backdrop-blur-[2px]'
       : variant === 'bright'
-      ? 'bg-[linear-gradient(180deg,rgba(2,8,26,0.2)_0%,rgba(2,8,26,0.48)_100%)]'
-      : 'bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.28)_0%,rgba(1,6,22,0.74)_100%)]';
+      ? 'bg-[linear-gradient(180deg,rgba(2,8,26,0.38)_0%,rgba(2,8,26,0.62)_100%)] backdrop-blur-[2px]'
+      : 'bg-[radial-gradient(ellipse_at_center,rgba(2,8,26,0.48)_0%,rgba(1,6,22,0.82)_100%)] backdrop-blur-[2px]';
 
   return (
     <div

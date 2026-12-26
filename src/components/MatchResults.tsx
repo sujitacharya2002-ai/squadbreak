@@ -225,7 +225,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
       aria-label={inspected ? 'Inspect pitch' : 'Match result'}
       className={`sb-fulltime ${youWon ? 'sb-fulltime--won' : ''} animate-overlay-pop`}
     >
-      <img src="/assets/aistudio/image_c83a11fa.png" alt="" className="sb-ft-backdrop" />
+      <img src="/assets/squadbreak/stadium-night.jpg" alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
       {page}
     </div>
   );

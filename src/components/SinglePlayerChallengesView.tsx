@@ -58,7 +58,7 @@ interface SinglePlayerChallengesViewProps {
   onOpenCollection: () => void;
 }
 
-const CHALLENGES_STADIUM_BG = '/assets/aistudio/image_c83a11fa.png';
+const CHALLENGES_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
 
 const AMBIENT_MOTES = [
   { left: '9%', top: '76%', size: 3, delay: '0s', duration: '7.2s', tone: 'gold' },

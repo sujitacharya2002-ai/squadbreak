@@ -4327,7 +4327,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
   return isArenaScreen ? (
     <GameViewport
-      backdropImage="/assets/aistudio/image_c83a11fa.png"
+      backdropImage="/assets/squadbreak/stadium-night.jpg"
       backdropClass={theme.arenaBgClass}
       themeMode="stadium"
       onExitToMenu={onBackToSports}

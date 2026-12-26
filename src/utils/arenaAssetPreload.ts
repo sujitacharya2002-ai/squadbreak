@@ -1,7 +1,7 @@
 import { AUCTION_POWER_CARD_ART } from '../components/PowerTradingCard';
 
 const PITCH_AND_SHELL = [
-  '/assets/aistudio/image_c83a11fa.png',
+  '/assets/squadbreak/stadium-night.jpg',
   '/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg',
 ];
 

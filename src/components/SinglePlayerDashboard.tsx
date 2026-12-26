@@ -79,7 +79,7 @@ import { SupabaseAccountCard } from './SupabaseAccountCard';
 import { pushCloudSinglePlayerProfile } from '../lib/supabase';
 import { Button, Modal, SearchBar, Tabs } from './ui';
 
-const PROFILE_STADIUM_BG = '/assets/aistudio/image_c83a11fa.png';
+const PROFILE_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
 
 const FAVORITE_CLUB_OPTIONS = [
   'Not Set',

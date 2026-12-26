@@ -1320,7 +1320,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
 
     return (
       <GameViewport
-        backdropImage="/assets/aistudio/image_c83a11fa.png"
+        backdropImage="/assets/squadbreak/stadium-night.jpg"
         backdropClass={wrapperBgClass}
         themeMode="stadium"
         responsive

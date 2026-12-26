@@ -1163,7 +1163,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   return (
     <GameViewport
-      backdropImage="/assets/aistudio/image_c83a11fa.png"
+      backdropImage="/assets/squadbreak/stadium-night.jpg"
       backdropClass="bg-[#02081E]"
       themeMode="stadium"
       responsive

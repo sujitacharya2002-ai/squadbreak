@@ -14,7 +14,7 @@ import { ArrowLeft, RotateCw, Search, Smartphone } from 'lucide-react';
 export const GAME_CANVAS_WIDTH = 1920;
 export const GAME_CANVAS_HEIGHT = 1080;
 
-const DEFAULT_STADIUM_BACKDROP = '/assets/aistudio/image_c83a11fa.png';
+const DEFAULT_STADIUM_BACKDROP = '/assets/squadbreak/stadium-night.jpg';
 
 export interface GameCanvasContextValue {
   inGameCanvas: boolean;
@@ -297,10 +297,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 src={backdropImage}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-center opacity-90 brightness-[0.86] saturate-110 scale-[1.02]"
+                className="h-full w-full object-cover object-center opacity-85 brightness-[0.8] saturate-105 scale-[1.02]"
               />
             )}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(3,10,30,0.22)_0%,rgba(2,8,24,0.62)_100%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(3,10,30,0.44)_0%,rgba(2,8,24,0.74)_100%)] backdrop-blur-[2px]" />
           </div>
         ) : (
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#030A22]">
@@ -309,10 +309,10 @@ export const GameViewport: React.FC<GameViewportProps> = ({
                 src={backdropImage}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-center opacity-85 brightness-[0.82] saturate-110 scale-[1.02]"
+                className="h-full w-full object-cover object-center opacity-80 brightness-[0.76] saturate-105 scale-[1.02]"
               />
             )}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(3,10,30,0.25)_0%,rgba(2,8,24,0.68)_100%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(3,10,30,0.48)_0%,rgba(2,8,24,0.78)_100%)] backdrop-blur-[2px]" />
           </div>
         )}
 

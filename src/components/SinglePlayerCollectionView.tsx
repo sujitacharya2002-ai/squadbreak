@@ -48,7 +48,7 @@ interface SinglePlayerCollectionViewProps {
   onOpenExchange: () => void;
 }
 
-const COLLECTION_STADIUM_BG = '/assets/aistudio/image_c83a11fa.png';
+const COLLECTION_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
 const PAGE_SIZE = 10;
 
 const AMBIENT_MOTES = [

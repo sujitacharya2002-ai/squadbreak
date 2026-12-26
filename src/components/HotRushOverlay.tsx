@@ -113,7 +113,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
       aria-modal="true"
       aria-labelledby="sb-rush-heading"
     >
-      <img src="/assets/aistudio/image_c83a11fa.png" alt="" className="sb-ft-backdrop" />
+      <img src="/assets/squadbreak/stadium-night.jpg" alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
       <div className="sb-ft-board sb-rush-board">
         <header>
           <h1 id="sb-rush-heading">Hot Rush</h1>
