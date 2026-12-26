@@ -2640,19 +2640,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {/* VICTORY RESULTS OVERLAY */}
         {isEnded && showResultsModal && (
           <VictoryResultsOverlay
-            league={sm.league}
             endedByGameUp={resolvedFinishType !== 'EMPTY_DECK'}
             finishLabel={sm.finishReason ?? 'Final Whistle'}
             victoryType={resolvedFinishType}
             modeId={AUCTION_MODE_DEF.id}
-            modeTitle={AUCTION_MODE_DEF.title}
-            activatedPowersSummary={myPowerState.activationHistory}
-            isPracticeMode={false}
-            careerAward={careerXpToast}
             rankingsTable={auctionRankingsTable}
-            matchXpDeltas={{}}
-            activeRulesCount={1}
-            specialCard={sm.specialCard}
             mySeatIndex={sm.mySeatIndex}
             winnerSeatIndex={sm.winnerSeat}
             primaryActionLabel={
@@ -2664,15 +2656,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? 'Ready for Rematch'
                 : 'Vote Rematch'
             }
-            secondaryActionLabel={room.isHost ? 'Back to Room Lobby' : 'Leave Room'}
-            specialCardEarnedOverride={mpSpecialCardEarned}
-            roomLeaderboard={room.leaderboard}
-            myPlayerId={room.myPlayerId}
-            roomName={room.roomName}
-            onInspectPitch={(seatIdx) => {
-              if (typeof seatIdx === 'number') setInspectedSeatIndex(seatIdx);
-              setShowResultsModal(false);
-            }}
+            secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()

@@ -2,20 +2,14 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Award,
-  BarChart2,
   BookOpen,
   CheckCircle2,
   Crown,
-  Eye,
-  Home,
   Play,
-  RotateCcw,
   Search,
-  Settings,
   ShieldAlert,
   ShieldOff,
   Sparkles,
-  Star,
   Trophy,
   X,
   Zap,
@@ -28,20 +22,16 @@ import {
   XpLeaderboardEntry,
   getRuleDisplay,
 } from '../data/gddData';
-import { StadiumBackdropLayer } from './StadiumBackdropLayer';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
 import { Button, Modal, Tabs } from './ui';
-import { ResultsLayout } from './layouts';
-import { formatManagerLabel } from '../utils/managerLabel';
+import { MatchResults } from './MatchResults';
 import {
   getLevelSpec,
   type SinglePlayerMatchRewardSummary,
-  type SinglePlayerState,
 } from '../utils/singlePlayerProgression';
 import type { GameModeId } from '../data/gameModesRegistry';
-import type { PowerCardId } from '../data/powerCardsRegistry';
 import type { VictoryType } from '../engine/matchEngine';
 import {
   CARD_TIER_POINTS_LINE,
@@ -794,67 +784,21 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
 };
 
 interface VictoryResultsOverlayProps {
-  league: LeagueName;
   endedByGameUp: boolean;
   finishLabel?: string;
   victoryType?: VictoryType | null;
   modeId?: GameModeId;
-  modeTitle?: string;
-  activatedPowersSummary?: Array<{
-    cardId: PowerCardId;
-    title: string;
-    category: 'BONUS' | 'TRADE';
-    bonusAwarded: number;
-    tradeSummary?: string;
-    turnNumber: number;
-  }>;
-  spState?: SinglePlayerState;
   isPracticeMode?: boolean;
-  careerAward?: {
-    xpEarned: number;
-    breakdown: string;
-    rankTitle: string;
-    level: number;
-    totalXp: number;
-  } | null;
   spRewardSummary?: SinglePlayerMatchRewardSummary | null;
   rankingsTable: MatchRankingRow[];
-  matchXpDeltas: Record<string, number>;
-  xpBoard?: XpLeaderboardEntry[];
-  activeRulesCount: number;
-  specialCard: PlayerCard | null;
-  onInspectPitch: (seatIndex?: number) => void;
   onRegame: () => void;
   onNextMatch: () => void;
-  onOpenDashboard?: (tab?: 'OVERVIEW' | 'POWERS' | 'COLLECTION' | 'EXCHANGE') => void;
-  onPlayRecommended?: (league: LeagueName, modeId: string) => void;
-  /** Optional Multiplayer seat index for the local human player (defaults to 0 for Single Player) */
+  /** Seat of the local human player (0 in Single Player) */
   mySeatIndex?: number;
-  /** Optional authoritative winner seat index (used by Multiplayer server) */
+  /** Winner decided by the Multiplayer server */
   winnerSeatIndex?: number | null;
-  /** Optional custom button labels (e.g. 'Vote Rematch', 'Back to Lobby') */
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
-  /** Optional Special Player collection reward earned in Multiplayer */
-  specialCardEarnedOverride?: {
-    card: PlayerCard;
-    isNew: boolean;
-    newCopyCount: number;
-  } | null;
-  /** Optional persistent Multiplayer Room Leaderboard */
-  roomLeaderboard?: Array<{
-    playerId: string;
-    displayName: string;
-    isHost: boolean;
-    isBot: boolean;
-    matchesPlayed: number;
-    wins: number;
-    totalPoints: number;
-    bestScore: number;
-    lastScore: number;
-  }>;
-  myPlayerId?: string;
-  roomName?: string;
 }
 
 const VICTORY_TYPE_LABELS: Record<VictoryType, string> = {
@@ -865,35 +809,21 @@ const VICTORY_TYPE_LABELS: Record<VictoryType, string> = {
 };
 
 export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
-  league,
   endedByGameUp,
   finishLabel,
   victoryType,
   modeId,
-  modeTitle,
-  activatedPowersSummary,
   isPracticeMode = false,
-  careerAward,
   spRewardSummary,
   rankingsTable,
-  matchXpDeltas,
-  activeRulesCount,
-  specialCard,
-  onInspectPitch,
   onRegame,
   onNextMatch,
-  onOpenDashboard,
-  onPlayRecommended,
   mySeatIndex = 0,
   winnerSeatIndex,
   primaryActionLabel = 'Rematch',
-  secondaryActionLabel = 'Back to New Setup',
-  specialCardEarnedOverride = null,
-  roomLeaderboard,
-  myPlayerId,
-  roomName,
+  secondaryActionLabel = 'New Match',
 }) => {
-  const [activeTab, setActiveTab] = useState<'RESULTS' | 'LEADERBOARD'>('RESULTS');
+  const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
   const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
     Boolean(spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery))
   );
@@ -901,7 +831,6 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
     typeof winnerSeatIndex === 'number'
       ? rankingsTable.find((r) => r.seatIndex === winnerSeatIndex) ?? rankingsTable[0]
       : rankingsTable[0];
-  const youRow = rankingsTable.find((r) => r.seatIndex === mySeatIndex);
   const youWon =
     typeof winnerSeatIndex === 'number'
       ? winnerSeatIndex === mySeatIndex
@@ -912,603 +841,21 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       : victoryType
       ? VICTORY_TYPE_LABELS[victoryType]
       : finishLabel ?? (endedByGameUp ? 'Final Whistle' : 'Empty-Deck Finish');
-  const shownXpEarned = isPracticeMode ? 0 : careerAward?.xpEarned ?? matchXpDeltas[`seat-${mySeatIndex}`] ?? 0;
-  const collectedSpecial = spRewardSummary?.specialCardEarned ?? specialCardEarnedOverride;
-
-  const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
-
-  const yourScoreBreakdown = (() => {
-    if (!youRow) return '';
-    const parts: string[] = [`Squad ${youRow.basePoints}`];
-    if ((youRow.teammateBonusPoints ?? 0) > 0) {
-      parts.push(`+${youRow.teammateBonusPoints} Teammates`);
-    }
-    if (youRow.powerBonusPts > 0) {
-      parts.push(`+${youRow.powerBonusPts} Power`);
-    }
-    if (youRow.gameUpCallerBonus > 0) {
-      parts.push(
-        `+${youRow.gameUpCallerBonus} ${modeId === 'mode-balance' || modeId === 'mode-mystery' || modeId === 'mode-auction' ? 'Victory' : 'Whistle'}`
-      );
-    }
-    if ((youRow.defeatPenaltyPoints ?? 0) > 0) {
-      parts.push(`-${youRow.defeatPenaltyPoints} Defeat`);
-    }
-    if ((youRow.incompleteObjectivesPenaltyPoints ?? 0) > 0) {
-      parts.push(`-${youRow.incompleteObjectivesPenaltyPoints} Incomplete Obj`);
-    }
-    return parts.join(' · ');
-  })();
-
-  const navItems: Array<{
-    id: 'RESULTS' | 'LEADERBOARD' | 'INSPECT_PITCH';
-    label: string;
-    icon: React.ReactNode;
-  }> = [
-    { id: 'RESULTS', label: 'Results', icon: <Trophy className="w-5 h-5 shrink-0" /> },
-    {
-      id: 'LEADERBOARD',
-      label: 'Leaderboard',
-      icon: <BarChart2 className="w-5 h-5 shrink-0" />,
-    },
-    {
-      id: 'INSPECT_PITCH',
-      label: 'Inspect Pitch',
-      icon: <Eye className="w-5 h-5 shrink-0" />,
-    },
-  ];
-
-  const isSecondaryHome = /lobby|menu|home|room/i.test(secondaryActionLabel);
-
-  const sidebarContent = (
-    <>
-      <div className="space-y-6">
-        {/* SB squadBreak Brand Lockup */}
-        <div className="flex items-center gap-3 pb-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#FF2A4D] to-[#A80D29] border border-rose-300/75 flex items-center justify-center shadow-[0_0_20px_rgba(225,29,56,0.55)] shrink-0">
-            <span className="font-display text-base font-black tracking-tight text-white">
-              SB
-            </span>
-          </div>
-          <div className="min-w-0 font-display text-2xl font-black tracking-tight leading-none">
-            <span className="text-white">squad</span>
-            <span className="text-[#EF233C]">Break</span>
-          </div>
-        </div>
-
-        {/* 3 Vertical Sidebar Navigation Buttons */}
-        <nav className="flex md:flex-col gap-[var(--sb-gap-sm)]" aria-label="Post-match navigation">
-          {navItems.map((item) => {
-            const isActive = item.id !== 'INSPECT_PITCH' && activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'INSPECT_PITCH') {
-                    onInspectPitch(mySeatIndex);
-                  } else {
-                    setActiveTab(item.id);
-                  }
-                }}
-                className={`flex-1 md:flex-none flex items-center gap-[var(--sb-gap-sm)] h-[var(--sb-btn-h-md)] px-[var(--sb-btn-px-md)] rounded-[var(--sb-radius)] text-left font-display text-[length:var(--sb-text-btn)] font-extrabold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-gradient-to-r from-[#E11D38] via-[#DC2626] to-[#B91C1C] border border-rose-300/90 text-white shadow-[0_0_26px_rgba(225,29,56,0.68),inset_0_1px_0_rgba(255,255,255,0.28)]'
-                    : 'bg-gradient-to-r from-[#0A2568]/95 to-[#061642]/95 border border-[#3B82F6]/65 text-slate-100 hover:border-sky-300/85 hover:text-white shadow-[0_0_14px_rgba(37,99,235,0.25)]'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Quiet Secondary Links at Bottom of Sidebar */}
-      <div className="hidden md:flex flex-col gap-2 pt-4 border-t border-white/12 text-xs">
-        <div className="text-slate-300/85 font-medium truncate">
-          {league} · {modeTitle ?? `${activeRulesCount} ${activeRulesCount === 1 ? 'Mode' : 'Modes'}`}
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-1">
-          {onOpenDashboard && !isPracticeMode && (
-            <>
-              <button
-                type="button"
-                onClick={() => onOpenDashboard('COLLECTION')}
-                className="text-slate-300 hover:text-white font-semibold cursor-pointer"
-              >
-                Collection
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenDashboard('OVERVIEW')}
-                className="text-amber-300 hover:text-amber-200 font-semibold cursor-pointer"
-              >
-                Dashboard
-              </button>
-            </>
-          )}
-          {spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery) && (
-            <button
-              type="button"
-              onClick={() => setShowLevelUpModal(true)}
-              className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
-            >
-              Level-Up Rewards
-            </button>
-          )}
-        </div>
-      </div>
-    </>
-  );
 
   return (
     <>
-      <ResultsLayout
-        ariaLabel="Match Results and Final Squads"
-        sidebar={sidebarContent}
-        className="border-2 border-[#3B82F6]/70 bg-[#040919] shadow-[0_0_65px_rgba(225,29,56,0.34),0_0_65px_rgba(37,99,235,0.34)]"
-        bodyClassName="!p-0 flex flex-col overflow-hidden relative"
-      >
-        <StadiumBackdropLayer variant="crimson-blue" opacityClass="opacity-25" />
-
-        {/* Diagonal Red & Blue Neon Accent Flares */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_55%_70%_at_0%_50%,rgba(225,29,56,0.22),transparent_65%),radial-gradient(ellipse_55%_70%_at_100%_50%,rgba(37,99,235,0.24),transparent_65%)]"
-        />
-
-        {/* RIGHT MAIN CONTENT PANEL */}
-        <div className="sb-results-page relative z-10 flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-            {activeTab === 'RESULTS' && (
-              <div className="relative flex-1 min-h-0 overflow-y-auto sb-market-scroll flex flex-col items-center px-4 sm:px-10 py-3 sm:py-6 text-center">
-                {/* Red & Blue Starburst Halo Behind Headline */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-[700px] h-[280px] opacity-80"
-                  style={{
-                    background:
-                      'conic-gradient(from 180deg at 50% 60%, rgba(37,99,235,0.42) 0deg, transparent 35deg, rgba(225,29,56,0.42) 70deg, transparent 110deg, rgba(56,189,248,0.38) 160deg, transparent 200deg, rgba(225,29,56,0.45) 245deg, transparent 295deg, rgba(37,99,235,0.42) 340deg)',
-                    filter: 'blur(26px)',
-                  }}
-                />
-
-                <div className="relative z-10 my-auto w-full max-w-[820px] flex flex-col items-center">
-                  {/* Bold Non-Italic Metallic VICTORY! Headline */}
-                  <h2
-                    className="font-display text-4xl sm:text-6xl lg:text-[78px] font-black uppercase tracking-tight leading-[0.96] bg-gradient-to-b from-white via-[#E2E8F0] to-[#94A3B8] bg-clip-text text-transparent select-none"
-                    style={{
-                      filter: youWon
-                        ? 'drop-shadow(-4px 0 18px rgba(255,36,76,0.65)) drop-shadow(4px 0 18px rgba(56,189,248,0.65))'
-                        : 'drop-shadow(0 0 18px rgba(59,130,246,0.45))',
-                    }}
-                  >
-                    {isPracticeMode
-                      ? 'PRACTICE DONE!'
-                      : youWon
-                      ? 'VICTORY!'
-                      : 'MATCH COMPLETE'}
-                  </h2>
-
-                  {!youWon && !isPracticeMode && winnerRow && (
-                    <p className="mt-2 text-sm sm:text-base font-bold text-sky-100">
-                      {winnerRow.name.replace(/ · ELIMINATED$/, '').replace(/ \(You\)$/, '')} won the match
-                    </p>
-                  )}
-
-                  {/* Finish Reason Pill Flanked by Horizontal Red & Blue Laser Beams */}
-                  <div className="mt-3.5 sm:mt-4 flex items-center justify-center w-full max-w-[640px]">
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:block flex-1 h-[3px] bg-gradient-to-l from-[#FF2A4D] via-[#E11D38]/70 to-transparent rounded-full shadow-[0_0_14px_rgba(255,42,77,0.85)]"
-                    />
-                    <div className="inline-flex items-center gap-2.5 px-6 py-1.5 rounded-full border-2 border-[#38BDF8] bg-[#04143D]/90 text-white font-display text-base sm:text-lg font-extrabold shadow-[0_0_26px_rgba(56,189,248,0.5)] shrink-0">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0"
-                        aria-hidden="true"
-                      >
-                        <path d="M4 11h8l4-3h4v4h-4l-2 2a5 5 0 1 1-7-5z" />
-                        <circle cx="9.5" cy="14.5" r="1.2" fill="currentColor" />
-                      </svg>
-                      <span>{resolvedFinishLabel}</span>
-                    </div>
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:block flex-1 h-[3px] bg-gradient-to-r from-[#38BDF8] via-[#2563EB]/70 to-transparent rounded-full shadow-[0_0_14px_rgba(56,189,248,0.85)]"
-                    />
-                  </div>
-
-                  {/* Red-to-Blue Neon Bordered Dual Stat Box */}
-                  <div className="mt-5 sm:mt-6 w-full rounded-2xl p-[2px] bg-gradient-to-r from-[#FF2A4D] via-[#60A5FA] to-[#2563EB] shadow-[0_0_40px_rgba(225,29,56,0.22),0_0_40px_rgba(37,99,235,0.28)]">
-                    <div className="relative rounded-[14px] bg-gradient-to-r from-[#2A0716]/90 via-[#071538]/92 to-[#04184A]/92 overflow-hidden">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-sky-400/50 py-5 sm:py-7 px-5">
-                        {/* Left: Final Points in Bold Gold Non-Italic */}
-                        <div className="pb-4 sm:pb-0 sm:pr-5 flex flex-col items-center justify-center">
-                          <div className="text-sm sm:text-lg font-extrabold tracking-wide text-slate-100">
-                            Final Points
-                          </div>
-                          <div
-                            className="mt-1.5 font-display text-4xl sm:text-[56px] font-black text-[#FACC15] tabular-nums leading-none"
-                            style={{ filter: 'drop-shadow(0 0 18px rgba(250,204,21,0.4))' }}
-                          >
-                            {youRow?.netScore ?? 0} PTS
-                          </div>
-                          {yourScoreBreakdown && (
-                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-300 tabular-nums">
-                              {yourScoreBreakdown}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Right: Career XP Earned in Bold Cyan Non-Italic */}
-                        <div className="pt-4 sm:pt-0 sm:pl-5 flex flex-col items-center justify-center">
-                          <div className="text-sm sm:text-lg font-extrabold tracking-wide text-slate-100">
-                            {isPracticeMode ? 'Practice Mode' : 'Career XP Earned'}
-                          </div>
-                          <div
-                            className="mt-1.5 font-display text-4xl sm:text-[56px] font-black text-[#38BDF8] tabular-nums leading-none"
-                            style={{ filter: 'drop-shadow(0 0 18px rgba(56,189,248,0.45))' }}
-                          >
-                            {isPracticeMode ? '0 XP' : `+${shownXpEarned} XP`}
-                          </div>
-                          {spRewardSummary?.modeMasteryUpdate ? (
-                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-sky-200/90 tabular-nums">
-                              {spRewardSummary.modeMasteryUpdate.modeTitle}:{' '}
-                              {spRewardSummary.modeMasteryUpdate.wins}/
-                              {spRewardSummary.modeMasteryUpdate.requiredWins} Wins
-                              {spRewardSummary.modeMasteryUpdate.justMastered
-                                ? ' · Next Mode Unlocked!'
-                                : ''}
-                            </div>
-                          ) : careerAward ? (
-                            <div className="mt-2.5 font-mono text-[11px] sm:text-xs font-semibold text-slate-300 tabular-nums">
-                              {careerAward.rankTitle} · {careerAward.totalXp.toLocaleString()} Total XP
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Compact Special Card Unlock Banner (only when earned) */}
-                  {!isPracticeMode && collectedSpecial && (
-                    <div className="mt-3.5 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-xl border border-sky-400/45 bg-[#081F56]/80 text-xs sm:text-sm font-bold text-sky-100">
-                      <CheckCircle2 className="w-4 h-4 text-sky-300 shrink-0" />
-                      <span>
-                        Collected{' '}
-                        <strong className="text-white">
-                          {collectedSpecial.card.name}
-                        </strong>
-                        {collectedSpecial.isNew
-                          ? ' (Added to Collection)'
-                          : ` (×${collectedSpecial.newCopyCount})`}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Centered Primary & Secondary Action Buttons */}
-                  <div className="mt-[var(--sb-gap-lg)] flex flex-wrap items-center justify-center gap-[var(--sb-gap)]">
-                    <button
-                      type="button"
-                      onClick={onRegame}
-                      className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] min-w-[180px] px-[var(--sb-btn-px-lg)] rounded-full border border-rose-300/80 bg-gradient-to-b from-[#FF2A4D] via-[#E11D38] to-[#9F1239] text-white font-display text-[length:var(--sb-text-btn)] font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(225,29,56,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
-                    >
-                      <RotateCcw className="sb-icon-md stroke-[2.5]" />
-                      <span>{primaryActionLabel}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={onNextMatch}
-                      className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] min-w-[190px] px-[var(--sb-btn-px-lg)] rounded-full border border-sky-300/80 bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] text-white font-display text-[length:var(--sb-text-btn)] font-extrabold hover:brightness-110 transition-all cursor-pointer shadow-[0_0_30px_rgba(37,99,235,0.62),inset_0_1px_0_rgba(255,255,255,0.3)] whitespace-nowrap"
-                    >
-                      {isSecondaryHome ? (
-                        <Home className="sb-icon-md stroke-[2.4]" />
-                      ) : (
-                        <Settings className="sb-icon-md stroke-[2.4]" />
-                      )}
-                      <span>{secondaryActionLabel}</span>
-                    </button>
-
-                    {onPlayRecommended && nextLevelSpec && !isPracticeMode && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onPlayRecommended(
-                            nextLevelSpec.recommendedLeague,
-                            nextLevelSpec.recommendedModeId
-                          )
-                        }
-                        className="inline-flex items-center justify-center gap-2 h-[var(--sb-btn-h-lg)] px-[var(--sb-btn-px-lg)] rounded-full border border-amber-300/70 bg-amber-500/20 text-amber-200 font-display text-[length:var(--sb-text-btn)] font-extrabold hover:bg-amber-500/30 transition-colors cursor-pointer whitespace-nowrap shadow-[0_0_22px_rgba(250,204,21,0.28)]"
-                      >
-                        <Play className="sb-icon-sm fill-current" />
-                        <span>Next Challenge</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-          {activeTab === 'LEADERBOARD' && (
-            <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                    Match Leaderboard
-                  </h2>
-                  <p className="text-sm text-slate-300 mt-0.5">
-                    {league} · {modeTitle ?? `${activeRulesCount} Modes`} · {resolvedFinishLabel}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    variant="danger"
-                    size="md"
-                    onClick={onRegame}
-                    leftIcon={<RotateCcw className="w-4 h-4" />}
-                  >
-                    {primaryActionLabel}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={onNextMatch}
-                    leftIcon={<Settings className="w-4 h-4 text-blue-300" />}
-                  >
-                    {secondaryActionLabel}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Standings Table */}
-              <div className="overflow-x-auto rounded-2xl border border-blue-400/25 bg-[#041033]/85">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-blue-400/20 text-blue-200/90 bg-[#061845]">
-                    <tr>
-                      <th className="px-4 py-3.5 font-semibold">Rank</th>
-                      <th className="px-4 py-3.5 font-semibold">Manager &amp; Formation</th>
-                      <th className="px-4 py-3.5 font-semibold">Squad Pts</th>
-                      <th className="px-4 py-3.5 font-semibold">Outcome &amp; Rule</th>
-                      <th className="px-4 py-3.5 font-semibold text-right">Bonuses</th>
-                      <th className="px-4 py-3.5 font-semibold text-right">Final Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {rankingsTable.map((row, idx) => {
-                      const isWinner =
-                        typeof winnerSeatIndex === 'number'
-                          ? row.seatIndex === winnerSeatIndex
-                          : idx === 0 && row.xpEligible;
-                      const penaltyPoints =
-                        (row.defeatPenaltyPoints ?? 0) + (row.incompleteObjectivesPenaltyPoints ?? 0);
-                      const adjLabel =
-                        penaltyPoints > 0
-                          ? `-${penaltyPoints}P`
-                          : row.ruleAdjustment < 0
-                          ? `${row.ruleAdjustment}P`
-                          : row.ruleAdjustment > 0
-                          ? `+${row.ruleAdjustment}P`
-                          : '0P';
-                      const managerName = row.name.replace(/ · ELIMINATED$/, '');
-                      return (
-                        <tr
-                          key={row.seatIndex}
-                          onClick={() => onInspectPitch(row.seatIndex)}
-                          className={`cursor-pointer transition-colors hover:bg-white/5 ${
-                            row.seatIndex === mySeatIndex ? 'bg-[#081F56]/75 font-semibold' : ''
-                          }`}
-                        >
-                          <td className="px-4 py-3.5 font-mono tabular-nums text-amber-300 font-bold">
-                            {isWinner ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <Star className="w-4 h-4 fill-current" />
-                                1st
-                              </span>
-                            ) : (
-                              `#${idx + 1}`
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-white">
-                            <span>{managerName}</span>{' '}
-                            <span className="font-mono text-xs text-blue-300">
-                              · {row.formationCode}
-                            </span>
-                            {row.gameUpCallerBonus > 0 && (
-                              <span className="ml-2 font-mono text-xs font-bold text-amber-300">
-                                (+{row.gameUpCallerBonus}{' '}
-                                {modeId === 'mode-balance' || modeId === 'mode-mystery' || modeId === 'mode-auction' ? 'Victory' : 'Whistle'})
-                              </span>
-                            )}
-                            {(row.teammateBonusPoints ?? 0) > 0 && (
-                              <span className="ml-2 font-mono text-xs font-bold text-sky-300">
-                                (+{row.teammateBonusPoints}P Teammates)
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-blue-100 font-mono tabular-nums">
-                            {row.basePoints}P
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {modeId === 'mode-balance' || modeId === 'mode-mystery' || modeId === 'mode-auction' ? (
-                              isWinner ? (
-                                <span className="text-blue-300 font-semibold">
-                                  ✓ Winner (+{row.gameUpCallerBonus}P)
-                                </span>
-                              ) : row.rulePassed ? (
-                                <span className="text-amber-300 font-semibold">
-                                  Obj Met ({adjLabel} Defeat)
-                                </span>
-                              ) : (
-                                <span className="text-red-400 font-semibold">
-                                  Defeat ({adjLabel})
-                                </span>
-                              )
-                            ) : row.rulePassed ? (
-                              <span className="text-blue-300 font-semibold">
-                                ✓ Met ({adjLabel})
-                              </span>
-                            ) : row.ruleBreakActive ? (
-                              <span className="text-sky-300 font-semibold">Rule Break (0P)</span>
-                            ) : row.koEligible ? (
-                              <span className="text-amber-300 font-semibold">100P KO (0P)</span>
-                            ) : (
-                              <span className="text-red-400 font-semibold">
-                                Missed ({adjLabel})
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 text-right font-mono font-bold text-amber-200 tabular-nums">
-                            +{row.powerBonusPts + (row.super7Bonus ?? 0)}P
-                          </td>
-                          <td className="px-4 py-3.5 text-right font-mono text-base font-extrabold text-white tabular-nums">
-                            {row.netScore} pts
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Career XP & Mastery Breakdown */}
-              {!isPracticeMode && (careerAward || spRewardSummary) && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {careerAward && (
-                    <div className="rounded-2xl border border-amber-400/30 bg-[#041033] p-5 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="font-display text-lg font-bold text-amber-200">
-                          Career XP: +{careerAward.xpEarned} XP
-                        </div>
-                        <div className="font-mono text-xs text-slate-300 tabular-nums">
-                          Total: {careerAward.totalXp.toLocaleString()} XP
-                        </div>
-                      </div>
-                      <p className="text-xs font-mono text-slate-300">{careerAward.breakdown}</p>
-                      {spRewardSummary && spRewardSummary.xpLines.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
-                          {spRewardSummary.xpLines.map((line, i) => (
-                            <span
-                              key={`${line.label}-${i}`}
-                              className="text-xs font-mono text-blue-300 tabular-nums"
-                            >
-                              +{line.xp} {line.label}
-                              {i < spRewardSummary.xpLines.length - 1 ? ' ·' : ''}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {spRewardSummary?.modeMasteryUpdate && (
-                    <div className="rounded-2xl border border-blue-400/30 bg-[#041033] p-5 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="font-display text-lg font-bold text-white">
-                          {spRewardSummary.modeMasteryUpdate.modeTitle} Progression
-                        </div>
-                        <span className="font-mono text-sm font-bold text-amber-300 tabular-nums">
-                          {spRewardSummary.modeMasteryUpdate.wins}/
-                          {spRewardSummary.modeMasteryUpdate.requiredWins} Wins
-                        </span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-[#2563EB] to-[#E11D38] transition-all"
-                          style={{ width: `${spRewardSummary.modeMasteryUpdate.newPct}%` }}
-                        />
-                      </div>
-                      <div className="text-xs text-slate-300">
-                        {spRewardSummary.modeMasteryUpdate.justMastered
-                          ? `Mastered! Unlocked ${spRewardSummary.modeMasteryUpdate.newlyUnlockedModeTitle ?? 'next mode'}.`
-                          : `Win ${Math.max(
-                              0,
-                              spRewardSummary.modeMasteryUpdate.requiredWins -
-                                spRewardSummary.modeMasteryUpdate.wins
-                            )} more match(es) to unlock the next mode.`}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {roomLeaderboard && roomLeaderboard.length > 0 && (
-                <div className="rounded-2xl border border-blue-400/25 bg-[#041033]/85 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                    <span className="font-bold uppercase text-amber-300">
-                      Room Standings{roomName ? ` · ${roomName}` : ''}
-                    </span>
-                    <span className="text-slate-400">Cumulative Across Matches</span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {roomLeaderboard.map((entry, idx) => {
-                      const isMe = Boolean(myPlayerId && entry.playerId === myPlayerId);
-                      return (
-                        <div
-                          key={entry.playerId}
-                          className={`rounded-xl border px-3.5 py-2 flex items-center justify-between gap-3 ${
-                            idx === 0
-                              ? 'border-red-400/50 bg-[#C8102E]/15'
-                              : isMe
-                              ? 'border-blue-400/45 bg-[#081F56]'
-                              : 'border-white/10 bg-[#020B24]/50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="font-mono text-xs font-black text-amber-300 w-5 tabular-nums">
-                              #{idx + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                                {entry.isHost && <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
-                                <span>{formatManagerLabel(entry.displayName, isMe)}</span>
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-300 tabular-nums">
-                                {entry.wins} {entry.wins === 1 ? 'Win' : 'Wins'} · {entry.matchesPlayed} MP · Best {entry.bestScore}P
-                              </div>
-                            </div>
-                          </div>
-                          <div className="font-display text-lg font-black text-amber-300 tabular-nums shrink-0">
-                            {entry.totalPoints}P
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {activatedPowersSummary && activatedPowersSummary.length > 0 && (
-                <div className="rounded-2xl border border-white/12 bg-[#041033]/80 p-4 space-y-2">
-                  <div className="text-xs font-mono font-bold uppercase text-sky-300">
-                    Power Cards Activated ({activatedPowersSummary.length})
-                  </div>
-                  <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-200">
-                    {activatedPowersSummary.map((act, i) => (
-                      <span key={`${act.cardId}-${act.turnNumber}-${i}`}>
-                        <strong className="text-white">{act.title}</strong>
-                        {act.category === 'BONUS'
-                          ? ` (+${act.bonusAwarded}P)`
-                          : act.tradeSummary
-                          ? ` (${act.tradeSummary})`
-                          : ''}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-        </div>
-      </ResultsLayout>
+      <MatchResults
+        rows={rankingsTable}
+        mySeatIndex={mySeatIndex}
+        winnerSeatIndex={winnerRow?.seatIndex}
+        youWon={youWon}
+        isPracticeMode={isPracticeMode}
+        finishLabel={resolvedFinishLabel}
+        rematchLabel={primaryActionLabel}
+        leaveLabel={secondaryActionLabel}
+        onRematch={onRegame}
+        onLeave={onNextMatch}
+      />
 
       {/* Dedicated Level-Up Celebration & Reward Reveal Modal */}
       {spRewardSummary && spRewardSummary.unlockedLevelRewards.length > 0 && (

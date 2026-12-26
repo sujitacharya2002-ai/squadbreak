@@ -1,0 +1,230 @@
+import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Eye, Home, RotateCcw, Trophy } from 'lucide-react';
+import { resolveFormation } from '../data/gddData';
+import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { FormationRows } from './ArenaPanels';
+import { useGameCanvasPortalTarget } from './GameViewport';
+import type { MatchRankingRow } from './GameOverlays';
+import { PlayerTradingCard } from './PlayerTradingCard';
+
+const signed = (points: number) =>
+  points > 0 ? `+${points}` : points < 0 ? `−${Math.abs(points)}` : '0';
+
+const isEliminated = (row: MatchRankingRow) => / · ELIMINATED$/.test(row.name);
+const plainName = (row: MatchRankingRow) =>
+  row.name.replace(/ · ELIMINATED$/, '').replace(/\s*\(you\)$/i, '');
+
+/** Big total plus the lines that add up to it. */
+const PointsPanel: React.FC<{ row: MatchRankingRow; isMe: boolean; isWinner: boolean }> = ({
+  row,
+  isMe,
+  isWinner,
+}) => {
+  const teammates = row.teammateBonusPoints ?? 0;
+  const outcome = row.netScore - row.basePoints - teammates - row.powerBonusPts;
+  const lines: Array<[string, string, boolean]> = [
+    ['Squad', String(row.basePoints), false],
+    ['Teammates', signed(teammates), false],
+    ['Power cards', signed(row.powerBonusPts), false],
+    [isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0],
+  ];
+  return (
+    <section className="sb-ft-panel sb-ft-points">
+      <h2 className="sb-ft-label">{isMe ? 'Your points' : `${plainName(row)}’s points`}</h2>
+      <p className="sb-ft-total">{row.netScore}</p>
+      <dl>
+        {lines.map(([label, value, isLoss]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className={isLoss ? 'text-[#FF8A9B]' : ''}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+};
+
+const Squad: React.FC<{ row: MatchRankingRow }> = ({ row }) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const formation = resolveFormation(row.formationId ?? row.formationCode);
+  const rows = getFormationVisualRows(formation);
+  const size = useFormationCardSize(stageRef, {
+    rowCounts: rows.map((r) => r.indices.length),
+    interlock: true,
+    rowHeaderHeight: 0,
+    minCardWidth: 26,
+    maxCardWidth: 164,
+  });
+  return (
+    <section className="sb-ft-pitch" aria-label={`${plainName(row)}'s squad, ${formation.code}`}>
+      <img src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg" alt="" />
+      <svg viewBox="0 0 800 620" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#EAFBF1" strokeWidth="1.8">
+        <rect x="18" y="16" width="764" height="588" />
+        <line x1="18" y1="310" x2="782" y2="310" />
+        <circle cx="400" cy="310" r="68" />
+        <rect x="235" y="16" width="330" height="92" />
+        <rect x="235" y="512" width="330" height="92" />
+      </svg>
+      <span className="sb-ft-formation">{formation.code}</span>
+      <div ref={stageRef} className="absolute inset-0">
+        <FormationRows
+          rows={rows}
+          cardWidth={size.cardWidth}
+          cardHeight={size.cardHeight}
+          colGap={size.colGap}
+          renderSlot={({ pos }, index) => {
+            const slotKey = `${pos}-${index}`;
+            const card = row.pitchSlots?.[slotKey] ?? null;
+            return (
+              <div key={`${row.seatIndex}-${slotKey}`} style={{ width: size.cardWidth, flexShrink: 0 }}>
+                {card ? (
+                  <PlayerTradingCard card={card} pitchSize hidePointsBadge />
+                ) : (
+                  <div className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/60 bg-[#041236]/80 flex items-center justify-center font-display text-[11px] font-bold text-sky-200">
+                    {pos === 'ATK' ? 'ATT' : pos}
+                  </div>
+                )}
+              </div>
+            );
+          }}
+        />
+      </div>
+    </section>
+  );
+};
+
+export interface MatchResultsProps {
+  /** Final standings, best first. */
+  rows: MatchRankingRow[];
+  mySeatIndex: number;
+  winnerSeatIndex?: number;
+  youWon: boolean;
+  isPracticeMode: boolean;
+  finishLabel: string;
+  rematchLabel: string;
+  leaveLabel: string;
+  onRematch: () => void;
+  onLeave: () => void;
+}
+
+/** The two pages after a match: the result, and Inspect Pitch with one manager's squad and points. */
+export const MatchResults: React.FC<MatchResultsProps> = ({
+  rows,
+  mySeatIndex,
+  winnerSeatIndex,
+  youWon,
+  isPracticeMode,
+  finishLabel,
+  rematchLabel,
+  leaveLabel,
+  onRematch,
+  onLeave,
+}) => {
+  const [inspectedSeat, setInspectedSeat] = useState<number | null>(null);
+  const portalTarget = useGameCanvasPortalTarget();
+
+  const you = rows.find((r) => r.seatIndex === mySeatIndex) ?? rows[0];
+  if (!you) return null;
+  const inspected =
+    inspectedSeat === null ? null : rows.find((r) => r.seatIndex === inspectedSeat) ?? you;
+  const winner = rows.find((r) => r.seatIndex === winnerSeatIndex);
+  const seatName = (row: MatchRankingRow) => (row.seatIndex === mySeatIndex ? 'You' : plainName(row));
+
+  const rematchButton = (
+    <button type="button" className="sb-ft-btn sb-ft-btn--red" onClick={onRematch}>
+      <RotateCcw aria-hidden="true" />
+      <span>{rematchLabel}</span>
+    </button>
+  );
+  const leaveButton = (
+    <button type="button" className="sb-ft-btn sb-ft-btn--blue" onClick={onLeave}>
+      <Home aria-hidden="true" />
+      <span>{leaveLabel}</span>
+    </button>
+  );
+
+  const page = inspected ? (
+    <div className="sb-ft-board sb-ft-inspect">
+      <nav aria-label="Managers">
+        {rows.map((row) => (
+          <button
+            key={row.seatIndex}
+            type="button"
+            aria-pressed={row.seatIndex === inspected.seatIndex}
+            className="sb-ft-seat"
+            onClick={() => setInspectedSeat(row.seatIndex)}
+          >
+            <span className="truncate">{seatName(row)}</span>
+            <strong>{row.netScore}</strong>
+          </button>
+        ))}
+      </nav>
+      <div className="sb-ft-side">
+        <PointsPanel
+          row={inspected}
+          isMe={inspected.seatIndex === mySeatIndex}
+          isWinner={inspected.seatIndex === winnerSeatIndex}
+        />
+        {rematchButton}
+        <button type="button" className="sb-ft-btn sb-ft-btn--gold" onClick={() => setInspectedSeat(null)}>
+          <Trophy aria-hidden="true" />
+          <span>Results</span>
+        </button>
+        {leaveButton}
+      </div>
+      <Squad row={inspected} />
+    </div>
+  ) : (
+    <div className="sb-ft-board sb-ft-result">
+      <header>
+        <h1>{isPracticeMode ? 'Full time' : youWon ? 'Victory!' : 'Defeat'}</h1>
+        <p>{!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel}</p>
+      </header>
+      <PointsPanel row={you} isMe isWinner={youWon} />
+      <div className="sb-ft-actions">
+        {leaveButton}
+        {rematchButton}
+        <button type="button" className="sb-ft-btn sb-ft-btn--green" onClick={() => setInspectedSeat(mySeatIndex)}>
+          <Eye aria-hidden="true" />
+          <span>Inspect pitch</span>
+        </button>
+      </div>
+      <section className="sb-ft-panel sb-ft-standings">
+        <h2 className="sb-ft-label">Standings</h2>
+        <ol>
+          {rows.map((row, index) => (
+            <li key={row.seatIndex}>
+              <button
+                type="button"
+                className="sb-ft-seat"
+                aria-pressed={row.seatIndex === mySeatIndex}
+                aria-label={`${index + 1}. ${seatName(row)}, ${row.netScore} points. See the squad`}
+                onClick={() => setInspectedSeat(row.seatIndex)}
+              >
+                <b className={index === 0 ? 'text-[#FACC15]' : ''}>{index + 1}</b>
+                <span className="truncate">{seatName(row)}</span>
+                {isEliminated(row) && <small>OUT</small>}
+                <strong>{row.netScore}</strong>
+                <Eye aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+
+  const content = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={inspected ? 'Inspect pitch' : 'Match result'}
+      className={`sb-fulltime ${youWon ? 'sb-fulltime--won' : ''} animate-overlay-pop`}
+    >
+      <img src="/assets/aistudio/image_c83a11fa.png" alt="" className="sb-ft-backdrop" />
+      {page}
+    </div>
+  );
+  return portalTarget ? createPortal(content, portalTarget) : content;
+};

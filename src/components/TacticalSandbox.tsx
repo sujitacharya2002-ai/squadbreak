@@ -4278,29 +4278,15 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
       {isEnded && showVictoryOverlay && (
         <VictoryResultsOverlay
-          league={selectedLeague}
           endedByGameUp={phase === 'ENDED_GAME_UP'}
           finishLabel={finishLabel}
           victoryType={resolvedVictoryType}
           modeId={activeModeDef.id}
-          modeTitle={activeModeDef.title}
-          activatedPowersSummary={playerPowerState.activationHistory}
-          spState={spState}
           isPracticeMode={isPracticeMode}
-          careerAward={careerAward}
           spRewardSummary={spRewardSummary}
           rankingsTable={rankingsTable}
-          matchXpDeltas={{}}
-          activeRulesCount={activeRules.length}
-          specialCard={specialCard}
-          onInspectPitch={(seatIdx = 0) => {
-            setInspectedSeatIndex(seatIdx);
-            setShowVictoryOverlay(false);
-          }}
           onRegame={handleRegameSameSettings}
           onNextMatch={resetToSetupStepOne}
-          onOpenDashboard={onOpenDashboard}
-          onPlayRecommended={onPlayRecommended}
         />
       )}
     </div>

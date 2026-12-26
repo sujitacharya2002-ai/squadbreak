@@ -1793,31 +1793,15 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         {/* SHARED WIDESCREEN VICTORY & RESULTS OVERLAY (100% Single Player Parity + Room Leaderboard) */}
         {isEnded && showResultsModal && (
           <VictoryResultsOverlay
-            league={sm.league}
             endedByGameUp={resolvedFinishType !== 'EMPTY_DECK'}
             finishLabel={sm.finishReason ?? 'Match Complete'}
             victoryType={resolvedFinishType}
             modeId={activeModeDef.id}
-            modeTitle={activeModeDef.title}
-            activatedPowersSummary={myPowerState.activationHistory}
-            isPracticeMode={false}
-            careerAward={careerXpToast}
             rankingsTable={soccerRankingsTable}
-            matchXpDeltas={{}}
-            activeRulesCount={1}
-            specialCard={sm.specialCard}
             mySeatIndex={sm.mySeatIndex}
             winnerSeatIndex={sm.winnerSeat}
             primaryActionLabel={primaryRematchLabel}
-            secondaryActionLabel={room.isHost ? 'Back to Room Lobby' : 'Leave Room'}
-            specialCardEarnedOverride={mpSpecialCardEarned}
-            roomLeaderboard={room.leaderboard}
-            myPlayerId={room.myPlayerId}
-            roomName={room.roomName}
-            onInspectPitch={(seatIdx) => {
-              if (typeof seatIdx === 'number') setInspectedSeatIndex(seatIdx);
-              setShowResultsModal(false);
-            }}
+            secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()
