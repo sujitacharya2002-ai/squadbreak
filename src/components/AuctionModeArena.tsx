@@ -1115,6 +1115,16 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     });
   };
 
+  const handleSkipTransferRoulette = (sessionId: string) => {
+    if (!activeRouletteSession || rouletteSubmitting) return;
+    playCardPlace(settings.soundEnabled);
+    setRouletteSubmitting(true);
+    sendWs({
+      type: 'AUCTION_TRANSFER_ROULETTE_SKIP',
+      sessionId,
+    });
+  };
+
   const handlePlaceBid = (amount: number) => {
     if (!canPlaceBidNow) return;
     const rounded = Math.round(amount);
@@ -2591,6 +2601,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             hasLiveAuction={Boolean(activeLot)}
             submitting={rouletteSubmitting}
             onConfirmSigning={handleConfirmTransferRoulette}
+            onSkipSigning={handleSkipTransferRoulette}
             onMinimize={() => setRouletteMinimized(true)}
           />
         )}
