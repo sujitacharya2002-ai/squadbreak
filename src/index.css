@@ -1454,6 +1454,199 @@ html:where([data-screen='phone']) {
   flex-shrink: 0;
 }
 
+/* Mystery Mode inline horizontal 4-position deck row (GK / DEF / MID / ATT) */
+.sb-mystery-deck-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(3px, 1.8cqw, 8px);
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-items: center;
+}
+
+.sb-mystery-deck-card-slot {
+  width: min(100%, calc(94cqh * 2 / 3));
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mystery Mode Header: Next Hot Rush Countdown */
+.sb-hotrush-countdown {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: clamp(2px, calc(0.32 * var(--vh)), 4px) clamp(7px, calc(0.75 * var(--vw)), 11px);
+  border-radius: 8px;
+  border: 1px solid rgba(225, 29, 56, 0.45);
+  background: linear-gradient(180deg, rgba(28, 10, 26, 0.92), rgba(11, 16, 36, 0.94));
+  box-shadow: 0 2px 10px rgba(225, 29, 56, 0.16);
+  flex-shrink: 0;
+  min-width: clamp(118px, calc(11 * var(--vw)), 156px);
+}
+
+.sb-hotrush-countdown.is-live,
+.sb-hotrush-countdown.is-imminent {
+  border-color: rgba(251, 113, 133, 0.8);
+  box-shadow: 0 0 14px rgba(225, 29, 56, 0.35);
+}
+
+.sb-hotrush-countdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1;
+}
+
+.sb-hotrush-countdown-label {
+  font-family: var(--font-display);
+  font-size: clamp(9px, calc(0.68 * var(--vw)), 11px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fecdd3;
+  white-space: nowrap;
+}
+
+.sb-hotrush-countdown-time {
+  font-family: var(--font-mono);
+  font-size: clamp(10px, calc(0.78 * var(--vw)), 13px);
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.sb-hotrush-countdown-track {
+  width: 100%;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.sb-hotrush-countdown-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #c8102e 0%, #e11d38 60%, #fb7185 100%);
+  transition: width 220ms linear;
+}
+
+/* Mystery Mode Hot Rush Overlay & 3D Flip Cards */
+.sb-hotrush-panel {
+  position: relative;
+  width: min(94vw, 760px);
+  max-height: 94vh;
+  border-radius: 14px;
+  border: 1px solid rgba(225, 29, 56, 0.48);
+  background: linear-gradient(180deg, #0b1530 0%, #060d20 100%);
+  box-shadow:
+    0 24px 64px rgba(2, 8, 30, 0.88),
+    0 0 36px rgba(225, 29, 56, 0.18);
+  overflow: hidden;
+}
+
+.sb-hotrush-top-accent {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent 0%, #e11d38 50%, transparent 100%);
+}
+
+.sb-hotrush-cards-row {
+  display: grid;
+  gap: clamp(8px, 1.8vw, 18px);
+  align-items: start;
+  justify-items: center;
+  width: 100%;
+}
+
+.sb-hotrush-card-scene {
+  position: relative;
+  width: min(100%, clamp(96px, 17vw, 148px));
+  aspect-ratio: 5 / 7;
+  perspective: 960px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.sb-hotrush-card-scene.is-selectable {
+  cursor: pointer;
+}
+
+.sb-hotrush-card-scene.is-selectable:hover {
+  transform: translateY(-4px) scale(1.025);
+}
+
+.sb-hotrush-card-scene.is-selectable:focus-visible {
+  outline: 2px solid #fb7185;
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.sb-hotrush-card-scene.is-taken {
+  opacity: 0.56;
+}
+
+.sb-hotrush-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sb-hotrush-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.sb-hotrush-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.sb-hotrush-card-front {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1.5px solid rgba(225, 29, 56, 0.45);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(225, 29, 56, 0.24) 0%, rgba(12, 22, 50, 0.96) 68%),
+    linear-gradient(160deg, #121c3d 0%, #070e24 100%);
+}
+
+.sb-hotrush-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    transparent 38%,
+    rgba(225, 29, 56, 0.08) 100%
+  );
+}
+
+.sb-hotrush-card-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-hotrush-card-inner,
+  .sb-hotrush-card-scene,
+  .sb-hotrush-countdown-fill {
+    transition: none;
+  }
+}
+
 /* Match arena icon and end-of-match buttons */
 .sb-arena-icon {
   width: clamp(20px, calc(2.9*var(--vh)), 30px);
