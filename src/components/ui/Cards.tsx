@@ -28,7 +28,6 @@ export interface PlayerCardProps {
   disabled?: boolean;
   actionHint?: string;
   leagueBadge?: string;
-  hidePointsBadge?: boolean;
   disableInspect?: boolean;
   inspectActionLabel?: string;
   onInspectAction?: () => void;

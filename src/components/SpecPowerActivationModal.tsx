@@ -729,7 +729,6 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                               card={leg}
                               compact
                               deferImages
-                              hidePointsBadge
                               isTeammate={isSpecialTm}
                               disableInspect
                             />

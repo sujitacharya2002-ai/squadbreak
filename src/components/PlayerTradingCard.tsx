@@ -182,7 +182,6 @@ export interface ShieldTierSpec {
   footerBorderColor: string;
   // Text hierarchy
   posColor: string;
-  pointsColor: string;
   nameColor: string;
   roleColor: string;
   dividerColor: string;
@@ -229,7 +228,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#2B0E02',
     footerBorderColor: '#FFE3C8',
     posColor: '#FFFFFF',
-    pointsColor: '#FFE0B8',
     nameColor: '#FFFFFF',
     roleColor: '#FFE4C8',
     dividerColor: '#F3B485',
@@ -266,7 +264,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#2B0E02',
     footerBorderColor: '#FFE3C8',
     posColor: '#FFFFFF',
-    pointsColor: '#FFE0B8',
     nameColor: '#FFFFFF',
     roleColor: '#FFE4C8',
     dividerColor: '#F3B485',
@@ -303,7 +300,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#0F172A',
     footerBorderColor: '#FFFFFF',
     posColor: '#FFFFFF',
-    pointsColor: '#E2E8F0',
     nameColor: '#FFFFFF',
     roleColor: '#E2E8F0',
     dividerColor: '#CBD5E1',
@@ -340,7 +336,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#231102',
     footerBorderColor: '#FFFBEB',
     posColor: '#FFFFFF',
-    pointsColor: '#FEF08A',
     nameColor: '#FFFFFF',
     roleColor: '#FEF08A',
     dividerColor: '#FCD34D',
@@ -379,7 +374,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#1E0438',
     footerBorderColor: '#FAF5FF',
     posColor: '#FFFFFF',
-    pointsColor: '#F5D0FE',
     nameColor: '#FFFFFF',
     roleColor: '#F3E8FF',
     dividerColor: '#D8B4FE',
@@ -419,7 +413,6 @@ export const SHIELD_POINT_THEMES: Record<number, ShieldTierSpec> = {
     footerTextColor: '#271402',
     footerBorderColor: '#FFFFFF',
     posColor: '#FFFFFF',
-    pointsColor: '#FEF08A',
     nameColor: '#FFFFFF',
     roleColor: '#FEF3C7',
     dividerColor: '#FDE68A',
@@ -496,6 +489,46 @@ function splitCardDisplayName(fullName: string): { firstLine: string; mainLine: 
     firstLine: parts.slice(0, -1).join(' '),
     mainLine: parts[parts.length - 1],
   };
+}
+
+/** Advance widths of the card font (Outfit 800) per 100px of font size. */
+const CARD_GLYPH_WIDTHS: Record<string, number> = {
+  A: 74, B: 65, C: 69, D: 76, E: 63, F: 60, G: 79, H: 74, I: 30, J: 55, K: 72, L: 57, M: 87,
+  N: 75, O: 81, P: 64, Q: 82, R: 66, S: 60, T: 65, U: 71, V: 72, W: 101, X: 72, Y: 69, Z: 62,
+  ' ': 18, '-': 46, "'": 25, '.': 30, '&': 70,
+};
+
+/** The wanted font size, or the largest smaller one at which `text` fits in `maxWidth`. */
+function fitCardFontSize(
+  text: string,
+  wanted: number,
+  maxWidth: number,
+  letterSpacingEm: number
+): number {
+  let em = 0;
+  for (const ch of text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) {
+    em += (CARD_GLYPH_WIDTHS[ch] ?? 80) / 100 + letterSpacingEm;
+  }
+  return em * wanted > maxWidth ? Math.floor((maxWidth / em) * 10) / 10 : wanted;
+}
+
+/** Font sizes for the name and club lines, shrunk so that long ones stay inside the card. */
+function getCardTextSizes(firstLine: string, mainLine: string, club: string) {
+  const mainLen = mainLine.length;
+  const wantedMain =
+    mainLen <= 6 ? 36 : mainLen <= 8 ? 32.5 : mainLen <= 10 ? 28.5 : mainLen <= 12 ? 25 : 22;
+  const main = fitCardFontSize(
+    mainLine,
+    firstLine ? wantedMain : Math.min(36, wantedMain + 2),
+    178,
+    0.01
+  );
+  const firstLen = firstLine.length;
+  const wantedFirst = firstLen <= 10 ? 19 : firstLen <= 14 ? 17 : 14.5;
+  const first = fitCardFontSize(firstLine, Math.min(wantedFirst, main), 172, 0.05);
+  const clubLen = club.length;
+  const wantedClub = clubLen <= 11 ? 18.5 : clubLen <= 15 ? 16.5 : clubLen <= 19 ? 14.5 : 13;
+  return { first, main, club: fitCardFontSize(club, wantedClub, 176, 0.04) };
 }
 
 /**
@@ -617,7 +650,6 @@ interface PlayerTradingCardProps {
   disabled?: boolean;
   actionHint?: string;
   leagueBadge?: string;
-  hidePointsBadge?: boolean;
   disableInspect?: boolean;
   inspectActionLabel?: string;
   onInspectAction?: () => void;
@@ -642,7 +674,6 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   disabled = false,
   actionHint,
   leagueBadge,
-  hidePointsBadge = false,
   disableInspect = false,
   inspectActionLabel,
   onInspectAction,
@@ -720,39 +751,10 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
 
   // Spacious, ultra-legible lower typography sizing (unlocked by the bust fade-out!)
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
-  const mainLen = nameMainLine.length;
-  const mainNameFontSize =
-    mainLen <= 6
-      ? 36
-      : mainLen <= 8
-      ? 32.5
-      : mainLen <= 10
-      ? 28.5
-      : mainLen <= 12
-      ? 25
-      : mainLen <= 14
-      ? 22
-      : 19;
-  const estMainWidth = mainLen * mainNameFontSize * 0.62;
-  const mainNameTextLength = estMainWidth > 178 ? 178 : undefined;
-
-  const firstLen = nameFirstLine.length;
-  const firstNameFontSize = firstLen <= 10 ? 19 : firstLen <= 14 ? 17 : 14.5;
-  const estFirstWidth = firstLen * firstNameFontSize * 0.62;
-  const firstNameTextLength = estFirstWidth > 172 ? 172 : undefined;
-
   const upperClub = card.club.trim().toUpperCase();
-  const clubLen = upperClub.length;
-  const clubFontSize =
-    clubLen <= 11 ? 18.5 : clubLen <= 15 ? 16.5 : clubLen <= 19 ? 14.5 : 13;
-  const estClubWidth = clubLen * clubFontSize * 0.62;
-  const clubTextLength = estClubWidth > 176 ? 176 : undefined;
+  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
-  const tooltipText = hidePointsBadge
-    ? `${card.name} (#${shirtNumber}) · ${spec.label} · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`
-    : `${card.name} (#${shirtNumber}) · ${
-        isSpecialMatch ? `SPECIAL ${spec.label} (30 PTS)` : `${spec.label} (${displayPoints} PTS)`
-      } · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`;
+  const tooltipText = `${card.name} (#${shirtNumber}) · ${spec.label} · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`;
 
   const outerStrokeColor = highlightDiscardPick
     ? '#FDE047'
@@ -1155,7 +1157,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
         <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
-        {/* Top-Right Clean Bold Position + Points */}
+        {/* Top-Right Clean Bold Position */}
         <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
           <text
             x="201"
@@ -1171,22 +1173,6 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           >
             {positionCode}
           </text>
-          {!hidePointsBadge && (
-            <text
-              x="201"
-              y="56"
-              textAnchor="end"
-              fill={isSpecialMatch ? '#FDE047' : spec.pointsColor}
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 800,
-                fontSize: '14px',
-                letterSpacing: '0.02em',
-              }}
-            >
-              {displayPoints}P
-            </text>
-          )}
         </g>
 
         {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
@@ -1198,12 +1184,10 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
                 y="207"
                 textAnchor="middle"
                 fill={spec.nameColor}
-                textLength={firstNameTextLength}
-                lengthAdjust={firstNameTextLength ? 'spacingAndGlyphs' : undefined}
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
-                  fontSize: `${firstNameFontSize}px`,
+                  fontSize: `${textSizes.first}px`,
                   letterSpacing: '0.05em',
                 }}
               >
@@ -1214,12 +1198,10 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
                 y="239"
                 textAnchor="middle"
                 fill={spec.nameColor}
-                textLength={mainNameTextLength}
-                lengthAdjust={mainNameTextLength ? 'spacingAndGlyphs' : undefined}
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 900,
-                  fontSize: `${mainNameFontSize}px`,
+                  fontSize: `${textSizes.main}px`,
                   letterSpacing: '0.01em',
                 }}
               >
@@ -1232,12 +1214,10 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
               y="229"
               textAnchor="middle"
               fill={spec.nameColor}
-              textLength={mainNameTextLength}
-              lengthAdjust={mainNameTextLength ? 'spacingAndGlyphs' : undefined}
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 900,
-                fontSize: `${Math.min(36, mainNameFontSize + 2)}px`,
+                fontSize: `${textSizes.main}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -1256,12 +1236,10 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           textAnchor="middle"
           fill={spec.clubColor}
           filter={liteChrome ? undefined : `url(#tshadow-${uid})`}
-          textLength={clubTextLength}
-          lengthAdjust={clubTextLength ? 'spacingAndGlyphs' : undefined}
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 800,
-            fontSize: `${clubFontSize}px`,
+            fontSize: `${textSizes.club}px`,
             letterSpacing: '0.04em',
           }}
         >
@@ -1482,33 +1460,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const shirtNumber = resolveShirtNumber(card);
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
   const upperClub = card.club.trim().toUpperCase();
-
-  const mainLen = nameMainLine.length;
-  const mainNameFontSize =
-    mainLen <= 6
-      ? 36
-      : mainLen <= 8
-      ? 32.5
-      : mainLen <= 10
-      ? 28.5
-      : mainLen <= 12
-      ? 25
-      : mainLen <= 14
-      ? 22
-      : 19;
-  const estMainWidth = mainLen * mainNameFontSize * 0.62;
-  const mainNameTextLength = estMainWidth > 178 ? 178 : undefined;
-
-  const firstLen = nameFirstLine.length;
-  const firstNameFontSize = firstLen <= 10 ? 19 : firstLen <= 14 ? 17 : 14.5;
-  const estFirstWidth = firstLen * firstNameFontSize * 0.62;
-  const firstNameTextLength = estFirstWidth > 172 ? 172 : undefined;
-
-  const clubLen = upperClub.length;
-  const clubFontSize =
-    clubLen <= 11 ? 18.5 : clubLen <= 15 ? 16.5 : clubLen <= 19 ? 14.5 : 13;
-  const estClubWidth = clubLen * clubFontSize * 0.62;
-  const clubTextLength = estClubWidth > 176 ? 176 : undefined;
+  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
   return (
     <button
@@ -1822,12 +1774,10 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 y="207"
                 textAnchor="middle"
                 fill="#FFFFFF"
-                textLength={firstNameTextLength}
-                lengthAdjust={firstNameTextLength ? 'spacingAndGlyphs' : undefined}
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
-                  fontSize: `${firstNameFontSize}px`,
+                  fontSize: `${textSizes.first}px`,
                   letterSpacing: '0.05em',
                 }}
               >
@@ -1838,12 +1788,10 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 y="239"
                 textAnchor="middle"
                 fill="#FFFFFF"
-                textLength={mainNameTextLength}
-                lengthAdjust={mainNameTextLength ? 'spacingAndGlyphs' : undefined}
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 900,
-                  fontSize: `${mainNameFontSize}px`,
+                  fontSize: `${textSizes.main}px`,
                   letterSpacing: '0.01em',
                 }}
               >
@@ -1856,12 +1804,10 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               y="229"
               textAnchor="middle"
               fill="#FFFFFF"
-              textLength={mainNameTextLength}
-              lengthAdjust={mainNameTextLength ? 'spacingAndGlyphs' : undefined}
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 900,
-                fontSize: `${Math.min(36, mainNameFontSize + 2)}px`,
+                fontSize: `${textSizes.main}px`,
                 letterSpacing: '0.01em',
               }}
             >
@@ -1880,12 +1826,10 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
           textAnchor="middle"
           fill="#FFFFFF"
           filter={`url(#sp-tshadow-${uid})`}
-          textLength={clubTextLength}
-          lengthAdjust={clubTextLength ? 'spacingAndGlyphs' : undefined}
           style={{
             fontFamily: 'var(--font-display)',
             fontWeight: 800,
-            fontSize: `${clubFontSize}px`,
+            fontSize: `${textSizes.club}px`,
             letterSpacing: '0.04em',
           }}
         >

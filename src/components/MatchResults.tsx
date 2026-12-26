@@ -79,7 +79,7 @@ const Squad: React.FC<{ row: MatchRankingRow; fourLines: boolean }> = ({ row, fo
             return (
               <div key={`${row.seatIndex}-${slotKey}`} style={{ width: size.cardWidth, flexShrink: 0 }}>
                 {card ? (
-                  <PlayerTradingCard card={card} pitchSize hidePointsBadge />
+                  <PlayerTradingCard card={card} pitchSize />
                 ) : (
                   <div className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/60 bg-[#041236]/80 flex items-center justify-center font-display text-[11px] font-bold text-sky-200">
                     {pos === 'ATK' ? 'ATT' : pos}

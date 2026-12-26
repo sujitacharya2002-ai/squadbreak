@@ -698,7 +698,6 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             card={player}
                             compact
                             deferImages
-                            hidePointsBadge
                             isTeammate={isHotTm}
                             disableInspect
                           />

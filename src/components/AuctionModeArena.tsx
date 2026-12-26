@@ -1859,7 +1859,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         <PlayerTradingCard
                           card={card}
                           pitchSize
-                          hidePointsBadge
                           isTeammate={isHotTm}
                           disableInspect={isEligibleSwapSlot}
                         />
@@ -2084,7 +2083,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                               <div className="relative z-10 w-full">
                                 <PlayerTradingCard
                                   card={showcaseCard}
-                                  hidePointsBadge
                                   isTeammate={isSpecialPlayerTeammate(
                                     showcaseCard,
                                     sm.specialCard
