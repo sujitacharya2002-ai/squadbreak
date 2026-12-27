@@ -1136,6 +1136,263 @@ function generateCatalogQuestionsForLeague(league: LeagueName): ServerTriviaQues
     }
   }
 
+  // 8) League Nationality Leaders & Exact-Position Leaders -> PLAYER
+  const byNationality = new Map<string, PlayerCard[]>();
+  const byExactPos = new Map<string, PlayerCard[]>();
+  for (const p of sortedPlayers) {
+    const natList = byNationality.get(p.nationality) ?? [];
+    natList.push(p);
+    byNationality.set(p.nationality, natList);
+
+    const posCode = (p.fc27Position || p.position).toUpperCase();
+    const posList = byExactPos.get(posCode) ?? [];
+    posList.push(p);
+    byExactPos.set(posCode, posList);
+  }
+
+  for (const [nat, list] of byNationality.entries()) {
+    if (list.length < 2) continue;
+    if (list[0].fifaRating > list[1].fifaRating) {
+      const top = list[0];
+      pushQ({
+        id: `db-natlead-${leagueSlug}-${slugify(nat)}`,
+        league,
+        category: 'International Stars',
+        difficulty: top.fifaRating >= 84 ? 'EASY' : top.fifaRating >= 78 ? 'MEDIUM' : 'HARD',
+        answerKind: 'PLAYER',
+        prompt: `Who is the highest-rated ${nat} player in the ${league} pool?`,
+        correctAnswer: top.name,
+        acceptedAliases: [],
+        hint: playerHint(top, `He plays for ${top.club} as a ${describePos(top)}.`),
+        explanation: `${top.name} (${top.club}, ${top.fifaRating} OVR) is the highest-rated ${nat} player in this league.`,
+      });
+    }
+  }
+
+  for (const [posCode, list] of byExactPos.entries()) {
+    if (list.length < 3) continue;
+    if (list[0].fifaRating > list[1].fifaRating) {
+      const top = list[0];
+      const posWord = POSITION_WORDS[posCode] ?? posCode;
+      pushQ({
+        id: `db-poslead-${leagueSlug}-${slugify(posCode)}`,
+        league,
+        category: 'Squad Leaders',
+        difficulty: top.fifaRating >= 85 ? 'EASY' : top.fifaRating >= 79 ? 'MEDIUM' : 'HARD',
+        answerKind: 'PLAYER',
+        prompt: `Who is the highest-rated ${posWord} (${posCode}) in the ${league} pool?`,
+        correctAnswer: top.name,
+        acceptedAliases: [],
+        hint: playerHint(top, `He plays for ${top.club} and represents ${top.nationality}.`),
+        explanation: `${top.name} (${top.club}, ${top.fifaRating} OVR) is the top-rated ${posWord} (${posCode}) here.`,
+      });
+    }
+  }
+
+  // 9) Same-Club Compatriot Duo Identification -> TEAM
+  const maxNatDuoPerClub = clubCount <= 22 ? 25 : clubCount <= 40 ? 12 : 4;
+  for (const [club, roster] of sortedClubs) {
+    const clubSlug = slugify(club);
+    const domLeague = roster[0].domesticLeague;
+    const natGroups = new Map<string, PlayerCard[]>();
+    for (const p of roster) {
+      const g = natGroups.get(p.nationality) ?? [];
+      g.push(p);
+      natGroups.set(p.nationality, g);
+    }
+    let count = 0;
+    for (const [nat, g] of natGroups.entries()) {
+      if (g.length < 2 || count >= maxNatDuoPerClub) continue;
+      for (let i = 0; i < g.length && count < maxNatDuoPerClub; i++) {
+        for (let j = i + 1; j < g.length && count < maxNatDuoPerClub; j++) {
+          const a = g[i];
+          const b = g[j];
+          const minOvr = Math.min(a.fifaRating, b.fifaRating);
+          const diff: TriviaDifficulty = minOvr >= 80 ? 'EASY' : minOvr >= 74 ? 'MEDIUM' : 'HARD';
+          const added = pushQ({
+            id: `db-natduo-${leagueSlug}-${clubSlug}-${slugify(nat)}-${i}-${j}`,
+            league,
+            category: 'International Teammates',
+            difficulty: diff,
+            answerKind: 'TEAM',
+            prompt: `Which ${domLeague} club is home to ${nat} compatriots ${a.name} and ${b.name}?`,
+            correctAnswer: club,
+            acceptedAliases: [],
+            hint: `Both are ${nat} internationals; ${a.name} plays as a ${describePos(a)}.`,
+            explanation: `${a.name} and ${b.name} are ${nat} teammates at ${club}.`,
+          });
+          if (added) count += 1;
+        }
+      }
+    }
+  }
+
+  // 10) Same-Club Skill Moves & Weak Foot Duels (strict >= 2 star gap) -> PLAYER
+  const maxSkillsPerClub = clubCount <= 22 ? 24 : clubCount <= 40 ? 12 : 4;
+  for (const [club, roster] of sortedClubs) {
+    const outfield = roster.filter((p) => p.position !== 'GK').slice(0, 18);
+    if (outfield.length < 2) continue;
+    const clubSlug = slugify(club);
+    let skillCount = 0;
+    for (let i = 0; i < outfield.length && skillCount < maxSkillsPerClub; i++) {
+      for (let j = i + 1; j < outfield.length && skillCount < maxSkillsPerClub; j++) {
+        const a = outfield[i];
+        const b = outfield[j];
+        const smGap = Math.abs((a.skillMoves ?? 0) - (b.skillMoves ?? 0));
+        const wfGap = Math.abs((a.weakFoot ?? 0) - (b.weakFoot ?? 0));
+        if (smGap < 2 && wfGap < 2) continue;
+
+        const useSm = smGap >= wfGap;
+        const winner = useSm
+          ? (a.skillMoves ?? 0) > (b.skillMoves ?? 0) ? a : b
+          : (a.weakFoot ?? 0) > (b.weakFoot ?? 0) ? a : b;
+        const loser = winner === a ? b : a;
+        const winVal = useSm ? winner.skillMoves : winner.weakFoot;
+        const loseVal = useSm ? loser.skillMoves : loser.weakFoot;
+        const label = useSm ? 'Skill Moves' : 'Weak Foot';
+        const showFirst = (i + j) % 2 === 0 ? a : b;
+        const showSecond = showFirst === a ? b : a;
+        const minOvr = Math.min(a.fifaRating, b.fifaRating);
+        const diff: TriviaDifficulty = minOvr >= 81 ? 'EASY' : minOvr >= 75 ? 'MEDIUM' : 'HARD';
+        const added = pushQ({
+          id: `db-smwf-${leagueSlug}-${clubSlug}-${i}-${j}-${useSm ? 'sm' : 'wf'}`,
+          league,
+          category: 'Technical Skills',
+          difficulty: diff,
+          answerKind: 'PLAYER',
+          prompt: `Between ${club} teammates ${showFirst.name} and ${showSecond.name}, who has the higher ${label} star rating?`,
+          correctAnswer: winner.name,
+          acceptedAliases: [],
+          hint: `The winner plays as a ${describePos(winner)} (${winner.nationality}) with ${winVal}-star ${label}.`,
+          explanation: `${winner.name} (${winVal}★ ${label}) leads ${loser.name} (${loseVal}★ ${label}).`,
+        });
+        if (added) skillCount += 1;
+      }
+    }
+  }
+
+  // 11) Cross-Club International Rival Duels (same nationality, different clubs, clear >= 12 stat gap) -> PLAYER
+  const maxNatDuelsTotal = clubCount <= 22 ? 950 : clubCount <= 40 ? 950 : 1000;
+  let natDuelsAdded = 0;
+  const sortedNats = deterministicSort(Array.from(byNationality.entries()), ([n]) => n);
+  for (const [nat, list] of sortedNats) {
+    if (natDuelsAdded >= maxNatDuelsTotal) break;
+    const outfield = list
+      .filter((p) => p.position !== 'GK' && Array.isArray(p.stats) && p.stats.length >= 6)
+      .slice(0, 14);
+    if (outfield.length < 2) continue;
+    let perNat = 0;
+    const perNatCap = Math.max(12, Math.floor(maxNatDuelsTotal / Math.max(8, Math.min(40, sortedNats.length))));
+    for (let i = 0; i < outfield.length && perNat < perNatCap && natDuelsAdded < maxNatDuelsTotal; i++) {
+      for (let j = i + 1; j < outfield.length && perNat < perNatCap && natDuelsAdded < maxNatDuelsTotal; j++) {
+        const a = outfield[i];
+        const b = outfield[j];
+        if (a.club === b.club) continue;
+        let bestStatIdx = -1;
+        let bestGap = 0;
+        let winner: PlayerCard = a;
+        let loser: PlayerCard = b;
+        for (const sm of OUTFIELD_STAT_META) {
+          const sa = a.stats[sm.idx] ?? 0;
+          const sb = b.stats[sm.idx] ?? 0;
+          const gap = Math.abs(sa - sb);
+          if (gap >= 12 && gap > bestGap) {
+            bestGap = gap;
+            bestStatIdx = sm.idx;
+            winner = sa > sb ? a : b;
+            loser = sa > sb ? b : a;
+          }
+        }
+        if (bestStatIdx < 0) continue;
+        const sm = OUTFIELD_STAT_META[bestStatIdx];
+        const showFirst = (i + j) % 2 === 0 ? a : b;
+        const showSecond = showFirst === a ? b : a;
+        const minOvr = Math.min(a.fifaRating, b.fifaRating);
+        const diff: TriviaDifficulty =
+          minOvr >= 81 && bestGap >= 16 ? 'EASY' : minOvr >= 76 ? 'MEDIUM' : 'HARD';
+        const added = pushQ({
+          id: `db-natduel-${leagueSlug}-${slugify(nat)}-${a.athleteId}-${b.athleteId}-${bestStatIdx}`,
+          league,
+          category: 'International Rivals',
+          difficulty: diff,
+          answerKind: 'PLAYER',
+          prompt: `Between ${nat} players ${showFirst.name} (${showFirst.club}) and ${showSecond.name} (${showSecond.club}), who has the higher ${sm.label} rating?`,
+          correctAnswer: winner.name,
+          acceptedAliases: [],
+          hint: `The winner plays for ${winner.club} as a ${describePos(winner)} and leads by ${bestGap} points.`,
+          explanation: `${winner.name} (${winner.stats[bestStatIdx]} ${sm.label}) beats ${loser.name} (${loser.stats[bestStatIdx]} ${sm.label}).`,
+        });
+        if (added) {
+          perNat += 1;
+          natDuelsAdded += 1;
+        }
+      }
+    }
+  }
+
+  // 12) Same-Position League Rival Battles (different clubs, clear >= 12 stat gap) -> PLAYER
+  const maxPosDuelsTotal = clubCount <= 22 ? 950 : clubCount <= 40 ? 950 : 1000;
+  let posDuelsAdded = 0;
+  const sortedPositions = deterministicSort(
+    Array.from(byExactPos.entries()).filter(([pos]) => pos !== 'GK'),
+    ([p]) => p
+  );
+  const perPosCap = Math.max(40, Math.ceil(maxPosDuelsTotal / Math.max(1, sortedPositions.length)));
+  for (const [posCode, list] of sortedPositions) {
+    if (posDuelsAdded >= maxPosDuelsTotal) break;
+    const pool = list
+      .filter((p) => Array.isArray(p.stats) && p.stats.length >= 6)
+      .slice(0, 22);
+    if (pool.length < 2) continue;
+    const posWord = POSITION_WORDS[posCode] ?? posCode;
+    let perPos = 0;
+    for (let i = 0; i < pool.length && perPos < perPosCap && posDuelsAdded < maxPosDuelsTotal; i++) {
+      for (let j = i + 1; j < pool.length && perPos < perPosCap && posDuelsAdded < maxPosDuelsTotal; j++) {
+        const a = pool[i];
+        const b = pool[j];
+        if (a.club === b.club) continue;
+        let bestStatIdx = -1;
+        let bestGap = 0;
+        let winner: PlayerCard = a;
+        let loser: PlayerCard = b;
+        for (const sm of OUTFIELD_STAT_META) {
+          const sa = a.stats[sm.idx] ?? 0;
+          const sb = b.stats[sm.idx] ?? 0;
+          const gap = Math.abs(sa - sb);
+          if (gap >= 12 && gap > bestGap) {
+            bestGap = gap;
+            bestStatIdx = sm.idx;
+            winner = sa > sb ? a : b;
+            loser = sa > sb ? b : a;
+          }
+        }
+        if (bestStatIdx < 0) continue;
+        const sm = OUTFIELD_STAT_META[bestStatIdx];
+        const showFirst = (i + j) % 2 === 0 ? a : b;
+        const showSecond = showFirst === a ? b : a;
+        const minOvr = Math.min(a.fifaRating, b.fifaRating);
+        const diff: TriviaDifficulty =
+          minOvr >= 82 && bestGap >= 15 ? 'EASY' : minOvr >= 77 ? 'MEDIUM' : 'HARD';
+        const added = pushQ({
+          id: `db-posduel-${leagueSlug}-${slugify(posCode)}-${a.athleteId}-${b.athleteId}-${bestStatIdx}`,
+          league,
+          category: 'Position Battles',
+          difficulty: diff,
+          answerKind: 'PLAYER',
+          prompt: `Which ${posWord} has the higher ${sm.label} rating: ${showFirst.name} (${showFirst.club}) or ${showSecond.name} (${showSecond.club})?`,
+          correctAnswer: winner.name,
+          acceptedAliases: [],
+          hint: `The winner plays for ${winner.club}, represents ${winner.nationality}, and leads by ${bestGap} points.`,
+          explanation: `${winner.name} (${winner.stats[bestStatIdx]} ${sm.label}) beats ${loser.name} (${loser.stats[bestStatIdx]} ${sm.label}).`,
+        });
+        if (added) {
+          perPos += 1;
+          posDuelsAdded += 1;
+        }
+      }
+    }
+  }
+
   return generated;
 }
 
@@ -1151,11 +1408,17 @@ function fisherYatesShuffle<T>(items: T[]): T[] {
 function getQuestionFamily(q: ServerTriviaQuestion): string {
   if (q.curated || q.id.startsWith('cur-')) return 'cur';
   if (q.id.startsWith('db-club-')) return 'club';
+  if (q.id.startsWith('db-lead-') || q.id.startsWith('db-poslead-')) return 'leader';
+  if (q.id.startsWith('db-natlead-')) return 'natlead';
   if (q.id.startsWith('db-top-')) return 'top';
   if (q.id.startsWith('db-pl-lk-')) return 'link';
   if (q.id.startsWith('db-pl-')) return 'guess';
+  if (q.id.startsWith('db-natduo-')) return 'natduo';
   if (q.id.startsWith('db-duo-')) return 'duo';
   if (q.id.startsWith('db-trio-')) return 'trio';
+  if (q.id.startsWith('db-smwf-')) return 'skills';
+  if (q.id.startsWith('db-natduel-')) return 'natduel';
+  if (q.id.startsWith('db-posduel-')) return 'posduel';
   if (q.id.startsWith('db-duel-') || q.id.startsWith('db-ovr-')) return 'duel';
   return q.category || 'other';
 }
@@ -1473,3 +1736,4 @@ export function pickTriviaQuestion(
   }
   return fallback;
 }
+
