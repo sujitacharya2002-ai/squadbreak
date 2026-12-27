@@ -121,9 +121,14 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     if (trivia?.turnPhase !== 'REWARD_SELECTION') {
       setSelectedRewardId(null);
     } else if (trivia.privateRewardOptions && trivia.privateRewardOptions.length > 0) {
-      // Do not auto-commit; keep null or preserve if still present
+      const options = trivia.privateRewardOptions;
+      // A Hot Rush player is given, not chosen, so only the swap is left to do
       setSelectedRewardId((prev) =>
-        prev && trivia.privateRewardOptions?.some((c) => c.athleteId === prev) ? prev : null
+        options.length === 1
+          ? options[0].athleteId
+          : prev && options.some((c) => c.athleteId === prev)
+          ? prev
+          : null
       );
     }
   }, [trivia?.turnPhase, trivia?.privateRewardOptions]);
@@ -688,6 +693,10 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               onHint={() => {
                 playCardDraw(settings.soundEnabled);
                 sendWs({ type: 'TRIVIA_USE_HINT' });
+              }}
+              onHotRush={(on) => {
+                playCardDraw(settings.soundEnabled);
+                sendWs({ type: 'TRIVIA_SET_HOT_RUSH', on });
               }}
               onAnswer={handleAnswer}
               onSkipReward={() => {

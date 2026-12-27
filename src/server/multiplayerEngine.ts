@@ -140,7 +140,9 @@ import {
   chooseTriviaBotDifficulty,
   chooseTriviaBotRewardReplacement,
   computeTriviaBotResponseDelayMs,
+  getTriviaHotRushPool,
   computeTriviaDifficultyAvailability,
+  drawTriviaHotRushPlayer,
   drawTriviaRewardPlayers,
   extractTriviaSlotPosition,
   rollTriviaBotAnswerCorrect,
@@ -404,6 +406,8 @@ interface InternalTriviaPreviousQuestion {
 interface InternalTriviaActiveQuestion {
   question: ServerTriviaQuestion;
   hintUsedThisTurn: boolean;
+  /** Missing in rooms saved before trivia had a Hot Rush */
+  hotRushOn?: boolean;
   submittedAnswer: string | null;
   isCorrect: boolean | null;
 }
@@ -4255,6 +4259,7 @@ export class MultiplayerRoomManager {
       msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION' ||
       msg.type === 'TRIVIA_SELECT_DIFFICULTY' ||
       msg.type === 'TRIVIA_USE_HINT' ||
+      msg.type === 'TRIVIA_SET_HOT_RUSH' ||
       msg.type === 'TRIVIA_SUBMIT_ANSWER' ||
       msg.type === 'TRIVIA_SELECT_REWARD_AND_REPLACE' ||
       msg.type === 'TRIVIA_SKIP_REWARD'
@@ -5697,6 +5702,7 @@ export class MultiplayerRoomManager {
       | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
       | { type: 'TRIVIA_SELECT_DIFFICULTY' }
       | { type: 'TRIVIA_USE_HINT' }
+      | { type: 'TRIVIA_SET_HOT_RUSH' }
       | { type: 'TRIVIA_SUBMIT_ANSWER' }
       | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE' }
       | { type: 'TRIVIA_SKIP_REWARD' }
@@ -5832,6 +5838,22 @@ export class MultiplayerRoomManager {
       return null;
     }
 
+    if (msg.type === 'TRIVIA_SET_HOT_RUSH') {
+      if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
+        return 'Hot Rush can only be used while answering a question.';
+      }
+      if (msg.on === true) {
+        if (trv.activeQuestion.question.difficulty !== 'HARD') {
+          return 'Hot Rush is only for Hard questions.';
+        }
+        if (getTriviaHotRushPool(trv.availablePool, frm, match.specialCard).length === 0) {
+          return 'No hot teammates left to win.';
+        }
+      }
+      trv.activeQuestion.hotRushOn = msg.on === true;
+      return null;
+    }
+
     if (msg.type === 'TRIVIA_SUBMIT_ANSWER') {
       if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
         return 'No active question to answer.';
@@ -5913,13 +5935,28 @@ export class MultiplayerRoomManager {
 
       // Correct answer! Draw & reserve 3 exact-rarity reward players (the answer clock stops here)
       const currentMetrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
-      const drawn = drawTriviaRewardPlayers({
-        availablePool: trv.availablePool,
-        difficulty: q.difficulty,
-        formation: frm,
-        specialCard: match.specialCard,
-        currentHotTeammatesCount: currentMetrics.specialTeammatesCount,
-      });
+      const hotRush = trv.activeQuestion.hotRushOn
+        ? drawTriviaHotRushPlayer({
+            availablePool: trv.availablePool,
+            formation: frm,
+            specialCard: match.specialCard,
+          })
+        : null;
+      if (hotRush) {
+        this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_HOT_RUSH', {
+          questionId: q.id,
+          athleteId: hotRush.options[0].athleteId,
+        });
+      }
+      const drawn =
+        hotRush ??
+        drawTriviaRewardPlayers({
+          availablePool: trv.availablePool,
+          difficulty: q.difficulty,
+          formation: frm,
+          specialCard: match.specialCard,
+          currentHotTeammatesCount: currentMetrics.specialTeammatesCount,
+        });
 
       trv.lastPublicOutcome = {
         id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -5934,7 +5971,7 @@ export class MultiplayerRoomManager {
       match.logs.unshift(`✔ ${actorName} answered a ${q.difficulty} question correctly!`);
       match.logs = match.logs.slice(0, 14);
 
-      if (drawn && drawn.options.length === 3) {
+      if (drawn) {
         trv.reservedRewardOptions = drawn.options;
         trv.availablePool = drawn.remainingPool;
         trv.turnPhase = 'REWARD_SELECTION';
@@ -6291,6 +6328,15 @@ export class MultiplayerRoomManager {
           type: 'TRIVIA_USE_HINT',
         });
         return;
+      }
+
+      const hotCount = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard).specialTeammatesCount;
+      if (
+        aq.question.difficulty === 'HARD' &&
+        hotCount < TRIVIA_RULES.minHotTeammates &&
+        Math.random() < TRIVIA_RULES.botHotRushChance
+      ) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, { type: 'TRIVIA_SET_HOT_RUSH', on: true });
       }
 
       const isCorrect = rollTriviaBotAnswerCorrect({
@@ -7467,6 +7513,10 @@ export class MultiplayerRoomManager {
                         answerKind: trv.activeQuestion.question.answerKind,
                         prompt: trv.activeQuestion.question.prompt,
                         hintUsedThisTurn: trv.activeQuestion.hintUsedThisTurn,
+                        hotRushOn: trv.activeQuestion.hotRushOn === true,
+                        hotRushAvailable:
+                          trv.activeQuestion.question.difficulty === 'HARD' &&
+                          getTriviaHotRushPool(trv.availablePool, myFrm, m.specialCard).length > 0,
                         hintText: trv.activeQuestion.hintUsedThisTurn
                           ? trv.activeQuestion.question.hint
                           : null,

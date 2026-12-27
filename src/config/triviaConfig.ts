@@ -24,6 +24,8 @@ export const TRIVIA_RULES = {
   opponentFinishPenalty: 20,
   /** Probability of injecting an eligible Hot Player teammate into the 3 reward options when seat has < 3 teammates. */
   hotTeammateRewardProbability: 0.25,
+  /** How often a bot that still needs hot teammates takes a Hot Rush on a Hard question. */
+  botHotRushChance: 0.5,
   /** Probability boost when a bot consumes one of its hints on a question. */
   botHintAccuracyBoost: 0.14,
 } as const;

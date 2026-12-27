@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Brain, Check, Clock, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
+import { Brain, Check, Clock, Flame, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
@@ -83,6 +83,7 @@ interface TriviaPanelProps {
   onSameQuestion: () => void;
   onDifficulty: (difficulty: TriviaDifficulty) => void;
   onHint: () => void;
+  onHotRush: (on: boolean) => void;
   onAnswer: (answer: string) => void;
   onSkipReward: () => void;
   onRematch: () => void;
@@ -191,6 +192,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         draft={draft}
         onDraft={setDraft}
         onHint={props.onHint}
+        onHotRush={props.onHotRush}
         onSubmit={() => {
           if (answer) props.onAnswer(answer);
         }}
@@ -203,6 +205,8 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     );
   } else if (phase === 'REWARD_SELECTION' && trivia.privateRewardOptions) {
     const chosen = props.selectedReward;
+    const options = trivia.privateRewardOptions;
+    const hotRush = options.length === 1 ? options[0] : null;
     body = (
       <>
         <div className="trv-note is-right">
@@ -214,32 +218,40 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         <TriviaTitle>
           {chosen ? `Tap a glowing ${triviaPositionLabel(chosen.position)}` : 'Pick your player'}
         </TriviaTitle>
-        <div className="trv-rows">
-          {trivia.privateRewardOptions.map((card) => {
-            const teammate = isSpecialPlayerTeammate(card, sm.specialCard);
-            const points = CARD_TIER_RULES[getCardRarityKey(card)].points;
-            return (
-              <button
-                key={card.athleteId}
-                type="button"
-                className="trv-reward"
-                aria-pressed={chosen?.athleteId === card.athleteId}
-                onClick={() => props.onSelectReward(card)}
-              >
-                <span className="trv-reward-card">
-                  <PlayerTradingCard card={card} isTeammate={teammate} disableInspect />
-                </span>
-                <span className="trv-reward-text">
-                  <strong>{card.name}</strong>
-                  <span>
-                    {triviaPositionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
+        {hotRush ? (
+          <div className="trv-hot-card">
+            <div>
+              <PlayerTradingCard card={hotRush} isTeammate disableInspect />
+            </div>
+          </div>
+        ) : (
+          <div className="trv-rows">
+            {options.map((card) => {
+              const teammate = isSpecialPlayerTeammate(card, sm.specialCard);
+              const points = CARD_TIER_RULES[getCardRarityKey(card)].points;
+              return (
+                <button
+                  key={card.athleteId}
+                  type="button"
+                  className="trv-reward"
+                  aria-pressed={chosen?.athleteId === card.athleteId}
+                  onClick={() => props.onSelectReward(card)}
+                >
+                  <span className="trv-reward-card">
+                    <PlayerTradingCard card={card} isTeammate={teammate} disableInspect />
                   </span>
-                  {teammate && <em>Hot teammate</em>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span className="trv-reward-text">
+                    <strong>{card.name}</strong>
+                    <span>
+                      {triviaPositionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
+                    </span>
+                    {teammate && <em>Hot teammate</em>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </>
     );
     action = (
@@ -274,8 +286,9 @@ const TriviaQuestion: React.FC<{
   draft: string;
   onDraft: (draft: string) => void;
   onHint: () => void;
+  onHotRush: (on: boolean) => void;
   onSubmit: () => void;
-}> = ({ question, hintsLeft, draft, onDraft, onHint, onSubmit }) => {
+}> = ({ question, hintsLeft, draft, onDraft, onHint, onHotRush, onSubmit }) => {
   const team = question.answerKind === 'TEAM';
   return (
     <form
@@ -297,13 +310,28 @@ const TriviaQuestion: React.FC<{
       <div className="trv-hint" aria-live="polite">
         {question.hintUsedThisTurn && question.hintText ? (
           <>
-            <Lightbulb aria-hidden="true" />
+            {question.difficulty !== 'HARD' && <Lightbulb aria-hidden="true" />}
             <span>{question.hintText}</span>
           </>
         ) : (
           <button type="button" className="trv-hint-btn" disabled={hintsLeft <= 0} onClick={onHint}>
             <Lightbulb aria-hidden="true" />
-            {hintsLeft > 0 ? `Use a hint (${hintsLeft} left)` : 'No hints left'}
+            {hintsLeft > 0 ? `Hint (${hintsLeft})` : 'No hints left'}
+          </button>
+        )}
+        {question.difficulty === 'HARD' && (
+          <button
+            type="button"
+            className="trv-hint-btn trv-hot-btn"
+            aria-label="Hot Rush"
+            aria-pressed={question.hotRushOn}
+            disabled={!question.hotRushAvailable}
+            title="Answer right to get a random hot teammate"
+            onClick={() => onHotRush(!question.hotRushOn)}
+          >
+            <Flame aria-hidden="true" />
+            {/* Just the flame once the hint needs the room */}
+            {!question.hintUsedThisTurn && 'Hot Rush'}
           </button>
         )}
       </div>

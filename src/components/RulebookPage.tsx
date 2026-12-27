@@ -135,8 +135,8 @@ const MODES: Record<
       },
       {
         icon: <Lightbulb color={YELLOW} />,
-        title: `${TRIVIA_RULES.hintsPerMatch} hints per match`,
-        text: 'Reveal 1 private clue per question without pausing the timer or lowering your reward.',
+        title: `${TRIVIA_RULES.hintsPerMatch} hints and Hot Rush`,
+        text: 'Use 1 hint per question. On Hard, turn on Hot Rush to win a random Hot Teammate instead of choosing.',
       },
       {
         icon: <Layers color={PURPLE} />,

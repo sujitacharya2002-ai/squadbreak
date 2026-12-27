@@ -202,6 +202,7 @@ export type SoccerTelemetryEventType =
   | 'TRIVIA_CHOOSE_SAME'
   | 'TRIVIA_SELECT_DIFFICULTY'
   | 'TRIVIA_USE_HINT'
+  | 'TRIVIA_HOT_RUSH'
   | 'TRIVIA_ANSWER_CORRECT'
   | 'TRIVIA_ANSWER_INCORRECT'
   | 'TRIVIA_TRANSFER_PLAYER'
@@ -288,6 +289,9 @@ export interface TriviaPrivateQuestionState {
   answerKind: TriviaAnswerKind;
   prompt: string;
   hintUsedThisTurn: boolean;
+  /** Hard questions: a right answer brings one random hot teammate instead of a choice of 3 players. */
+  hotRushOn: boolean;
+  hotRushAvailable: boolean;
   /** Strictly null until the active participant activates a hint for this question. */
   hintText: string | null;
   submittedAnswer: string | null;
@@ -600,6 +604,7 @@ export type ClientWsMessage =
   | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
   | { type: 'TRIVIA_SELECT_DIFFICULTY'; difficulty: TriviaDifficulty }
   | { type: 'TRIVIA_USE_HINT' }
+  | { type: 'TRIVIA_SET_HOT_RUSH'; on: boolean }
   | { type: 'TRIVIA_SUBMIT_ANSWER'; answer: string }
   | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE'; athleteId: string; slotKey: string }
   | { type: 'TRIVIA_SKIP_REWARD' }

@@ -186,6 +186,30 @@ export function drawTriviaRewardPlayers(params: {
   return { options: finalOptions, remainingPool };
 }
 
+/** Hot teammates still in the pool that fit the formation. */
+export function getTriviaHotRushPool(
+  availablePool: PlayerCard[],
+  formation: FormationSpec,
+  specialCard: PlayerCard | null
+): PlayerCard[] {
+  if (!specialCard) return [];
+  const validPositions = getFormationPositionsSet(formation);
+  return availablePool.filter(
+    (c) => !isLegendCard(c) && validPositions.has(c.position) && isSpecialPlayerTeammate(c, specialCard)
+  );
+}
+
+/** Hot Rush reward: one random hot teammate, whatever their tier. */
+export function drawTriviaHotRushPlayer(params: {
+  availablePool: PlayerCard[];
+  formation: FormationSpec;
+  specialCard: PlayerCard | null;
+}): { options: PlayerCard[]; remainingPool: PlayerCard[] } | null {
+  const [card] = shuffle(getTriviaHotRushPool(params.availablePool, params.formation, params.specialCard));
+  if (!card) return null;
+  return { options: [card], remainingPool: params.availablePool.filter((c) => c.athleteId !== card.athleteId) };
+}
+
 /**
  * Bot strategic difficulty selector based on bot skill, current score, and Hot Teammate progress.
  */
