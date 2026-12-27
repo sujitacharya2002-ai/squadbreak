@@ -94,6 +94,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       <div className="sbp-home-copy">
+        <h1 className="sbp-home-title">
+          Draft your squad.
+          <br />
+          Beat your friends
+        </h1>
         <div className="sbp-home-actions">
           <button
             type="button"

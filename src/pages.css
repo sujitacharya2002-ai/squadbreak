@@ -327,6 +327,7 @@
 }
 .sbp-home-copy {
   position: relative;
+  top: calc(29.5 * var(--u));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -334,10 +335,16 @@
   min-width: 0;
   text-align: left;
 }
+.sbp-home-title {
+  margin: 0 0 calc(38 * var(--u));
+  font: 400 calc(48 * var(--u)) / 1 Montserrat, var(--font-display);
+  color: #fff;
+  white-space: nowrap;
+}
 .sbp-home-actions {
   display: flex;
   flex-direction: column;
-  gap: calc(18 * var(--u));
+  gap: calc(27 * var(--u));
   width: 100%;
 }
 .sbp-home-create {
@@ -345,13 +352,15 @@
   height: calc(74 * var(--u));
   font-size: calc(25 * var(--u));
 }
+/* The join row runs a little wider than Create Room, so it ends level with the top bar. */
 .sbp-home-join {
-  width: 100%;
+  width: calc(100% + 29 * var(--u));
+  gap: calc(14 * var(--u));
   height: calc(60 * var(--u));
   font-size: calc(16 * var(--u));
 }
 .sbp-home-input { padding-inline: calc(16 * var(--u)); min-width: 0; }
-.sbp-home-join-btn { flex: 0 0 auto; white-space: nowrap; }
+.sbp-home-join-btn { flex: 0 0 calc(100 * var(--u)); white-space: nowrap; }
 .sbp-home-notice {
   position: absolute;
   left: 0;
@@ -476,9 +485,12 @@ html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; 
 :where(html[data-screen='phone']) .sbp-stage { width: calc(844 * var(--u)); height: calc(390 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-home .sbp-stage { padding: calc(58 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-home-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: calc(28 * var(--u)); }
-:where(html[data-screen='phone']) .sbp-home-actions { gap: calc(14 * var(--u)); }
+:where(html[data-screen='phone']) .sbp-home-copy { top: 0; }
+:where(html[data-screen='phone']) .sbp-home-title { margin-bottom: calc(26 * var(--u)); font-size: calc(37 * var(--u)); }
+:where(html[data-screen='phone']) .sbp-home-actions { gap: calc(18 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-home-create { height: calc(58 * var(--u)); font-size: calc(19 * var(--u)); }
-:where(html[data-screen='phone']) .sbp-home-join { height: calc(52 * var(--u)); font-size: calc(15 * var(--u)); }
+:where(html[data-screen='phone']) .sbp-home-join { width: calc(100% + 10 * var(--u)); gap: calc(10 * var(--u)); height: calc(52 * var(--u)); font-size: calc(15 * var(--u)); }
+:where(html[data-screen='phone']) .sbp-home-join-btn { flex-basis: calc(90 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-home-input { padding-inline: calc(14 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-home-notice { top: calc(100% + 8 * var(--u)); font-size: calc(13 * var(--u)); }
 :where(html[data-screen='phone']) .sbp-b {
@@ -544,16 +556,19 @@ html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; 
   align-items: center;
   gap: calc(12 * var(--u));
 }
+:where(html[data-screen='portrait']) .sbp-home-title { margin-bottom: calc(14 * var(--u)); font-size: calc(19 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-home-copy {
+  top: 0;
   justify-content: center;
 }
-:where(html[data-screen='portrait']) .sbp-home-actions { gap: calc(8 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home-actions { gap: calc(10 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-home-create {
   height: calc(40 * var(--u));
   border-radius: calc(9 * var(--u));
   font-size: calc(13.5 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-join {
+  width: 100%;
   height: calc(36 * var(--u));
   gap: calc(5 * var(--u));
   font-size: calc(10.5 * var(--u));
