@@ -89,16 +89,19 @@ export const FormationRows = <Row extends { key: string; indices: number[] }>({
   cardWidth,
   cardHeight,
   colGap,
+  spinning = false,
   renderSlot,
 }: {
   rows: Row[];
   cardWidth: number;
   cardHeight: number;
   colGap: number;
+  /** Turn every card once, as the match opens */
+  spinning?: boolean;
   renderSlot: (row: Row, index: number) => React.ReactNode;
 }) => (
   <div
-    className="absolute inset-x-0 flex flex-col justify-between items-center"
+    className={`absolute inset-x-0 flex flex-col justify-between items-center ${spinning ? 'sb-cards-spin' : ''}`}
     style={{ top: cardHeight / 2 + 6, bottom: cardHeight / 2 + 6 }}
   >
     {rows.map((row) => (

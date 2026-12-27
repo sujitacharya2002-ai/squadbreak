@@ -462,6 +462,51 @@
   container-type: inline-size;
 }
 
+/* The eleven turns once as the match opens, showing its card backs on the way round. The class goes away after the
+   turn, so no 3D layer is left behind to soften the cards. */
+.sb-cards-spin > div > * {
+  transform-style: preserve-3d;
+  animation: sb-card-spin 1150ms cubic-bezier(0.45, 0.05, 0.25, 1) calc(var(--row, 0) * 90ms + var(--col, 0) * 55ms);
+}
+
+.sb-cards-spin > div > * > * {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.sb-cards-spin > div > *::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #f5b841;
+  border-radius: 8.2% / 5.8%;
+  background:
+    url('/assets/squadbreak/logo.webp') center / 82% no-repeat,
+    linear-gradient(100deg, #123c9e 0%, #0a1b52 38%, #1a0b2c 60%, #8e1230 100%);
+  transform: rotateY(180deg);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.sb-cards-spin > div:nth-child(2) { --row: 1; }
+.sb-cards-spin > div:nth-child(3) { --row: 2; }
+.sb-cards-spin > div:nth-child(4) { --row: 3; }
+.sb-cards-spin > div:nth-child(5) { --row: 4; }
+.sb-cards-spin > div:nth-child(6) { --row: 5; }
+.sb-cards-spin > div > :nth-child(2) { --col: 1; }
+.sb-cards-spin > div > :nth-child(3) { --col: 2; }
+.sb-cards-spin > div > :nth-child(4) { --col: 3; }
+.sb-cards-spin > div > :nth-child(5) { --col: 4; }
+
+@keyframes sb-card-spin {
+  from { transform: perspective(900px) rotateY(0deg); }
+  to { transform: perspective(900px) rotateY(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-cards-spin > div > * { animation: none; }
+}
+
 /* Container-queried Command Dock Cards */
 .sb-dock-stage {
   container-type: inline-size;

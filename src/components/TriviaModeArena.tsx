@@ -49,6 +49,7 @@ import {
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
 import { getFormationVisualRows, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
+import { useFormationDraw, useOpeningSpin } from '../hooks/useMatchOpening';
 import { GameViewport } from './GameViewport';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
@@ -57,6 +58,7 @@ import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
 } from './lazyArenaModals';
+import { FormationRevealStage } from './FormationRevealStage';
 import { HotPlayerModal } from './HotPlayerModal';
 import { MatchResults, type MatchResultRow } from './MatchResults';
 import { RoomMenuModal } from './RoomMenuModal';
@@ -107,6 +109,12 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   const [showMenuModal, setShowMenuModal] = useState(false);
   const [showRulebook, setShowRulebook] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showFormation, setShowFormation] = useState(false);
+  const formationDraw = useFormationDraw(
+    () => playCardDraw(settings.soundEnabled),
+    () => playCardPlace(settings.soundEnabled)
+  );
+  const cardsSpinning = useOpeningSpin(showFormation);
   const [isFsActive, setIsFsActive] = useState<boolean>(() =>
     browserFs || isBrowserFullscreenActive()
   );
@@ -128,6 +136,13 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
       );
     }
   }, [trivia?.turnPhase, trivia?.privateRewardOptions]);
+
+  // Each match opens with the manager's formation, face down
+  const resetFormationDraw = formationDraw.reset;
+  useEffect(() => {
+    resetFormationDraw();
+    setShowFormation(room.status === 'PLAYING');
+  }, [room.code, room.matchNumber, room.status, resetFormationDraw]);
 
   useEffect(() => {
     if (!isEnded) return;
@@ -529,6 +544,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                   cardWidth={pitchCardSize.cardWidth}
                   cardHeight={pitchCardSize.cardHeight}
                   colGap={pitchCardSize.colGap}
+                  spinning={cardsSpinning}
                   renderSlot={(row, index) => {
                     const slotKey = `${row.pos}-${index}`;
                     const card = sm.myPitchSlots[slotKey];
@@ -698,6 +714,24 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               setShowRulebook(true);
             }}
             onClose={() => setShowHotModal(false)}
+          />
+        )}
+
+        {/* DRAW YOUR FORMATION, BEFORE THE MATCH */}
+        {showFormation && (
+          <FormationRevealStage
+            asOverlay
+            league={sm.league}
+            modeLabel={TRIVIA_MODE_DEF.title}
+            formation={myFormationSpec}
+            revealed={formationDraw.revealed}
+            isDrawing={formationDraw.isDrawing}
+            ctaLabel="KICKOFF"
+            onDraw={formationDraw.draw}
+            onKickoff={() => {
+              playCardPlace(settings.soundEnabled);
+              setShowFormation(false);
+            }}
           />
         )}
 

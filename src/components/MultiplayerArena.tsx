@@ -80,6 +80,7 @@ import {
   useFormationCardSize,
   usesFourLines,
 } from '../hooks/useAdaptiveArena';
+import { useOpeningSpin } from '../hooks/useMatchOpening';
 import {
   ArenaParticipantItem,
 } from './AdaptiveArenaSystem';
@@ -189,6 +190,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [preMatchStage, setPreMatchStage] = useState<'NONE' | 'RULES' | 'FORMATION' | 'SPECIAL'>('NONE');
   const [formationRevealed, setFormationRevealed] = useState<boolean>(false);
   const [isDrawingFormation, setIsDrawingFormation] = useState<boolean>(false);
+  const cardsSpinning = useOpeningSpin(preMatchStage !== 'NONE');
   const [hasEnteredArena, setHasEnteredArena] = useState<boolean>(false);
   const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(room.mySeatIndex);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -1211,6 +1213,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             cardWidth={soccerPitchCardMetrics.cardWidth}
             cardHeight={soccerPitchCardMetrics.cardHeight}
             colGap={soccerPitchCardMetrics.colGap}
+            spinning={cardsSpinning}
             renderSlot={(row, idx) => renderSoccerCardSlot(row.pos, idx)}
           />
         </div>
