@@ -375,16 +375,48 @@ html[data-screen='portrait'] .lob-col--wide {
 .lob-mode:hover:not(:disabled) img {
   opacity: 1;
 }
-.lob-mode strong {
+.lob-mode--trivia::after {
+  background:
+    radial-gradient(circle at 80% 25%, rgba(16, 185, 129, 0.42), transparent 58%),
+    linear-gradient(180deg, rgba(2, 18, 34, 0.25) 20%, rgba(2, 10, 34, 0.94) 100%);
+}
+.lob-mode-emblem {
+  position: absolute;
+  z-index: 1;
+  right: var(--pad);
+  bottom: var(--pad);
+  display: grid;
+  place-items: center;
+  width: calc(var(--icon) * 1.9);
+  height: calc(var(--icon) * 1.9);
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+.lob-mode-copy {
   position: absolute;
   z-index: 1;
   left: var(--pad);
   bottom: var(--pad);
-  font-size: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+}
+.lob-mode strong {
+  font-size: 30px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+.lob-mode small {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 224, 130, 0.92);
 }
 .lob-mode i {
   position: absolute;
@@ -393,8 +425,8 @@ html[data-screen='portrait'] .lob-col--wide {
   top: var(--pad);
   display: grid;
   place-items: center;
-  width: calc(var(--icon) * 1.5);
-  height: calc(var(--icon) * 1.5);
+  width: calc(var(--icon) * 1.4);
+  height: calc(var(--icon) * 1.4);
   border-radius: 50%;
   background: #ffd23f;
   color: #0a1433;
@@ -403,18 +435,35 @@ html:not([data-screen='wide']) .lob-label--modes {
   padding-left: 3px;
 }
 html[data-screen='phone'] .lob-modes {
-  gap: 8px;
+  gap: 6px;
 }
 html:not([data-screen='wide']) .lob-mode {
   border-width: 2px;
 }
 html:not([data-screen='wide']) .lob-mode strong {
-  font-size: 21px;
+  font-size: 18px;
+}
+html:not([data-screen='wide']) .lob-mode small {
+  font-size: 10px;
+}
+html:not([data-screen='wide']) .lob-mode-emblem {
+  width: calc(var(--icon) * 1.45);
+  height: calc(var(--icon) * 1.45);
 }
 html[data-screen='portrait'] .lob-modes {
   flex: none;
-  grid-template-columns: 1fr 1fr;
-  height: 118px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 112px;
+}
+.lob-trivia-bots {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--row-h);
+  gap: var(--gap);
+}
+.lob-trivia-specs {
+  max-height: 112px;
 }
 
 /* League, starting coins, minimum bids */

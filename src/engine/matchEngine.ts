@@ -142,6 +142,7 @@ export function scoreSinglePlayerSquad(params: {
   const isBalancedMode = mode.id === 'mode-balance';
   const isMysteryMode = mode.id === 'mode-mystery';
   const isAuctionMode = mode.id === 'mode-auction';
+  const isTriviaMode = mode.id === 'mode-trivia';
   const mysteryRevealed = !isMysteryMode || hotPlayerUnlocked !== false;
   const effectiveSpecialCard = mysteryRevealed ? specialCard : null;
   const koThreshold = mode.koThreshold ?? 100;
@@ -162,7 +163,7 @@ export function scoreSinglePlayerSquad(params: {
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
   const baseSquadPoints = metrics.baseSquadPoints;
   const teammateBonusPoints =
-    isBalancedMode || (isMysteryMode && mysteryRevealed) || isAuctionMode
+    isBalancedMode || (isMysteryMode && mysteryRevealed) || isAuctionMode || isTriviaMode
       ? metrics.teammateBonusPoints
       : 0;
   const limits = getEffectiveModeLimits(mode);
@@ -334,6 +335,25 @@ export function resolveMatchVictory(input: VictoryResolutionInput): VictoryResol
     skipPowerEvals: false,
     hotPlayerUnlocked: input.hotPlayerUnlocked,
   });
+
+  if (input.mode.id === 'mode-trivia') {
+    const rawSquadPts =
+      preScore.baseSquadPoints + preScore.teammateBonusPoints + preScore.directBonusPoints;
+    if (
+      preScore.metrics.isLegalXI &&
+      rawSquadPts >= 85 &&
+      preScore.metrics.specialTeammatesCount >= 3
+    ) {
+      const finalScore = scoreSinglePlayerSquad({
+        ...input,
+        isCaller: true,
+        finishType: 'FINAL_WHISTLE',
+        skipPowerEvals: false,
+      });
+      return { shouldEndMatch: true, victoryType: 'FINAL_WHISTLE', score: finalScore };
+    }
+    return { shouldEndMatch: false, victoryType: null, score: preScore };
+  }
 
   if (isManualWhistleMode) {
     // 1. Automatic Knockout (not active in Auction Mode)

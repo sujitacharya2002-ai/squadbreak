@@ -121,6 +121,15 @@ export const MODE_SCORING_RULES = {
     totalMissPenalty: AUCTION_RULES.opponentFinishPenalty,
     ruleBreakSupported: false,
   },
+  TRIVIA: {
+    koThreshold: 85,
+    winningPointsTarget: 85,
+    callerBonus: 20,
+    defeatPenalty: 20,
+    incompleteObjectivesPenalty: 0,
+    totalMissPenalty: 20,
+    ruleBreakSupported: false,
+  },
   CLASSIC_COMPETITIVE: {
     koThreshold: 100,
     callerBonus: 15,
@@ -178,6 +187,20 @@ export function getModeScoringSummary(modeId?: string | null): ModeScoringSummar
       callerBonus: MODE_SCORING_RULES.AUCTION.callerBonus,
       callerBonusLabel: `+${MODE_SCORING_RULES.AUCTION.callerBonus} PTS Winner`,
       defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.defeatPenalty}P Rivals`,
+      teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
+      teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
+      teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,
+      teammateTier2BonusThreshold: TEAMMATE_SYNERGY_RULES.tier2BonusThreshold,
+      teammateTier2BonusPoints: TEAMMATE_SYNERGY_RULES.tier2BonusPoints,
+    };
+  }
+  if (modeId === 'mode-trivia') {
+    return {
+      koThreshold: MODE_SCORING_RULES.TRIVIA.winningPointsTarget,
+      koShortLabel: `${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS + 3 Hot Teammates`,
+      callerBonus: MODE_SCORING_RULES.TRIVIA.callerBonus,
+      callerBonusLabel: `+${MODE_SCORING_RULES.TRIVIA.callerBonus} PTS Winner`,
+      defeatPenaltyLabel: `-${MODE_SCORING_RULES.TRIVIA.defeatPenalty}P Rivals`,
       teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
       teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
       teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,

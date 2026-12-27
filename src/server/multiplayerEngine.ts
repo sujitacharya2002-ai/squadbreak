@@ -15,6 +15,7 @@ import {
   GAME_MODE_BY_ID,
   MYSTERY_MODE_DEF,
   AUCTION_MODE_DEF,
+  TRIVIA_MODE_DEF,
   getMultiplayerSoccerModeDef,
   type GameModeDefinition,
   type GameModeId,
@@ -113,12 +114,39 @@ import type {
   SoccerScoreBreakdown,
   SoccerTelemetryEvent,
   SoccerTelemetryEventType,
+  TriviaMatchSnapshotState,
+  TriviaPublicOutcome,
+  TriviaSeatStats,
 } from '../types/multiplayer.ts';
 import {
   SNATCH_REQUIRED_BONUS_POWERS,
   findEligibleSnatchCandidates,
   getActiveSnatchBonusPowerIds,
 } from '../utils/mysterySnatch.ts';
+import {
+  TRIVIA_RULES,
+  normalizeTriviaBotDifficulty,
+  type TriviaBotDifficulty,
+  type TriviaBotSkill,
+  type TriviaDifficulty,
+  type TriviaTurnPhase,
+} from '../config/triviaConfig.ts';
+import {
+  getTriviaQuestionById,
+  isTriviaAnswerCorrect,
+  pickTriviaQuestion,
+  type ServerTriviaQuestion,
+} from './triviaQuestionBank.ts';
+import {
+  assignTriviaBotSkills,
+  chooseTriviaBotDifficulty,
+  chooseTriviaBotRewardReplacement,
+  computeTriviaBotResponseDelayMs,
+  computeTriviaDifficultyAvailability,
+  drawTriviaRewardPlayers,
+  extractTriviaSlotPosition,
+  rollTriviaBotAnswerCorrect,
+} from './triviaHelpers.ts';
 
 /** How long you see your new teammate before the match carries on. */
 const HOT_RUSH_RESULT_MS = 1_800;
@@ -141,6 +169,7 @@ const VALID_LEAGUES: LeagueName[] = [
 const VALID_SOCCER_MODE_IDS = new Set<string>([
   'mode-mystery',
   'mode-auction',
+  'mode-trivia',
   ...GAME_MODES_REGISTRY.map((m) => m.id),
 ]);
 const VALID_NBA_MODES: NbaGameModeId[] = ['REGULAR', 'EAST', 'WEST', 'ALL_STAR'];
@@ -152,7 +181,9 @@ const SOCCER_TURN_DURATION_SEC = 60;
 const MIN_NBA_BUZZER_TURN = 2;
 
 function resolveSoccerModeId(raw?: string | null): GameModeId {
-  return raw === 'mode-auction' ? 'mode-auction' : 'mode-mystery';
+  if (raw === 'mode-auction') return 'mode-auction';
+  if (raw === 'mode-trivia') return 'mode-trivia';
+  return 'mode-mystery';
 }
 
 function getSoccerModeDef(ruleIds: string[]): GameModeDefinition {
@@ -362,6 +393,52 @@ interface InternalSnatchState {
   latestResult: SnatchResultSnapshot | null;
 }
 
+interface InternalTriviaPreviousQuestion {
+  questionId: string;
+  league: LeagueName;
+  difficulty: TriviaDifficulty;
+  category: string;
+  previousSeatIndex: number;
+  previousSeatName: string;
+  answeredCorrectly: boolean;
+}
+
+interface InternalTriviaActiveQuestion {
+  question: ServerTriviaQuestion;
+  hintUsedThisTurn: boolean;
+  submittedAnswer: string | null;
+  isCorrect: boolean | null;
+}
+
+interface InternalTriviaMatchData {
+  turnOrder: number[];
+  turnOrderCursor: number;
+  turnPhase: TriviaTurnPhase;
+  turnStartedAt: number;
+  turnExpiresAt: number;
+  turnDurationSec: number;
+  availablePool: PlayerCard[];
+  matchUsedQuestionIds: string[];
+  seatUsedQuestionIds: Record<number, string[]>;
+  previousQuestion: InternalTriviaPreviousQuestion | null;
+  activeQuestion: InternalTriviaActiveQuestion | null;
+  reservedRewardOptions: PlayerCard[] | null;
+  seatStats: Record<number, TriviaSeatStats>;
+  lastWrongFeedbackBySeat: Record<
+    number,
+    {
+      turnNumber: number;
+      submittedAnswer: string;
+      correctAnswer: string;
+      explanation: string;
+      timestamp: number;
+    }
+  >;
+  lastPublicOutcome: TriviaPublicOutcome | null;
+  botDifficultySetting: TriviaBotDifficulty;
+  botSkillBySeat: Record<number, TriviaBotSkill>;
+}
+
 interface InternalSoccerMatch {
   kind: 'soccer';
   league: LeagueName;
@@ -385,6 +462,7 @@ interface InternalSoccerMatch {
   auctionData?: InternalAuctionMatchData;
   hotRush?: InternalHotRushState;
   snatch?: InternalSnatchState;
+  triviaData?: InternalTriviaMatchData;
   logs: string[];
 }
 
@@ -493,6 +571,7 @@ export class MultiplayerRoomManager {
           auctionPriceOverrides: item.config?.auctionPriceOverrides
             ? normalizeAuctionRarityPrices(item.config.auctionPriceOverrides)
             : undefined,
+          triviaBotDifficulty: normalizeTriviaBotDifficulty(item.config?.triviaBotDifficulty),
         };
         const room: InternalRoom = {
           ...item,
@@ -796,6 +875,7 @@ export class MultiplayerRoomManager {
     nbaMode?: NbaGameModeId;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
+    triviaBotDifficulty?: TriviaBotDifficulty;
   }) {
     this.pruneOldRooms();
     const code = this.generateUniqueCode();
@@ -846,6 +926,7 @@ export class MultiplayerRoomManager {
         auctionPriceOverrides: params.auctionPriceOverrides
           ? normalizeAuctionRarityPrices(params.auctionPriceOverrides)
           : undefined,
+        triviaBotDifficulty: normalizeTriviaBotDifficulty(params.triviaBotDifficulty),
       },
       seats: [hostSeat],
       match: null,
@@ -1196,6 +1277,9 @@ export class MultiplayerRoomManager {
           patch.auctionPriceOverrides
         );
       }
+      if (typeof patch.triviaBotDifficulty === 'string') {
+        room.config.triviaBotDifficulty = normalizeTriviaBotDifficulty(patch.triviaBotDifficulty);
+      }
       if (patch.league && VALID_LEAGUES.includes(patch.league)) {
         const currentModeDef = getSoccerModeDef(room.config.soccerRuleIds);
         if (isLeagueLockedForSoccerMode(currentModeDef, patch.league)) {
@@ -1514,6 +1598,158 @@ export class MultiplayerRoomManager {
           ],
         };
         room.match = auctionMatch;
+      } else if (modeDef.id === 'mode-trivia') {
+        const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
+        const clubCounts = new Map<string, number>();
+        activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
+        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
+        const spPool = eligibleSpecial.length > 0 ? eligibleSpecial : activeCatalog;
+        const specialCard = spPool[Math.floor(Math.random() * spPool.length)] ?? null;
+
+        const shuffledFormations = shuffle(FORMATIONS);
+        const seatFormations = finalSeats.map(
+          (s, idx) =>
+            FORMATIONS.find((f) => f.id === s.formationId) ??
+            shuffledFormations[idx % shuffledFormations.length] ??
+            FORMATIONS[0]
+        );
+
+        const { pitchSlotsBySeat, remainingPool } = createBalancedAuctionStartingXIs({
+          league: effectiveLeague,
+          formations: seatFormations,
+          excludedSpecialCard: specialCard,
+        });
+
+        const now = Date.now();
+        const seatMatches: Record<number, InternalSoccerSeatMatch> = {};
+        const seatStats: Record<number, TriviaSeatStats> = {};
+        const seatUsedQuestionIds: Record<number, string[]> = {};
+        const botSeatIndices: number[] = [];
+
+        finalSeats.forEach((s, orderIdx) => {
+          const frm = seatFormations[orderIdx];
+          s.formationId = frm.id;
+          const slots = pitchSlotsBySeat[orderIdx] ?? {};
+          seatMatches[s.seatIndex] = {
+            formationId: frm.id,
+            pitchSlots: slots,
+            drawnCard: null,
+            pickedFromDiscardId: null,
+            powerState: createInitialMatchPowerState(),
+            powerBonusPts: 0,
+            usedTwentyPtsPower: false,
+            usedLegendClubs: [],
+            ruleBreakActive: false,
+            usedSavannahPower: false,
+            usedRisingSunPower: false,
+            usedEuroSupremacyPower: false,
+            usedGlobalElevenPower: false,
+            usedAmericanAlliancePower: false,
+            hotPlayerRevealed: true,
+            hotPlayerRevealedTurn: 1,
+            hotPlayerRevealedAt: now,
+          };
+          seatStats[s.seatIndex] = {
+            seatIndex: s.seatIndex,
+            questionsAttempted: 0,
+            correctAnswers: 0,
+            incorrectAnswers: 0,
+            easyCorrect: 0,
+            mediumCorrect: 0,
+            hardCorrect: 0,
+            hintsUsed: 0,
+            hintsRemaining: TRIVIA_RULES.hintsPerMatch,
+            transfersCompleted: 0,
+            powerCardsActivated: 0,
+          };
+          seatUsedQuestionIds[s.seatIndex] = [];
+          if (s.isBot) botSeatIndices.push(s.seatIndex);
+        });
+
+        // Deduplicated non-Legend remaining league pool for trivia player rewards
+        const seenIds = new Set<string>();
+        const seenNames = new Set<string>();
+        const availablePool: PlayerCard[] = [];
+        for (const c of shuffle(remainingPool)) {
+          if (isLegendCard(c)) continue;
+          const norm = c.name.trim().toLowerCase();
+          if (seenIds.has(c.athleteId) || seenNames.has(norm)) continue;
+          seenIds.add(c.athleteId);
+          seenNames.add(norm);
+          availablePool.push(c);
+        }
+
+        // Fairly randomize initial turn order across all participants
+        const turnOrder = shuffle(finalSeats.map((s) => s.seatIndex));
+        const firstSeatIndex = turnOrder[0] ?? 0;
+        const firstName =
+          finalSeats.find((s) => s.seatIndex === firstSeatIndex)?.displayName ?? 'Manager';
+        const botDifficultySetting = normalizeTriviaBotDifficulty(room.config.triviaBotDifficulty);
+        const botSkillBySeat = assignTriviaBotSkills(botSeatIndices, botDifficultySetting);
+
+        const emptyDecks: Record<Position, PlayerCard[]> = { GK: [], DEF: [], MID: [], ATK: [] };
+        const triviaMatch: InternalSoccerMatch = {
+          kind: 'soccer',
+          league: effectiveLeague,
+          ruleIds: [TRIVIA_MODE_DEF.id],
+          turnNumber: 1,
+          maxTurns: MAX_SOCCER_TURNS,
+          activeSeatIndex: firstSeatIndex,
+          phase: 'DRAW',
+          finishReason: null,
+          specialCard,
+          decks: emptyDecks,
+          discardPile: [],
+          seatMatches,
+          callerSeat: null,
+          winnerSeat: null,
+          matchStartedAt: now,
+          turnStartedAt: now,
+          turnDurationSec: TRIVIA_RULES.turnDurationSec,
+          telemetryEvents: [
+            {
+              timestamp: now,
+              matchNumber: room.matchNumber,
+              turnNumber: 1,
+              elapsedMs: 0,
+              seatIndex: firstSeatIndex,
+              actorName: firstName,
+              isBot: Boolean(finalSeats.find((s) => s.seatIndex === firstSeatIndex)?.isBot),
+              eventType: 'MATCH_START',
+              details: {
+                modeId: 'mode-trivia',
+                league: effectiveLeague,
+                seatCount: finalSeats.length,
+                poolSize: availablePool.length,
+                hotPlayerId: specialCard?.athleteId ?? null,
+                botDifficulty: botDifficultySetting,
+              },
+            },
+          ],
+          triviaData: {
+            turnOrder,
+            turnOrderCursor: 0,
+            turnPhase: 'QUESTION_SELECTION',
+            turnStartedAt: now,
+            turnExpiresAt: now + TRIVIA_RULES.turnDurationSec * 1000,
+            turnDurationSec: TRIVIA_RULES.turnDurationSec,
+            availablePool,
+            matchUsedQuestionIds: [],
+            seatUsedQuestionIds,
+            previousQuestion: null,
+            activeQuestion: null,
+            reservedRewardOptions: null,
+            seatStats,
+            lastWrongFeedbackBySeat: {},
+            lastPublicOutcome: null,
+            botDifficultySetting,
+            botSkillBySeat,
+          },
+          logs: [
+            `Trivia Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Target: 85+ PTS & 3 Hot Teammates. ${firstName} goes first!`,
+          ],
+        };
+        room.match = triviaMatch;
       } else {
         // Mystery Mode (unchanged existing setup)
         const includeLegendsInDecks = false;
@@ -2527,6 +2763,33 @@ export class MultiplayerRoomManager {
       room.turnTimer = null;
     }
     if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+
+    // Trivia Mode: strict 30-second server-authoritative turn timer (never reset or extended mid-turn)
+    const trv = room.match.triviaData;
+    if (trv) {
+      const expectedTurn = room.match.turnNumber;
+      const expectedSeat = room.match.activeSeatIndex;
+      const delayMs = Math.max(50, trv.turnExpiresAt - Date.now());
+      room.turnTimer = setTimeout(() => {
+        room.turnTimer = null;
+        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+        const curTrv = room.match.triviaData;
+        if (
+          !curTrv ||
+          room.match.turnNumber !== expectedTurn ||
+          room.match.activeSeatIndex !== expectedSeat
+        ) {
+          return;
+        }
+        this.handleTriviaTurnTimeout(room, room.match);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+        this.scheduleBotIfNeeded(room);
+        this.scheduleSoccerTurnTimerIfNeeded(room);
+      }, delayMs);
+      return;
+    }
+
     const auc = room.match.auctionData;
     const lot = auc?.activeLot;
     if (!auc || !lot || lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) {
@@ -2616,6 +2879,9 @@ export class MultiplayerRoomManager {
       }
       if (match.hotRush?.activeEvent) {
         cards.push(match.hotRush.activeEvent.card);
+      }
+      if (match.triviaData?.reservedRewardOptions) {
+        cards.push(...match.triviaData.reservedRewardOptions);
       }
       for (const seatSm of Object.values(match.seatMatches)) {
         if (seatSm?.transferRouletteSession?.options) {
@@ -3810,7 +4076,11 @@ export class MultiplayerRoomManager {
 
     const phase = mapVictoryTypeToSoccerPhase(victoryRes.victoryType);
     const koLabel =
-      modeDef.id === 'mode-balance' ? '85-Point Knockout' : `${modeDef.koThreshold ?? 100}-Point Knockout`;
+      modeDef.id === 'mode-trivia'
+        ? '85+ PTS & 3 Hot Teammates Victory'
+        : modeDef.id === 'mode-balance'
+        ? '85-Point Knockout'
+        : `${modeDef.koThreshold ?? 100}-Point Knockout`;
     const reason =
       victoryRes.victoryType === 'KO_100'
         ? koLabel
@@ -3822,7 +4092,8 @@ export class MultiplayerRoomManager {
     const winnerBonusLabel =
       modeDef.id === 'mode-balance' ||
       modeDef.id === 'mode-mystery' ||
-      modeDef.id === 'mode-auction'
+      modeDef.id === 'mode-auction' ||
+      modeDef.id === 'mode-trivia'
         ? '+20 PTS'
         : '+15 PTS';
     if (victoryRes.victoryType === 'KO_100') {
@@ -3983,6 +4254,20 @@ export class MultiplayerRoomManager {
       );
     }
 
+    // Trivia Mode dedicated actions (strictly Trivia Mode only)
+    if (
+      msg.type === 'TRIVIA_CHOOSE_SAME_QUESTION' ||
+      msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION' ||
+      msg.type === 'TRIVIA_SELECT_DIFFICULTY' ||
+      msg.type === 'TRIVIA_USE_HINT' ||
+      msg.type === 'TRIVIA_SUBMIT_ANSWER' ||
+      msg.type === 'TRIVIA_SELECT_REWARD_AND_REPLACE' ||
+      msg.type === 'TRIVIA_SKIP_REWARD' ||
+      msg.type === 'TRIVIA_END_TURN'
+    ) {
+      return this.handleTriviaAction(room, match, seatIndex, actorName, msg);
+    }
+
     // Prevent conflicts between an active Hot Rush reservation window and normal Mystery Mode actions
     if (modeDef.id === 'mode-mystery' && match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event first.';
@@ -3999,6 +4284,17 @@ export class MultiplayerRoomManager {
         const auc = match.auctionData;
         if (!auc || auc.activeLot || auc.nominatorSeatIndex !== seatIndex) {
           return 'Power Cards can only be used on your turn when choosing a player to bid.';
+        }
+      } else if (modeDef.id === 'mode-trivia') {
+        const trv = match.triviaData;
+        if (
+          !trv ||
+          match.activeSeatIndex !== seatIndex ||
+          (trv.turnPhase !== 'QUESTION_SELECTION' &&
+            trv.turnPhase !== 'DIFFICULTY_SELECTION' &&
+            trv.turnPhase !== 'POST_TRANSFER_ACTIONS')
+        ) {
+          return 'Activate Power Cards on your turn before starting a question or after your transfer.';
         }
       } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Power Cards on your turn.';
@@ -4017,6 +4313,17 @@ export class MultiplayerRoomManager {
       sm.powerState = res.nextPowerState;
       sm.powerBonusPts = res.nextPowerState.directBonusPointsTotal;
       const def = POWER_CARD_BY_ID[msg.powerId];
+      if (modeDef.id === 'mode-trivia' && match.triviaData?.seatStats[seatIndex]) {
+        match.triviaData.seatStats[seatIndex].powerCardsActivated += 1;
+        match.triviaData.lastPublicOutcome = {
+          id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          seatIndex,
+          actorName,
+          kind: 'POWER',
+          message: `${actorName} activated ${def?.title ?? msg.powerId} (+${res.awardedBonus} PTS)!`,
+          timestamp: Date.now(),
+        };
+      }
       this.recordSoccerTelemetry(room, match, seatIndex, 'ACTIVATE_BONUS_POWER', {
         powerId: msg.powerId,
         awardedBonus: res.awardedBonus,
@@ -4037,6 +4344,17 @@ export class MultiplayerRoomManager {
         const auc = match.auctionData;
         if (!auc || auc.activeLot || auc.nominatorSeatIndex !== seatIndex) {
           return 'Power Cards can only be used on your turn when choosing a player to bid.';
+        }
+      } else if (modeDef.id === 'mode-trivia') {
+        const trv = match.triviaData;
+        if (
+          !trv ||
+          match.activeSeatIndex !== seatIndex ||
+          (trv.turnPhase !== 'QUESTION_SELECTION' &&
+            trv.turnPhase !== 'DIFFICULTY_SELECTION' &&
+            trv.turnPhase !== 'POST_TRANSFER_ACTIONS')
+        ) {
+          return 'Activate Trade Power Cards on your turn before starting a question or after your transfer.';
         }
       } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Trade Power Cards on your turn.';
@@ -4120,6 +4438,32 @@ export class MultiplayerRoomManager {
           );
         }
         auc.ownershipByAthleteId[chosenLegend.athleteId] = seatIndex;
+      } else if (modeDef.id === 'mode-trivia' && match.triviaData) {
+        const trv = match.triviaData;
+        trv.availablePool = trv.availablePool.filter(
+          (c) =>
+            c.athleteId !== chosenLegend.athleteId &&
+            c.name.trim().toLowerCase() !== chosenNormName
+        );
+        if (tradeRes.displacedCard && !isLegendCard(tradeRes.displacedCard)) {
+          if (!trv.availablePool.some((c) => c.athleteId === tradeRes.displacedCard!.athleteId)) {
+            trv.availablePool.push(tradeRes.displacedCard);
+          }
+        }
+        if (trv.seatStats[seatIndex]) {
+          trv.seatStats[seatIndex].powerCardsActivated += 1;
+        }
+        const pDef = POWER_CARD_BY_ID[msg.powerId];
+        trv.lastPublicOutcome = {
+          id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          seatIndex,
+          actorName,
+          kind: 'POWER',
+          incomingName: chosenLegend.name,
+          outgoingName: tradeRes.displacedCard?.name ?? null,
+          message: `${actorName} traded ${tradeRes.displacedCard?.name ?? 'player'} → ${chosenLegend.name} via ${pDef?.title ?? msg.powerId}!`,
+          timestamp: Date.now(),
+        };
       } else {
         // Strip the claimed Legend from Mystery/Classic decks so no duplicate can be drawn
         for (const pos of POSITIONS) {
@@ -5173,8 +5517,886 @@ export class MultiplayerRoomManager {
     return 'Unsupported NBA action.';
   }
 
+  // =========================================================================
+  // TRIVIA MODE — SERVER-AUTHORITATIVE GAME ENGINE & BOT STATE MACHINE
+  // =========================================================================
+
+  private isSameQuestionEligibleForSeat(match: InternalSoccerMatch, seatIndex: number): boolean {
+    const trv = match.triviaData;
+    const sm = match.seatMatches[seatIndex];
+    if (!trv || !sm || !trv.previousQuestion) return false;
+    const prev = trv.previousQuestion;
+    if (prev.league !== match.league) return false;
+    if (prev.previousSeatIndex === seatIndex) return false;
+    const usedIds = trv.seatUsedQuestionIds[seatIndex] ?? [];
+    if (usedIds.includes(prev.questionId)) return false;
+    const q = getTriviaQuestionById(match.league, prev.questionId);
+    if (!q || q.league !== match.league) return false;
+    const frm = resolveFormation(sm.formationId);
+    const availability = computeTriviaDifficultyAvailability({
+      league: match.league,
+      availablePool: trv.availablePool,
+      formation: frm,
+      seatUsedQuestionIds: new Set<string>(),
+    });
+    return Boolean(availability[prev.difficulty]?.available);
+  }
+
+  private releaseTriviaReservedRewards(
+    trv: InternalTriviaMatchData,
+    excludeAthleteId?: string
+  ): void {
+    if (!trv.reservedRewardOptions || trv.reservedRewardOptions.length === 0) {
+      trv.reservedRewardOptions = null;
+      return;
+    }
+    const existingIds = new Set(trv.availablePool.map((c) => c.athleteId));
+    for (const card of trv.reservedRewardOptions) {
+      if (excludeAthleteId && card.athleteId === excludeAthleteId) continue;
+      if (!existingIds.has(card.athleteId)) {
+        trv.availablePool.push(card);
+        existingIds.add(card.athleteId);
+      }
+    }
+    trv.reservedRewardOptions = null;
+  }
+
+  private advanceTriviaTurn(room: InternalRoom, match: InternalSoccerMatch): void {
+    const trv = match.triviaData;
+    if (!trv || room.status !== 'PLAYING') return;
+
+    this.releaseTriviaReservedRewards(trv);
+    trv.activeQuestion = null;
+
+    const orderLen = Math.max(1, trv.turnOrder.length);
+    trv.turnOrderCursor = (trv.turnOrderCursor + 1) % orderLen;
+    match.activeSeatIndex = trv.turnOrder[trv.turnOrderCursor] ?? 0;
+    match.turnNumber += 1;
+
+    const now = Date.now();
+    trv.turnPhase = 'QUESTION_SELECTION';
+    trv.turnStartedAt = now;
+    trv.turnExpiresAt = now + trv.turnDurationSec * 1000;
+    match.turnStartedAt = now;
+
+    // Safeguard: verify at least one playable difficulty or Same Question exists for the next seat
+    const nextSm = match.seatMatches[match.activeSeatIndex];
+    if (nextSm) {
+      const nextFrm = resolveFormation(nextSm.formationId);
+      const nextUsed = new Set(trv.seatUsedQuestionIds[match.activeSeatIndex] ?? []);
+      const avail = computeTriviaDifficultyAvailability({
+        league: match.league,
+        availablePool: trv.availablePool,
+        formation: nextFrm,
+        seatUsedQuestionIds: nextUsed,
+      });
+      const anyDiff = avail.EASY.available || avail.MEDIUM.available || avail.HARD.available;
+      const canSame = this.isSameQuestionEligibleForSeat(match, match.activeSeatIndex);
+      if (!anyDiff && !canSame) {
+        let bestSeat = match.activeSeatIndex;
+        let bestPts = -Infinity;
+        for (const s of room.seats) {
+          const sm = match.seatMatches[s.seatIndex];
+          if (!sm) continue;
+          const sc = scoreSinglePlayerSquad({
+            pitchSlots: sm.pitchSlots,
+            formation: resolveFormation(sm.formationId),
+            mode: TRIVIA_MODE_DEF,
+            league: match.league,
+            specialCard: match.specialCard,
+            powerState: this.ensureSeatPowerState(sm),
+            isCaller: false,
+            hotPlayerUnlocked: true,
+          });
+          if (sc.totalMatchPoints > bestPts) {
+            bestPts = sc.totalMatchPoints;
+            bestSeat = s.seatIndex;
+          }
+        }
+        match.logs.unshift('Trivia player pool exhausted — final standings locked!');
+        match.logs = match.logs.slice(0, 14);
+        this.finishSoccerMatch(
+          room,
+          match,
+          'ENDED_EMPTY_DECK',
+          bestSeat,
+          'Trivia Pool Exhausted'
+        );
+      }
+    }
+  }
+
+  private handleTriviaTurnTimeout(room: InternalRoom, match: InternalSoccerMatch): void {
+    const trv = match.triviaData;
+    if (!trv || room.status !== 'PLAYING') return;
+
+    const seatIndex = match.activeSeatIndex;
+    const seat = room.seats.find((s) => s.seatIndex === seatIndex);
+    const actorName = seat?.displayName ?? `Manager ${seatIndex + 1}`;
+    const stats = trv.seatStats[seatIndex];
+
+    const hadUnclaimedRewards = Boolean(trv.reservedRewardOptions && trv.reservedRewardOptions.length > 0);
+    this.releaseTriviaReservedRewards(trv);
+
+    if (trv.activeQuestion && trv.activeQuestion.isCorrect === null) {
+      const q = trv.activeQuestion.question;
+      if (stats) {
+        stats.questionsAttempted += 1;
+        stats.incorrectAnswers += 1;
+      }
+      trv.previousQuestion = {
+        questionId: q.id,
+        league: q.league,
+        difficulty: q.difficulty,
+        category: q.category,
+        previousSeatIndex: seatIndex,
+        previousSeatName: actorName,
+        answeredCorrectly: false,
+      };
+      trv.lastWrongFeedbackBySeat[seatIndex] = {
+        turnNumber: match.turnNumber,
+        submittedAnswer: '(Timed Out)',
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+        timestamp: Date.now(),
+      };
+    }
+
+    const msgText = hadUnclaimedRewards
+      ? `${actorName}'s 30s turn expired — unclaimed reward returned to pool.`
+      : `${actorName}'s 30s turn timed out!`;
+    trv.lastPublicOutcome = {
+      id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      seatIndex,
+      actorName,
+      kind: 'TIMEOUT',
+      difficulty: trv.activeQuestion?.question.difficulty ?? null,
+      category: trv.activeQuestion?.question.category ?? null,
+      message: msgText,
+      timestamp: Date.now(),
+    };
+    match.logs.unshift(`⏱ ${msgText}`);
+    match.logs = match.logs.slice(0, 14);
+
+    this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_TURN_TIMEOUT', {
+      turnPhase: trv.turnPhase,
+      hadUnclaimedRewards,
+    });
+
+    this.advanceTriviaTurn(room, match);
+  }
+
+  private handleTriviaAction(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    msg: Extract<
+      ClientWsMessage,
+      | { type: 'TRIVIA_CHOOSE_SAME_QUESTION' }
+      | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
+      | { type: 'TRIVIA_SELECT_DIFFICULTY' }
+      | { type: 'TRIVIA_USE_HINT' }
+      | { type: 'TRIVIA_SUBMIT_ANSWER' }
+      | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE' }
+      | { type: 'TRIVIA_SKIP_REWARD' }
+      | { type: 'TRIVIA_END_TURN' }
+    >
+  ): string | null {
+    const modeDef = getSoccerModeDef(match.ruleIds);
+    const trv = match.triviaData;
+    if (modeDef.id !== 'mode-trivia' || !trv) {
+      return 'Trivia actions are only available in Trivia Mode.';
+    }
+    if (room.status !== 'PLAYING') {
+      return 'Match is not active.';
+    }
+    if (match.activeSeatIndex !== seatIndex) {
+      return 'Wait for your turn.';
+    }
+    if (Date.now() >= trv.turnExpiresAt) {
+      this.handleTriviaTurnTimeout(room, match);
+      return 'Your 30-second turn timer expired.';
+    }
+
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return 'Invalid player seat.';
+    const frm = resolveFormation(sm.formationId);
+    const stats = trv.seatStats[seatIndex];
+
+    if (msg.type === 'TRIVIA_CHOOSE_SAME_QUESTION') {
+      if (trv.turnPhase !== 'QUESTION_SELECTION') {
+        return 'Choose Same Question at the start of your turn.';
+      }
+      if (!this.isSameQuestionEligibleForSeat(match, seatIndex) || !trv.previousQuestion) {
+        return 'Same Question is not available for your turn.';
+      }
+      const q = getTriviaQuestionById(match.league, trv.previousQuestion.questionId);
+      if (!q) return 'Previous question is no longer available.';
+
+      if (!trv.seatUsedQuestionIds[seatIndex]) trv.seatUsedQuestionIds[seatIndex] = [];
+      if (!trv.seatUsedQuestionIds[seatIndex].includes(q.id)) {
+        trv.seatUsedQuestionIds[seatIndex].push(q.id);
+      }
+      if (!trv.matchUsedQuestionIds.includes(q.id)) {
+        trv.matchUsedQuestionIds.push(q.id);
+      }
+
+      trv.activeQuestion = {
+        question: q,
+        hintUsedThisTurn: false,
+        submittedAnswer: null,
+        isCorrect: null,
+      };
+      trv.turnPhase = 'QUESTION_ACTIVE';
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_CHOOSE_SAME', {
+        questionId: q.id,
+        difficulty: q.difficulty,
+        category: q.category,
+      });
+      match.logs.unshift(`${actorName} took the Same Question (${q.difficulty} · ${q.category}).`);
+      match.logs = match.logs.slice(0, 14);
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION') {
+      if (trv.turnPhase !== 'QUESTION_SELECTION') {
+        return 'You already chose a question path this turn.';
+      }
+      trv.turnPhase = 'DIFFICULTY_SELECTION';
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_SELECT_DIFFICULTY') {
+      if (trv.turnPhase !== 'QUESTION_SELECTION' && trv.turnPhase !== 'DIFFICULTY_SELECTION') {
+        return 'Difficulty can only be selected before a question starts.';
+      }
+      const diff = msg.difficulty;
+      if (diff !== 'EASY' && diff !== 'MEDIUM' && diff !== 'HARD') {
+        return 'Invalid trivia difficulty.';
+      }
+      const seatUsed = new Set(trv.seatUsedQuestionIds[seatIndex] ?? []);
+      const availability = computeTriviaDifficultyAvailability({
+        league: match.league,
+        availablePool: trv.availablePool,
+        formation: frm,
+        seatUsedQuestionIds: seatUsed,
+      });
+      if (!availability[diff]?.available) {
+        return availability[diff]?.reason ?? `${diff} difficulty is unavailable right now.`;
+      }
+      const q = pickTriviaQuestion(
+        match.league,
+        diff,
+        new Set(trv.matchUsedQuestionIds),
+        seatUsed
+      );
+      if (!q) {
+        return `No unused ${diff} questions remain in ${match.league}.`;
+      }
+
+      if (!trv.seatUsedQuestionIds[seatIndex]) trv.seatUsedQuestionIds[seatIndex] = [];
+      trv.seatUsedQuestionIds[seatIndex].push(q.id);
+      if (!trv.matchUsedQuestionIds.includes(q.id)) {
+        trv.matchUsedQuestionIds.push(q.id);
+      }
+
+      trv.activeQuestion = {
+        question: q,
+        hintUsedThisTurn: false,
+        submittedAnswer: null,
+        isCorrect: null,
+      };
+      trv.turnPhase = 'QUESTION_ACTIVE';
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_SELECT_DIFFICULTY', {
+        questionId: q.id,
+        difficulty: diff,
+        category: q.category,
+      });
+      match.logs.unshift(`${actorName} selected a ${diff} question (${q.category}).`);
+      match.logs = match.logs.slice(0, 14);
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_USE_HINT') {
+      if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
+        return 'Hints can only be used while answering an active question.';
+      }
+      if (trv.activeQuestion.isCorrect !== null) {
+        return 'Question already answered.';
+      }
+      if (trv.activeQuestion.hintUsedThisTurn) {
+        return 'You already used a hint on this question.';
+      }
+      if (!stats || stats.hintsRemaining <= 0) {
+        return 'No hints remaining in this match.';
+      }
+      stats.hintsRemaining -= 1;
+      stats.hintsUsed += 1;
+      trv.activeQuestion.hintUsedThisTurn = true;
+      // Hints NEVER pause or extend the 30s turn clock and NEVER reduce reward quality.
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_USE_HINT', {
+        questionId: trv.activeQuestion.question.id,
+        difficulty: trv.activeQuestion.question.difficulty,
+        hintsRemaining: stats.hintsRemaining,
+      });
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_SUBMIT_ANSWER') {
+      if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
+        return 'No active question to answer.';
+      }
+      if (trv.activeQuestion.isCorrect !== null) {
+        return 'Answer already submitted.';
+      }
+      const rawAnswer = typeof msg.answer === 'string' ? msg.answer.trim().slice(0, 120) : '';
+      if (!rawAnswer) {
+        return 'Type an answer before submitting.';
+      }
+
+      const q = trv.activeQuestion.question;
+      const isCorrect =
+        rawAnswer === '__BOT_INCORRECT__' ? false : isTriviaAnswerCorrect(rawAnswer, q);
+
+      trv.activeQuestion.submittedAnswer = rawAnswer === '__BOT_INCORRECT__' ? '(Missed)' : rawAnswer;
+      trv.activeQuestion.isCorrect = isCorrect;
+
+      if (stats) {
+        stats.questionsAttempted += 1;
+        if (isCorrect) {
+          stats.correctAnswers += 1;
+          if (q.difficulty === 'EASY') stats.easyCorrect += 1;
+          else if (q.difficulty === 'MEDIUM') stats.mediumCorrect += 1;
+          else stats.hardCorrect += 1;
+        } else {
+          stats.incorrectAnswers += 1;
+        }
+      }
+
+      trv.previousQuestion = {
+        questionId: q.id,
+        league: q.league,
+        difficulty: q.difficulty,
+        category: q.category,
+        previousSeatIndex: seatIndex,
+        previousSeatName: actorName,
+        answeredCorrectly: isCorrect,
+      };
+
+      this.recordSoccerTelemetry(
+        room,
+        match,
+        seatIndex,
+        isCorrect ? 'TRIVIA_ANSWER_CORRECT' : 'TRIVIA_ANSWER_INCORRECT',
+        {
+          questionId: q.id,
+          difficulty: q.difficulty,
+          category: q.category,
+          isCorrect,
+          hintUsed: trv.activeQuestion.hintUsedThisTurn,
+        }
+      );
+
+      if (!isCorrect) {
+        trv.lastWrongFeedbackBySeat[seatIndex] = {
+          turnNumber: match.turnNumber,
+          submittedAnswer: trv.activeQuestion.submittedAnswer,
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
+          timestamp: Date.now(),
+        };
+        trv.lastPublicOutcome = {
+          id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          seatIndex,
+          actorName,
+          kind: 'INCORRECT',
+          difficulty: q.difficulty,
+          category: q.category,
+          message: `${actorName} missed a ${q.difficulty} question (${q.category}).`,
+          timestamp: Date.now(),
+        };
+        match.logs.unshift(`✖ ${actorName} missed a ${q.difficulty} ${q.category} question.`);
+        match.logs = match.logs.slice(0, 14);
+        this.advanceTriviaTurn(room, match);
+        return null;
+      }
+
+      // Correct answer! Draw & reserve 3 exact-rarity reward players (without resetting the 30s clock!)
+      const currentMetrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
+      const drawn = drawTriviaRewardPlayers({
+        availablePool: trv.availablePool,
+        difficulty: q.difficulty,
+        formation: frm,
+        specialCard: match.specialCard,
+        currentHotTeammatesCount: currentMetrics.specialTeammatesCount,
+      });
+
+      trv.lastPublicOutcome = {
+        id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        seatIndex,
+        actorName,
+        kind: 'CORRECT',
+        difficulty: q.difficulty,
+        category: q.category,
+        message: `${actorName} answered a ${q.difficulty} question correctly!`,
+        timestamp: Date.now(),
+      };
+      match.logs.unshift(`✔ ${actorName} answered a ${q.difficulty} question correctly!`);
+      match.logs = match.logs.slice(0, 14);
+
+      if (drawn && drawn.options.length === 3) {
+        trv.reservedRewardOptions = drawn.options;
+        trv.availablePool = drawn.remainingPool;
+        trv.turnPhase = 'REWARD_SELECTION';
+      } else {
+        trv.reservedRewardOptions = null;
+        trv.turnPhase = 'POST_TRANSFER_ACTIONS';
+      }
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_SELECT_REWARD_AND_REPLACE') {
+      if (trv.turnPhase !== 'REWARD_SELECTION' || !trv.reservedRewardOptions) {
+        return 'No reward players available to select.';
+      }
+      const chosen = trv.reservedRewardOptions.find((c) => c.athleteId === msg.athleteId);
+      if (!chosen) {
+        return 'Selected reward player is invalid.';
+      }
+      if (!(msg.slotKey in sm.pitchSlots)) {
+        return 'Invalid pitch slot selected.';
+      }
+      const slotPos = extractTriviaSlotPosition(msg.slotKey);
+      if (slotPos !== chosen.position) {
+        return `${chosen.name} (${chosen.position}) can only replace a ${chosen.position} slot.`;
+      }
+      const duplicateInSquad = Object.entries(sm.pitchSlots).some(
+        ([k, existing]) =>
+          k !== msg.slotKey &&
+          existing &&
+          (existing.athleteId === chosen.athleteId ||
+            existing.name.trim().toLowerCase() === chosen.name.trim().toLowerCase())
+      );
+      if (duplicateInSquad) {
+        return `${chosen.name} is already in your squad.`;
+      }
+
+      const displaced = sm.pitchSlots[msg.slotKey];
+      sm.pitchSlots[msg.slotKey] = chosen;
+
+      // Return the 2 unselected rewards and the displaced non-Legend player back to the available pool
+      this.releaseTriviaReservedRewards(trv, chosen.athleteId);
+      if (displaced && !isLegendCard(displaced)) {
+        if (!trv.availablePool.some((c) => c.athleteId === displaced.athleteId)) {
+          trv.availablePool.push(displaced);
+        }
+      }
+
+      if (stats) {
+        stats.transfersCompleted += 1;
+      }
+
+      trv.lastPublicOutcome = {
+        id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        seatIndex,
+        actorName,
+        kind: 'TRANSFER',
+        incomingName: chosen.name,
+        outgoingName: displaced?.name ?? null,
+        message: `${actorName} signed ${chosen.name} (${chosen.position}) replacing ${displaced?.name ?? msg.slotKey}!`,
+        timestamp: Date.now(),
+      };
+      match.logs.unshift(
+        `⚡ ${actorName} signed ${chosen.name} (${chosen.position}) for ${displaced?.name ?? msg.slotKey}!`
+      );
+      match.logs = match.logs.slice(0, 14);
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_TRANSFER_PLAYER', {
+        incomingId: chosen.athleteId,
+        outgoingId: displaced?.athleteId ?? null,
+        slotKey: msg.slotKey,
+      });
+
+      // Immediate victory check: >= 85 PTS AND >= 3 Hot Teammates in a legal 11-player XI
+      if (this.checkAutoVictoryAfterSoccerAction(room, match, seatIndex, actorName)) {
+        return null;
+      }
+
+      trv.turnPhase = 'POST_TRANSFER_ACTIONS';
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_SKIP_REWARD') {
+      if (trv.turnPhase !== 'REWARD_SELECTION') {
+        return 'No reward selection to skip.';
+      }
+      this.releaseTriviaReservedRewards(trv);
+      trv.lastPublicOutcome = {
+        id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        seatIndex,
+        actorName,
+        kind: 'SKIP',
+        message: `${actorName} kept their current XI and skipped the transfer reward.`,
+        timestamp: Date.now(),
+      };
+      match.logs.unshift(`${actorName} skipped the transfer reward.`);
+      match.logs = match.logs.slice(0, 14);
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_SKIP_REWARD', {});
+      trv.turnPhase = 'POST_TRANSFER_ACTIONS';
+      return null;
+    }
+
+    if (msg.type === 'TRIVIA_END_TURN') {
+      if (trv.turnPhase !== 'POST_TRANSFER_ACTIONS') {
+        return 'Complete or skip your transfer before ending your turn.';
+      }
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_END_TURN', {});
+      this.advanceTriviaTurn(room, match);
+      return null;
+    }
+
+    return 'Unsupported Trivia action.';
+  }
+
+  private tryExecuteTriviaBotPowerCard(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    _actorName: string
+  ): boolean {
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return false;
+    const frm = resolveFormation(sm.formationId);
+    const powerState = this.ensureSeatPowerState(sm);
+    const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true, true);
+    const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
+    const evalsMap = evaluateAllPowerCards(
+      TRIVIA_MODE_DEF,
+      match.league,
+      metrics,
+      powerState,
+      null,
+      tradePool,
+      match.specialCard
+    );
+    const evalsList = Object.values(evalsMap);
+
+    // 1. Activate any ready Bonus Power Card immediately
+    const readyBonus = evalsList.find(
+      (e) => POWER_CARD_BY_ID[e.id]?.category === 'BONUS' && e.status === 'READY'
+    );
+    if (readyBonus) {
+      const err = this.handleSoccerAction(room, match, seatIndex, {
+        type: 'SOCCER_ACTIVATE_BONUS_POWER',
+        powerId: readyBonus.id,
+      });
+      if (!err) return true;
+    }
+
+    // 2. Evaluate any ready Trade Power Card for a high-value Legend upgrade
+    const ownCards = Object.values(sm.pitchSlots).filter((c): c is PlayerCard => c !== null);
+    for (const ev of evalsList) {
+      const def = POWER_CARD_BY_ID[ev.id];
+      const availableGroups = ev.tradeGroups.filter((g) => !g.alreadyUsedThisGroup);
+      if (def?.category !== 'TRADE' || ev.status !== 'READY' || availableGroups.length === 0) {
+        continue;
+      }
+      const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
+        TRIVIA_MODE_DEF,
+        match.league,
+        ev.id
+      );
+      let bestTrade: {
+        groupKey: string;
+        slotKey: string;
+        legendId: string;
+        gain: number;
+      } | null = null;
+
+      for (const grp of availableGroups) {
+        const groupKey = grp.groupKey;
+        for (const [slotKey, existing] of Object.entries(sm.pitchSlots)) {
+          if (!existing || isLegendCard(existing)) continue;
+          const existingIsTm = isSpecialPlayerTeammate(existing, match.specialCard);
+          if (existingIsTm && metrics.specialTeammatesCount <= TRIVIA_RULES.minHotTeammates) {
+            continue;
+          }
+          const matching = getMatchingLegendsForReplacement(
+            ev.id,
+            groupKey,
+            existing,
+            match.league,
+            ownCards,
+            {
+              restrictToSelectedLeague,
+              unavailablePool: tradePool,
+              specialCard: match.specialCard,
+            }
+          );
+          for (const leg of matching) {
+            const gain = leg.points - existing.points;
+            if (gain > 0 && (!bestTrade || gain > bestTrade.gain)) {
+              bestTrade = {
+                groupKey,
+                slotKey,
+                legendId: leg.variantId || leg.athleteId,
+                gain,
+              };
+            }
+          }
+        }
+      }
+
+      if (bestTrade) {
+        const err = this.handleSoccerAction(room, match, seatIndex, {
+          type: 'SOCCER_EXECUTE_TRADE_POWER',
+          powerId: ev.id,
+          groupKey: bestTrade.groupKey,
+          slotKey: bestTrade.slotKey,
+          legendId: bestTrade.legendId,
+        });
+        if (!err) return true;
+      }
+    }
+
+    return false;
+  }
+
+  private executeTriviaBotStep(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number
+  ): void {
+    const trv = match.triviaData;
+    if (!trv || room.status !== 'PLAYING' || match.activeSeatIndex !== seatIndex) return;
+
+    const seat = room.seats.find((s) => s.seatIndex === seatIndex);
+    const actorName = seat?.displayName ?? `Bot ${seatIndex + 1}`;
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return;
+
+    if (Date.now() >= trv.turnExpiresAt) {
+      this.handleTriviaTurnTimeout(room, match);
+      return;
+    }
+
+    const frm = resolveFormation(sm.formationId);
+    const skill: TriviaBotSkill = trv.botSkillBySeat[seatIndex] ?? 'NORMAL';
+    const stats = trv.seatStats[seatIndex];
+
+    if (trv.turnPhase === 'QUESTION_SELECTION') {
+      // Optionally fire a ready power card before answering
+      if (this.tryExecuteTriviaBotPowerCard(room, match, seatIndex, actorName)) {
+        return;
+      }
+
+      const canSame = this.isSameQuestionEligibleForSeat(match, seatIndex);
+      const prevDiff = trv.previousQuestion?.difficulty;
+      const takeSameChance =
+        skill === 'EXPERT'
+          ? prevDiff === 'HARD' || prevDiff === 'MEDIUM'
+            ? 0.42
+            : 0.15
+          : skill === 'NORMAL'
+          ? prevDiff === 'MEDIUM' || prevDiff === 'EASY'
+            ? 0.35
+            : 0.2
+          : prevDiff === 'EASY'
+          ? 0.45
+          : 0.15;
+
+      if (canSame && Math.random() < takeSameChance) {
+        const err = this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_CHOOSE_SAME_QUESTION',
+        });
+        if (!err) return;
+      }
+
+      const sc = scoreSinglePlayerSquad({
+        pitchSlots: sm.pitchSlots,
+        formation: frm,
+        mode: TRIVIA_MODE_DEF,
+        league: match.league,
+        specialCard: match.specialCard,
+        powerState: this.ensureSeatPowerState(sm),
+        isCaller: false,
+        hotPlayerUnlocked: true,
+      });
+      const bronzeCount = Object.values(sm.pitchSlots).filter(
+        (c) => c && getCardRarityKey(c) === 'BRONZE'
+      ).length;
+      const avail = computeTriviaDifficultyAvailability({
+        league: match.league,
+        availablePool: trv.availablePool,
+        formation: frm,
+        seatUsedQuestionIds: new Set(trv.seatUsedQuestionIds[seatIndex] ?? []),
+      });
+      const chosenDiff = chooseTriviaBotDifficulty({
+        skill,
+        availability: avail,
+        currentScore: sc.totalMatchPoints,
+        hotTeammatesCount: sc.metrics.specialTeammatesCount,
+        bronzeCount,
+      });
+      if (chosenDiff) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_SELECT_DIFFICULTY',
+          difficulty: chosenDiff,
+        });
+      } else if (canSame) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_CHOOSE_SAME_QUESTION',
+        });
+      } else {
+        this.advanceTriviaTurn(room, match);
+      }
+      return;
+    }
+
+    if (trv.turnPhase === 'DIFFICULTY_SELECTION') {
+      const sc = scoreSinglePlayerSquad({
+        pitchSlots: sm.pitchSlots,
+        formation: frm,
+        mode: TRIVIA_MODE_DEF,
+        league: match.league,
+        specialCard: match.specialCard,
+        powerState: this.ensureSeatPowerState(sm),
+        isCaller: false,
+        hotPlayerUnlocked: true,
+      });
+      const bronzeCount = Object.values(sm.pitchSlots).filter(
+        (c) => c && getCardRarityKey(c) === 'BRONZE'
+      ).length;
+      const avail = computeTriviaDifficultyAvailability({
+        league: match.league,
+        availablePool: trv.availablePool,
+        formation: frm,
+        seatUsedQuestionIds: new Set(trv.seatUsedQuestionIds[seatIndex] ?? []),
+      });
+      const chosenDiff = chooseTriviaBotDifficulty({
+        skill,
+        availability: avail,
+        currentScore: sc.totalMatchPoints,
+        hotTeammatesCount: sc.metrics.specialTeammatesCount,
+        bronzeCount,
+      });
+      if (chosenDiff) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_SELECT_DIFFICULTY',
+          difficulty: chosenDiff,
+        });
+      } else {
+        this.advanceTriviaTurn(room, match);
+      }
+      return;
+    }
+
+    if (trv.turnPhase === 'QUESTION_ACTIVE' && trv.activeQuestion) {
+      const aq = trv.activeQuestion;
+      const remainingMs = trv.turnExpiresAt - Date.now();
+      // Strategic hint usage: up to 3 per match, favored on HARD/MEDIUM questions when enough clock remains
+      if (
+        !aq.hintUsedThisTurn &&
+        stats &&
+        stats.hintsRemaining > 0 &&
+        remainingMs > 4500 &&
+        ((aq.question.difficulty === 'HARD' && Math.random() < (skill === 'EXPERT' ? 0.5 : 0.35)) ||
+          (aq.question.difficulty === 'MEDIUM' && Math.random() < 0.22))
+      ) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_USE_HINT',
+        });
+        return;
+      }
+
+      const isCorrect = rollTriviaBotAnswerCorrect({
+        skill,
+        difficulty: aq.question.difficulty,
+        usedHint: aq.hintUsedThisTurn,
+      });
+      this.handleTriviaAction(room, match, seatIndex, actorName, {
+        type: 'TRIVIA_SUBMIT_ANSWER',
+        answer: isCorrect ? aq.question.correctAnswer : '__BOT_INCORRECT__',
+      });
+      return;
+    }
+
+    if (trv.turnPhase === 'REWARD_SELECTION' && trv.reservedRewardOptions) {
+      const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
+      const choice = chooseTriviaBotRewardReplacement({
+        options: trv.reservedRewardOptions,
+        pitchSlots: sm.pitchSlots,
+        specialCard: match.specialCard,
+        hotTeammatesCount: metrics.specialTeammatesCount,
+      });
+      if (choice) {
+        const err = this.handleTriviaAction(room, match, seatIndex, actorName, {
+          type: 'TRIVIA_SELECT_REWARD_AND_REPLACE',
+          athleteId: choice.card.athleteId,
+          slotKey: choice.slotKey,
+        });
+        if (!err) return;
+      }
+      this.handleTriviaAction(room, match, seatIndex, actorName, {
+        type: 'TRIVIA_SKIP_REWARD',
+      });
+      return;
+    }
+
+    if (trv.turnPhase === 'POST_TRANSFER_ACTIONS') {
+      if (this.tryExecuteTriviaBotPowerCard(room, match, seatIndex, actorName)) {
+        return;
+      }
+      this.handleTriviaAction(room, match, seatIndex, actorName, {
+        type: 'TRIVIA_END_TURN',
+      });
+    }
+  }
+
   private scheduleBotIfNeeded(room: InternalRoom) {
     if (room.status !== 'PLAYING' || !room.match) return;
+
+    // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
+    if (room.match.kind === 'soccer' && room.match.triviaData) {
+      const trv = room.match.triviaData;
+      const activeSeat = room.seats.find((s) => s.seatIndex === room.match!.activeSeatIndex);
+      if (!activeSeat || !activeSeat.isBot) return;
+
+      const remainingMs = Math.max(400, trv.turnExpiresAt - Date.now());
+      const skill: TriviaBotSkill = trv.botSkillBySeat[activeSeat.seatIndex] ?? 'NORMAL';
+      let delayMs = 900;
+      if (trv.turnPhase === 'QUESTION_ACTIVE' && trv.activeQuestion) {
+        if (trv.activeQuestion.hintUsedThisTurn) {
+          delayMs = Math.min(Math.max(800, remainingMs - 2500), 1400 + Math.round(Math.random() * 800));
+        } else {
+          delayMs = computeTriviaBotResponseDelayMs(
+            skill,
+            trv.activeQuestion.question.difficulty,
+            remainingMs
+          );
+        }
+      } else if (trv.turnPhase === 'REWARD_SELECTION') {
+        delayMs = Math.min(Math.max(500, remainingMs - 2000), 1000 + Math.round(Math.random() * 600));
+      } else {
+        delayMs = Math.min(Math.max(450, remainingMs - 2000), 750 + Math.round(Math.random() * 500));
+      }
+
+      if (room.botTimer) clearTimeout(room.botTimer);
+      room.botTimer = setTimeout(() => {
+        room.botTimer = null;
+        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+        this.executeTriviaBotStep(room, room.match, activeSeat.seatIndex);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+        this.scheduleBotIfNeeded(room);
+        this.scheduleSoccerTurnTimerIfNeeded(room);
+      }, delayMs);
+      return;
+    }
 
     // Auction Mode: bot nominates a player from position table when no lot is open, or acts on its 10s bid turn
     if (room.match.kind === 'soccer' && room.match.auctionData) {
@@ -6224,6 +7446,112 @@ export class MultiplayerRoomManager {
                   myLastResult: redactResultForSeat(sn.lastResultBySeat[resolvedSeatIndex] ?? null),
                   latestResult: redactResultForSeat(sn.latestResult),
                 } satisfies SnatchMatchSnapshotState;
+              })()
+            : null,
+        triviaState:
+          modeDef.id === 'mode-trivia' && m.triviaData
+            ? (() => {
+                const trv = m.triviaData!;
+                const isMyActiveTurn = !isEnded && m.activeSeatIndex === resolvedSeatIndex;
+                const activeSeatInfo = room.seats.find((s) => s.seatIndex === m.activeSeatIndex);
+                const activeName = activeSeatInfo?.displayName ?? 'Manager';
+                const activeDiff = trv.activeQuestion?.question.difficulty ?? null;
+                const activeCat = trv.activeQuestion?.question.category ?? null;
+
+                let activeStatusLabel = `${activeName} is choosing a question...`;
+                if (isEnded) {
+                  activeStatusLabel = 'Match Complete';
+                } else if (trv.turnPhase === 'DIFFICULTY_SELECTION') {
+                  activeStatusLabel = `${activeName} is picking a difficulty...`;
+                } else if (trv.turnPhase === 'QUESTION_ACTIVE') {
+                  activeStatusLabel = `${activeName} is answering a ${activeDiff ?? ''} ${activeCat ?? 'Football'} question...`;
+                } else if (trv.turnPhase === 'REWARD_SELECTION') {
+                  activeStatusLabel = `${activeName} answered right & is choosing a player...`;
+                } else if (trv.turnPhase === 'POST_TRANSFER_ACTIONS') {
+                  activeStatusLabel = `${activeName} is checking Power Cards...`;
+                }
+
+                const myUsedSet = new Set(trv.seatUsedQuestionIds[resolvedSeatIndex] ?? []);
+                const diffAvail = computeTriviaDifficultyAvailability({
+                  league: m.league,
+                  availablePool: trv.availablePool,
+                  formation: myFrm,
+                  seatUsedQuestionIds: myUsedSet,
+                });
+
+                const myStats = trv.seatStats[resolvedSeatIndex];
+                const rawWrong = trv.lastWrongFeedbackBySeat[resolvedSeatIndex] ?? null;
+                const myLastWrongFeedback =
+                  rawWrong && Date.now() - rawWrong.timestamp < 25_000 ? rawWrong : null;
+
+                // STRICT PRIVACY: Opponents NEVER receive question text, hint text, answer, or reward options
+                const privateQuestion =
+                  isMyActiveTurn && trv.activeQuestion
+                    ? {
+                        questionId: trv.activeQuestion.question.id,
+                        league: trv.activeQuestion.question.league,
+                        category: trv.activeQuestion.question.category,
+                        difficulty: trv.activeQuestion.question.difficulty,
+                        answerKind: trv.activeQuestion.question.answerKind,
+                        prompt: trv.activeQuestion.question.prompt,
+                        hintUsedThisTurn: trv.activeQuestion.hintUsedThisTurn,
+                        hintText: trv.activeQuestion.hintUsedThisTurn
+                          ? trv.activeQuestion.question.hint
+                          : null,
+                        submittedAnswer: trv.activeQuestion.submittedAnswer,
+                        isCorrect: trv.activeQuestion.isCorrect,
+                        correctAnswer:
+                          trv.activeQuestion.isCorrect !== null
+                            ? trv.activeQuestion.question.correctAnswer
+                            : null,
+                        explanation:
+                          trv.activeQuestion.isCorrect !== null
+                            ? trv.activeQuestion.question.explanation
+                            : null,
+                      }
+                    : null;
+
+                const privateRewardOptions =
+                  isMyActiveTurn &&
+                  trv.turnPhase === 'REWARD_SELECTION' &&
+                  trv.reservedRewardOptions
+                    ? trv.reservedRewardOptions
+                    : null;
+
+                const sameQuestionAvailable =
+                  isMyActiveTurn &&
+                  trv.turnPhase === 'QUESTION_SELECTION' &&
+                  this.isSameQuestionEligibleForSeat(m, resolvedSeatIndex);
+
+                return {
+                  turnPhase: trv.turnPhase,
+                  turnStartedAt: trv.turnStartedAt,
+                  turnExpiresAt: trv.turnExpiresAt,
+                  turnDurationSec: trv.turnDurationSec,
+                  activeDifficulty: activeDiff,
+                  activeCategory: activeCat,
+                  activeStatusLabel,
+                  sameQuestionAvailable,
+                  previousQuestionMeta: trv.previousQuestion
+                    ? {
+                        difficulty: trv.previousQuestion.difficulty,
+                        category: trv.previousQuestion.category,
+                        previousSeatName: trv.previousQuestion.previousSeatName,
+                        answeredCorrectly: trv.previousQuestion.answeredCorrectly,
+                      }
+                    : null,
+                  difficultyAvailability: diffAvail,
+                  remainingPoolCount: trv.availablePool.length,
+                  myHintsRemaining: myStats?.hintsRemaining ?? 0,
+                  myHintsTotal: TRIVIA_RULES.hintsPerMatch,
+                  privateQuestion,
+                  privateRewardOptions,
+                  myLastWrongFeedback,
+                  lastPublicOutcome: trv.lastPublicOutcome,
+                  seatStats: trv.seatStats,
+                  botSkillBySeat: trv.botSkillBySeat,
+                  botDifficultySetting: trv.botDifficultySetting,
+                } satisfies TriviaMatchSnapshotState;
               })()
             : null,
         logs: m.logs,

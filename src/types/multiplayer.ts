@@ -4,6 +4,13 @@ import type { PowerCardId } from '../data/powerCardsRegistry.ts';
 import type { MatchPowerState } from '../engine/powerCardEngine.ts';
 import type { AuctionModeConfig, AuctionRarityPriceMap } from '../config/auctionConfig.ts';
 import type {
+  TriviaAnswerKind,
+  TriviaBotDifficulty,
+  TriviaBotSkill,
+  TriviaDifficulty,
+  TriviaTurnPhase,
+} from '../config/triviaConfig.ts';
+import type {
   NbaGameModeId,
   NbaPlayerCard,
   NbaPosition,
@@ -21,6 +28,7 @@ export interface MultiplayerRoomConfig {
   fillWithBots: boolean;
   auctionBudget?: number;
   auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
+  triviaBotDifficulty?: TriviaBotDifficulty;
 }
 
 export interface RoomSeatInfo {
@@ -194,6 +202,15 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_PLAYER_ELIMINATED'
   | 'AUCTION_SET_FORMATION'
   | 'AUCTION_PASS_TURN'
+  | 'TRIVIA_CHOOSE_SAME'
+  | 'TRIVIA_SELECT_DIFFICULTY'
+  | 'TRIVIA_USE_HINT'
+  | 'TRIVIA_ANSWER_CORRECT'
+  | 'TRIVIA_ANSWER_INCORRECT'
+  | 'TRIVIA_TRANSFER_PLAYER'
+  | 'TRIVIA_SKIP_REWARD'
+  | 'TRIVIA_END_TURN'
+  | 'TRIVIA_TURN_TIMEOUT'
   | 'TURN_TIMEOUT'
   | 'CALL_FINAL_WHISTLE'
   | 'AUTO_KO'
@@ -258,6 +275,90 @@ export interface SnatchMatchSnapshotState {
   myPending: SnatchPendingSnapshot | null;
   myLastResult: SnatchResultSnapshot | null;
   latestResult: SnatchResultSnapshot | null;
+}
+
+export interface TriviaPreviousQuestionMeta {
+  difficulty: TriviaDifficulty;
+  category: string;
+  previousSeatName: string;
+  answeredCorrectly: boolean;
+}
+
+export interface TriviaPrivateQuestionState {
+  questionId: string;
+  league: LeagueName;
+  category: string;
+  difficulty: TriviaDifficulty;
+  answerKind: TriviaAnswerKind;
+  prompt: string;
+  hintUsedThisTurn: boolean;
+  /** Strictly null until the active participant activates a hint for this question. */
+  hintText: string | null;
+  submittedAnswer: string | null;
+  isCorrect: boolean | null;
+  /** Strictly null until AFTER the active participant submits an answer. */
+  correctAnswer: string | null;
+  /** Strictly null until AFTER the active participant submits an answer. */
+  explanation: string | null;
+}
+
+export interface TriviaSeatStats {
+  seatIndex: number;
+  questionsAttempted: number;
+  correctAnswers: number;
+  incorrectAnswers: number;
+  easyCorrect: number;
+  mediumCorrect: number;
+  hardCorrect: number;
+  hintsUsed: number;
+  hintsRemaining: number;
+  transfersCompleted: number;
+  powerCardsActivated: number;
+}
+
+export interface TriviaPublicOutcome {
+  id: string;
+  seatIndex: number;
+  actorName: string;
+  kind: 'CORRECT' | 'INCORRECT' | 'TRANSFER' | 'SKIP' | 'TIMEOUT' | 'POWER';
+  difficulty?: TriviaDifficulty | null;
+  category?: string | null;
+  incomingName?: string | null;
+  outgoingName?: string | null;
+  message: string;
+  timestamp: number;
+}
+
+export interface TriviaMatchSnapshotState {
+  turnPhase: TriviaTurnPhase;
+  turnStartedAt: number;
+  turnExpiresAt: number;
+  turnDurationSec: number;
+  activeDifficulty: TriviaDifficulty | null;
+  activeCategory: string | null;
+  activeStatusLabel: string;
+  sameQuestionAvailable: boolean;
+  previousQuestionMeta: TriviaPreviousQuestionMeta | null;
+  difficultyAvailability: Record<TriviaDifficulty, { available: boolean; reason?: string }>;
+  remainingPoolCount: number;
+  myHintsRemaining: number;
+  myHintsTotal: number;
+  /** Strictly populated ONLY for the active seat; always null for all other seats. */
+  privateQuestion: TriviaPrivateQuestionState | null;
+  /** Strictly populated ONLY for the active seat during REWARD_SELECTION; always null for other seats. */
+  privateRewardOptions: PlayerCard[] | null;
+  /** Private feedback shown briefly to the participant who just answered incorrectly. */
+  myLastWrongFeedback: {
+    turnNumber: number;
+    submittedAnswer: string;
+    correctAnswer: string;
+    explanation: string;
+    timestamp: number;
+  } | null;
+  lastPublicOutcome: TriviaPublicOutcome | null;
+  seatStats: Record<number, TriviaSeatStats>;
+  botSkillBySeat: Record<number, TriviaBotSkill>;
+  botDifficultySetting: TriviaBotDifficulty;
 }
 
 export interface SoccerTelemetryEvent {
@@ -358,6 +459,7 @@ export interface SoccerMatchSnapshot {
   auctionState?: AuctionMatchSnapshotState | null;
   hotRush?: HotRushMatchSnapshotState | null;
   snatch?: SnatchMatchSnapshotState | null;
+  triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
 }
 
@@ -498,6 +600,15 @@ export type ClientWsMessage =
       athleteId: string;
       slotKey: string;
     }
+  // Trivia Mode match actions (strictly server-validated turn-based flow)
+  | { type: 'TRIVIA_CHOOSE_SAME_QUESTION' }
+  | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
+  | { type: 'TRIVIA_SELECT_DIFFICULTY'; difficulty: TriviaDifficulty }
+  | { type: 'TRIVIA_USE_HINT' }
+  | { type: 'TRIVIA_SUBMIT_ANSWER'; answer: string }
+  | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE'; athleteId: string; slotKey: string }
+  | { type: 'TRIVIA_SKIP_REWARD' }
+  | { type: 'TRIVIA_END_TURN' }
   // NBA match actions
   | { type: 'NBA_DRAW' }
   | { type: 'NBA_TAKE_DISCARD' }

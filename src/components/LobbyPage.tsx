@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bot,
   BookOpen,
+  Brain,
   Check,
   CirclePlay,
   Copy,
@@ -31,6 +32,11 @@ import {
 } from '../config/auctionConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
+import {
+  TRIVIA_BOT_DIFFICULTY_OPTIONS,
+  TRIVIA_RULES,
+  normalizeTriviaBotDifficulty,
+} from '../config/triviaConfig';
 import type { CardRarityKey } from '../data/playerMetadata';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import { NBA_GAME_MODES } from '../types/nba2k';
@@ -49,10 +55,11 @@ import { Modal, Stage } from './ui';
 const ART = '/assets/squadbreak';
 const DEFAULT_COINS = AUCTION_DEFAULT_CONFIG.startingCoins;
 
-/** Pictures and short names for the two mode cards, in the order they are shown. */
+/** Pictures and short names for the three mode cards, in the order they are shown. */
 const MODE_CARDS = [
-  { id: 'mode-auction', name: 'Auction', photo: modeAuctionPhoto },
-  { id: 'mode-mystery', name: 'Mystery', photo: modeMysteryPhoto },
+  { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
+  { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
+  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/stadium-night.jpg`, accent: 'trivia' },
 ] as const;
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
@@ -217,6 +224,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const mode = getMultiplayerSoccerModeDef(config.soccerRuleIds?.[0]);
   const isAuction = isSoccer && mode.id === 'mode-auction';
+  const isTrivia = isSoccer && mode.id === 'mode-trivia';
+  const triviaBotDiff = normalizeTriviaBotDifficulty(config.triviaBotDifficulty);
   const lockedLeagues = mode.lockedLeagues ?? [];
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
@@ -379,18 +388,26 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                   <button
                     key={card.id}
                     type="button"
-                    className="lob-mode"
+                    className={`lob-mode lob-mode--${card.accent}`}
                     aria-pressed={mode.id === card.id}
                     disabled={!isHost}
                     onClick={() => selectMode(card.id)}
                   >
                     <img src={card.photo} alt="" />
+                    {card.accent === 'trivia' && (
+                      <span className="lob-mode-emblem" aria-hidden="true">
+                        <Brain />
+                      </span>
+                    )}
                     {mode.id === card.id && (
                       <i aria-hidden="true">
                         <Check />
                       </i>
                     )}
-                    <strong>{card.name}</strong>
+                    <div className="lob-mode-copy">
+                      <strong>{card.name}</strong>
+                      <small>{card.tagline}</small>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -399,7 +416,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <section className="lob-col">
               <h2 className="lob-label">League</h2>
               <div
-                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                className={`lob-leagues ${isAuction || isTrivia ? '' : 'lob-leagues--list'}`}
                 role="group"
                 aria-label="Select league"
               >
@@ -502,6 +519,46 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                       {watchAd}
                     </button>
                   )}
+                </>
+              )}
+
+              {isTrivia && (
+                <>
+                  <h2 className="lob-label">AI Bot difficulty</h2>
+                  <div className="lob-trivia-bots" role="group" aria-label="Trivia bot difficulty">
+                    {TRIVIA_BOT_DIFFICULTY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="lob-btn"
+                        aria-pressed={triviaBotDiff === opt.id}
+                        disabled={!isHost}
+                        onClick={() => updateConfig({ triviaBotDifficulty: opt.id })}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <h2 className="lob-label">Match rules</h2>
+                  <div className="lob-bids lob-trivia-specs">
+                    <div className="lob-bid" style={{ color: '#FFD23F' }}>
+                      <span>Target</span>
+                      <b>{TRIVIA_RULES.winningPointsTarget}+</b>
+                    </div>
+                    <div className="lob-bid" style={{ color: '#C9A2FF' }}>
+                      <span>Teammates</span>
+                      <b>{TRIVIA_RULES.minHotTeammates}</b>
+                    </div>
+                    <div className="lob-bid" style={{ color: '#38BDF8' }}>
+                      <span>Turn</span>
+                      <b>{TRIVIA_RULES.turnDurationSec}s</b>
+                    </div>
+                    <div className="lob-bid" style={{ color: '#2EE8B5' }}>
+                      <span>Hints</span>
+                      <b>{TRIVIA_RULES.hintsPerMatch}</b>
+                    </div>
+                  </div>
                 </>
               )}
             </section>

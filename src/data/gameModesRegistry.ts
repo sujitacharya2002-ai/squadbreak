@@ -19,7 +19,8 @@ export type GameModeId =
   | 'mode-worldcup-glory'
   | 'mode-ucl-aura'
   | 'mode-mystery'
-  | 'mode-auction';
+  | 'mode-auction'
+  | 'mode-trivia';
 
 export type GameModeCategory =
   | 'Foundation'
@@ -547,6 +548,9 @@ export const GAME_MODE_BY_ID: Record<GameModeId, GameModeDefinition> = {
   get 'mode-auction'() {
     return AUCTION_MODE_DEF;
   },
+  get 'mode-trivia'() {
+    return TRIVIA_MODE_DEF;
+  },
 };
 
 export const TOTAL_MASTERY_WINS_REQUIRED = GAME_MODES_REGISTRY.reduce(
@@ -666,14 +670,62 @@ export const AUCTION_MODE_DEF: GameModeDefinition = {
   accentHex: '#2563EB',
 };
 
+export const TRIVIA_MODE_DEF: GameModeDefinition = {
+  id: 'mode-trivia',
+  level: 1,
+  title: 'Trivia Mode',
+  category: 'Foundation',
+  difficultyRating: '8.5/10',
+  difficultyNumeric: 8.5,
+  shortSummary: `Answer to Build · 30s Turns · 3 Hints · ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates`,
+  winningConditionSummary:
+    `Answer football trivia on your 30-second turn to unlock 3 player cards by difficulty (Easy: 2 Bronze + 1 Silver, Medium: 2 Silver + 1 Gold, Hard: 2 Gold + 1 Elite), recruit 1 player to upgrade your XI, activate Power Cards, and immediately win at ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS with ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates.`,
+  ko100Summary: `Instant Victory at ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ Squad Points & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates in a legal XI (+${MODE_SCORING_RULES.TRIVIA.callerBonus} PTS Winner Bonus, -${MODE_SCORING_RULES.TRIVIA.defeatPenalty} PTS to rivals)`,
+  objectives: [
+    {
+      id: 'trv-pts-85',
+      kind: 'MIN_TOTAL_POINTS',
+      label: `${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ Squad Points`,
+      target: MODE_SCORING_RULES.TRIVIA.winningPointsTarget,
+      cannotBypassByRuleBreak: true,
+    },
+    {
+      id: 'trv-hot-tm',
+      kind: 'SPECIAL_TEAMMATES',
+      label: `${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player Teammates`,
+      target: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
+      cannotBypassByRuleBreak: true,
+    },
+  ],
+  koRequirements: [],
+  allowedPowerCards: MYSTERY_POWER_CARDS,
+  maxActivations: 99,
+  maxDirectBonus: 50,
+  xpReward: 300,
+  ruleBreakSupported: false,
+  recommendedLeague: 'Premier League',
+  koThreshold: 9999,
+  allowLegendJokers: false,
+  mastery: {
+    requiredWins: 0,
+    powerCardId: 'LEGEND_TRADE',
+    requiredPowerCount: 0,
+    description: 'Unlocked for all Multiplayer rooms in Trivia Mode.',
+    unlocksModeId: null,
+    unlocksPowerCardId: null,
+  },
+  accentHex: '#10B981',
+};
+
 export const MULTIPLAYER_GAME_MODES: GameModeDefinition[] = [
   MYSTERY_MODE_DEF,
   AUCTION_MODE_DEF,
+  TRIVIA_MODE_DEF,
 ];
 
 /**
  * Multiplayer-only mode resolver:
- * Supports Mystery Mode and Auction Mode.
+ * Supports Mystery Mode, Auction Mode, and Trivia Mode.
  * Single Player continues to use GAME_MODES_REGISTRY / GAME_MODE_BY_ID untouched.
  */
 export function getMultiplayerSoccerModeDef(
@@ -681,6 +733,9 @@ export function getMultiplayerSoccerModeDef(
 ): GameModeDefinition {
   if (modeId === 'mode-auction') {
     return AUCTION_MODE_DEF;
+  }
+  if (modeId === 'mode-trivia') {
+    return TRIVIA_MODE_DEF;
   }
   return MYSTERY_MODE_DEF;
 }

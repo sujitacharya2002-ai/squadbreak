@@ -102,6 +102,7 @@ import {
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
 import { AuctionModeArena } from './AuctionModeArena';
+import { TriviaModeArena } from './TriviaModeArena';
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
@@ -654,6 +655,26 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           browserFs={browserFs}
           careerXpToast={careerXpToast}
           mpSpecialCardEarned={mpSpecialCardEarned}
+        />
+      );
+    }
+
+    if (activeModeId === 'mode-trivia') {
+      return (
+        <TriviaModeArena
+          room={room}
+          sm={sm}
+          wsConnected={wsConnected}
+          serverError={serverError}
+          onDismissError={onDismissError}
+          sendWs={sendWs}
+          onLeaveRoom={onLeaveRoom}
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+          onOpenSettings={onOpenSettings}
+          onOpenProfile={onOpenProfile}
+          onReturnHome={onReturnHome}
+          browserFs={browserFs}
         />
       );
     }

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, CircleHelp, Coins, Gavel, Layers, Star, Trophy, X, Zap } from 'lucide-react';
+import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Star, Timer, Trophy, X, Zap } from 'lucide-react';
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { TRIVIA_RULES } from '../config/triviaConfig';
 import { MYSTERY_POWER_CARDS } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
@@ -13,9 +14,9 @@ import { Stage, place } from './ui';
 
 const ART = '/assets/squadbreak';
 const TEAMMATES = TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
-const { AUCTION, MYSTERY } = MODE_SCORING_RULES;
+const { AUCTION, MYSTERY, TRIVIA } = MODE_SCORING_RULES;
 
-export type RulebookMode = 'auction' | 'mystery';
+export type RulebookMode = 'auction' | 'mystery' | 'trivia';
 type Section = 'modes' | 'powers' | 'ranks';
 
 const SECTIONS: readonly { id: Section; label: string }[] = [
@@ -116,14 +117,56 @@ const MODES: Record<
       },
     ],
   },
+  trivia: {
+    title: 'Trivia Mode',
+    goal: 'Answer to build your eleven.',
+    art: `${ART}/stadium-night.jpg`,
+    icon: <Brain color={GREEN} />,
+    rules: [
+      {
+        icon: <Brain color={GREEN} />,
+        title: 'Same or New Question',
+        text: 'Attempt the previous player’s question or choose a new Easy, Medium, or Hard challenge.',
+      },
+      {
+        icon: <Timer color={BLUE} />,
+        title: `${TRIVIA_RULES.turnDurationSec}-second private turn`,
+        text: 'Type the 2005–present player or club name before the clock hits zero. Rivals cannot see your question.',
+      },
+      {
+        icon: <Lightbulb color={YELLOW} />,
+        title: `${TRIVIA_RULES.hintsPerMatch} hints per match`,
+        text: 'Reveal 1 private clue per question without pausing the timer or lowering your reward.',
+      },
+      {
+        icon: <Layers color={PURPLE} />,
+        title: 'Choose 1 of 3 rewards',
+        text: 'Easy: 2 Bronze + 1 Silver · Medium: 2 Silver + 1 Gold · Hard: 2 Gold + 1 Elite. Replace a matching position or skip.',
+      },
+      {
+        icon: <Star color={PURPLE} />,
+        title: `Collect ${TEAMMATES} Hot Teammates`,
+        text: 'The Hot Player is visible from Turn 1. Existing Power Cards work before questions or after transfers.',
+      },
+      {
+        icon: <Trophy color={YELLOW} />,
+        title: 'Win immediately',
+        text: `First manager to reach ${TRIVIA.winningPointsTarget}+ points and ${TEAMMATES} Hot Player teammates wins on the spot.`,
+      },
+    ],
+  },
 };
 
 function scoreRows(mode: RulebookMode) {
-  const scoring = mode === 'auction' ? AUCTION : MYSTERY;
+  const scoring = mode === 'auction' ? AUCTION : mode === 'trivia' ? TRIVIA : MYSTERY;
   return [
     { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
     { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },
-    { value: `+${scoring.callerBonus}`, label: mode === 'auction' ? 'Final whistle' : 'Whistle or knockout', color: GREEN },
+    {
+      value: `+${scoring.callerBonus}`,
+      label: mode === 'auction' ? 'Final whistle' : mode === 'trivia' ? 'Instant victory' : 'Whistle or knockout',
+      color: GREEN,
+    },
     { value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED },
   ];
 }

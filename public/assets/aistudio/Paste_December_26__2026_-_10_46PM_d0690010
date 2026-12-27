@@ -1,0 +1,831 @@
+# Implement Trivia Mode — squadBreak Multiplayer
+
+Introduce a third multiplayer game mode called **Trivia Mode**, alongside the existing Auction Mode and Mystery Mode.
+
+**Tagline: Answer to Build.**
+
+Trivia Mode is a turn-based football knowledge and squad-building competition where participants answer football trivia questions, recruit football players, improve their squads, collect Hot Player teammates and strategically activate existing power cards to win.
+
+Reuse the existing squadBreak game architecture, player database, card designs, formations, scoring system, power cards, multiplayer infrastructure and visual design system.
+
+## 1. Game Setup
+
+- Support 2–5 participants, including human players and bots.
+- Require at least one human participant.
+- Allow a maximum of four bots.
+- Allow participants to select their preferred football league.
+- Use the existing league selection functionality.
+- Each participant starts with 11 randomly assigned football players from their selected league.
+- Maintain valid player positions and formations.
+- Assign one visible Hot Player using the existing Hot Player assignment system.
+- Prevent duplicate football players across competing squads.
+- Randomize the initial turn order fairly.
+- Do not introduce coins, bidding or auction mechanics.
+
+## 2. Winning Conditions
+
+A participant wins immediately when all the following conditions are satisfied:
+
+- Minimum 85 squad points.
+- Minimum three Hot Player teammates.
+- A valid 11-player squad with legal player positions.
+
+Use the existing squad scoring system, chemistry rules and applicable power card bonuses.
+
+Existing player rarity values:
+
+| Rarity | Points |
+|---|---:|
+| Bronze | 1 |
+| Silver | 3 |
+| Gold | 5 |
+| Elite | 7 |
+| Legend | 10 |
+
+Do not modify existing scoring rules or power card bonuses.
+
+## 3. Turn-Based Gameplay
+
+Trivia Mode must operate on a turn-by-turn basis rather than simultaneous gameplay.
+
+- Only one participant can actively answer a question at a time.
+- Each participant receives a maximum of 30 seconds per turn.
+- The 30-second timer covers question selection, difficulty selection, answering, reward selection, squad replacement and any power card activation.
+- Display the active participant and remaining turn time to everyone.
+- Immediately advance to the next participant when the active participant completes their turn.
+- Do not force participants to wait for the entire 30 seconds.
+- Automatically end the turn when the timer expires.
+- Do not reset or extend the timer after a correct answer.
+- If the timer expires before a transfer is completed, cancel the unclaimed transfer reward.
+- Continue rotating through participants until someone satisfies the winning conditions.
+
+Maximum full rotation duration:
+
+- Two participants: 60 seconds.
+- Three participants: 90 seconds.
+- Four participants: 120 seconds.
+- Five participants: 150 seconds.
+
+Do not introduce a separate overall match timer.
+
+## 4. Question Selection
+
+At the beginning of each turn, provide two options.
+
+### Same Question
+
+Allow the active participant to attempt the question presented to the immediately preceding participant.
+
+Display only:
+
+- Previous question difficulty.
+- Previous question category.
+- Whether the previous participant answered correctly or incorrectly.
+
+Do not reveal the actual question, answer options, selected answer or correct answer before the participant commits to this option.
+
+Rules:
+
+- The question retains its original difficulty.
+- Randomize the answer option order.
+- The participant receives the same difficulty-based reward distribution.
+- Generate three fresh football player reward options if the answer is correct.
+- Only allow question reuse if the question belongs to the participant's selected league.
+- Prevent participants from attempting the same question more than once during a match.
+- Disable Same Question when no eligible previous question exists.
+
+### New Question
+
+Allow the active participant to select a new question difficulty:
+
+- Easy.
+- Medium.
+- Hard.
+
+Generate a new question from the participant's selected football league and selected difficulty.
+
+Once a question is revealed, the participant cannot change the difficulty, request another question or switch between Same Question and New Question during that turn.
+
+## 5. Question Difficulty and Reward Distribution
+
+Every difficulty level must provide exactly three football player options after a correct answer.
+
+| Question Difficulty | Player Option 1 | Player Option 2 | Player Option 3 |
+|---|---|---|---|
+| Easy | Bronze | Bronze | Silver |
+| Medium | Silver | Silver | Gold |
+| Hard | Gold | Gold | Elite |
+
+Maintain this exact rarity distribution throughout the match.
+
+Do not introduce Legendary questions or direct Legend rewards.
+
+Legend players must remain obtainable through the existing eligible power cards and Legend Trade mechanics.
+
+Display the reward rarity distribution before the participant selects a question difficulty so they can make a strategic decision.
+
+## 6. Football Trivia Question System
+
+All questions must relate to the football league selected by the participant.
+
+For example:
+
+- Premier League participants receive Premier League questions.
+- La Liga participants receive La Liga questions.
+- Bundesliga participants receive Bundesliga questions.
+- Serie A participants receive Serie A questions.
+- Ligue 1 participants receive Ligue 1 questions.
+
+Apply the same rules to all other supported leagues.
+
+Include a diverse range of football question categories:
+
+- Guess the Player.
+- Who Am I?
+- Club History.
+- Transfer History.
+- Career Journey.
+- Former Teammates.
+- Football Legends.
+- League Records.
+- Top Goalscorers.
+- Football Awards.
+- League Champions.
+- Jersey Numbers.
+- Player Nationalities.
+- Club Achievements.
+- Famous Football Moments.
+- Historical Seasons.
+- Managers.
+- Player Statistics.
+
+Each question must contain:
+
+- One clearly written question.
+- Four multiple-choice answer options.
+- Exactly one correct answer.
+- One useful hint.
+- A difficulty classification.
+- A league classification.
+- A question category.
+- A brief explanation of the correct answer.
+
+### Easy Questions
+
+Cover commonly known football facts, famous players, popular clubs and major achievements.
+
+### Medium Questions
+
+Require reasonable football knowledge, including transfers, player careers, club history and league achievements.
+
+### Hard Questions
+
+Cover challenging statistics, historical events, former teammates, individual records, lesser-known transfers and detailed football knowledge.
+
+Avoid ambiguous questions, duplicate questions, incorrect answers and outdated information without a specified season or date.
+
+## 7. Answer Submission
+
+- Allow only one answer submission per turn.
+- Validate the answer on the server.
+- Lock the selected answer immediately after submission.
+- Prevent answer changes after submission.
+- Do not expose correct answers in frontend payloads before submission.
+
+### Correct Answer
+
+- Display a brief correct-answer animation.
+- Unlock the three-player reward selection.
+- Allow the participant to complete a squad transfer using the remaining turn time.
+
+### Incorrect Answer
+
+- Display an incorrect-answer notification privately.
+- Do not provide any football player reward.
+- Immediately end the participant's turn.
+
+### Time Expired
+
+- If the participant fails to answer before the timer expires, end their turn without a reward.
+- If the participant answers correctly but does not complete the transfer before the timer expires, cancel the unclaimed reward.
+
+The correct answer and explanation must remain private to the participant who attempted the question.
+
+## 8. Player Reward Selection
+
+After answering correctly, generate exactly three eligible football players from the remaining available player pool.
+
+The reward options must:
+
+- Follow the exact difficulty-based rarity distribution.
+- Belong to the participant's selected league.
+- Exclude football players already owned by any participant.
+- Include players with valid replacement positions for the active participant's squad.
+- Use existing player cards and player information.
+- Be generated and reserved by the server.
+
+Display the three player cards in a horizontal selection overlay.
+
+Each card should use the existing player card design, including:
+
+- Player name.
+- Player image.
+- Position.
+- Club.
+- Nationality, where already supported.
+- Existing rarity styling.
+
+Allow the participant to select only one of the three players.
+
+After selecting a player:
+
+- Highlight compatible replacement positions in the current squad.
+- Allow the participant to replace an eligible existing player.
+- Maintain a valid 11-player formation.
+- Return the replaced player to the available player pool according to existing discard rules.
+- Release the two unselected reward players back into the available pool.
+- Immediately recalculate squad points, Hot Player teammates and power card eligibility.
+- Check the winning conditions.
+- Allow the participant to activate eligible existing power cards or select End Turn within the remaining time.
+
+Allow participants to skip the reward if none of the available players improve their squad.
+
+Do not automatically select a player when the timer expires.
+
+If the available player pool cannot provide the exact required rarity distribution, disable that difficulty before question selection where possible.
+
+Do not silently substitute different rarities.
+
+## 9. Hot Player Teammates
+
+Retain the existing Hot Player teammate system.
+
+- The Hot Player remains visible throughout the match.
+- Participants must collect at least three eligible teammates of their Hot Player.
+- Use existing club chemistry and teammate validation rules.
+- Highlight Hot Player teammates within the three-player reward selection.
+- Display teammate progress as 0/3, 1/3, 2/3 or 3/3.
+- Recalculate teammate progress whenever a player is transferred or traded.
+
+To prevent excessive difficulty in acquiring Hot Player teammates, implement a configurable probability of including an eligible Hot Player teammate among the three reward options.
+
+Recommended initial probability: 25% when the participant has fewer than three Hot Player teammates and a compatible teammate is available.
+
+The teammate option must always respect the selected question's exact rarity distribution.
+
+Do not guarantee a teammate on every correct answer.
+
+Do not introduce a separate Hot Rush event or additional Hot Player mechanics.
+
+## 10. Hint System
+
+Each participant receives exactly two hints for the entire match.
+
+- Display the remaining hints as 2/2, 1/2 or 0/2.
+- Allow hints to be activated only during the participant's own active question.
+- A hint reveals an additional factual clue related to the question.
+- Hints must help participants without directly revealing the answer.
+- Allow a maximum of one hint per question.
+- Using a hint consumes one available hint.
+- Hints cannot be replenished during the match.
+- Using a hint does not reset, pause or extend the turn timer.
+- Using a hint does not reduce the player reward.
+- Disable the hint button when no hints remain.
+- Keep hint information private to the active participant.
+
+Hints are a built-in Trivia Mode feature, not a new power card.
+
+## 11. Power Cards
+
+Retain the existing squadBreak power cards without changing their designs, names, activation requirements, effects, restrictions or bonus values.
+
+- Use the existing power card inventory.
+- Use the existing power card activation interface.
+- Preserve all existing Legend Trade mechanics.
+- Preserve existing club, country, rarity and chemistry requirements.
+- Preserve existing bonus point calculations.
+- Preserve existing activation limits.
+- Recalculate power card eligibility whenever the squad changes.
+
+Power cards may be activated during the participant's own turn when their existing activation requirements are satisfied.
+
+Allow eligible power cards to be activated before selecting a question or after completing a successful player transfer, provided the turn timer has not expired.
+
+Power card activation must not reset or extend the turn timer.
+
+Immediately check winning conditions after every completed power card activation.
+
+Do not introduce Trivia-exclusive power cards.
+
+Do not introduce 50/50, Extra Time, Double Reward, Mastermind, Hat-Trick or other new power cards.
+
+Do not modify existing power card functionality in Auction Mode or Mystery Mode.
+
+## 12. Opponent Question Privacy
+
+While another participant is taking their turn, all other participants must be prevented from seeing:
+
+- The question text.
+- Answer options.
+- Selected answer.
+- Correct answer.
+- Question hints.
+- Correct-answer explanation.
+- Unselected player reward options.
+
+Other participants may see:
+
+- Active participant name.
+- Selected difficulty.
+- Question category.
+- Remaining turn time.
+- Current turn status.
+- Whether the answer was correct or incorrect.
+- Completed squad transfers.
+- Updated squad points.
+- Hot Player teammate progress.
+- Public power card activations.
+
+Never broadcast private question information through shared multiplayer WebSocket events.
+
+Send question information exclusively to the active participant through a private server event.
+
+## 13. Bot Gameplay
+
+Support bots using a lightweight server-side probability-based decision engine.
+
+Allow matches with:
+
+- One human and one to four bots.
+- Two humans and zero to three bots.
+- Three humans and zero to two bots.
+- Four humans and zero to one bot.
+- Five human participants.
+
+The total number of participants must never exceed five.
+
+Do not use external AI APIs to answer questions.
+
+Bots must simulate realistic football knowledge instead of always selecting the correct answer.
+
+Implement the following configurable correct-answer probabilities:
+
+| Question Difficulty | Beginner Bot | Normal Bot | Expert Bot |
+|---|---:|---:|---:|
+| Easy | 75% | 90% | 98% |
+| Medium | 50% | 70% | 90% |
+| Hard | 25% | 45% | 75% |
+
+When a bot is scheduled to answer incorrectly, randomly select one of the incorrect answer options.
+
+Bots must:
+
+- Follow the same 30-second turn limit.
+- Choose between Same Question and New Question.
+- Select question difficulty strategically.
+- Receive exactly two hints per match.
+- Follow the same reward distribution.
+- Choose only one of the three available reward players.
+- Follow legal player replacement rules.
+- Activate existing power cards when eligible.
+- Follow the same winning conditions.
+- Respect all player ownership restrictions.
+
+Simulate realistic response times:
+
+- Beginner bots: approximately 6–12 seconds.
+- Normal bots: approximately 4–9 seconds.
+- Expert bots: approximately 2–7 seconds.
+
+Adjust response times based on question difficulty and remaining turn time.
+
+When bots use a hint, apply a configurable improvement to their probability of answering correctly.
+
+### Bot Squad-Building Strategy
+
+Bots should prioritize:
+
+1. Completing three Hot Player teammates.
+2. Activating eligible power cards.
+3. Increasing total squad points.
+4. Improving low-rarity players.
+5. Creating opportunities for Legend Trades.
+
+Beginner bots should favor Easy and Medium questions.
+
+Normal bots should balance Medium and Hard questions based on their squad requirements.
+
+Expert bots should attempt Hard questions more frequently while selecting easier questions when lower-rarity players could complete chemistry requirements.
+
+Do not allow bots to inspect hidden opponent questions, answers, reward pools or private information.
+
+Do not manipulate bot intelligence during a match to force a human victory or defeat.
+
+## 14. Trivia Arena UI Design
+
+Create a premium, modern football gaming interface consistent with the existing squadBreak Multiplayer design.
+
+Use the existing centralized styling system and reusable components.
+
+Maintain the existing landscape arena layout.
+
+### Left Section — 50%
+
+Display:
+
+- Current squad formation.
+- All 11 player cards.
+- Visible Hot Player.
+- Current squad points.
+- Hot Player teammate indicators.
+- Eligible player replacement highlights.
+
+### Middle Section — 25%
+
+This section dynamically changes according to the current gameplay phase.
+
+**Question Selection Phase**
+
+- Same Question button.
+- New Question button.
+- Previous question difficulty and category.
+- Previous participant's answer result.
+
+**Difficulty Selection Phase**
+
+- Easy.
+- Medium.
+- Hard.
+- Three reward rarity previews for each difficulty.
+
+**Question Phase**
+
+- Football league.
+- Question category.
+- Question difficulty.
+- Question text.
+- Four answer options.
+- Hint button.
+- Remaining hints.
+- Countdown timer.
+
+**Reward Phase**
+
+- Correct-answer notification.
+- Three football player reward cards.
+- Player selection.
+- Squad replacement instructions.
+- Skip button.
+
+**Opponent Turn Phase**
+
+- Active opponent name.
+- Remaining turn time.
+- Selected difficulty.
+- Current opponent activity.
+- Hidden question indicator.
+
+### Right Section — 25%
+
+Display:
+
+- All participant names.
+- Current squad points.
+- Hot Player teammate progress.
+- Active participant indicator.
+- Current standings.
+- Participant connection status.
+- Human or bot indicator.
+
+The leaderboard must dynamically accommodate two, three, four or five participants without leaving unnecessary empty spaces.
+
+### Bottom Section
+
+Display the existing power cards using the current power card designs and activation interface.
+
+Do not redesign the existing football player cards or power cards unnecessarily.
+
+## 15. Difficulty Selection Design
+
+Create three visually distinct difficulty selection cards.
+
+### EASY
+
+- Green accent.
+- Two Bronze reward card previews.
+- One Silver reward card preview.
+
+### MEDIUM
+
+- Gold accent.
+- Two Silver reward card previews.
+- One Gold reward card preview.
+
+### HARD
+
+- Red accent.
+- Two Gold reward card previews.
+- One Elite reward card preview.
+
+Use the existing rarity card backgrounds for reward previews.
+
+Keep the interface compact, clean and responsive.
+
+Avoid excessive gradients, oversized buttons, heavy animations and unnecessary scrolling.
+
+## 16. Turn Status and Animations
+
+Implement clear turn status messages:
+
+- Your Turn.
+- Selecting Question.
+- Selecting Difficulty.
+- Answering Question.
+- Correct Answer.
+- Incorrect Answer.
+- Selecting Player.
+- Replacing Player.
+- Activating Power Card.
+- Turn Expired.
+- Opponent's Turn.
+- Victory.
+
+Use subtle animations for:
+
+- Active turn transitions.
+- Correct and incorrect answers.
+- Player reward reveals.
+- Player transfers.
+- Hot Player teammate acquisition.
+- Power card activation.
+- Squad point increases.
+- Victory.
+
+Animations must not block gameplay, pause the timer or introduce noticeable performance delays.
+
+## 17. Trivia Question Database
+
+Create a reusable question bank using Supabase or the existing backend database.
+
+Suggested question fields:
+
+- id
+- league_id
+- category
+- difficulty
+- question_text
+- answer_options
+- correct_answer
+- hint
+- explanation
+- source_reference
+- verified_at
+- is_active
+- created_at
+
+Maintain match-level and participant-level question history to prevent unintended repetition.
+
+Prepare a sufficiently large, verified question bank for each supported league and difficulty level.
+
+Recommended initial question count per league:
+
+- 100 Easy questions.
+- 100 Medium questions.
+- 100 Hard questions.
+- Total: 300 questions per league.
+
+Questions should be generated and verified before being added to the production database.
+
+Do not generate questions through live AI API calls during gameplay.
+
+Use indexed database queries, cached question pools and server-side randomization for fast question retrieval.
+
+If a question pool is exhausted, use another eligible unused question from the same league and difficulty.
+
+If none remains, disable the affected difficulty and provide a clear notification.
+
+Do not expose the complete question bank or correct-answer database to frontend clients.
+
+## 18. Multiplayer Backend and Synchronization
+
+Use the existing multiplayer server, WebSocket infrastructure and room management system.
+
+Implement a server-authoritative Trivia Mode state machine.
+
+Suggested turn phases:
+
+- TURN_START
+- QUESTION_SELECTION
+- DIFFICULTY_SELECTION
+- QUESTION_ACTIVE
+- ANSWER_VALIDATION
+- REWARD_SELECTION
+- PLAYER_REPLACEMENT
+- POST_TRANSFER_ACTIONS
+- TURN_END
+- GAME_OVER
+
+The server must control:
+
+- Minimum and maximum participant counts.
+- Turn order.
+- Active participant.
+- Turn start and expiration timestamps.
+- Question selection.
+- Difficulty selection.
+- Private question delivery.
+- Answer validation.
+- Hint consumption.
+- Reward player generation.
+- Player reservations.
+- Squad transfers.
+- Power card validation.
+- Score calculation.
+- Hot Player teammate validation.
+- Bot decisions.
+- Winning conditions.
+
+Use server-authoritative timestamps for all timers.
+
+Prevent:
+
+- Rooms containing more than five participants.
+- Starting matches with fewer than two participants.
+- Duplicate answer submissions.
+- Out-of-turn actions.
+- Timer manipulation.
+- Unauthorized question access.
+- Duplicate player ownership.
+- Multiple reward selections.
+- Invalid player replacements.
+- Unauthorized power card activations.
+- Client-side score manipulation.
+
+Ensure all gameplay actions are validated against the current turn phase and participant identity.
+
+Use atomic server-side operations for player reservations, ownership transfers and squad updates.
+
+## 19. Disconnection and Reconnection
+
+- Preserve the participant's current squad, points, hints, question history and power card state.
+- Allow disconnected participants to reconnect to their existing match.
+- Restore the current game phase and remaining turn time after reconnection.
+- Do not reset the timer when a participant disconnects.
+- Automatically skip expired turns.
+- Release unclaimed player reservations when a turn expires.
+- Prevent disconnected participants from blocking the entire match.
+- Reuse existing bot replacement or disconnection handling where available.
+- Never exceed the five-participant limit during reconnection or bot replacement.
+
+## 20. Homepage and Lobby Integration
+
+Add Trivia Mode as the third multiplayer game mode.
+
+### AUCTION
+Bid to Build.
+
+### MYSTERY
+Reveal to Build.
+
+### TRIVIA
+Answer to Build.
+
+Use a brain, question mark or lightbulb icon for Trivia Mode.
+
+Maintain consistent card sizes, typography, borders and styling across all three game modes.
+
+Add Trivia Mode to the existing Create Room flow.
+
+Allow configuration of:
+
+- Football league.
+- Number of participants: 2, 3, 4 or 5.
+- Number of bots: 0–4, depending on available slots.
+- Bot difficulty: Beginner, Normal, Expert or Mixed.
+
+Ensure the combined number of human participants and bots never exceeds the selected room capacity.
+
+Do not display Auction-specific settings such as starting coins or bidding configuration when Trivia Mode is selected.
+
+The default Trivia Mode rules must remain:
+
+- 2–5 participants.
+- 85-point winning target.
+- Three Hot Player teammates.
+- 30-second turns.
+- Two hints per participant.
+- Existing power cards.
+
+## 21. Victory and Match Results
+
+Reuse the existing victory screen, leaderboard and View Squads functionality.
+
+When a participant satisfies all winning conditions:
+
+- Immediately stop the match.
+- Cancel active timers.
+- Prevent further gameplay actions.
+- Display the winner.
+- Display final squad points.
+- Display Hot Player teammate progress.
+- Display final standings.
+- Preserve final squad information.
+
+Include Trivia-specific match statistics:
+
+- Questions attempted.
+- Correct answers.
+- Incorrect answers.
+- Answer accuracy.
+- Easy questions answered correctly.
+- Medium questions answered correctly.
+- Hard questions answered correctly.
+- Hints used.
+- Successful player transfers.
+- Power cards activated.
+
+Retain the existing Rematch, Leaderboard, View Squads and Back to Home options.
+
+## 22. Performance and Responsive Design
+
+Optimize Trivia Mode for landscape gameplay on desktop, 14-inch laptops and mobile devices.
+
+- Reuse cached football player images.
+- Preload required question pools on the server.
+- Preload player card assets.
+- Avoid unnecessary database queries.
+- Avoid unnecessary WebSocket broadcasts.
+- Minimize frontend rerendering.
+- Keep question transitions immediate.
+- Keep player reward selection smooth.
+- Avoid full-page reloads during gameplay.
+- Preserve the existing responsive design system.
+- Avoid excessive animations and unnecessary visual effects.
+
+## 23. Testing Requirements
+
+Test the following scenarios before considering Trivia Mode complete:
+
+- Two human participants.
+- Three human participants.
+- Four human participants.
+- Five human participants.
+- One human participant with four bots.
+- Mixed human and bot matches.
+- Attempting to create a room with six participants.
+- Attempting to start a match with one participant.
+- All three question difficulties.
+- Same Question and New Question selection.
+- Participants selecting different leagues.
+- Correct and incorrect answers.
+- Both hint activations.
+- Turn expiration during every gameplay phase.
+- Exact reward rarity distribution.
+- Duplicate player prevention.
+- Legal and illegal player replacements.
+- Existing power card activations.
+- Legend Trade functionality.
+- Hot Player teammate acquisition.
+- Question privacy.
+- Bot accuracy and decision-making.
+- Player disconnection and reconnection.
+- Exhausted question and player pools.
+- Victory at 85 points with three Hot Player teammates.
+- Reaching 85 points without three Hot Player teammates.
+- Acquiring three Hot Player teammates without reaching 85 points.
+- Winning through an existing power card activation.
+
+Validate that the selected league's player pool can support the requested number of participants and the winning conditions.
+
+Ensure Auction Mode and Mystery Mode continue working exactly as before.
+
+## 24. Final Implementation Requirements
+
+Implement Trivia Mode as a complete, functional multiplayer game mode, not just a visual prototype.
+
+Inspect the existing codebase before making changes. Reuse existing services, components, game logic, data structures and design tokens wherever possible.
+
+Keep Trivia Mode logic modular and isolated from Auction Mode and Mystery Mode.
+
+Do not introduce:
+
+- New power cards.
+- Coins.
+- Bidding.
+- Streak bonuses.
+- Golden Questions.
+- Legendary questions.
+- Hot Rush.
+- Special timed events.
+- Simultaneous question rounds.
+- Additional complicated gameplay mechanics.
+
+The core gameplay must remain simple:
+
+**Start Turn → Same Question or New Question → Select Difficulty → Answer Correctly → Choose One of Three Players → Improve Squad → Activate Existing Power Cards → Next Turn.**
+
+Continue until a participant reaches at least 85 squad points and collects three Hot Player teammates while maintaining a valid 11-player squad.
+
+The final experience should reward football knowledge, intelligent difficulty selection, strategic player recruitment and effective squad building.
+
+**TRIVIA MODE — Your Knowledge. Your Squad. Your Victory.**
