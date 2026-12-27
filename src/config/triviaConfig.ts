@@ -12,6 +12,8 @@ export type TriviaTurnPhase =
   | 'QUESTION_ACTIVE'
   /** A manager missed: rivals may intercept the question before play moves on. */
   | 'INTERCEPT_WINDOW'
+  /** Nobody got it: everyone sees the right answer for a moment before the next turn. */
+  | 'ANSWER_REVEAL'
   | 'REWARD_SELECTION';
 
 export type TriviaAnswerKind = 'PLAYER' | 'TEAM';
@@ -33,6 +35,8 @@ export const TRIVIA_RULES = {
   interceptionsPerMatch: 1,
   interceptWindowSec: 8,
   interceptAnswerSec: 15,
+  /** How long the right answer to a missed question is shown. */
+  answerRevealSec: 5,
   winningPointsTarget: 85,
   minHotTeammates: 3,
   winnerFinishBonus: 20,

@@ -334,8 +334,6 @@ export interface TriviaPublicOutcome {
   category?: string | null;
   incomingName?: string | null;
   outgoingName?: string | null;
-  /** The answer to a missed question, once nobody can intercept it. */
-  correctAnswer?: string | null;
   message: string;
   timestamp: number;
 }
@@ -343,7 +341,7 @@ export interface TriviaPublicOutcome {
 export interface TriviaMatchSnapshotState {
   turnPhase: TriviaTurnPhase;
   turnStartedAt: number;
-  /** When the clock runs out. Runs during KICKOFF, QUESTION_ACTIVE and INTERCEPT_WINDOW; 0 otherwise. */
+  /** When the clock runs out. Stopped (0) while a manager chooses a question or a player. */
   turnExpiresAt: number;
   turnDurationSec: number;
   activeDifficulty: TriviaDifficulty | null;
@@ -366,14 +364,8 @@ export interface TriviaMatchSnapshotState {
   privateQuestion: TriviaPrivateQuestionState | null;
   /** Strictly populated ONLY for the active seat during REWARD_SELECTION; always null for other seats. */
   privateRewardOptions: PlayerCard[] | null;
-  /** Private feedback shown briefly to the participant who just answered incorrectly. */
-  myLastWrongFeedback: {
-    turnNumber: number;
-    submittedAnswer: string;
-    correctAnswer: string;
-    explanation: string;
-    timestamp: number;
-  } | null;
+  /** The right answer to a missed question, for every manager. Strictly null while it can still be won. */
+  shownAnswer: { text: string; until: number } | null;
   lastPublicOutcome: TriviaPublicOutcome | null;
   seatStats: Record<number, TriviaSeatStats>;
 }

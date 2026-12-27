@@ -145,6 +145,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const kickingOff = phase === 'KICKOFF';
   const answering = phase === 'QUESTION_ACTIVE';
   const intercepting = phase === 'INTERCEPT_WINDOW';
+  const showingAnswer = phase === 'ANSWER_REVEAL';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
   const [draft, setDraft] = useState('');
   const questionId = question?.questionId;
@@ -191,11 +192,11 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
       </>
     );
     action = goal;
-  } else if (!isMyTurn || intercepting) {
+  } else if (!isMyTurn || intercepting || showingAnswer) {
     const rival = sm.seatSummaries.find((seat) => seat.seatIndex === sm.activeSeatIndex);
     body = (
       <>
-        <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} score={rival?.liveScore ?? 0} activeName={activeName} />
+        <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} serverNow={sm.serverNow} score={rival?.liveScore ?? 0} activeName={activeName} />
         {lifelines}
       </>
     );
@@ -323,7 +324,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
           <span>Trivia</span>
           <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting} />
         </div>
-        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting} bar />
+        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting || showingAnswer} bar />
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>
@@ -487,7 +488,7 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
     case 'CORRECT':
       return `${who} got the ${question} right`;
     case 'INCORRECT':
-      return outcome.correctAnswer ? `${who} missed. It was ${outcome.correctAnswer}` : `${who} missed the ${question}`;
+      return `${who} missed the ${question}`;
     case 'INTERCEPT':
       return `${who} intercepted the question`;
     case 'TRANSFER':
@@ -497,9 +498,7 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
     case 'SKIP':
       return `${who} kept ${mine ? 'your' : 'their'} squad`;
     case 'TIMEOUT':
-      return outcome.correctAnswer
-        ? `${who} ran out of time. It was ${outcome.correctAnswer}`
-        : `${who} ran out of time`;
+      return `${who} ran out of time`;
     default:
       return outcome.message;
   }
@@ -509,20 +508,25 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
 const TriviaWaiting: React.FC<{
   trivia: TriviaMatchSnapshotState;
   mySeat: number;
+  serverNow?: number;
   /** The active manager's points */
   score: number;
   activeName: string;
 }> = ({
   trivia,
   mySeat,
+  serverNow,
   score,
   activeName,
 }) => {
-  const wrong = trivia.myLastWrongFeedback;
+  // The answer of an intercepted question leaves by itself, while the winner picks a player
+  const answerLeft = useTimeLeft(trivia.shownAnswer?.until ?? 0, serverNow, trivia.shownAnswer !== null);
+  const answer = trivia.shownAnswer && answerLeft > 0 ? trivia.shownAnswer.text : null;
   const outcome = trivia.lastPublicOutcome;
   const live = trivia.liveQuestion;
   const level = trivia.activeDifficulty;
-  const missed = trivia.turnPhase === 'INTERCEPT_WINDOW';
+  const showingAnswer = trivia.turnPhase === 'ANSWER_REVEAL';
+  const missed = trivia.turnPhase === 'INTERCEPT_WINDOW' || showingAnswer;
   const missedNote = trivia.canIntercept ? 'Know it? Take the question' : 'Rivals can intercept';
   const doing = {
     KICKOFF: '',
@@ -530,20 +534,22 @@ const TriviaWaiting: React.FC<{
     DIFFICULTY_SELECTION: 'is choosing a question',
     QUESTION_ACTIVE: 'is answering',
     INTERCEPT_WINDOW: 'missed',
+    ANSWER_REVEAL: 'missed',
     REWARD_SELECTION: 'is picking a player',
   }[trivia.turnPhase];
   return (
     <>
-      {wrong ? (
-        <div className="trv-note is-wrong" title={wrong.explanation}>
-          <X aria-hidden="true" />
+      {!showingAnswer && (
+        <div className={`trv-note ${answer ? 'is-right' : ''}`}>
           <span>
-            <strong>Wrong!</strong> It was {wrong.correctAnswer}
+            {answer
+              ? `The answer was ${answer}`
+              : missed
+                ? missedNote
+                : outcome
+                  ? outcomeText(outcome, mySeat)
+                  : 'Answer right to win a player'}
           </span>
-        </div>
-      ) : (
-        <div className="trv-note">
-          <span>{missed ? missedNote : outcome ? outcomeText(outcome, mySeat) : 'Answer right to win a player'}</span>
         </div>
       )}
       {live ? (
@@ -558,6 +564,12 @@ const TriviaWaiting: React.FC<{
             <span className="trv-chip">{live.category}</span>
           </div>
           <TriviaPrompt text={live.prompt} />
+          {showingAnswer && trivia.shownAnswer && (
+            <div className="trv-answer" role="status" style={textLength(trivia.shownAnswer.text)}>
+              <small>Correct answer</small>
+              <strong>{trivia.shownAnswer.text}</strong>
+            </div>
+          )}
         </>
       ) : (
         <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>

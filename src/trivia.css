@@ -532,7 +532,8 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trv-count strong {
+  .trv-count strong,
+  .trv-answer {
     animation: none;
   }
 }
@@ -593,6 +594,39 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   border-color: #34d399;
   background: #06402a;
   color: #a7f3d0;
+}
+
+/* The right answer, after nobody got it */
+.trv-answer {
+  display: grid;
+  flex: none;
+  gap: 5px;
+  justify-items: center;
+  padding: 0.6em 0.5em 0.7em;
+  border: 2px solid #34d399;
+  border-radius: 14px;
+  background: linear-gradient(165deg, #0b8a5c, #053a29);
+  box-shadow: 0 0 20px rgba(52, 211, 153, 0.35);
+  animation: trv-answer-in 300ms ease-out;
+}
+
+.trv-answer small {
+  color: #a7f3d0;
+  font-size: var(--small);
+}
+
+.trv-answer strong {
+  font-size: min(calc(var(--big) * 1.35), calc(145 * var(--cqw) / var(--len)));
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@keyframes trv-answer-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 
 /* The question a rival is answering */

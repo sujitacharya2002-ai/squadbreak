@@ -423,16 +423,8 @@ interface InternalTriviaMatchData {
   interceptWaiting?: number[];
   reservedRewardOptions: PlayerCard[] | null;
   seatStats: Record<number, TriviaSeatStats>;
-  lastWrongFeedbackBySeat: Record<
-    number,
-    {
-      turnNumber: number;
-      submittedAnswer: string;
-      correctAnswer: string;
-      explanation: string;
-      timestamp: number;
-    }
-  >;
+  /** Missing in rooms saved before missed answers were shown to everyone */
+  shownAnswer?: { text: string; until: number } | null;
   lastPublicOutcome: TriviaPublicOutcome | null;
   botSkillBySeat: Record<number, TriviaBotSkill>;
 }
@@ -1737,7 +1729,6 @@ export class MultiplayerRoomManager {
             activeQuestion: null,
             reservedRewardOptions: null,
             seatStats,
-            lastWrongFeedbackBySeat: {},
             lastPublicOutcome: null,
             botSkillBySeat,
           },
@@ -5632,7 +5623,8 @@ export class MultiplayerRoomManager {
     return (
       trv.turnPhase === 'KICKOFF' ||
       trv.turnPhase === 'QUESTION_ACTIVE' ||
-      trv.turnPhase === 'INTERCEPT_WINDOW'
+      trv.turnPhase === 'INTERCEPT_WINDOW' ||
+      trv.turnPhase === 'ANSWER_REVEAL'
     );
   }
 
@@ -5692,13 +5684,6 @@ export class MultiplayerRoomManager {
       stats.questionsAttempted += 1;
       stats.incorrectAnswers += 1;
     }
-    trv.lastWrongFeedbackBySeat[seatIndex] = {
-      turnNumber: match.turnNumber,
-      submittedAnswer: active.submittedAnswer,
-      correctAnswer: q.correctAnswer,
-      explanation: q.explanation,
-      timestamp: Date.now(),
-    };
     const msgText = timedOut
       ? `${actorName} ran out of time to answer!`
       : `${actorName} missed a ${q.difficulty} question (${q.category}).`;
@@ -5727,14 +5712,18 @@ export class MultiplayerRoomManager {
     this.startTriviaClock(trv, TRIVIA_RULES.interceptWindowSec);
   }
 
-  /** Nobody can answer the missed question any more, so its answer is shown and play moves on. */
+  /** Nobody can answer the missed question any more: show its answer to everyone, then play moves on. */
   private closeTriviaQuestion(room: InternalRoom, match: InternalSoccerMatch): void {
     const trv = match.triviaData;
     if (!trv) return;
-    if (trv.activeQuestion && trv.lastPublicOutcome) {
-      trv.lastPublicOutcome.correctAnswer = trv.activeQuestion.question.correctAnswer;
+    if (!trv.activeQuestion) {
+      this.advanceTriviaTurn(room, match);
+      return;
     }
-    this.advanceTriviaTurn(room, match);
+    trv.interceptWaiting = [];
+    trv.turnPhase = 'ANSWER_REVEAL';
+    this.startTriviaClock(trv, TRIVIA_RULES.answerRevealSec);
+    trv.shownAnswer = { text: trv.activeQuestion.question.correctAnswer, until: trv.turnExpiresAt };
   }
 
   private handleTriviaIntercept(
@@ -5805,6 +5794,10 @@ export class MultiplayerRoomManager {
     }
     if (trv.turnPhase === 'INTERCEPT_WINDOW') {
       this.closeTriviaQuestion(room, match);
+      return;
+    }
+    if (trv.turnPhase === 'ANSWER_REVEAL') {
+      this.advanceTriviaTurn(room, match);
       return;
     }
 
@@ -6027,6 +6020,9 @@ export class MultiplayerRoomManager {
 
       trv.activeQuestion.submittedAnswer = submitted;
       trv.activeQuestion.isCorrect = true;
+      if (trv.activeQuestion.interceptedFrom) {
+        trv.shownAnswer = { text: q.correctAnswer, until: Date.now() + TRIVIA_RULES.answerRevealSec * 1000 };
+      }
       if (stats) {
         stats.questionsAttempted += 1;
         stats.correctAnswers += 1;
@@ -6492,7 +6488,7 @@ export class MultiplayerRoomManager {
     // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
     if (room.match.kind === 'soccer' && room.match.triviaData) {
       const trv = room.match.triviaData;
-      if (trv.turnPhase === 'KICKOFF') return;
+      if (trv.turnPhase === 'KICKOFF' || trv.turnPhase === 'ANSWER_REVEAL') return;
       if (trv.turnPhase === 'INTERCEPT_WINDOW') {
         this.scheduleTriviaBotIntercept(room, trv);
         return;
@@ -7604,6 +7600,8 @@ export class MultiplayerRoomManager {
                   activeStatusLabel = `${activeName} is picking a difficulty...`;
                 } else if (trv.turnPhase === 'QUESTION_ACTIVE') {
                   activeStatusLabel = `${activeName} is answering a ${activeDiff ?? ''} ${activeCat ?? 'Football'} question...`;
+                } else if (trv.turnPhase === 'ANSWER_REVEAL') {
+                  activeStatusLabel = `The answer was ${trv.activeQuestion?.question.correctAnswer ?? ''}`;
                 } else if (trv.turnPhase === 'INTERCEPT_WINDOW') {
                   activeStatusLabel = `${activeName} missed! Rivals can intercept...`;
                 } else if (trv.turnPhase === 'REWARD_SELECTION') {
@@ -7619,14 +7617,6 @@ export class MultiplayerRoomManager {
                 });
 
                 const myStats = trv.seatStats[resolvedSeatIndex];
-                // While a rival can still win a missed question, not even the manager who missed it sees the answer
-                const answerStillOpen =
-                  trv.turnPhase === 'INTERCEPT_WINDOW' ||
-                  (trv.turnPhase === 'QUESTION_ACTIVE' && Boolean(trv.activeQuestion?.interceptedFrom));
-                const rawWrong = trv.lastWrongFeedbackBySeat[resolvedSeatIndex] ?? null;
-                const myLastWrongFeedback =
-                  rawWrong && !answerStillOpen && Date.now() - rawWrong.timestamp < 25_000 ? rawWrong : null;
-
                 // Every manager sees the question in play, but NEVER a rival's hint, answer or reward options
                 const liveQuestion =
                   !isEnded && trv.activeQuestion
@@ -7638,7 +7628,7 @@ export class MultiplayerRoomManager {
                       }
                     : null;
                 const privateQuestion =
-                  isMyActiveTurn && trv.activeQuestion && trv.turnPhase !== 'INTERCEPT_WINDOW'
+                  isMyActiveTurn && trv.activeQuestion && trv.turnPhase !== 'INTERCEPT_WINDOW' && trv.turnPhase !== 'ANSWER_REVEAL'
                     ? {
                         questionId: trv.activeQuestion.question.id,
                         league: trv.activeQuestion.question.league,
@@ -7703,7 +7693,8 @@ export class MultiplayerRoomManager {
                   liveQuestion,
                   privateQuestion,
                   privateRewardOptions,
-                  myLastWrongFeedback,
+                  shownAnswer:
+                    trv.shownAnswer && Date.now() < trv.shownAnswer.until ? trv.shownAnswer : null,
                   lastPublicOutcome: trv.lastPublicOutcome,
                   seatStats: trv.seatStats,
                 } satisfies TriviaMatchSnapshotState;
