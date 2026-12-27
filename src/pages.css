@@ -16,8 +16,8 @@
 .sbp-bg { object-fit: cover; }
 .sbp-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: calc(50% + var(--sb-shift-x));
+  top: calc(50% + var(--sb-shift-y));
   width: calc(1280 * var(--u));
   height: calc(720 * var(--u));
   transform: translate(-50%, -50%);
@@ -82,7 +82,7 @@
   position: absolute;
   z-index: 3;
   inset: calc(18 * var(--u)) 0 auto;
-  padding-inline: max(calc(19 * var(--u)), calc(50 * var(--sw) - 621 * var(--u)));
+  padding-inline: max(19 * var(--u), 50 * var(--sw) - 621 * var(--u) + var(--sb-shift-x)) max(19 * var(--u), 50 * var(--sw) - 621 * var(--u) - var(--sb-shift-x));
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -281,7 +281,7 @@ html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; 
 :where(html:not([data-screen='wide'])) .sbp-worth img,
 :where(html:not([data-screen='wide'])) .sbp-worth p { width: calc(58 * var(--u)); }
 :where(html:not([data-screen='wide'])) .sbp-worth small { font-size: 0.7em; }
-:where(html:not([data-screen='wide'])) .sbp-topbar { top: calc(10 * var(--u)); padding-inline: max(calc(14 * var(--u)), calc(50 * var(--sw) - 408 * var(--u))); font-size: calc(14 * var(--u)); }
+:where(html:not([data-screen='wide'])) .sbp-topbar { top: calc(10 * var(--u)); padding-inline: max(14 * var(--u), 50 * var(--sw) - 408 * var(--u) + var(--sb-shift-x)) max(14 * var(--u), 50 * var(--sw) - 408 * var(--u) - var(--sb-shift-x)); font-size: calc(14 * var(--u)); }
 :where(html:not([data-screen='wide'])) .sbp-brand { margin-left: 0; }
 :where(html:not([data-screen='wide'])) .sbp-brand img { width: calc(87 * var(--u)); }
 :where(html:not([data-screen='wide'])) .sbp-brand span { font-size: calc(12 * var(--u)); }

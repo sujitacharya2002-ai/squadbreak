@@ -2150,7 +2150,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           ) : (
                             <div className="sb-auction-card-fit-lot aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
                               <Gavel className="w-[clamp(16px,calc(2.6*var(--vh)),28px)] h-[clamp(16px,calc(2.6*var(--vh)),28px)] text-sky-300" />
-                              <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100 leading-tight whitespace-nowrap">
+                              <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100 leading-tight">
                                 No player yet
                               </span>
                             </div>

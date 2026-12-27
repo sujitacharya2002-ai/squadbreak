@@ -1,7 +1,7 @@
 /* Room lobby. Sizes come from the design boards: 1280x720 first, then the phone and upright-phone values.
  * When the window is taller than the board, --extra is the spare height and the blocks grow to use it. */
 .lob {
-  --safe-y: calc((env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)) / var(--z, 1));
+  --safe-y: calc(var(--sb-safe-top) + var(--sb-safe-bottom));
   --board-h: 720px;
   --extra: clamp(0px, 100 * var(--sh) - var(--safe-y) - var(--board-h), 0.6 * var(--board-h));
   --bar-h: 52px;

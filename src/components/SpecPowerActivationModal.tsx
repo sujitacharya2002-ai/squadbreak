@@ -415,7 +415,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   type="text"
                   value={legendSearch}
                   onChange={(e) => setLegendSearch(e.target.value)}
-                  placeholder="Search Legend, club or country"
+                  placeholder="Search players"
                   aria-label="Search Legend, club, nationality, or position"
                   className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
                 />
