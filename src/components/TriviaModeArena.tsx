@@ -2,13 +2,10 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
-  Eye,
   Maximize2,
   Menu,
   Minimize2,
-  RotateCcw,
   Shield,
-  Trophy,
   Wifi,
   WifiOff,
   X,
@@ -51,7 +48,7 @@ import {
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { getFormationVisualRows, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
 import { GameViewport } from './GameViewport';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
@@ -61,6 +58,7 @@ import {
   PickerModalFallback,
 } from './lazyArenaModals';
 import { HotPlayerModal } from './HotPlayerModal';
+import { MatchResults, type MatchResultRow } from './MatchResults';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
 import { TriviaPanel, triviaPositionLabel } from './TriviaPanel';
@@ -108,8 +106,6 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   const [showHotModal, setShowHotModal] = useState(false);
   const [showMenuModal, setShowMenuModal] = useState(false);
   const [showRulebook, setShowRulebook] = useState(false);
-  const [showVictoryModal, setShowVictoryModal] = useState(isEnded);
-  const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(sm.mySeatIndex);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isFsActive, setIsFsActive] = useState<boolean>(() =>
     browserFs || isBrowserFullscreenActive()
@@ -134,41 +130,22 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   }, [trivia?.turnPhase, trivia?.privateRewardOptions]);
 
   useEffect(() => {
-    if (isEnded) {
-      setShowVictoryModal(true);
-      setSelectingPowerId(null);
-      setSelectedRewardId(null);
-    } else {
-      setShowVictoryModal(false);
-      setInspectedSeatIndex(sm.mySeatIndex);
-    }
-  }, [isEnded, sm.mySeatIndex]);
+    if (!isEnded) return;
+    setSelectingPowerId(null);
+    setSelectedRewardId(null);
+  }, [isEnded]);
 
-  const inspectedRevealed =
-    isEnded && sm.revealedSquads ? sm.revealedSquads[inspectedSeatIndex] : null;
-  const inspectedSeatInfo = room.seats.find((s) => s.seatIndex === inspectedSeatIndex);
-  const inspectingOther = Boolean(inspectedRevealed && inspectedSeatIndex !== sm.mySeatIndex);
-
-  const displayedFormationId = inspectedRevealed
-    ? inspectedRevealed.formationId
-    : sm.myFormationId;
   const myFormationSpec = useMemo(
     () => resolveFormation(sm.myFormationId),
     [sm.myFormationId]
   );
-  const displayedFormation = useMemo(
-    () => resolveFormation(displayedFormationId),
-    [displayedFormationId]
-  );
-  const displayedSlots = inspectedRevealed ? inspectedRevealed.pitchSlots : sm.myPitchSlots;
-
-  const displayedVisualRows = useMemo(
-    () => getFormationVisualRows(displayedFormation),
-    [displayedFormation]
+  const visualRows = useMemo(
+    () => getFormationVisualRows(myFormationSpec),
+    [myFormationSpec]
   );
   const formationRowCounts = useMemo(
-    () => displayedVisualRows.map((row) => row.indices.length),
-    [displayedVisualRows]
+    () => visualRows.map((row) => row.indices.length),
+    [visualRows]
   );
 
   const pitchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -214,31 +191,11 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     [sm.myPitchSlots, myFormationSpec, sm.league, sm.specialCard, myPowerState, matchUnavailablePool]
   );
 
-  const myHotTeammates = myLiveScore.metrics.specialTeammatesCount;
-
-  // After the match the left column and power cards follow the squad on the pitch
-  const displayedScore =
-    inspectingOther && inspectedRevealed
-      ? scoreSinglePlayerSquad({
-          pitchSlots: inspectedRevealed.pitchSlots,
-          formation: displayedFormation,
-          mode: TRIVIA_MODE_DEF,
-          league: sm.league,
-          specialCard: sm.specialCard,
-          powerState: inspectedRevealed.powerState ?? createInitialMatchPowerState(),
-          isCaller: false,
-          unavailablePool: matchUnavailablePool,
-          hotPlayerUnlocked: true,
-        })
-      : myLiveScore;
-  const squadPoints = displayedScore.totalMatchPoints;
-  const displayedPoints = isEnded
-    ? sm.seatSummaries.find((s) => s.seatIndex === inspectedSeatIndex)?.liveScore ?? squadPoints
-    : squadPoints;
-  const teammateCount = displayedScore.metrics.specialTeammatesCount;
+  const squadPoints = myLiveScore.totalMatchPoints;
+  const teammateCount = myLiveScore.metrics.specialTeammatesCount;
   const pointsDone = squadPoints >= TRIVIA_RULES.winningPointsTarget;
   const teammatesDone = teammateCount >= TRIVIA_RULES.minHotTeammates;
-  const displayedTeammates = Object.values(displayedSlots).filter(
+  const myTeammates = Object.values(sm.myPitchSlots).filter(
     (card): card is PlayerCard => card !== null && isSpecialPlayerTeammate(card, sm.specialCard)
   );
 
@@ -252,16 +209,32 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     return trivia.privateRewardOptions.find((c) => c.athleteId === selectedRewardId) ?? null;
   }, [selectedRewardId, trivia?.privateRewardOptions]);
 
-  const sortedStandings = useMemo(() => {
-    return [...sm.seatSummaries].sort((a, b) => {
-      if (isEnded && sm.winnerSeat !== null) {
-        if (a.seatIndex === sm.winnerSeat) return -1;
-        if (b.seatIndex === sm.winnerSeat) return 1;
-      }
-      if (b.liveScore !== a.liveScore) return b.liveScore - a.liveScore;
-      return (b.teammatesCount ?? 0) - (a.teammatesCount ?? 0);
-    });
-  }, [sm.seatSummaries, isEnded, sm.winnerSeat]);
+  /** Final standings, winner first. */
+  const resultRows = useMemo<MatchResultRow[]>(
+    () =>
+      sm.seatSummaries
+        .map((seat) => {
+          const squad = sm.revealedSquads?.[seat.seatIndex];
+          const score = squad?.scoreBreakdown;
+          return {
+            seatIndex: seat.seatIndex,
+            name: seat.displayName,
+            formationCode: seat.formationCode,
+            formationId: squad?.formationId,
+            pitchSlots: squad?.pitchSlots,
+            basePoints: score?.basePoints ?? 0,
+            teammateBonusPoints: score?.teammateBonusPoints ?? 0,
+            powerBonusPts: score?.powerBonusPts ?? 0,
+            netScore: seat.liveScore,
+          };
+        })
+        .sort(
+          (a, b) =>
+            Number(b.seatIndex === sm.winnerSeat) - Number(a.seatIndex === sm.winnerSeat) ||
+            b.netScore - a.netScore
+        ),
+    [sm.seatSummaries, sm.revealedSquads, sm.winnerSeat]
+  );
 
   const activeSeatInfo = room.seats.find((s) => s.seatIndex === sm.activeSeatIndex);
   const activeSeatName = activeSeatInfo?.displayName ?? 'Manager';
@@ -338,11 +311,6 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     toggleBrowserFullscreen();
   };
 
-  const winnerSummary =
-    isEnded && sm.winnerSeat !== null
-      ? sm.seatSummaries.find((s) => s.seatIndex === sm.winnerSeat) ?? sortedStandings[0]
-      : sortedStandings[0];
-
   if (!trivia) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-[#020B24] text-slate-200">
@@ -418,26 +386,20 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             style={{ gridTemplateColumns: `repeat(${Math.max(1, sm.seatSummaries.length)}, minmax(0, 1fr))` }}
           >
             {sm.seatSummaries.map((seat) => {
-              const inspected = isEnded && inspectedSeatIndex === seat.seatIndex;
               const active = !isEnded && sm.activeSeatIndex === seat.seatIndex;
               return (
-                <button
+                <div
                   key={seat.seatIndex}
-                  type="button"
-                  disabled={!isEnded}
-                  onClick={() => setInspectedSeatIndex(seat.seatIndex)}
-                  title={isEnded ? `See ${seat.displayName}'s eleven` : seat.displayName}
+                  title={seat.displayName}
                   className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 transition-all ${
-                    inspected
-                      ? 'border-amber-300 bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
-                      : active
+                    active
                       ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
                       : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE]'
-                  } ${isEnded ? 'cursor-pointer hover:border-[#60A5FA]/90' : 'cursor-default'}`}
+                  }`}
                 >
                   <span className="truncate">{seat.displayName}</span>
                   <span className="trv-tab-score">{seat.liveScore}</span>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -461,26 +423,12 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
           {/* Left: points, objectives, hot player, teammates */}
           <aside className="sb-auction-left">
             <div className="min-w-0 min-h-[clamp(38px,calc(8.5*var(--vh)),96px)] rounded-xl border border-[#E11D38]/75 bg-gradient-to-br from-[#4A1033] via-[#0B2A70] to-[#071948] px-[clamp(8px,calc(0.75*var(--vw)),12px)] py-[clamp(6px,calc(1*var(--vh)),12px)] flex flex-col items-center justify-center gap-1 overflow-hidden">
-              {inspectingOther && (
-                <div className={`font-mono ${ARENA_TEXT} font-bold uppercase tracking-wider text-sky-200 truncate max-w-full`}>
-                  {inspectedSeatInfo?.displayName ?? 'Opponent'}
-                </div>
-              )}
               <div className="font-display text-[clamp(22px,calc(2.45*var(--vw)),38px)] font-black text-white tabular-nums leading-none tracking-tight flex items-baseline justify-center gap-1.5 whitespace-nowrap">
-                <span>{displayedPoints}</span>
+                <span>{squadPoints}</span>
                 <span className="text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-extrabold tracking-normal text-[#BFDBFE]">
                   points
                 </span>
               </div>
-              {inspectingOther && (
-                <button
-                  type="button"
-                  onClick={() => setInspectedSeatIndex(sm.mySeatIndex)}
-                  className="font-mono text-xs text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
-                >
-                  Back to My XI
-                </button>
-              )}
             </div>
 
             <ArenaPanel
@@ -523,9 +471,9 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               className="h-full"
               bodyClassName={`px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col ${ARENA_TEXT}`}
             >
-              {displayedTeammates.length > 0 ? (
+              {myTeammates.length > 0 ? (
                 <div className="sb-auction-thin-scroll flex-1 min-h-0 divide-y divide-white/10 overflow-y-auto pr-0.5">
-                  {displayedTeammates.map((card) => (
+                  {myTeammates.map((card) => (
                     <div
                       key={card.athleteId}
                       title={card.name}
@@ -571,19 +519,19 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
               </div>
 
-              <div aria-label={`Formation ${displayedFormation.code}`} className="sb-auction-formation-tag">
-                {displayedFormation.code}
+              <div aria-label={`Formation ${myFormationSpec.code}`} className="sb-auction-formation-tag">
+                {myFormationSpec.code}
               </div>
 
               <div ref={pitchContainerRef} className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
                 <FormationRows
-                  rows={displayedVisualRows}
+                  rows={visualRows}
                   cardWidth={pitchCardSize.cardWidth}
                   cardHeight={pitchCardSize.cardHeight}
                   colGap={pitchCardSize.colGap}
                   renderSlot={(row, index) => {
                     const slotKey = `${row.pos}-${index}`;
-                    const card = displayedSlots[slotKey];
+                    const card = sm.myPitchSlots[slotKey];
                     const target = selectingSlot?.position === row.pos;
                     return (
                       <div
@@ -638,17 +586,17 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                 <div className="sb-auction-power-row flex flex-nowrap items-center">
                   {MYSTERY_POWER_CARDS.map((powerId) => {
-                    const evaluation = displayedScore.powerEvals[powerId];
+                    const evaluation = myLiveScore.powerEvals[powerId];
                     const raw = evaluation?.status ?? 'UNAVAILABLE';
                     const usable = raw === 'READY' || raw === 'SELECTING';
-                    const status = usable && !inspectingOther && !canUsePowerCards ? 'RESTRICTED' : raw;
+                    const status = usable && !canUsePowerCards ? 'RESTRICTED' : raw;
                     const lit = status === 'ACTIVE' || status === 'READY' || status === 'SELECTING';
                     return (
                       <div
                         key={powerId}
                         className={`sb-auction-power-slot rounded-[13px] transition-all duration-200 ${
                           lit ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]' : 'opacity-85'
-                        } ${inspectingOther ? '' : 'hover:scale-[1.04] hover:z-20'}`}
+                        } hover:scale-[1.04] hover:z-20`}
                       >
                         <SpecPowerTradingCard
                           powerId={powerId}
@@ -657,7 +605,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                           tooltip={evaluation?.disabledReason ?? POWER_CARD_BY_ID[powerId]?.title}
                           backgroundImage={AUCTION_POWER_CARD_ART[powerId]}
                           matchPlayerAspect
-                          onClick={inspectingOther ? undefined : () => handlePowerCardClick(powerId)}
+                          onClick={() => handlePowerCardClick(powerId)}
                         />
                       </div>
                     );
@@ -672,11 +620,8 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             <TriviaPanel
               sm={sm}
               trivia={trivia}
-              isEnded={isEnded}
               isMyTurn={isMyTurn}
               activeName={activeSeatName}
-              winnerName={winnerSummary?.seatIndex === sm.mySeatIndex ? 'You' : winnerSummary?.displayName ?? 'Winner'}
-              rematchLabel={!room.isHost && myRematchVoted ? 'Ready' : 'Rematch'}
               selectedReward={selectedRewardCard}
               onSelectReward={(card) => {
                 playCardDraw(settings.soundEnabled);
@@ -703,8 +648,6 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 playCardPlace(settings.soundEnabled);
                 sendWs({ type: 'TRIVIA_SKIP_REWARD' });
               }}
-              onRematch={() => sendWs({ type: 'REMATCH' })}
-              onShowResults={() => setShowVictoryModal(true)}
             />
           </aside>
         </div>
@@ -749,7 +692,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
         {showHotModal && sm.specialCard && (
           <HotPlayerModal
             card={sm.specialCard}
-            teammates={myHotTeammates}
+            teammates={teammateCount}
             onOpenRulebook={() => {
               setShowHotModal(false);
               setShowRulebook(true);
@@ -758,138 +701,29 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
           />
         )}
 
-        {/* VICTORY & TRIVIA STATISTICS MODAL */}
-        {isEnded && showVictoryModal && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Trivia Match Results"
-            className="fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-400/50 bg-gradient-to-b from-[#081C4C] to-[#030D26] p-5 shadow-2xl">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-amber-400/20 border border-amber-300/60 flex items-center justify-center">
-                    <Trophy className="w-6 h-6 text-amber-300" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300">
-                      Trivia Mode · {sm.league}
-                    </div>
-                    <h2 className="font-display text-2xl font-black uppercase text-white">
-                      {winnerSummary?.displayName ?? 'Champion'} Wins!
-                    </h2>
-                    <p className="text-xs text-amber-200">
-                      {sm.finishReason ?? '85+ PTS & 3 Hot Teammates Victory'}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowVictoryModal(false)}
-                  aria-label="Close results to inspect squads"
-                  className="p-2 rounded-lg border border-blue-400/40 bg-blue-950/60 hover:bg-blue-900 text-slate-200 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Trivia Match Statistics Table */}
-              <div className="mt-4 overflow-x-auto rounded-xl border border-blue-400/35 bg-[#04102E]">
-                <table className="w-full text-left text-xs font-mono">
-                  <thead>
-                    <tr className="border-b border-blue-400/30 bg-[#0A225A] text-blue-200 uppercase text-[10px]">
-                      <th className="px-3 py-2">Manager</th>
-                      <th className="px-2 py-2 text-right">Score</th>
-                      <th className="px-2 py-2 text-right">TM</th>
-                      <th className="px-2 py-2 text-right">Q</th>
-                      <th className="px-2 py-2 text-right">Right</th>
-                      <th className="px-2 py-2 text-right">Acc %</th>
-                      <th className="px-2 py-2 text-right">E/M/H</th>
-                      <th className="px-2 py-2 text-right">Hints</th>
-                      <th className="px-2 py-2 text-right">Moves</th>
-                      <th className="px-2 py-2 text-right">Powers</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-blue-400/15">
-                    {sortedStandings.map((row, idx) => {
-                      const st = trivia.seatStats[row.seatIndex];
-                      const attempted = st?.questionsAttempted ?? 0;
-                      const correct = st?.correctAnswers ?? 0;
-                      const acc = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-                      const isWinner = row.seatIndex === sm.winnerSeat;
-                      return (
-                        <tr
-                          key={row.seatIndex}
-                          className={
-                            isWinner
-                              ? 'bg-amber-500/15 text-amber-100 font-bold'
-                              : row.seatIndex === sm.mySeatIndex
-                              ? 'bg-blue-500/15 text-white'
-                              : 'text-slate-200'
-                          }
-                        >
-                          <td className="px-3 py-2 font-display font-bold whitespace-nowrap">
-                            {idx + 1}. {row.displayName}
-                            {row.seatIndex === sm.mySeatIndex ? ' (You)' : ''}
-                          </td>
-                          <td className="px-2 py-2 text-right font-black text-amber-300">
-                            {row.liveScore}
-                          </td>
-                          <td className="px-2 py-2 text-right">
-                            {row.teammatesCount ?? 0}/3
-                          </td>
-                          <td className="px-2 py-2 text-right">{attempted}</td>
-                          <td className="px-2 py-2 text-right text-emerald-300">{correct}</td>
-                          <td className="px-2 py-2 text-right">{acc}%</td>
-                          <td className="px-2 py-2 text-right">
-                            {st ? `${st.easyCorrect}/${st.mediumCorrect}/${st.hardCorrect}` : '0/0/0'}
-                          </td>
-                          <td className="px-2 py-2 text-right">{st?.hintsUsed ?? 0}</td>
-                          <td className="px-2 py-2 text-right">{st?.transfersCompleted ?? 0}</td>
-                          <td className="px-2 py-2 text-right">{st?.powerCardsActivated ?? 0}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowVictoryModal(false)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-blue-400/50 bg-[#0A225A] hover:bg-[#12337E] text-white font-display text-xs font-extrabold uppercase cursor-pointer"
-                >
-                  <Eye className="w-4 h-4" />
-                  View Squads
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()
-                  }
-                  className="px-4 py-2.5 rounded-xl border border-slate-500/60 bg-slate-800 hover:bg-slate-700 text-white font-display text-xs font-extrabold uppercase cursor-pointer"
-                >
-                  {room.isHost ? 'Back to Lobby' : 'Leave Room'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendWs({ type: 'REMATCH' })}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-105 text-slate-950 font-display text-xs font-black uppercase cursor-pointer shadow-lg"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  {room.isHost
-                    ? room.rematchVotes.length > 0
-                      ? `Rematch (${room.rematchVotes.length} Ready)`
-                      : 'Rematch'
-                    : myRematchVoted
-                    ? 'Ready for Rematch'
-                    : 'Vote Rematch'}
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* RESULT PAGES */}
+        {isEnded && (
+          <MatchResults
+            rows={resultRows}
+            mySeatIndex={sm.mySeatIndex}
+            winnerSeatIndex={sm.winnerSeat ?? undefined}
+            youWon={sm.winnerSeat === sm.mySeatIndex}
+            isPracticeMode={false}
+            fourLines={usesFourLines(TRIVIA_MODE_DEF.id)}
+            finishLabel="Final Whistle"
+            rematchLabel={
+              room.isHost
+                ? room.rematchVotes.length > 0
+                  ? `Rematch (${room.rematchVotes.length} Ready)`
+                  : 'Rematch'
+                : myRematchVoted
+                ? 'Ready for Rematch'
+                : 'Vote Rematch'
+            }
+            leaveLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            onRematch={() => sendWs({ type: 'REMATCH' })}
+            onLeave={() => (room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom())}
+          />
         )}
 
         {/* ROOM MENU MODAL */}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Brain, Check, Clock, Flame, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
+import { Brain, Check, Clock, Flame, Lightbulb, SkipForward, X } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
@@ -73,11 +73,8 @@ const TriviaTitle: React.FC<{ children: string }> = ({ children }) => (
 interface TriviaPanelProps {
   sm: SoccerMatchSnapshot;
   trivia: TriviaMatchSnapshotState;
-  isEnded: boolean;
   isMyTurn: boolean;
   activeName: string;
-  winnerName: string;
-  rematchLabel: string;
   selectedReward: PlayerCard | null;
   onSelectReward: (card: PlayerCard) => void;
   onSameQuestion: () => void;
@@ -86,8 +83,6 @@ interface TriviaPanelProps {
   onHotRush: (on: boolean) => void;
   onAnswer: (answer: string) => void;
   onSkipReward: () => void;
-  onRematch: () => void;
-  onShowResults: () => void;
 }
 
 /**
@@ -95,10 +90,10 @@ interface TriviaPanelProps {
  * main button of the moment in the Final Whistle's place.
  */
 export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
-  const { sm, trivia, isEnded, isMyTurn, activeName, rematchLabel } = props;
+  const { sm, trivia, isMyTurn, activeName } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
-  const answering = !isEnded && phase === 'QUESTION_ACTIVE';
+  const answering = phase === 'QUESTION_ACTIVE';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
   const [draft, setDraft] = useState('');
   const questionId = question?.questionId;
@@ -106,29 +101,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
 
   let body: React.ReactNode;
   let action: React.ReactNode;
-  if (isEnded) {
-    body = (
-      <>
-        <div className="trv-hero trv-hero--won">
-          <Trophy aria-hidden="true" />
-          <strong style={textLength(props.winnerName)}>{props.winnerName}</strong>
-          <span>{sm.winnerSeat === sm.mySeatIndex ? 'win the match' : 'wins the match'}</span>
-        </div>
-        <TriviaTable sm={sm} trivia={trivia} />
-      </>
-    );
-    action = (
-      <>
-        <button type="button" className="sb-auction-bid-btn trv-btn-red" onClick={props.onRematch}>
-          <RotateCcw aria-hidden="true" />
-          {rematchLabel}
-        </button>
-        <button type="button" className="sb-auction-bid-btn sb-auction-bid-go" onClick={props.onShowResults}>
-          Results
-        </button>
-      </>
-    );
-  } else if (!isMyTurn) {
+  if (!isMyTurn) {
     const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
     const rival = sm.seatSummaries.find((seat) => seat.seatIndex === sm.activeSeatIndex);
     body = (
@@ -424,39 +397,5 @@ const TriviaWaiting: React.FC<{
         </div>
       </div>
     </>
-  );
-};
-
-/** Everyone's points and hot teammates, best squad first. */
-const TriviaTable: React.FC<{ sm: SoccerMatchSnapshot; trivia: TriviaMatchSnapshotState }> = ({ sm, trivia }) => {
-  const rows = [...sm.seatSummaries].sort((a, b) => {
-    if (a.seatIndex === sm.winnerSeat) return -1;
-    if (b.seatIndex === sm.winnerSeat) return 1;
-    return b.liveScore - a.liveScore || (b.teammatesCount ?? 0) - (a.teammatesCount ?? 0);
-  });
-  return (
-    <table className="trv-table" data-seats={rows.length}>
-      <thead>
-        <tr>
-          <th scope="col">Manager</th>
-          <th scope="col">Right</th>
-          <th scope="col">Hot</th>
-          <th scope="col">Points</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const stats = trivia.seatStats[row.seatIndex];
-          return (
-            <tr key={row.seatIndex} className={row.seatIndex === sm.mySeatIndex ? 'is-me' : undefined}>
-              <th scope="row">{row.seatIndex === sm.mySeatIndex ? 'You' : row.displayName}</th>
-              <td>{`${stats?.correctAnswers ?? 0}/${stats?.questionsAttempted ?? 0}`}</td>
-              <td>{`${row.teammatesCount ?? 0}/${TRIVIA_RULES.minHotTeammates}`}</td>
-              <td>{row.liveScore}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 };

@@ -350,12 +350,6 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   color: #fff;
 }
 
-.trv-btn-red {
-  border-color: #fb7185;
-  background: linear-gradient(#e11d38, #b91c1c);
-  color: #fff;
-}
-
 .trv-action .trv-same,
 .trv-goal {
   display: flex;
@@ -523,11 +517,6 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 }
 
 /* The final table needs the room */
-.trv-hero--won {
-  --name: 64px;
-  --tone: 250, 190, 30;
-}
-
 .trv-hero > small {
   color: #ffd23f;
   font-size: calc(var(--big) * 1.25);
@@ -564,51 +553,6 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   font-size: var(--big);
 }
 
-.trv-table {
-  flex: none;
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--mid);
-  font-variant-numeric: tabular-nums;
-}
-
-.trv-table thead {
-  color: #93c5fd;
-  font-size: calc(var(--small) * 0.9);
-}
-
-.trv-table :is(th, td) {
-  height: calc(var(--mid) * 2.1);
-  padding: 0 7px;
-  border-bottom: 1px solid rgba(96, 165, 250, 0.22);
-  text-align: right;
-}
-
-.trv-table thead th {
-  height: calc(var(--mid) * 1.6);
-}
-
-.trv-table th:first-child {
-  width: 40%;
-  max-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trv-table td:last-child {
-  color: #ffd23f;
-}
-
-.trv-table .is-me {
-  background: rgba(59, 130, 246, 0.24);
-}
-
-.trv-table[data-seats='5'] tbody :is(th, td) {
-  height: calc(var(--mid) * 1.75);
-}
-
 /* The phone arena is drawn at 0.72, so its text starts larger */
 html[data-screen='phone'] .trv-panel {
   --pad: 10px;
@@ -623,18 +567,6 @@ html[data-screen='phone'] .trv-panel {
 
 html[data-screen='phone'] .trv-timer {
   height: 5px;
-}
-
-html[data-screen='phone'] .trv-table :is(th, td) {
-  height: 32px;
-}
-
-html[data-screen='phone'] .trv-table thead th {
-  height: 24px;
-}
-
-html[data-screen='phone'] .trv-table[data-seats='5'] :is(th, td) {
-  height: 27px;
 }
 
 html[data-screen='phone'] .trv-prompt {

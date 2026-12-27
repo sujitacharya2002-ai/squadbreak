@@ -4165,13 +4165,16 @@ export class MultiplayerRoomManager {
     }
 
     // Auction Mode: caller (Final Whistle or Last Manager Standing) wins if not eliminated; otherwise highest surviving score.
+    // Trivia Mode: the first manager to reach both goals wins on the spot.
     // Mystery Mode & Lv.2+ determine final winner by highest total score (including +20 caller / -20 rival adjustment).
     match.winnerSeat =
       modeDef.id === 'mode-auction'
         ? callerSeat !== null && !eliminatedSet.has(callerSeat)
           ? callerSeat
           : bestNonEliminatedSeat ?? bestSeat
-        : modeDef.id === 'mode-balance' && callerSeat !== null && phase !== 'ENDED_EMPTY_DECK'
+        : (modeDef.id === 'mode-balance' || modeDef.id === 'mode-trivia') &&
+          callerSeat !== null &&
+          phase !== 'ENDED_EMPTY_DECK'
         ? callerSeat
         : bestSeat;
 

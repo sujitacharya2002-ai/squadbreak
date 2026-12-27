@@ -150,8 +150,8 @@ const MODES: Record<
       },
       {
         icon: <Trophy color={YELLOW} />,
-        title: 'Win immediately',
-        text: `First manager to reach ${TRIVIA.winningPointsTarget}+ points and ${TEAMMATES} Hot Player teammates wins on the spot.`,
+        title: 'Final whistle',
+        text: `Reach ${TRIVIA.winningPointsTarget}+ points and ${TEAMMATES} Hot Teammates first to end the match and win. Everyone else loses ${TRIVIA.defeatPenalty} points.`,
       },
     ],
   },
@@ -164,7 +164,7 @@ function scoreRows(mode: RulebookMode) {
     { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },
     {
       value: `+${scoring.callerBonus}`,
-      label: mode === 'auction' ? 'Final whistle' : mode === 'trivia' ? 'Instant victory' : 'Whistle or knockout',
+      label: mode === 'mystery' ? 'Whistle or knockout' : 'Final whistle',
       color: GREEN,
     },
     { value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED },

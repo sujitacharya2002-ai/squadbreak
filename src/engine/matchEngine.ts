@@ -213,11 +213,13 @@ export function scoreSinglePlayerSquad(params: {
   let modePenaltyPoints = 0;
   let totalMatchPoints = rawMatchTotal;
 
-  if (isBalancedMode || isMysteryMode || isAuctionMode) {
+  if (isBalancedMode || isMysteryMode || isAuctionMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED
       : isMysteryMode
       ? MODE_SCORING_RULES.MYSTERY
+      : isTriviaMode
+      ? MODE_SCORING_RULES.TRIVIA
       : MODE_SCORING_RULES.AUCTION;
     if (isShowdownEnded) {
       if (

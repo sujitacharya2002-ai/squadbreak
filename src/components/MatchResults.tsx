@@ -8,15 +8,29 @@ import { useGameCanvasPortalTarget } from './GameViewport';
 import type { MatchRankingRow } from './GameOverlays';
 import { PlayerTradingCard } from './PlayerTradingCard';
 
+/** The part of a final standing that the result pages show. */
+export type MatchResultRow = Pick<
+  MatchRankingRow,
+  | 'seatIndex'
+  | 'name'
+  | 'formationCode'
+  | 'formationId'
+  | 'pitchSlots'
+  | 'basePoints'
+  | 'teammateBonusPoints'
+  | 'powerBonusPts'
+  | 'netScore'
+>;
+
 const signed = (points: number) =>
   points > 0 ? `+${points}` : points < 0 ? `−${Math.abs(points)}` : '0';
 
-const isEliminated = (row: MatchRankingRow) => / · ELIMINATED$/.test(row.name);
-const plainName = (row: MatchRankingRow) =>
+const isEliminated = (row: MatchResultRow) => / · ELIMINATED$/.test(row.name);
+const plainName = (row: MatchResultRow) =>
   row.name.replace(/ · ELIMINATED$/, '').replace(/\s*\(you\)$/i, '');
 
 /** Big total plus the lines that add up to it. */
-const PointsPanel: React.FC<{ row: MatchRankingRow; isMe: boolean; isWinner: boolean }> = ({
+const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: boolean }> = ({
   row,
   isMe,
   isWinner,
@@ -45,7 +59,7 @@ const PointsPanel: React.FC<{ row: MatchRankingRow; isMe: boolean; isWinner: boo
   );
 };
 
-const Squad: React.FC<{ row: MatchRankingRow; fourLines: boolean }> = ({ row, fourLines }) => {
+const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fourLines }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const formation = resolveFormation(row.formationId ?? row.formationCode);
   const rows = getFormationVisualRows(formation, fourLines);
@@ -96,7 +110,7 @@ const Squad: React.FC<{ row: MatchRankingRow; fourLines: boolean }> = ({ row, fo
 
 export interface MatchResultsProps {
   /** Final standings, best first. */
-  rows: MatchRankingRow[];
+  rows: MatchResultRow[];
   mySeatIndex: number;
   winnerSeatIndex?: number;
   youWon: boolean;
@@ -132,7 +146,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   const inspected =
     inspectedSeat === null ? null : rows.find((r) => r.seatIndex === inspectedSeat) ?? you;
   const winner = rows.find((r) => r.seatIndex === winnerSeatIndex);
-  const seatName = (row: MatchRankingRow) => (row.seatIndex === mySeatIndex ? 'You' : plainName(row));
+  const seatName = (row: MatchResultRow) => (row.seatIndex === mySeatIndex ? 'You' : plainName(row));
 
   const rematchButton = (
     <button type="button" className="sb-ft-btn sb-ft-btn--red" onClick={onRematch}>
