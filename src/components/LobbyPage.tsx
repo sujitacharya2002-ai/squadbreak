@@ -551,7 +551,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                       <b>{TRIVIA_RULES.minHotTeammates}</b>
                     </div>
                     <div className="lob-bid" style={{ color: '#38BDF8' }}>
-                      <span>Turn</span>
+                      <span>Answer</span>
                       <b>{TRIVIA_RULES.turnDurationSec}s</b>
                     </div>
                     <div className="lob-bid" style={{ color: '#2EE8B5' }}>

@@ -8,7 +8,9 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   --pad: 14px;
   --hdr: 42px;
   --gap: 12px;
-  --big: 24px;
+  --title: 40px;
+  --name: 96px;
+  --big: 26px;
   --mid: 18px;
   --small: 15px;
   display: flex;
@@ -19,7 +21,9 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   overflow: hidden;
   border: 1px solid rgba(59, 130, 246, 0.6);
   border-radius: 12px;
-  background: #071948;
+  background:
+    radial-gradient(130% 55% at 50% 0, rgba(37, 99, 235, 0.38), transparent),
+    linear-gradient(#081c55, #040e30);
   color: #fff;
   font-family: var(--font-display);
   font-weight: 800;
@@ -105,15 +109,19 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   min-height: 0;
 }
 
+/* Lines measured by --len are sized from the width of the box */
 .trv-body {
+  container-type: inline-size;
   padding: var(--pad);
 }
 
 .trv-title {
   flex: none;
-  font-size: var(--big);
+  padding: 0.12em 0;
+  font-size: min(var(--title), calc(200 * var(--cqw) / var(--len)));
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
 }
 
 /* ---- Pick a question ---- */
@@ -127,80 +135,54 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 
 .trv-level {
   --tone: 59, 130, 246;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  --deep: 12, 32, 90;
+  position: relative;
   min-width: 0;
-  padding: 0 16px;
-  border: 1.5px solid rgb(var(--tone));
-  border-radius: 12px;
-  background: linear-gradient(100deg, rgba(var(--tone), 0.42), rgba(var(--tone), 0.1));
+  overflow: hidden;
+  border: 2px solid rgb(var(--tone));
+  border-radius: 14px;
+  /* A light band across the colour, like the shine on the player cards */
+  background:
+    linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.14) 32% 46%, transparent 46% 52%, rgba(255, 255, 255, 0.08) 52% 57%, transparent 57%),
+    linear-gradient(160deg, rgba(var(--tone), 0.95), rgb(var(--deep)) 85%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px rgba(0, 0, 0, 0.35);
+  color: #fff;
   cursor: pointer;
-  text-align: left;
+  font-size: calc(var(--title) * 0.9);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  text-transform: uppercase;
 }
 
 .trv-level--easy {
-  --tone: 34, 197, 94;
+  --tone: 22, 163, 74;
+  --deep: 3, 58, 32;
 }
 
 .trv-level--medium {
-  --tone: 250, 190, 30;
+  --tone: 217, 150, 10;
+  --deep: 84, 48, 2;
 }
 
 .trv-level--hard {
-  --tone: 244, 63, 94;
+  --tone: 225, 29, 72;
+  --deep: 84, 6, 30;
 }
 
 .trv-level:not(:disabled):hover {
-  filter: brightness(1.15);
+  filter: brightness(1.12);
+}
+
+.trv-level:not(:disabled):active {
+  transform: scale(0.98);
 }
 
 .trv-level:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.trv-level strong {
-  flex: none;
-  font-size: var(--big);
-  font-weight: 800;
-}
-
-.trv-tiers {
-  display: flex;
-  gap: 6px;
-}
-
-.trv-tier {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  aspect-ratio: 5 / 7;
-  border: 2px solid;
-  border-radius: 7px;
-  font-size: 19px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
-}
-
-.trv-tier--bronze {
-  border-color: #f3b78d;
-  background: linear-gradient(160deg, #c9713a, #5d2a10);
-}
-
-.trv-tier--silver {
-  border-color: #eef3f9;
-  background: linear-gradient(160deg, #a9b6c6, #44505f);
-}
-
-.trv-tier--gold {
-  border-color: #ffe58a;
-  background: linear-gradient(160deg, #d9a417, #5e4204);
-}
-
-.trv-tier--elite {
-  border-color: #dcb6ff;
-  background: linear-gradient(160deg, #9333ea, #3b0f73);
+  filter: saturate(0.35);
+  opacity: 0.45;
 }
 
 /* ---- The question ---- */
@@ -250,7 +232,7 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   justify-content: safe center;
   min-height: 0;
   overflow-y: auto;
-  font-size: calc(var(--big) * 1.1);
+  font-size: calc(var(--big) * 1.14);
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
@@ -474,33 +456,53 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 
 /* ---- Waiting, turn done and match over ---- */
 .trv-hero {
+  --tone: 59, 130, 246;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 0;
+  background: radial-gradient(closest-side, rgba(var(--tone), 0.38), transparent);
   text-align: center;
 }
 
+.trv-hero--easy {
+  --tone: 34, 197, 94;
+}
+
+.trv-hero--medium {
+  --tone: 250, 190, 30;
+}
+
+.trv-hero--hard {
+  --tone: 244, 63, 94;
+}
+
 .trv-hero > svg {
-  width: calc(var(--big) * 1.8);
-  height: calc(var(--big) * 1.8);
+  width: calc(var(--big) * 2.2);
+  height: calc(var(--big) * 2.2);
   color: #ffd23f;
 }
 
 .trv-hero strong {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: calc(var(--big) * 1.35);
-  line-height: 1.15;
-  text-overflow: ellipsis;
+  font-size: min(var(--name), calc(168 * var(--cqw) / var(--len)));
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+/* The final table needs the room */
+.trv-hero--won {
+  --name: 64px;
+  --tone: 250, 190, 30;
 }
 
 .trv-hero > span {
   color: #bfdbfe;
-  font-size: var(--mid);
+  font-size: var(--big);
 }
 
 .trv-signed {
@@ -517,7 +519,13 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 }
 
 .trv-hero .trv-chips {
-  margin-top: 8px;
+  min-height: calc(var(--big) * 1.8);
+  margin-top: 14px;
+}
+
+.trv-hero .trv-chip {
+  padding: 0.3em 1.1em;
+  font-size: var(--big);
 }
 
 .trv-tip {
@@ -578,7 +586,9 @@ html[data-screen='phone'] .trv-panel {
   --pad: 10px;
   --hdr: 36px;
   --gap: 8px;
-  --big: 23px;
+  --title: 36px;
+  --name: 84px;
+  --big: 24px;
   --mid: 18px;
   --small: 16px;
 }
@@ -597,4 +607,8 @@ html[data-screen='phone'] .trv-table thead th {
 
 html[data-screen='phone'] .trv-table[data-seats='5'] :is(th, td) {
   height: 27px;
+}
+
+html[data-screen='phone'] .trv-prompt {
+  font-size: calc(var(--big) * 1.04);
 }

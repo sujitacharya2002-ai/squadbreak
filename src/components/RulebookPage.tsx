@@ -130,8 +130,8 @@ const MODES: Record<
       },
       {
         icon: <Timer color={BLUE} />,
-        title: `${TRIVIA_RULES.turnDurationSec}-second private turn`,
-        text: 'Type the 2005–present player or club name before the clock hits zero. Rivals cannot see your question.',
+        title: `${TRIVIA_RULES.turnDurationSec} seconds to answer`,
+        text: 'The clock starts when your question is revealed and stops when you answer. Rivals cannot see your question.',
       },
       {
         icon: <Lightbulb color={YELLOW} />,

@@ -3,7 +3,6 @@ import { ArrowRight, Brain, Check, Clock, Lightbulb, RotateCcw, SkipForward, Tro
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
-  TRIVIA_REWARD_DISTRIBUTIONS,
   TRIVIA_RULES,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
@@ -62,15 +61,13 @@ const TriviaClock: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: numb
   );
 };
 
-/** The three players a level can offer, as small coloured cards with their points. */
-const RewardTiers: React.FC<{ difficulty: TriviaDifficulty }> = ({ difficulty }) => (
-  <span className="trv-tiers" role="img" aria-label={TRIVIA_DIFFICULTY_META[difficulty].rewardSummary}>
-    {TRIVIA_REWARD_DISTRIBUTIONS[difficulty].map((tier, index) => (
-      <span key={index} className={`trv-tier trv-tier--${tier.toLowerCase()}`}>
-        {CARD_TIER_RULES[tier].points}
-      </span>
-    ))}
-  </span>
+/** Lets the CSS size a line to its length, so long names and titles stay on one line. */
+const textLength = (text: string) => ({ '--len': Math.max(text.length, 3) }) as React.CSSProperties;
+
+const TriviaTitle: React.FC<{ children: string }> = ({ children }) => (
+  <h2 className="trv-title" style={textLength(children)} aria-live="polite">
+    {children}
+  </h2>
 );
 
 interface TriviaPanelProps {
@@ -101,6 +98,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const { sm, trivia, isEnded, isMyTurn, activeName, rematchLabel } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
+  const answering = phase === 'QUESTION_ACTIVE';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
   const [draft, setDraft] = useState('');
   const questionId = question?.questionId;
@@ -111,9 +109,9 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   if (isEnded) {
     body = (
       <>
-        <div className="trv-hero">
+        <div className="trv-hero trv-hero--won">
           <Trophy aria-hidden="true" />
-          <strong>{props.winnerName}</strong>
+          <strong style={textLength(props.winnerName)}>{props.winnerName}</strong>
           <span>{sm.winnerSeat === sm.mySeatIndex ? 'win the match' : 'wins the match'}</span>
         </div>
         <TriviaTable sm={sm} trivia={trivia} />
@@ -132,7 +130,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     );
   } else if (!isMyTurn) {
     const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
-    body = <TriviaWaiting sm={sm} trivia={trivia} activeName={activeName} />;
+    body = <TriviaWaiting trivia={trivia} activeName={activeName} />;
     action = (
       <div className="trv-goal">
         <strong>To win</strong>
@@ -146,7 +144,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     const canRepeat = phase === 'QUESTION_SELECTION' && trivia.sameQuestionAvailable && previous !== null;
     body = (
       <>
-        <h2 className="trv-title">Pick a question</h2>
+        <TriviaTitle>Pick a question</TriviaTitle>
         <div className="trv-rows">
           {DIFFICULTIES.map((difficulty) => {
             const open = trivia.difficultyAvailability[difficulty];
@@ -156,11 +154,10 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
                 type="button"
                 className={`trv-level trv-level--${difficulty.toLowerCase()}`}
                 disabled={!open?.available}
-                title={open?.available ? undefined : open?.reason}
+                title={open?.available ? TRIVIA_DIFFICULTY_META[difficulty].rewardSummary : open?.reason}
                 onClick={() => props.onDifficulty(difficulty)}
               >
-                <strong>{TRIVIA_DIFFICULTY_META[difficulty].label}</strong>
-                <RewardTiers difficulty={difficulty} />
+                {TRIVIA_DIFFICULTY_META[difficulty].label}
               </button>
             );
           })}
@@ -183,7 +180,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         )}
       </button>
     );
-  } else if (phase === 'QUESTION_ACTIVE' && question) {
+  } else if (answering && question) {
     const answer = draft.trim();
     body = (
       <TriviaQuestion
@@ -212,12 +209,13 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
             <strong>Correct!</strong> {question?.correctAnswer}
           </span>
         </div>
-        <h2 className="trv-title" aria-live="polite">
+        <TriviaTitle>
           {chosen ? `Tap a glowing ${triviaPositionLabel(chosen.position)}` : 'Pick your player'}
-        </h2>
+        </TriviaTitle>
         <div className="trv-rows">
           {trivia.privateRewardOptions.map((card) => {
             const teammate = isSpecialPlayerTeammate(card, sm.specialCard);
+            const points = CARD_TIER_RULES[getCardRarityKey(card)].points;
             return (
               <button
                 key={card.athleteId}
@@ -232,7 +230,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
                 <span className="trv-reward-text">
                   <strong>{card.name}</strong>
                   <span>
-                    {triviaPositionLabel(card.position)} · {CARD_TIER_RULES[getCardRarityKey(card)].points} pts
+                    {triviaPositionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
                   </span>
                   {teammate && <em>Hot teammate</em>}
                 </span>
@@ -256,7 +254,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         : null;
     body = (
       <>
-        <h2 className="trv-title">{signed ? 'New signing' : 'Squad updated'}</h2>
+        <TriviaTitle>{signed ? 'New signing' : 'Squad updated'}</TriviaTitle>
         <div className="trv-signed">
           {signed && (
             <div>
@@ -278,12 +276,17 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   return (
     <>
       <div className={`trv-panel ${isMyTurn ? 'is-mine' : ''}`}>
-        <div className="trv-hdr">
-          <Brain aria-hidden="true" />
-          <span>Trivia</span>
-          <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={!isEnded} />
-        </div>
-        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={!isEnded} bar />
+        {/* On your turn the bar comes with the clock, once the question is revealed */}
+        {!isEnded && (answering || !isMyTurn) && (
+          <>
+            <div className="trv-hdr">
+              <Brain aria-hidden="true" />
+              <span>Trivia</span>
+              <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} />
+            </div>
+            <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} bar />
+          </>
+        )}
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>
@@ -374,13 +377,13 @@ function outcomeText(outcome: TriviaPublicOutcome): string {
   }
 }
 
-const TriviaWaiting: React.FC<{ sm: SoccerMatchSnapshot; trivia: TriviaMatchSnapshotState; activeName: string }> = ({
-  sm,
+const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; activeName: string }> = ({
   trivia,
   activeName,
 }) => {
   const wrong = trivia.myLastWrongFeedback;
   const outcome = trivia.lastPublicOutcome;
+  const level = trivia.activeDifficulty;
   const doing = {
     QUESTION_SELECTION: 'is choosing a question',
     DIFFICULTY_SELECTION: 'is choosing a question',
@@ -402,21 +405,15 @@ const TriviaWaiting: React.FC<{ sm: SoccerMatchSnapshot; trivia: TriviaMatchSnap
           <span>{outcome ? outcomeText(outcome) : 'Answer right to win a player'}</span>
         </div>
       )}
-      <div className="trv-hero">
-        <strong>{activeName}</strong>
+      <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>
+        <strong style={textLength(activeName)}>{activeName}</strong>
         <span>{doing}</span>
         <div className="trv-chips">
-          {trivia.activeDifficulty && (
-            <>
-              <span className={`trv-chip trv-chip--${trivia.activeDifficulty.toLowerCase()}`}>
-                {TRIVIA_DIFFICULTY_META[trivia.activeDifficulty].label}
-              </span>
-              <span className="trv-chip">{trivia.activeCategory}</span>
-            </>
+          {level && (
+            <span className={`trv-chip trv-chip--${level.toLowerCase()}`}>{TRIVIA_DIFFICULTY_META[level].label}</span>
           )}
         </div>
       </div>
-      <TriviaTable sm={sm} trivia={trivia} />
     </>
   );
 };

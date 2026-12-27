@@ -332,6 +332,7 @@ export interface TriviaPublicOutcome {
 export interface TriviaMatchSnapshotState {
   turnPhase: TriviaTurnPhase;
   turnStartedAt: number;
+  /** When the answer clock runs out. Only runs during QUESTION_ACTIVE; 0 before a question is revealed. */
   turnExpiresAt: number;
   turnDurationSec: number;
   activeDifficulty: TriviaDifficulty | null;

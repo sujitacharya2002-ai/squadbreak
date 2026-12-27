@@ -677,9 +677,9 @@ export const TRIVIA_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '8.5/10',
   difficultyNumeric: 8.5,
-  shortSummary: `Answer to Build · 30s Turns · 3 Hints · ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates`,
+  shortSummary: `Answer to Build · 30s Answers · 3 Hints · ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates`,
   winningConditionSummary:
-    `Answer football trivia on your 30-second turn to unlock 3 player cards by difficulty (Easy: 2 Bronze + 1 Silver, Medium: 2 Silver + 1 Gold, Hard: 2 Gold + 1 Elite), recruit 1 player to upgrade your XI, activate Power Cards, and immediately win at ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS with ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates.`,
+    `Answer football trivia within 30 seconds to unlock 3 player cards by difficulty (Easy: 2 Bronze + 1 Silver, Medium: 2 Silver + 1 Gold, Hard: 2 Gold + 1 Elite), recruit 1 player to upgrade your XI, activate Power Cards, and immediately win at ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ PTS with ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates.`,
   ko100Summary: `Instant Victory at ${MODE_SCORING_RULES.TRIVIA.winningPointsTarget}+ Squad Points & ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates in a legal XI (+${MODE_SCORING_RULES.TRIVIA.callerBonus} PTS Winner Bonus, -${MODE_SCORING_RULES.TRIVIA.defeatPenalty} PTS to rivals)`,
   objectives: [
     {

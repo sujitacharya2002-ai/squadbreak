@@ -1731,7 +1731,7 @@ export class MultiplayerRoomManager {
             turnOrderCursor: 0,
             turnPhase: 'QUESTION_SELECTION',
             turnStartedAt: now,
-            turnExpiresAt: now + TRIVIA_RULES.turnDurationSec * 1000,
+            turnExpiresAt: 0,
             turnDurationSec: TRIVIA_RULES.turnDurationSec,
             availablePool,
             matchUsedQuestionIds: [],
@@ -2764,9 +2764,10 @@ export class MultiplayerRoomManager {
     }
     if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
 
-    // Trivia Mode: strict 30-second server-authoritative turn timer (never reset or extended mid-turn)
+    // Trivia Mode: a strict 30-second server clock that runs only while a revealed question is being answered
     const trv = room.match.triviaData;
     if (trv) {
+      if (trv.turnPhase !== 'QUESTION_ACTIVE') return;
       const expectedTurn = room.match.turnNumber;
       const expectedSeat = room.match.activeSeatIndex;
       const delayMs = Math.max(50, trv.turnExpiresAt - Date.now());
@@ -2776,6 +2777,7 @@ export class MultiplayerRoomManager {
         const curTrv = room.match.triviaData;
         if (
           !curTrv ||
+          curTrv.turnPhase !== 'QUESTION_ACTIVE' ||
           room.match.turnNumber !== expectedTurn ||
           room.match.activeSeatIndex !== expectedSeat
         ) {
@@ -5576,7 +5578,7 @@ export class MultiplayerRoomManager {
     const now = Date.now();
     trv.turnPhase = 'QUESTION_SELECTION';
     trv.turnStartedAt = now;
-    trv.turnExpiresAt = now + trv.turnDurationSec * 1000;
+    trv.turnExpiresAt = 0;
     match.turnStartedAt = now;
 
     // Safeguard: verify at least one playable difficulty or Same Question exists for the next seat
@@ -5626,6 +5628,22 @@ export class MultiplayerRoomManager {
     }
   }
 
+  /** Reveals a question to the active seat and starts its answer clock. */
+  private startTriviaQuestion(trv: InternalTriviaMatchData, question: ServerTriviaQuestion): void {
+    trv.activeQuestion = {
+      question,
+      hintUsedThisTurn: false,
+      submittedAnswer: null,
+      isCorrect: null,
+    };
+    trv.turnPhase = 'QUESTION_ACTIVE';
+    trv.turnExpiresAt = Date.now() + trv.turnDurationSec * 1000;
+  }
+
+  private isTriviaAnswerTimeUp(trv: InternalTriviaMatchData): boolean {
+    return trv.turnPhase === 'QUESTION_ACTIVE' && Date.now() >= trv.turnExpiresAt;
+  }
+
   private handleTriviaTurnTimeout(room: InternalRoom, match: InternalSoccerMatch): void {
     const trv = match.triviaData;
     if (!trv || room.status !== 'PLAYING') return;
@@ -5634,9 +5652,6 @@ export class MultiplayerRoomManager {
     const seat = room.seats.find((s) => s.seatIndex === seatIndex);
     const actorName = seat?.displayName ?? `Manager ${seatIndex + 1}`;
     const stats = trv.seatStats[seatIndex];
-
-    const hadUnclaimedRewards = Boolean(trv.reservedRewardOptions && trv.reservedRewardOptions.length > 0);
-    this.releaseTriviaReservedRewards(trv);
 
     if (trv.activeQuestion && trv.activeQuestion.isCorrect === null) {
       const q = trv.activeQuestion.question;
@@ -5662,9 +5677,7 @@ export class MultiplayerRoomManager {
       };
     }
 
-    const msgText = hadUnclaimedRewards
-      ? `${actorName}'s 30s turn expired — unclaimed reward returned to pool.`
-      : `${actorName}'s 30s turn timed out!`;
+    const msgText = `${actorName} ran out of time to answer!`;
     trv.lastPublicOutcome = {
       id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       seatIndex,
@@ -5680,7 +5693,6 @@ export class MultiplayerRoomManager {
 
     this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_TURN_TIMEOUT', {
       turnPhase: trv.turnPhase,
-      hadUnclaimedRewards,
     });
 
     this.advanceTriviaTurn(room, match);
@@ -5714,9 +5726,9 @@ export class MultiplayerRoomManager {
     if (match.activeSeatIndex !== seatIndex) {
       return 'Wait for your turn.';
     }
-    if (Date.now() >= trv.turnExpiresAt) {
+    if (this.isTriviaAnswerTimeUp(trv)) {
       this.handleTriviaTurnTimeout(room, match);
-      return 'Your 30-second turn timer expired.';
+      return 'Time ran out on your question.';
     }
 
     const sm = match.seatMatches[seatIndex];
@@ -5742,13 +5754,7 @@ export class MultiplayerRoomManager {
         trv.matchUsedQuestionIds.push(q.id);
       }
 
-      trv.activeQuestion = {
-        question: q,
-        hintUsedThisTurn: false,
-        submittedAnswer: null,
-        isCorrect: null,
-      };
-      trv.turnPhase = 'QUESTION_ACTIVE';
+      this.startTriviaQuestion(trv, q);
 
       this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_CHOOSE_SAME', {
         questionId: q.id,
@@ -5802,13 +5808,7 @@ export class MultiplayerRoomManager {
         trv.matchUsedQuestionIds.push(q.id);
       }
 
-      trv.activeQuestion = {
-        question: q,
-        hintUsedThisTurn: false,
-        submittedAnswer: null,
-        isCorrect: null,
-      };
-      trv.turnPhase = 'QUESTION_ACTIVE';
+      this.startTriviaQuestion(trv, q);
 
       this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_SELECT_DIFFICULTY', {
         questionId: q.id,
@@ -5836,7 +5836,7 @@ export class MultiplayerRoomManager {
       stats.hintsRemaining -= 1;
       stats.hintsUsed += 1;
       trv.activeQuestion.hintUsedThisTurn = true;
-      // Hints NEVER pause or extend the 30s turn clock and NEVER reduce reward quality.
+      // Hints NEVER pause or extend the 30s answer clock and NEVER reduce reward quality.
       this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_USE_HINT', {
         questionId: trv.activeQuestion.question.id,
         difficulty: trv.activeQuestion.question.difficulty,
@@ -5924,7 +5924,7 @@ export class MultiplayerRoomManager {
         return null;
       }
 
-      // Correct answer! Draw & reserve 3 exact-rarity reward players (without resetting the 30s clock!)
+      // Correct answer! Draw & reserve 3 exact-rarity reward players (the answer clock stops here)
       const currentMetrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
       const drawn = drawTriviaRewardPlayers({
         availablePool: trv.availablePool,
@@ -6179,7 +6179,7 @@ export class MultiplayerRoomManager {
     const sm = match.seatMatches[seatIndex];
     if (!sm) return;
 
-    if (Date.now() >= trv.turnExpiresAt) {
+    if (this.isTriviaAnswerTimeUp(trv)) {
       this.handleTriviaTurnTimeout(room, match);
       return;
     }
@@ -6366,7 +6366,10 @@ export class MultiplayerRoomManager {
       const activeSeat = room.seats.find((s) => s.seatIndex === room.match!.activeSeatIndex);
       if (!activeSeat || !activeSeat.isBot) return;
 
-      const remainingMs = Math.max(400, trv.turnExpiresAt - Date.now());
+      const remainingMs =
+        trv.turnPhase === 'QUESTION_ACTIVE'
+          ? Math.max(400, trv.turnExpiresAt - Date.now())
+          : trv.turnDurationSec * 1000;
       const skill: TriviaBotSkill = trv.botSkillBySeat[activeSeat.seatIndex] ?? 'NORMAL';
       let delayMs = 900;
       if (trv.turnPhase === 'QUESTION_ACTIVE' && trv.activeQuestion) {
