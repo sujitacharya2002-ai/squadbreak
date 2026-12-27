@@ -1,17 +1,16 @@
 /* Trivia Mode: the match arena every mode shares, with the right side as the trivia place (TriviaPanel.tsx).
    One layout for the whole match, so nothing moves when the turn changes. */
-html[data-screen] .trv-arena .trv-right {
-  grid-template-rows: minmax(0, 1fr);
+html[data-screen] .sb-auction-arena--pick .trv-right {
+  grid-template-rows: minmax(0, 1fr) var(--whistle-h);
 }
 
 .trv-panel {
-  --pad: 16px;
-  --hdr: 48px;
-  --act: 60px;
-  --gap: 14px;
-  --big: 30px;
-  --mid: 20px;
-  --small: 17px;
+  --pad: 14px;
+  --hdr: 42px;
+  --gap: 12px;
+  --big: 24px;
+  --mid: 18px;
+  --small: 15px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -118,10 +117,10 @@ html[data-screen] .trv-arena .trv-right {
 }
 
 /* ---- Pick a question ---- */
-.trv-levels {
+.trv-rows {
   display: grid;
   flex: 1;
-  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: var(--gap);
   min-height: 0;
 }
@@ -133,7 +132,7 @@ html[data-screen] .trv-arena .trv-right {
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  padding: 0 20px;
+  padding: 0 16px;
   border: 1.5px solid rgb(var(--tone));
   border-radius: 12px;
   background: linear-gradient(100deg, rgba(var(--tone), 0.42), rgba(var(--tone), 0.1));
@@ -168,31 +167,19 @@ html[data-screen] .trv-arena .trv-right {
   font-weight: 800;
 }
 
-.trv-level--same strong {
-  font-size: var(--mid);
-}
-
-.trv-level--same span {
-  min-width: 0;
-  color: #bfdbfe;
-  font-size: var(--small);
-  font-weight: 600;
-  text-align: right;
-}
-
 .trv-tiers {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .trv-tier {
   display: grid;
   place-items: center;
-  width: 46px;
+  width: 40px;
   aspect-ratio: 5 / 7;
   border: 2px solid;
   border-radius: 7px;
-  font-size: 22px;
+  font-size: 19px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
 }
 
@@ -235,6 +222,12 @@ html[data-screen] .trv-arena .trv-right {
   font-size: var(--small);
   line-height: 1.1;
   white-space: nowrap;
+}
+
+.trv-chip:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .trv-chip--easy {
@@ -283,11 +276,27 @@ html[data-screen] .trv-arena .trv-right {
   height: 1.3em;
 }
 
+.trv-hint-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.5em 1em;
+  border: 1px solid rgba(253, 224, 71, 0.6);
+  border-radius: 99px;
+  background: rgba(250, 204, 21, 0.12);
+  cursor: pointer;
+}
+
+.trv-hint-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .trv-input {
   flex: none;
   width: 100%;
-  height: var(--act);
-  padding: 0 16px;
+  height: calc(var(--mid) * 2.8);
+  padding: 0 14px;
   border: 2px solid #3b82f6;
   border-radius: 12px;
   outline: none;
@@ -305,23 +314,21 @@ html[data-screen] .trv-arena .trv-right {
   color: #8fa8d6;
 }
 
-.trv-actions {
+/* ---- The main button, where other modes have the Final Whistle ---- */
+.trv-action {
   display: grid;
-  flex: none;
-  grid-template-columns: 2fr 3fr;
-  gap: var(--gap);
-  height: var(--act);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
 }
 
-.trv-actions--one {
-  grid-template-columns: 1fr;
+.trv-action .sb-auction-bid-btn {
+  font-size: calc(var(--whistle-h) * 0.37);
 }
 
-.trv-actions .sb-auction-bid-btn {
-  font-size: calc(var(--act) * 0.38);
-}
-
-.trv-actions .sb-auction-bid-btn:disabled {
+.trv-action .sb-auction-bid-btn:disabled {
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.45;
@@ -331,6 +338,51 @@ html[data-screen] .trv-arena .trv-right {
   border-color: #60a5fa;
   background: linear-gradient(#2563eb, #1742a8);
   color: #fff;
+}
+
+.trv-btn-red {
+  border-color: #fb7185;
+  background: linear-gradient(#e11d38, #b91c1c);
+  color: #fff;
+}
+
+.trv-action .trv-same,
+.trv-goal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: calc(var(--whistle-h) * 0.3);
+}
+
+.trv-same small,
+.trv-goal span {
+  font-size: clamp(14px, calc(var(--whistle-h) * 0.22), 16px);
+  font-weight: 700;
+  text-transform: none;
+}
+
+.trv-same small {
+  color: #dbeafe;
+}
+
+.trv-goal {
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  border-radius: 12px;
+  background: linear-gradient(#a50d26, #7a0a1d);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.trv-goal strong {
+  text-transform: uppercase;
+}
+
+.trv-goal span {
+  color: #ffd9df;
 }
 
 /* ---- Choose a player ---- */
@@ -371,43 +423,53 @@ html[data-screen] .trv-arena .trv-right {
   color: #fecdd3;
 }
 
-.trv-rewards {
+.trv-reward {
   container-type: size;
   display: flex;
-  flex: 1;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 0;
-}
-
-.trv-reward {
-  /* Three across, or as tall as the space under the title allows */
-  width: min(calc(33.33 * var(--cqw) - 10px), calc((100 * var(--cqh) - 40px) * 5 / 7));
+  gap: 12px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1.5px solid rgba(59, 130, 246, 0.6);
   border-radius: 12px;
+  background: rgba(2, 11, 38, 0.6);
   cursor: pointer;
-  transition: transform 140ms ease;
+  text-align: left;
 }
 
-.trv-reward > span {
-  display: block;
-  margin-top: 8px;
+.trv-reward:hover {
+  border-color: #93c5fd;
+}
+
+.trv-reward[aria-pressed='true'] {
+  border-color: #ffd23f;
+  background: rgba(250, 204, 21, 0.16);
+  box-shadow: 0 0 0 1.5px #ffd23f, 0 0 16px rgba(250, 204, 21, 0.4);
+}
+
+.trv-reward-card {
+  flex: none;
+  /* As tall as its row allows */
+  width: calc((100 * var(--cqh) - 12px) * 5 / 7);
+}
+
+.trv-reward-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
   color: #bfdbfe;
   font-size: var(--small);
-  line-height: 1.2;
 }
 
-.trv-reward:hover,
-.trv-reward[aria-pressed='true'] {
-  transform: translateY(-4px);
+.trv-reward-text strong {
+  color: #fff;
+  font-size: calc(var(--mid) * 1.1);
+  line-height: 1.1;
 }
 
-.trv-reward[aria-pressed='true'] .sb-card-shape {
-  box-shadow: 0 0 0 4px #ffd23f, 0 0 24px rgba(250, 204, 21, 0.7);
-}
-
-.trv-reward[aria-pressed='true'] > span {
-  color: #ffd23f;
+.trv-reward-text em {
+  color: #38bdf8;
+  font-style: normal;
 }
 
 /* ---- Waiting, turn done and match over ---- */
@@ -451,7 +513,7 @@ html[data-screen] .trv-arena .trv-right {
 }
 
 .trv-signed > div {
-  width: min(calc(60 * var(--cqw)), calc(100 * var(--cqh) * 5 / 7));
+  width: min(calc(82 * var(--cqw)), calc(100 * var(--cqh) * 5 / 7));
 }
 
 .trv-hero .trv-chips {
@@ -481,7 +543,7 @@ html[data-screen] .trv-arena .trv-right {
 
 .trv-table :is(th, td) {
   height: calc(var(--mid) * 2.1);
-  padding: 0 10px;
+  padding: 0 7px;
   border-bottom: 1px solid rgba(96, 165, 250, 0.22);
   text-align: right;
 }
@@ -491,7 +553,7 @@ html[data-screen] .trv-arena .trv-right {
 }
 
 .trv-table th:first-child {
-  width: 46%;
+  width: 40%;
   max-width: 0;
   overflow: hidden;
   text-align: left;
@@ -513,13 +575,12 @@ html[data-screen] .trv-arena .trv-right {
 
 /* The phone arena is drawn at 0.72, so its text starts larger */
 html[data-screen='phone'] .trv-panel {
-  --pad: 12px;
-  --hdr: 40px;
-  --act: 54px;
-  --gap: 10px;
-  --big: 28px;
-  --mid: 21px;
-  --small: 18px;
+  --pad: 10px;
+  --hdr: 36px;
+  --gap: 8px;
+  --big: 23px;
+  --mid: 18px;
+  --small: 16px;
 }
 
 html[data-screen='phone'] .trv-timer {
@@ -527,9 +588,13 @@ html[data-screen='phone'] .trv-timer {
 }
 
 html[data-screen='phone'] .trv-table :is(th, td) {
-  height: 36px;
+  height: 32px;
+}
+
+html[data-screen='phone'] .trv-table thead th {
+  height: 24px;
 }
 
 html[data-screen='phone'] .trv-table[data-seats='5'] :is(th, td) {
-  height: 31px;
+  height: 27px;
 }

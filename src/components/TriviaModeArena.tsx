@@ -360,7 +360,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
       onExitToMenu={onLeaveRoom}
       exitLabel="Leave Match"
     >
-      <div className="sb-auction-arena sb-auction-arena--bid trv-arena relative text-slate-100">
+      <div className="sb-auction-arena sb-auction-arena--pick trv-arena relative text-slate-100">
         {/* Top bar */}
         <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
           <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">
