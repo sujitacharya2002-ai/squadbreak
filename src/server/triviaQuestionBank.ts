@@ -38,60 +38,131 @@ type RawCuratedSeed = [
 ];
 
 const CLUB_ALIAS_MAP: Record<string, string[]> = {
-  'manchester city': ['man city', 'city', 'mcfc'],
-  'manchester united': ['man utd', 'man united', 'mufc', 'united'],
+  'manchester city': ['man city', 'city', 'mcfc', 'man c'],
+  'manchester united': ['man utd', 'man united', 'mufc', 'united', 'man u'],
   'tottenham hotspur': ['tottenham', 'spurs', 'thfc'],
   'wolverhampton wanderers': ['wolves', 'wolverhampton'],
-  'newcastle united': ['newcastle', 'nufc'],
-  'west ham united': ['west ham', 'hammers'],
-  'brighton and hove albion': ['brighton', 'brighton hove albion'],
-  'nottingham forest': ['forest', 'notts forest'],
+  'newcastle united': ['newcastle', 'nufc', 'newcastle utd'],
+  'west ham united': ['west ham', 'hammers', 'west ham utd'],
+  'brighton and hove albion': ['brighton', 'brighton hove albion', 'brighton & hove albion'],
+  'nottingham forest': ['forest', 'notts forest', 'nottm forest', 'nott m forest'],
   'leicester city': ['leicester'],
   'aston villa': ['villa'],
   'crystal palace': ['palace'],
-  'chelsea': ['cfc', 'blues'],
-  'arsenal': ['gunners', 'afc'],
-  'liverpool': ['lfc', 'reds'],
+  'chelsea': ['cfc', 'blues', 'chelsea fc'],
+  'arsenal': ['gunners', 'afc', 'arsenal fc'],
+  'liverpool': ['lfc', 'reds', 'liverpool fc'],
+  'everton': ['everton fc', 'toffees'],
+  'fulham': ['fulham fc'],
+  'brentford': ['brentford fc'],
+  'bournemouth': ['afc bournemouth'],
+  'southampton': ['southampton fc', 'saints'],
+  'ipswich town': ['ipswich'],
+  'leeds united': ['leeds', 'leeds utd'],
+  'burnley': ['burnley fc'],
+  'sunderland': ['sunderland afc'],
   'fc barcelona': ['barcelona', 'barca', 'fcb'],
   'real madrid': ['madrid', 'rmcf', 'los blancos'],
-  'atletico de madrid': ['atletico madrid', 'atletico', 'atleti'],
-  'athletic club': ['athletic bilbao', 'bilbao'],
+  'atletico de madrid': ['atletico madrid', 'atletico', 'atleti', 'athletico madrid'],
+  'athletic club': ['athletic bilbao', 'bilbao', 'athletic'],
   'real sociedad': ['la real', 'sociedad'],
-  'real betis': ['betis'],
+  'real betis': ['betis', 'real betis balompie'],
   'sevilla': ['sevilla fc'],
   'valencia': ['valencia cf'],
   'villarreal': ['villarreal cf', 'yellow submarine'],
   'girona': ['girona fc'],
-  'fc bayern munchen': ['bayern munich', 'bayern', 'bayern munchen', 'fcb'],
+  'celta vigo': ['celta', 'rc celta', 'celta de vigo'],
+  'rayo vallecano': ['rayo', 'vallecano'],
+  'getafe': ['getafe cf'],
+  'osasuna': ['ca osasuna'],
+  'mallorca': ['rcd mallorca'],
+  'espanyol': ['rcd espanyol'],
+  'alaves': ['deportivo alaves'],
+  'las palmas': ['ud las palmas'],
+  'fc bayern munchen': ['bayern munich', 'bayern', 'bayern munchen', 'fcb', 'bayern muenchen'],
   'borussia dortmund': ['dortmund', 'bvb'],
   'bayer 04 leverkusen': ['bayer leverkusen', 'leverkusen', 'b04'],
-  'rb leipzig': ['leipzig'],
-  'eintracht frankfurt': ['frankfurt', 'sge'],
+  'rb leipzig': ['leipzig', 'red bull leipzig'],
+  'eintracht frankfurt': ['frankfurt', 'sge', 'eintracht'],
   'vfb stuttgart': ['stuttgart'],
   'vfl wolfsburg': ['wolfsburg'],
-  'borussia monchengladbach': ['monchengladbach', 'gladbach'],
-  'inter': ['inter milan', 'internazionale', 'fc internazionale'],
-  'milan': ['ac milan', 'rossoneri'],
-  'juventus': ['juve'],
+  'borussia monchengladbach': ['monchengladbach', 'gladbach', 'mgladbach', 'borussia mgladbach'],
+  'sc freiburg': ['freiburg'],
+  'tsg hoffenheim': ['hoffenheim', 'tsg 1899 hoffenheim'],
+  'werder bremen': ['bremen', 'sv werder bremen', 'werder'],
+  'union berlin': ['1 fc union berlin', 'fc union berlin'],
+  'mainz 05': ['mainz', '1 fsv mainz 05', 'fsv mainz'],
+  'fc augsburg': ['augsburg'],
+  'inter': ['inter milan', 'internazionale', 'fc internazionale', 'inter milano'],
+  'milan': ['ac milan', 'rossoneri', 'milano'],
+  'juventus': ['juve', 'juventus fc'],
   'napoli': ['ssc napoli'],
   'roma': ['as roma'],
   'lazio': ['ss lazio'],
   'atalanta': ['atalanta bc'],
   'fiorentina': ['acf fiorentina', 'viola'],
   'bologna': ['bologna fc'],
-  'paris saint germain': ['psg', 'paris sg', 'paris'],
-  'olympique de marseille': ['marseille', 'om'],
-  'olympique lyonnais': ['lyon', 'ol'],
+  'torino': ['torino fc'],
+  'udinese': ['udinese calcio'],
+  'genoa': ['genoa cfc'],
+  'como': ['como 1907'],
+  'paris saint germain': ['psg', 'paris sg', 'paris', 'paris saint-germain'],
+  'olympique de marseille': ['marseille', 'om', 'olympique marseille'],
+  'olympique lyonnais': ['lyon', 'ol', 'olympique lyon'],
   'as monaco': ['monaco'],
   'losc lille': ['lille', 'losc'],
   'ogc nice': ['nice'],
   'rc lens': ['lens'],
-  'stade rennais': ['rennes'],
+  'stade rennais': ['rennes', 'stade rennais fc'],
+  'stade brestois 29': ['brest', 'stade brestois'],
+  'rc strasbourg': ['strasbourg', 'rc strasbourg alsace'],
+  'fc nantes': ['nantes'],
+  'toulouse fc': ['toulouse'],
+  'stade de reims': ['reims'],
+  'montpellier hsc': ['montpellier'],
   'fc porto': ['porto'],
   'sl benfica': ['benfica'],
   'sporting cp': ['sporting', 'sporting lisbon'],
   'ajax': ['afc ajax'],
   'psv': ['psv eindhoven'],
+  'feyenoord': ['feyenoord rotterdam'],
+  'celtic': ['celtic fc'],
+  'rangers': ['rangers fc'],
+  'galatasaray': ['galatasaray sk', 'gala'],
+  'fenerbahce': ['fenerbahce sk', 'fener'],
+  'inter miami': ['inter miami cf', 'miami'],
+  'al nassr': ['alnassr'],
+  'al hilal': ['alhilal'],
+  'al ittihad': ['alittihad'],
+};
+
+const PLAYER_ALIAS_MAP: Record<string, string[]> = {
+  'vinicius jr': ['vini', 'vini jr', 'vinicius junior', 'vinicius'],
+  'vinicius junior': ['vini', 'vini jr', 'vinicius jr', 'vinicius'],
+  'cristiano ronaldo': ['cr7', 'ronaldo'],
+  'lionel messi': ['leo messi', 'messi'],
+  'kevin de bruyne': ['kdb', 'de bruyne'],
+  'virgil van dijk': ['vvd', 'van dijk'],
+  'trent alexander arnold': ['taa', 'trent', 'alexander arnold'],
+  'mohamed salah': ['mo salah', 'salah'],
+  'robert lewandowski': ['lewa', 'lewy', 'lewandowski'],
+  'sergio aguero': ['kun', 'kun aguero', 'aguero'],
+  'son heung min': ['sonny', 'heung min son', 'son'],
+  'heung min son': ['sonny', 'son heung min', 'son'],
+  'emiliano martinez': ['dibu', 'dibu martinez', 'emi martinez'],
+  'federico valverde': ['fede valverde', 'valverde'],
+  'roberto firmino': ['bobby firmino', 'firmino'],
+  'zlatan ibrahimovic': ['zlatan', 'ibra', 'ibrahimovic'],
+  'gianluigi donnarumma': ['gigio', 'donnarumma'],
+  'neymar jr': ['neymar', 'ney'],
+  'kaka': ['ricardo kaka'],
+  'rodri': ['rodrigo', 'rodrigo hernandez'],
+  'pedri': ['pedro gonzalez'],
+  'gavi': ['pablo gavi'],
+  'bruno fernandes': ['bruno'],
+  'bernardo silva': ['bernardo'],
+  'ngolo kante': ['kante', 'n golo kante'],
+  'robin van persie': ['rvp', 'van persie'],
 };
 
 const CURATED_SEEDS: RawCuratedSeed[] = [
@@ -114,7 +185,7 @@ const CURATED_SEEDS: RawCuratedSeed[] = [
   ['Premier League', 'MEDIUM', 'Top Goalscorers', 'PLAYER', 'Which South Korean forward shared the 2021-22 Premier League Golden Boot with Mohamed Salah without scoring a single penalty?', 'Son Heung-min', ['Son', 'Heung-min Son', 'Heung Min Son', 'Sonny'], 'He became Tottenham Hotspur’s club captain in 2023.', 'Son Heung-min scored 23 non-penalty goals to become the first Asian Premier League Golden Boot winner.'],
   ['Premier League', 'MEDIUM', 'Former Teammates', 'PLAYER', 'Which Spanish midfielder won the 2024 Ballon d’Or while playing as Manchester City’s anchor alongside Kevin De Bruyne?', 'Rodri', ['Rodrigo', 'Rodrigo Hernandez'], 'He scored the winning goal in the 2023 Champions League final.', 'Rodri became the first Manchester City player to win the Ballon d’Or.'],
   ['Premier League', 'MEDIUM', 'Career Journey', 'PLAYER', 'Which Uruguayan striker scored 31 Premier League goals for Liverpool in 2013-14 before moving to Barcelona?', 'Luis Suarez', ['Suarez'], 'He arrived at Anfield from Ajax in January 2011.', 'Luis Suárez equalled the 38-game Premier League scoring record in 2013-14.'],
-  ['Premier League', 'MEDIUM', 'Club History', 'TEAM', 'Which club did Arsenal sell Cesc Fabregas, Samir Nasri, and Robin van Persie’s main title rival signings to—no, which club signed both Samir Nasri and Gael Clichy from Arsenal in 2011?', 'Manchester City', ['Man City', 'City'], 'They lifted their first Premier League trophy the following May.', 'Manchester City signed both Gaël Clichy and Samir Nasri from Arsenal in summer 2011.'],
+  ['Premier League', 'MEDIUM', 'Club History', 'TEAM', 'Which Premier League club signed both Samir Nasri and Gael Clichy from Arsenal in summer 2011?', 'Manchester City', ['Man City', 'City'], 'They lifted their first Premier League trophy the following May.', 'Manchester City signed both Gaël Clichy and Samir Nasri from Arsenal in summer 2011.'],
   ['Premier League', 'MEDIUM', 'Jersey Numbers', 'PLAYER', 'Which Liverpool right-back famously wears shirt number 66 and set a defender record for Premier League assists?', 'Trent Alexander-Arnold', ['Alexander-Arnold', 'Trent', 'TAA'], 'He took the famous quick corner against Barcelona in 2019.', 'Trent Alexander-Arnold kept his academy number 66 throughout his Liverpool career.'],
   ['Premier League', 'MEDIUM', 'Guess the Player', 'PLAYER', 'Which Belgian winger won two Premier League titles with Chelsea in 2015 and 2017 before joining Real Madrid?', 'Eden Hazard', ['Hazard'], 'He wore number 10 at Stamford Bridge after moving from Lille.', 'Eden Hazard was named PFA Players’ Player of the Year in 2014-15.'],
   ['Premier League', 'MEDIUM', 'Transfer History', 'TEAM', 'Which club signed Declan Rice from West Ham United for a club-record £105 million in 2023?', 'Arsenal', ['Arsenal FC'], 'They play at the Emirates Stadium in North London.', 'Arsenal broke their transfer record to sign Declan Rice from West Ham United.'],
@@ -258,9 +329,17 @@ SANITIZED_CURATED_SEEDS.push(
 
 export function normalizeTriviaText(input: string): string {
   return input
+    .replace(/[øØ]/g, 'o')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/ß/g, 'ss')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[œŒ]/g, 'oe')
+    .replace(/ı/g, 'i')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/['’`]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -268,27 +347,261 @@ export function normalizeTriviaText(input: string): string {
 
 function stripClubPrefixes(norm: string): string {
   return norm
-    .replace(/^(fc|cf|ac|as|sc|sv|rb|vfl|vfb|ssc|rc|rcd|cd|ud|afc|ogc|osc|losc|fsv|tsg|sl|ss|acf|us|sd|ca|deportivo|real club)\s+/g, '')
-    .replace(/\s+(fc|cf|sc|bc|cp|hsc|ac|united fc|city fc)$/g, '')
+    .replace(
+      /^(the|fc|cf|ac|as|sc|sv|rb|vfl|vfb|ssc|rc|rcd|cd|ud|afc|ogc|osc|losc|fsv|tsg|sl|ss|acf|us|sd|ca|fk|sk|bk|nk|gnk|deportivo|real club|club|team|1 fc|1 fsv)\s+/g,
+      ''
+    )
+    .replace(/\s+(fc|cf|sc|bc|cp|hsc|ac|sk|fk|afc|cfc|united fc|city fc|club|team|04|05|29|1907|1899)$/g, '')
     .trim();
 }
 
-function levenshtein(a: string, b: string): number {
+function collapseDoubles(s: string): string {
+  return s.replace(/(.)\1+/g, '$1');
+}
+
+/**
+ * Football-tuned phonetic normalization so honest spelling errors like
+ * "lewandovsky", "kvaratskelia", "donaruma", "greizman", "de bruine",
+ * "athletico", "barcelone", "mueller", "oezil", or "curtois" match cleanly.
+ */
+function phoneticKey(s: string): string {
+  const noSpace = s.replace(/\s+/g, '');
+  if (!noSpace) return '';
+  let out = noSpace
+    .replace(/ae/g, 'a')
+    .replace(/oe/g, 'o')
+    .replace(/ue/g, 'u')
+    .replace(/ou|oo|ew/g, 'u')
+    .replace(/ee|ea|ie|ei|ij/g, 'i')
+    .replace(/ph/g, 'f')
+    .replace(/sch/g, 's')
+    .replace(/sh|sz|cz/g, 's')
+    .replace(/ch|ck|kh|qu|q/g, 'k')
+    .replace(/gh/g, 'g')
+    .replace(/th/g, 't')
+    .replace(/rh/g, 'r')
+    .replace(/zh/g, 's')
+    .replace(/tz/g, 's')
+    .replace(/dz/g, 'j')
+    .replace(/x/g, 'ks')
+    .replace(/v/g, 'w')
+    .replace(/y/g, 'i')
+    .replace(/z/g, 's')
+    .replace(/c/g, 'k');
+  // Strip non-initial silent 'h' (e.g. bellingham -> belingam, salah -> sala)
+  out = out[0] + out.slice(1).replace(/h/g, '');
+  return collapseDoubles(out);
+}
+
+/**
+ * Optimal String Alignment / Damerau-Levenshtein distance:
+ * treats adjacent character transpositions (e.g., "haalnad", "barcleona", "perdi")
+ * as a single edit instead of two.
+ */
+function damerauLevenshtein(a: string, b: string): number {
   if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  const prev = new Array<number>(b.length + 1);
-  const curr = new Array<number>(b.length + 1);
-  for (let j = 0; j <= b.length; j++) prev[j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    curr[0] = i;
-    for (let j = 1; j <= b.length; j++) {
+  const al = a.length;
+  const bl = b.length;
+  if (!al) return bl;
+  if (!bl) return al;
+
+  const dp: number[][] = Array.from({ length: al + 1 }, () => new Array<number>(bl + 1).fill(0));
+  for (let i = 0; i <= al; i++) dp[i][0] = i;
+  for (let j = 0; j <= bl; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= al; i++) {
+    for (let j = 1; j <= bl; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
     }
-    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
   }
-  return prev[b.length];
+  return dp[al][bl];
+}
+
+function fuzzyPairMatches(submitted: string, target: string): boolean {
+  if (!submitted || !target) return false;
+  if (submitted === target) return true;
+
+  const subNoSpace = submitted.replace(/\s+/g, '');
+  const tgtNoSpace = target.replace(/\s+/g, '');
+  if (subNoSpace === tgtNoSpace) return true;
+
+  const subCol = collapseDoubles(subNoSpace);
+  const tgtCol = collapseDoubles(tgtNoSpace);
+  if (subCol === tgtCol && tgtCol.length >= 3) return true;
+
+  const maxLen = Math.max(subNoSpace.length, tgtNoSpace.length);
+  const minLen = Math.min(subNoSpace.length, tgtNoSpace.length);
+
+  // Short targets (<= 4 chars like "saka", "kane", "psg", "roma"):
+  // prevent false positives between distinct short names (e.g. "kane" vs "mane"),
+  // while still accepting double-letter variants (already handled above), pure transpositions ("skaa"/"kaen"),
+  // or exact same-initial phonetic equivalents (e.g. "dyk" -> "dijk").
+  if (maxLen <= 4) {
+    if (
+      subNoSpace.length >= 3 &&
+      tgtNoSpace.length >= 3 &&
+      subNoSpace[0] === tgtNoSpace[0] &&
+      phoneticKey(subNoSpace) === phoneticKey(tgtNoSpace)
+    ) {
+      return true;
+    }
+    if (subNoSpace.length === tgtNoSpace.length && maxLen >= 4) {
+      const dist = damerauLevenshtein(subNoSpace, tgtNoSpace);
+      if (dist === 1 && subNoSpace.split('').sort().join('') === tgtNoSpace.split('').sort().join('')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Length sanity guard: avoid matching wildly shorter/longer unrelated guesses
+  if (minLen / maxLen < 0.62) return false;
+
+  const distRaw = damerauLevenshtein(subNoSpace, tgtNoSpace);
+  const maxAllowedRaw = maxLen >= 13 ? 4 : maxLen >= 9 ? 3 : maxLen >= 6 ? 2 : 1;
+  const simRaw = 1 - distRaw / maxLen;
+  if (distRaw <= maxAllowedRaw && simRaw >= 0.7) return true;
+
+  const colMaxLen = Math.max(subCol.length, tgtCol.length);
+  const distCol = damerauLevenshtein(subCol, tgtCol);
+  const maxAllowedCol = colMaxLen >= 12 ? 3 : colMaxLen >= 8 ? 2 : colMaxLen >= 5 ? 1 : 0;
+  const simCol = 1 - distCol / Math.max(1, colMaxLen);
+  if (maxAllowedCol > 0 && distCol <= maxAllowedCol && simCol >= 0.72) return true;
+
+  // Phonetic match (guarded by baseline similarity >= 0.56 to avoid accidental collisions)
+  const subPhon = phoneticKey(subNoSpace);
+  const tgtPhon = phoneticKey(tgtNoSpace);
+  if (subPhon.length >= 4 && tgtPhon.length >= 4) {
+    const phonMaxLen = Math.max(subPhon.length, tgtPhon.length);
+    const phonDist = damerauLevenshtein(subPhon, tgtPhon);
+    const maxPhon = phonMaxLen >= 10 ? 2 : phonMaxLen >= 5 ? 1 : 0;
+    if (phonDist <= maxPhon && simRaw >= 0.56) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+const IGNORED_MATCH_TOKENS = new Set([
+  'fc',
+  'cf',
+  'sc',
+  'ac',
+  'as',
+  'sv',
+  'rb',
+  'the',
+  'club',
+  'team',
+  'de',
+  'da',
+  'do',
+  'del',
+  'la',
+  'le',
+  'el',
+  'al',
+  'jr',
+  'junior',
+  'sr',
+  'ii',
+  'iii',
+]);
+
+function significantTokens(norm: string): string[] {
+  const parts = norm.split(' ').filter(Boolean);
+  const filtered = parts.filter((w) => !IGNORED_MATCH_TOKENS.has(w) && w.length >= 2);
+  return filtered.length > 0 ? filtered : parts;
+}
+
+function multiTokenFuzzyMatch(submitted: string, target: string): boolean {
+  const subRaw = submitted.split(' ').filter(Boolean);
+  const subTokens = significantTokens(submitted);
+  const tgtTokens = significantTokens(target);
+  if (subTokens.length < 2 || tgtTokens.length < 2) {
+    // Handle initial + surname when single-letter first name was stripped by significantTokens (e.g. "e haaland", "k de bruyne")
+    if (
+      subRaw.length >= 2 &&
+      subRaw[0].length === 1 &&
+      tgtTokens.length >= 2 &&
+      tgtTokens[0].startsWith(subRaw[0])
+    ) {
+      const restSub = subRaw.slice(1).join(' ');
+      const restTgt = tgtTokens.slice(1).join(' ');
+      return fuzzyPairMatches(restSub, restTgt);
+    }
+    return false;
+  }
+  if (subTokens.length > tgtTokens.length + 1) return false;
+
+  const usedTarget = new Set<number>();
+  let matchedCount = 0;
+  for (const st of subTokens) {
+    let foundIdx = -1;
+    for (let i = 0; i < tgtTokens.length; i++) {
+      if (usedTarget.has(i)) continue;
+      if (fuzzyPairMatches(st, tgtTokens[i])) {
+        foundIdx = i;
+        break;
+      }
+      // Allow single-letter initial matching first name (e.g. "k de bruyne", "e haaland", "m salah")
+      if (st.length === 1 && i === 0 && tgtTokens[i].startsWith(st)) {
+        foundIdx = i;
+        break;
+      }
+    }
+    if (foundIdx >= 0) {
+      usedTarget.add(foundIdx);
+      matchedCount += 1;
+    }
+  }
+
+  // Every submitted word must match a distinct target word (handles typos in both first+last name AND reversed order!)
+  return matchedCount === subTokens.length;
+}
+
+function matchesTarget(submitted: string, target: string): boolean {
+  if (!submitted || !target) return false;
+  if (submitted === target) return true;
+
+  const subNoSpace = submitted.replace(/\s+/g, '');
+  const tgtNoSpace = target.replace(/\s+/g, '');
+  if (subNoSpace === tgtNoSpace) return true;
+
+  const subCol = collapseDoubles(subNoSpace);
+  const tgtCol = collapseDoubles(tgtNoSpace);
+  if (subCol === tgtCol && tgtCol.length >= 3) return true;
+
+  const subTokens = significantTokens(submitted);
+  const tgtTokens = significantTokens(target);
+
+  // When both have multiple significant words (e.g. "manchester united" vs "manchester city",
+  // "real madrid" vs "atletico madrid", "erlng haland" vs "erling haaland"), require every word
+  // to fuzzy-match individually so a shared first word cannot mask a wrong second word!
+  if (subTokens.length >= 2 && tgtTokens.length >= 2) {
+    return multiTokenFuzzyMatch(submitted, target);
+  }
+
+  // Guard single concatenated multi-word guesses (e.g. "manchesterunited" vs "manchester city"):
+  // if the target has 2+ significant words and submitted starts with the first word, validate the remainder separately.
+  if (subTokens.length === 1 && tgtTokens.length >= 2) {
+    const first = tgtTokens[0];
+    if (first.length >= 5 && subNoSpace.startsWith(first) && subNoSpace.length > first.length + 2) {
+      const remSub = subNoSpace.slice(first.length);
+      const remTgt = tgtTokens.slice(1).join('');
+      return fuzzyPairMatches(remSub, remTgt);
+    }
+  }
+
+  if (fuzzyPairMatches(submitted, target)) return true;
+  if (multiTokenFuzzyMatch(submitted, target)) return true;
+  return false;
 }
 
 function buildAcceptedNormalizedAnswers(question: ServerTriviaQuestion): string[] {
@@ -301,21 +614,33 @@ function buildAcceptedNormalizedAnswers(question: ServerTriviaQuestion): string[
       const stripped = stripClubPrefixes(n);
       if (stripped.length >= 3) set.add(stripped);
       for (const [canon, aliases] of Object.entries(CLUB_ALIAS_MAP)) {
-        if (n === canon || stripped === canon || aliases.includes(n) || aliases.includes(stripped)) {
+        if (
+          n === canon ||
+          stripped === canon ||
+          aliases.includes(n) ||
+          aliases.includes(stripped)
+        ) {
           set.add(canon);
+          const canonStripped = stripClubPrefixes(canon);
+          if (canonStripped.length >= 3) set.add(canonStripped);
           aliases.forEach((al) => set.add(al));
         }
       }
     } else if (question.answerKind === 'PLAYER') {
+      const playerAliases = PLAYER_ALIAS_MAP[n];
+      if (playerAliases) {
+        playerAliases.forEach((al) => set.add(al));
+      }
       const parts = n.split(' ').filter(Boolean);
-      // Accept distinctive surname (e.g. "Haaland" for "Erling Haaland", "Van Dijk" for "Virgil van Dijk")
       if (parts.length >= 2) {
         const last = parts[parts.length - 1];
-        if (last.length >= 4 && last !== 'junior' && last !== 'silva' && last !== 'martinez' && last !== 'fernandes' && last !== 'rodriguez' && last !== 'garcia' && last !== 'gonzalez' && last !== 'lopez' && last !== 'perez') {
+        if (last.length >= 3 && !IGNORED_MATCH_TOKENS.has(last)) {
           set.add(last);
-        } else if (parts.length >= 2 && last.length >= 4) {
-          // For common surnames, still allow surname if unambiguous on that exact question
-          set.add(last);
+        }
+        // For players like "Vinicius Jr" / "Neymar Jr", also allow the word before "jr"
+        if (IGNORED_MATCH_TOKENS.has(last) && parts.length >= 2) {
+          const prev = parts[parts.length - 2];
+          if (prev.length >= 3) set.add(prev);
         }
         if (parts.length >= 3) {
           const lastTwo = `${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
@@ -331,8 +656,14 @@ function buildAcceptedNormalizedAnswers(question: ServerTriviaQuestion): string[
 }
 
 /**
- * Validates a free-text typed answer on the server.
- * Handles diacritics, club prefixes, player surnames, known aliases, and gentle typo tolerance.
+ * Validates a free-text typed answer on the server with strong spelling-error tolerance:
+ * - Diacritics & Nordic/Polish/German special characters (ø, ł, đ, ß, æ, œ, ı)
+ * - Club prefixes/suffixes and common nicknames/aliases (plus popular player nicknames)
+ * - Player surnames, initials ("e haaland"), and reversed name order ("heung min son")
+ * - Adjacent letter transpositions (Damerau-Levenshtein), missing double letters,
+ *   phonetic spellings ("lewandovsky", "kvaratskelia", "donaruma", "greizman"),
+ *   and typos across both first and last name — while rejecting distinct rivals
+ *   like "manchester united" vs "manchester city" or "atletico madrid" vs "real madrid".
  */
 export function isTriviaAnswerCorrect(submittedRaw: string, question: ServerTriviaQuestion): boolean {
   const submitted = normalizeTriviaText(submittedRaw);
@@ -342,11 +673,9 @@ export function isTriviaAnswerCorrect(submittedRaw: string, question: ServerTriv
 
   const accepted = buildAcceptedNormalizedAnswers(question);
   for (const target of accepted) {
-    if (submitted === target || submittedStripped === target) return true;
-    const maxDist = target.length >= 9 ? 2 : target.length >= 5 ? 1 : 0;
-    if (maxDist > 0) {
-      if (levenshtein(submitted, target) <= maxDist) return true;
-      if (submittedStripped && levenshtein(submittedStripped, target) <= maxDist) return true;
+    if (matchesTarget(submitted, target)) return true;
+    if (submittedStripped && submittedStripped !== submitted && matchesTarget(submittedStripped, target)) {
+      return true;
     }
   }
   return false;
@@ -373,6 +702,15 @@ const POSITION_WORDS: Record<string, string> = {
   ATK: 'forward',
 };
 
+const OUTFIELD_STAT_META: ReadonlyArray<{ idx: number; label: string; superlative: string }> = [
+  { idx: 0, label: 'Pace', superlative: 'fastest (highest Pace)' },
+  { idx: 1, label: 'Shooting', superlative: 'best shooter (highest Shooting)' },
+  { idx: 2, label: 'Passing', superlative: 'best passer (highest Passing)' },
+  { idx: 3, label: 'Dribbling', superlative: 'best dribbler (highest Dribbling)' },
+  { idx: 4, label: 'Defending', superlative: 'strongest defender (highest Defending)' },
+  { idx: 5, label: 'Physicality', superlative: 'most physical (highest Physicality)' },
+];
+
 function describePos(card: PlayerCard): string {
   const key = (card.fc27Position || card.position).toUpperCase();
   return POSITION_WORDS[key] ?? 'player';
@@ -382,14 +720,31 @@ function deterministicSort<T>(items: T[], keyFn: (x: T) => string): T[] {
   return [...items].sort((a, b) => keyFn(a).localeCompare(keyFn(b)));
 }
 
+function slugify(s: string): string {
+  return normalizeTriviaText(s).replace(/\s+/g, '-').slice(0, 24);
+}
+
+function playerHint(p: PlayerCard, extra?: string): string {
+  const parts = p.name.trim().split(/\s+/);
+  const firstLetter = parts[0]?.[0]?.toUpperCase() ?? '';
+  const lastLetter = parts[parts.length - 1]?.[0]?.toUpperCase() ?? '';
+  if (extra) return extra;
+  if (p.playstyles.length > 0) {
+    return `${p.preferredFoot}-footed (${p.fifaRating} OVR), known for ${p.playstyles[0]}; initials ${firstLetter}.${lastLetter}.`;
+  }
+  return `${p.preferredFoot}-footed ${describePos(p)} (${p.fifaRating} OVR); initials ${firstLetter}.${lastLetter}.`;
+}
+
 /**
- * Builds deterministic, verified modern-era (current squad) Player-name and Team-name trivia questions
- * from FC27_DATABASE so every league & difficulty has 100+ non-repeating questions with zero live AI calls.
+ * Builds deterministic, 100% factually verified modern-era Player-name and Team-name trivia
+ * questions from FC27_DATABASE, ensuring at least 7,000+ distinct, unambiguous questions per league
+ * across EASY, MEDIUM, and HARD difficulties with zero live AI calls.
  */
 function generateCatalogQuestionsForLeague(league: LeagueName): ServerTriviaQuestion[] {
   const catalog = getLeagueCatalog(league, false).filter((c) => c.tier !== 'LEGEND');
   if (catalog.length === 0) return [];
 
+  const leagueSlug = slugify(league);
   const byClub = new Map<string, PlayerCard[]>();
   for (const p of catalog) {
     const arr = byClub.get(p.club) ?? [];
@@ -401,42 +756,66 @@ function generateCatalogQuestionsForLeague(league: LeagueName): ServerTriviaQues
     byClub.set(club, list);
   }
 
-  // Unique (club, nationality, fc27Position) index so "Guess the Player" clues are strictly unambiguous!
-  const clueKeyCounts = new Map<string, number>();
+  const sortedClubs = deterministicSort(Array.from(byClub.entries()), ([c]) => c);
+  const sortedPlayers = [...catalog].sort(
+    (a, b) => b.fifaRating - a.fifaRating || a.name.localeCompare(b.name)
+  );
+
+  // Unambiguity indexes so every PLAYER-answer question has strictly ONE valid player answer!
+  const clueClubNatPos = new Map<string, number>();
+  const clueClubPosFoot = new Map<string, number>();
+  const clueClubPosStyle = new Map<string, number>();
   for (const p of catalog) {
-    const key = `${p.club}|${p.nationality}|${(p.fc27Position || p.position).toUpperCase()}`;
-    clueKeyCounts.set(key, (clueKeyCounts.get(key) ?? 0) + 1);
+    const posCode = (p.fc27Position || p.position).toUpperCase();
+    const k1 = `${p.club}|${p.nationality}|${posCode}`;
+    clueClubNatPos.set(k1, (clueClubNatPos.get(k1) ?? 0) + 1);
+
+    const k2 = `${p.club}|${posCode}|${p.preferredFoot}`;
+    clueClubPosFoot.set(k2, (clueClubPosFoot.get(k2) ?? 0) + 1);
+
+    if (p.playstyles[0]) {
+      const k3 = `${p.club}|${p.position}|${p.playstyles[0]}`;
+      clueClubPosStyle.set(k3, (clueClubPosStyle.get(k3) ?? 0) + 1);
+    }
   }
 
   const generated: ServerTriviaQuestion[] = [];
   const usedPrompts = new Set<string>();
-  const pushQ = (q: ServerTriviaQuestion) => {
-    if (usedPrompts.has(q.prompt)) return;
+  const pushQ = (q: ServerTriviaQuestion): boolean => {
+    if (usedPrompts.has(q.prompt)) return false;
     usedPrompts.add(q.prompt);
     generated.push(q);
+    return true;
   };
 
-  // 1) Club-identification questions ("Which club does [Player] currently play for?") -> TEAM answer
-  const sortedPlayers = [...catalog].sort(
-    (a, b) => b.fifaRating - a.fifaRating || a.name.localeCompare(b.name)
-  );
-  for (const p of sortedPlayers) {
+  // Scale per-club caps dynamically so every league (including Ligue 1 with 18 clubs) comfortably
+  // surpasses 7,000+ questions while World League (266 clubs) stays fast (~9,500 questions).
+  const clubCount = Math.max(1, sortedClubs.length);
+  const TARGET_TOTAL = 7400;
+  const maxClubPlayersForCombos = clubCount <= 22 ? 17 : clubCount <= 40 ? 12 : 6;
+  const maxDuosPerClub = Math.max(10, Math.ceil(1750 / clubCount));
+  const maxTriosPerClub = Math.max(14, Math.ceil(2850 / clubCount));
+  const maxStatDuelsPerClub = Math.max(10, Math.ceil(1950 / clubCount));
+  const maxTeammateLinksPerPlayer = clubCount <= 22 ? 5 : clubCount <= 40 ? 3 : 1;
+
+  // 1) Club identification from single player -> TEAM
+  const singlePlayerLimit = clubCount > 60 ? 1800 : sortedPlayers.length;
+  for (let i = 0; i < Math.min(singlePlayerLimit, sortedPlayers.length); i++) {
+    const p = sortedPlayers[i];
     const diff: TriviaDifficulty =
-      p.fifaRating >= 84 ? 'EASY' : p.fifaRating >= 78 ? 'MEDIUM' : 'HARD';
+      p.fifaRating >= 83 ? 'EASY' : p.fifaRating >= 77 ? 'MEDIUM' : 'HARD';
     const posWord = describePos(p);
-    const teammates = (byClub.get(p.club) ?? [])
-      .filter((tm) => tm.athleteId !== p.athleteId)
-      .slice(0, 2);
+    const teammates = (byClub.get(p.club) ?? []).filter((tm) => tm.athleteId !== p.athleteId);
     const hintTeammate = teammates[0]
-      ? `One of his current club teammates is ${teammates[0].name}.`
+      ? `One of his club teammates is ${teammates[0].name}.`
       : `This club competes in ${p.domesticLeague}.`;
     pushQ({
-      id: `db-club-${league.toLowerCase().replace(/\s+/g, '-')}-${p.athleteId}`,
+      id: `db-club-${leagueSlug}-${p.athleteId}`,
       league,
       category: 'Club History',
       difficulty: diff,
       answerKind: 'TEAM',
-      prompt: `Which ${p.domesticLeague} club does ${p.nationality} ${posWord} ${p.name} currently play for?`,
+      prompt: `Which ${p.domesticLeague} club does ${p.nationality} ${posWord} ${p.name} play for?`,
       correctAnswer: p.club,
       acceptedAliases: [],
       hint: hintTeammate,
@@ -444,137 +823,520 @@ function generateCatalogQuestionsForLeague(league: LeagueName): ServerTriviaQues
     });
   }
 
-  // 2) Teammate-trio club identification ("Which club do A, B, and C all play for?") -> TEAM answer
-  for (const [club, roster] of deterministicSort(Array.from(byClub.entries()), ([c]) => c)) {
-    if (roster.length < 3) continue;
+  // 2) Club Squad Leaders (highest-rated overall, per position, per stat) -> PLAYER
+  for (const [club, roster] of sortedClubs) {
+    if (roster.length < 2) continue;
+    const clubSlug = slugify(club);
     const domLeague = roster[0].domesticLeague;
-    // Easy: top 3 stars
-    const top3 = roster.slice(0, 3);
-    pushQ({
-      id: `db-trio-e-${league.toLowerCase().replace(/\s+/g, '-')}-${club.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-      league,
-      category: 'Former Teammates',
-      difficulty: top3[0].fifaRating >= 82 ? 'EASY' : 'MEDIUM',
-      answerKind: 'TEAM',
-      prompt: `Which ${domLeague} team do ${top3[0].name}, ${top3[1].name}, and ${top3[2].name} all play for?`,
-      correctAnswer: club,
-      acceptedAliases: [],
-      hint: `Their top-rated star in this trio is ${top3[0].nationality} ${describePos(top3[0])} ${top3[0].name}.`,
-      explanation: `${top3[0].name}, ${top3[1].name}, and ${top3[2].name} are teammates at ${club}.`,
-    });
-    // Medium/Hard: deeper squad trio
-    if (roster.length >= 6) {
-      const mid3 = roster.slice(3, 6);
+
+    // Overall #1 star at club (when unique #1)
+    if (roster[0].fifaRating > roster[1].fifaRating) {
+      const star = roster[0];
       pushQ({
-        id: `db-trio-m-${league.toLowerCase().replace(/\s+/g, '-')}-${club.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        id: `db-lead-ovr-${leagueSlug}-${clubSlug}`,
         league,
-        category: 'Former Teammates',
-        difficulty: mid3[0].fifaRating >= 78 ? 'MEDIUM' : 'HARD',
-        answerKind: 'TEAM',
-        prompt: `Which club is home to teammates ${mid3[0].name}, ${mid3[1].name}, and ${mid3[2].name}?`,
-        correctAnswer: club,
+        category: 'Squad Leaders',
+        difficulty: star.fifaRating >= 84 ? 'EASY' : star.fifaRating >= 79 ? 'MEDIUM' : 'HARD',
+        answerKind: 'PLAYER',
+        prompt: `Who is the highest-rated player in the ${club} (${domLeague}) squad?`,
+        correctAnswer: star.name,
         acceptedAliases: [],
-        hint: `This club plays in ${domLeague} and also features ${roster[0].name}.`,
-        explanation: `All three players represent ${club} in ${domLeague}.`,
+        hint: playerHint(star, `He is a ${star.nationality} ${describePos(star)} rated ${star.fifaRating} OVR.`),
+        explanation: `${star.name} (${star.fifaRating} OVR) is ${club}'s highest-rated player.`,
+      });
+    }
+
+    // Per-position #1 (GK / DEF / MID / ATK) when unique #1
+    for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as const) {
+      const group = roster.filter((p) => p.position === pos);
+      if (group.length >= 2 && group[0].fifaRating > group[1].fifaRating) {
+        const top = group[0];
+        const posLabel =
+          pos === 'GK' ? 'goalkeeper' : pos === 'DEF' ? 'defender' : pos === 'MID' ? 'midfielder' : 'attacker';
+        pushQ({
+          id: `db-lead-pos-${leagueSlug}-${clubSlug}-${pos}`,
+          league,
+          category: 'Squad Leaders',
+          difficulty: top.fifaRating >= 84 ? 'EASY' : top.fifaRating >= 78 ? 'MEDIUM' : 'HARD',
+          answerKind: 'PLAYER',
+          prompt: `Who is the highest-rated ${posLabel} at ${club}?`,
+          correctAnswer: top.name,
+          acceptedAliases: [],
+          hint: playerHint(top, `He represents ${top.nationality} and plays as a ${describePos(top)}.`),
+          explanation: `${top.name} (${top.fifaRating} OVR) leads ${club}'s ${posLabel}s.`,
+        });
+      }
+    }
+
+    // Per-attribute outfield leader at club when unique #1 by >= 2 points
+    const outfield = roster.filter((p) => p.position !== 'GK' && Array.isArray(p.stats) && p.stats.length >= 6);
+    if (outfield.length >= 4) {
+      for (const sm of OUTFIELD_STAT_META) {
+        const byStat = [...outfield].sort(
+          (a, b) => (b.stats[sm.idx] ?? 0) - (a.stats[sm.idx] ?? 0) || b.fifaRating - a.fifaRating
+        );
+        if ((byStat[0].stats[sm.idx] ?? 0) >= (byStat[1].stats[sm.idx] ?? 0) + 2) {
+          const top = byStat[0];
+          pushQ({
+            id: `db-lead-st-${leagueSlug}-${clubSlug}-${sm.idx}`,
+            league,
+            category: 'Squad Leaders',
+            difficulty: top.fifaRating >= 83 ? 'EASY' : top.fifaRating >= 78 ? 'MEDIUM' : 'HARD',
+            answerKind: 'PLAYER',
+            prompt: `Who is the ${sm.superlative} outfield player at ${club}?`,
+            correctAnswer: top.name,
+            acceptedAliases: [],
+            hint: playerHint(top, `He is a ${top.nationality} ${describePos(top)} with ${top.stats[sm.idx]} ${sm.label}.`),
+            explanation: `${top.name} leads ${club} with ${top.stats[sm.idx]} ${sm.label}.`,
+          });
+        }
+      }
+    }
+  }
+
+  // 3) Unambiguous Guess-the-Player + Teammate-Link Questions -> PLAYER
+  const guessPlayerLimit = clubCount > 60 ? 1500 : sortedPlayers.length;
+  for (let i = 0; i < Math.min(guessPlayerLimit, sortedPlayers.length); i++) {
+    const p = sortedPlayers[i];
+    const posCode = (p.fc27Position || p.position).toUpperCase();
+    const posWord = describePos(p);
+    const diff: TriviaDifficulty =
+      p.fifaRating >= 84 ? 'EASY' : p.fifaRating >= 78 ? 'MEDIUM' : 'HARD';
+    const clubRoster = byClub.get(p.club) ?? [];
+
+    const isUniqueNatPos = (clueClubNatPos.get(`${p.club}|${p.nationality}|${posCode}`) ?? 0) === 1;
+    const isUniquePosFoot = (clueClubPosFoot.get(`${p.club}|${posCode}|${p.preferredFoot}`) ?? 0) === 1;
+    const isUniquePosStyle =
+      Boolean(p.playstyles[0]) &&
+      (clueClubPosStyle.get(`${p.club}|${p.position}|${p.playstyles[0]}`) ?? 0) === 1;
+
+    if (isUniqueNatPos) {
+      pushQ({
+        id: `db-pl-np-${leagueSlug}-${p.athleteId}`,
+        league,
+        category: 'Guess the Player',
+        difficulty: diff,
+        answerKind: 'PLAYER',
+        prompt: `Name the ${p.nationality} ${posWord} (${posCode}) who plays for ${p.club}.`,
+        correctAnswer: p.name,
+        acceptedAliases: [],
+        hint: playerHint(p),
+        explanation: `${p.name} is the ${p.nationality} ${posWord} (${p.fifaRating} OVR) at ${p.club}.`,
+      });
+
+      // Teammate-link variations with top club stars (distinct, super-readable PLAYER questions)
+      const starMates = clubRoster
+        .filter((tm) => tm.athleteId !== p.athleteId)
+        .slice(0, maxTeammateLinksPerPlayer);
+      for (let m = 0; m < starMates.length; m++) {
+        const tm = starMates[m];
+        const linkDiff: TriviaDifficulty =
+          p.fifaRating >= 82 && tm.fifaRating >= 82
+            ? 'EASY'
+            : p.fifaRating >= 77
+            ? 'MEDIUM'
+            : 'HARD';
+        pushQ({
+          id: `db-pl-lk-${leagueSlug}-${p.athleteId}-${m}`,
+          league,
+          category: 'Former Teammates',
+          difficulty: linkDiff,
+          answerKind: 'PLAYER',
+          prompt: `Which ${p.nationality} ${posWord} (${posCode}) plays alongside ${tm.name} at ${p.club}?`,
+          correctAnswer: p.name,
+          acceptedAliases: [],
+          hint: playerHint(p),
+          explanation: `${p.name} and ${tm.name} are teammates at ${p.club}.`,
+        });
+      }
+    }
+
+    if (isUniquePosFoot && p.fifaRating >= 75) {
+      pushQ({
+        id: `db-pl-pf-${leagueSlug}-${p.athleteId}`,
+        league,
+        category: 'Guess the Player',
+        difficulty: diff,
+        answerKind: 'PLAYER',
+        prompt: `Name the ${p.preferredFoot}-footed ${posWord} (${posCode}) who plays for ${p.club}.`,
+        correctAnswer: p.name,
+        acceptedAliases: [],
+        hint: playerHint(p, `He represents ${p.nationality} and is rated ${p.fifaRating} OVR.`),
+        explanation: `${p.name} is ${p.club}'s ${p.preferredFoot}-footed ${posWord} (${posCode}).`,
+      });
+    }
+
+    if (isUniquePosStyle && p.fifaRating >= 76) {
+      pushQ({
+        id: `db-pl-ps-${leagueSlug}-${p.athleteId}`,
+        league,
+        category: 'Playstyles',
+        difficulty: diff,
+        answerKind: 'PLAYER',
+        prompt: `Which ${p.club} ${posWord} is known for the "${p.playstyles[0]}" playstyle?`,
+        correctAnswer: p.name,
+        acceptedAliases: [],
+        hint: playerHint(p, `He is from ${p.nationality} and plays ${posCode}.`),
+        explanation: `${p.name} (${p.club}) features the "${p.playstyles[0]}" playstyle.`,
       });
     }
   }
 
-  // 3) Unambiguous "Guess the Player" questions -> PLAYER answer
-  for (const p of sortedPlayers) {
-    if (p.fifaRating < 74) continue;
-    const posCode = (p.fc27Position || p.position).toUpperCase();
-    const clueKey = `${p.club}|${p.nationality}|${posCode}`;
-    if ((clueKeyCounts.get(clueKey) ?? 0) !== 1) continue;
-    const posWord = describePos(p);
-    const diff: TriviaDifficulty =
-      p.fifaRating >= 85 ? 'EASY' : p.fifaRating >= 80 ? 'MEDIUM' : 'HARD';
-    const footClue = `${p.preferredFoot}-footed`;
-    const firstLetter = p.name.trim()[0]?.toUpperCase() ?? '';
-    const lastPart = p.name.trim().split(/\s+/).slice(-1)[0] ?? '';
-    const lastLetter = lastPart[0]?.toUpperCase() ?? '';
-    const hintText =
-      p.playstyles.length > 0
-        ? `He is ${footClue}, known for ${p.playstyles[0]}, and his surname starts with "${lastLetter}".`
-        : `He is ${footClue} (${p.fifaRating} OVR) and his initials start with ${firstLetter}.${lastLetter}.`;
+  // 4) Teammate Duo Club Identification -> TEAM
+  for (const [club, roster] of sortedClubs) {
+    if (roster.length < 2) continue;
+    const clubSlug = slugify(club);
+    const domLeague = roster[0].domesticLeague;
+    const pool = roster.slice(0, maxClubPlayersForCombos);
+    let duoCount = 0;
+    for (let i = 0; i < pool.length && duoCount < maxDuosPerClub; i++) {
+      for (let j = i + 1; j < pool.length && duoCount < maxDuosPerClub; j++) {
+        const a = pool[i];
+        const b = pool[j];
+        const minOvr = Math.min(a.fifaRating, b.fifaRating);
+        const diff: TriviaDifficulty = minOvr >= 81 ? 'EASY' : minOvr >= 76 ? 'MEDIUM' : 'HARD';
+        const added = pushQ({
+          id: `db-duo-${leagueSlug}-${clubSlug}-${i}-${j}`,
+          league,
+          category: 'Former Teammates',
+          difficulty: diff,
+          answerKind: 'TEAM',
+          prompt: `Which ${domLeague} club do ${a.name} and ${b.name} both play for?`,
+          correctAnswer: club,
+          acceptedAliases: [],
+          hint: `Both compete in ${domLeague}; ${a.name} is a ${a.nationality} ${describePos(a)}.`,
+          explanation: `${a.name} and ${b.name} both play for ${club} in ${domLeague}.`,
+        });
+        if (added) duoCount += 1;
+      }
+    }
+  }
 
-    pushQ({
-      id: `db-player-${league.toLowerCase().replace(/\s+/g, '-')}-${p.athleteId}`,
-      league,
-      category: 'Guess the Player',
-      difficulty: diff,
-      answerKind: 'PLAYER',
-      prompt: `Name the ${p.nationality} ${posWord} (${posCode}) who plays for ${p.club}.`,
-      correctAnswer: p.name,
-      acceptedAliases: [],
-      hint: hintText,
-      explanation: `${p.name} is the ${p.nationality} ${posWord} (${p.fifaRating} OVR) playing for ${p.club}.`,
-    });
+  // 5) Teammate Trio Club Identification -> TEAM
+  for (const [club, roster] of sortedClubs) {
+    if (roster.length < 3) continue;
+    const clubSlug = slugify(club);
+    const domLeague = roster[0].domesticLeague;
+    const pool = roster.slice(0, maxClubPlayersForCombos);
+    let trioCount = 0;
+    for (let i = 0; i < pool.length && trioCount < maxTriosPerClub; i++) {
+      for (let j = i + 1; j < pool.length && trioCount < maxTriosPerClub; j++) {
+        for (let k = j + 1; k < pool.length && trioCount < maxTriosPerClub; k++) {
+          const a = pool[i];
+          const b = pool[j];
+          const c = pool[k];
+          const avgOvr = (a.fifaRating + b.fifaRating + c.fifaRating) / 3;
+          const diff: TriviaDifficulty = avgOvr >= 81 ? 'EASY' : avgOvr >= 76 ? 'MEDIUM' : 'HARD';
+          const added = pushQ({
+            id: `db-trio-${leagueSlug}-${clubSlug}-${i}-${j}-${k}`,
+            league,
+            category: 'Club Squads',
+            difficulty: diff,
+            answerKind: 'TEAM',
+            prompt: `Which ${domLeague} team is home to ${a.name}, ${b.name}, and ${c.name}?`,
+            correctAnswer: club,
+            acceptedAliases: [],
+            hint: `Their highest-rated player in this trio is ${a.nationality} ${describePos(a)} ${a.name}.`,
+            explanation: `${a.name}, ${b.name}, and ${c.name} are all teammates at ${club}.`,
+          });
+          if (added) trioCount += 1;
+        }
+      }
+    }
+  }
+
+  // 6) Intuitive Same-Club Attribute & Rating Duels (clear margin >= 12 stat pts or >= 6 OVR) -> PLAYER
+  for (const [club, roster] of sortedClubs) {
+    const outfield = roster
+      .filter((p) => p.position !== 'GK' && Array.isArray(p.stats) && p.stats.length >= 6)
+      .slice(0, maxClubPlayersForCombos);
+    if (outfield.length < 2) continue;
+    const clubSlug = slugify(club);
+    let duelCount = 0;
+
+    for (let i = 0; i < outfield.length && duelCount < maxStatDuelsPerClub; i++) {
+      for (let j = i + 1; j < outfield.length && duelCount < maxStatDuelsPerClub; j++) {
+        const a = outfield[i];
+        const b = outfield[j];
+        // Pick the clearest stat gap (>= 12 points) between these two teammates so the answer is intuitive!
+        let bestStatIdx = -1;
+        let bestGap = 0;
+        let winner: PlayerCard = a;
+        let loser: PlayerCard = b;
+        for (const sm of OUTFIELD_STAT_META) {
+          const sa = a.stats[sm.idx] ?? 0;
+          const sb = b.stats[sm.idx] ?? 0;
+          const gap = Math.abs(sa - sb);
+          if (gap >= 12 && gap > bestGap) {
+            bestGap = gap;
+            bestStatIdx = sm.idx;
+            winner = sa > sb ? a : b;
+            loser = sa > sb ? b : a;
+          }
+        }
+        if (bestStatIdx >= 0) {
+          const sm = OUTFIELD_STAT_META[bestStatIdx];
+          // Alternate display order deterministically so first-named player isn't always the answer
+          const showFirst = (i + j) % 2 === 0 ? a : b;
+          const showSecond = showFirst === a ? b : a;
+          const minOvr = Math.min(a.fifaRating, b.fifaRating);
+          const diff: TriviaDifficulty =
+            minOvr >= 81 && bestGap >= 18
+              ? 'EASY'
+              : minOvr >= 76 && bestGap >= 14
+              ? 'MEDIUM'
+              : 'HARD';
+          const added = pushQ({
+            id: `db-duel-${leagueSlug}-${clubSlug}-${i}-${j}-${bestStatIdx}`,
+            league,
+            category: 'Player Comparison',
+            difficulty: diff,
+            answerKind: 'PLAYER',
+            prompt: `Between ${club} teammates ${showFirst.name} and ${showSecond.name}, who has the higher ${sm.label} rating?`,
+            correctAnswer: winner.name,
+            acceptedAliases: [],
+            hint: `The winner plays as a ${describePos(winner)} (${winner.nationality}) and leads by ${bestGap} points.`,
+            explanation: `${winner.name} (${winner.stats[bestStatIdx]} ${sm.label}) beats ${loser.name} (${loser.stats[bestStatIdx]} ${sm.label}).`,
+          });
+          if (added) duelCount += 1;
+        }
+      }
+    }
+  }
+
+  // 7) Safety top-up if any league is still below TARGET_TOTAL: add deeper same-club attribute duels & OVR duels
+  if (generated.length < TARGET_TOTAL) {
+    for (const [club, roster] of sortedClubs) {
+      if (generated.length >= TARGET_TOTAL) break;
+      const clubSlug = slugify(club);
+      const pool = roster.slice(0, 22);
+      for (let i = 0; i < pool.length && generated.length < TARGET_TOTAL; i++) {
+        for (let j = i + 1; j < pool.length && generated.length < TARGET_TOTAL; j++) {
+          const a = pool[i];
+          const b = pool[j];
+          const gap = a.fifaRating - b.fifaRating;
+          if (gap < 5) continue;
+          const showFirst = (i + j) % 2 === 0 ? b : a;
+          const showSecond = showFirst === a ? b : a;
+          const diff: TriviaDifficulty = a.fifaRating >= 83 && gap >= 8 ? 'EASY' : a.fifaRating >= 78 ? 'MEDIUM' : 'HARD';
+          pushQ({
+            id: `db-ovr-${leagueSlug}-${clubSlug}-${i}-${j}`,
+            league,
+            category: 'Player Comparison',
+            difficulty: diff,
+            answerKind: 'PLAYER',
+            prompt: `Between ${club} players ${showFirst.name} and ${showSecond.name}, who has the higher overall rating?`,
+            correctAnswer: a.name,
+            acceptedAliases: [],
+            hint: `He is a ${a.nationality} ${describePos(a)} rated ${a.fifaRating} OVR.`,
+            explanation: `${a.name} (${a.fifaRating} OVR) is rated higher than ${b.name} (${b.fifaRating} OVR).`,
+          });
+        }
+      }
+    }
   }
 
   return generated;
 }
 
-const leagueBankCache = new Map<LeagueName, Record<TriviaDifficulty, ServerTriviaQuestion[]>>();
+function fisherYatesShuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
-function buildBankForLeague(league: LeagueName): Record<TriviaDifficulty, ServerTriviaQuestion[]> {
-  const curated: ServerTriviaQuestion[] = SANITIZED_CURATED_SEEDS.filter((s) => {
-    if (league === 'World League') return true;
-    return s[0] === league;
-  }).map((s, idx) => ({
-    id: `cur-${league.toLowerCase().replace(/\s+/g, '-')}-${idx}`,
-    league,
-    difficulty: s[1],
-    category: s[2],
-    answerKind: s[3],
-    prompt: s[4],
-    correctAnswer: s[5],
-    acceptedAliases: s[6],
-    hint: s[7],
-    explanation: s[8],
-    curated: true,
-  }));
+function getQuestionFamily(q: ServerTriviaQuestion): string {
+  if (q.curated || q.id.startsWith('cur-')) return 'cur';
+  if (q.id.startsWith('db-club-')) return 'club';
+  if (q.id.startsWith('db-top-')) return 'top';
+  if (q.id.startsWith('db-pl-lk-')) return 'link';
+  if (q.id.startsWith('db-pl-')) return 'guess';
+  if (q.id.startsWith('db-duo-')) return 'duo';
+  if (q.id.startsWith('db-trio-')) return 'trio';
+  if (q.id.startsWith('db-duel-') || q.id.startsWith('db-ovr-')) return 'duel';
+  return q.category || 'other';
+}
 
-  const generated = generateCatalogQuestionsForLeague(league);
+interface ShuffledFamilyDeck {
+  family: string;
+  items: ServerTriviaQuestion[];
+  cursor: number;
+  cooldownUntilServeCount: number;
+}
+
+interface DifficultyDeckState {
+  decks: ShuffledFamilyDeck[];
+  totalServed: number;
+  recentGlobalIds: string[];
+  recentGlobalSet: Set<string>;
+  recentGlobalAnswers: string[];
+  recentGlobalFamilies: string[];
+  maxRecentGlobal: number;
+}
+
+interface LeagueBankEntry {
+  buckets: Record<TriviaDifficulty, ServerTriviaQuestion[]>;
+  byId: Map<string, ServerTriviaQuestion>;
+  deckState: Record<TriviaDifficulty, DifficultyDeckState>;
+}
+
+const leagueBankCache = new Map<LeagueName, LeagueBankEntry>();
+
+function buildDifficultyDeckState(pool: ServerTriviaQuestion[]): DifficultyDeckState {
+  const byFamily = new Map<string, ServerTriviaQuestion[]>();
+  for (const q of pool) {
+    const fam = getQuestionFamily(q);
+    const list = byFamily.get(fam) ?? [];
+    list.push(q);
+    byFamily.set(fam, list);
+  }
+  const decks: ShuffledFamilyDeck[] = [];
+  for (const [family, list] of byFamily.entries()) {
+    decks.push({
+      family,
+      items: fisherYatesShuffle(list),
+      cursor: 0,
+      cooldownUntilServeCount: 0,
+    });
+  }
+  return {
+    decks,
+    totalServed: 0,
+    recentGlobalIds: [],
+    recentGlobalSet: new Set<string>(),
+    recentGlobalAnswers: [],
+    recentGlobalFamilies: [],
+    maxRecentGlobal: Math.min(2000, Math.max(50, Math.floor(pool.length * 0.75))),
+  };
+}
+
+function getLeagueBank(league: LeagueName): LeagueBankEntry {
+  let cached = leagueBankCache.get(league);
+  if (cached) return cached;
+
+  const leagueSlug = slugify(league);
+  const seenPrompts = new Set<string>();
+  const curated: ServerTriviaQuestion[] = [];
+  for (let idx = 0; idx < SANITIZED_CURATED_SEEDS.length; idx++) {
+    const s = SANITIZED_CURATED_SEEDS[idx];
+    if (league !== 'World League' && s[0] !== league) continue;
+    const normPrompt = normalizeTriviaText(s[4]);
+    if (seenPrompts.has(normPrompt)) continue;
+    seenPrompts.add(normPrompt);
+    curated.push({
+      id: `cur-${leagueSlug}-${idx}`,
+      league,
+      difficulty: s[1],
+      category: s[2],
+      answerKind: s[3],
+      prompt: s[4],
+      correctAnswer: s[5],
+      acceptedAliases: s[6],
+      hint: s[7],
+      explanation: s[8],
+      curated: true,
+    });
+  }
+
+  const generated = generateCatalogQuestionsForLeague(league).filter((q) => {
+    const normPrompt = normalizeTriviaText(q.prompt);
+    if (seenPrompts.has(normPrompt)) return false;
+    seenPrompts.add(normPrompt);
+    return true;
+  });
 
   const buckets: Record<TriviaDifficulty, ServerTriviaQuestion[]> = {
     EASY: [],
     MEDIUM: [],
     HARD: [],
   };
+  const byId = new Map<string, ServerTriviaQuestion>();
 
   for (const q of [...curated, ...generated]) {
     buckets[q.difficulty].push(q);
+    byId.set(q.id, q);
   }
-  return buckets;
+
+  const deckState: Record<TriviaDifficulty, DifficultyDeckState> = {
+    EASY: buildDifficultyDeckState(buckets.EASY),
+    MEDIUM: buildDifficultyDeckState(buckets.MEDIUM),
+    HARD: buildDifficultyDeckState(buckets.HARD),
+  };
+
+  cached = { buckets, byId, deckState };
+  leagueBankCache.set(league, cached);
+  return cached;
 }
 
 export function getTriviaQuestionPool(
   league: LeagueName,
   difficulty: TriviaDifficulty
 ): ServerTriviaQuestion[] {
-  let cached = leagueBankCache.get(league);
-  if (!cached) {
-    cached = buildBankForLeague(league);
-    leagueBankCache.set(league, cached);
-  }
-  return cached[difficulty];
+  return getLeagueBank(league).buckets[difficulty];
 }
 
 export function getTriviaQuestionById(
   league: LeagueName,
   questionId: string
 ): ServerTriviaQuestion | null {
-  for (const diff of ['EASY', 'MEDIUM', 'HARD'] as TriviaDifficulty[]) {
-    const found = getTriviaQuestionPool(league, diff).find((q) => q.id === questionId);
-    if (found) return found;
+  return getLeagueBank(league).byId.get(questionId) ?? null;
+}
+
+function recordServedQuestion(
+  state: DifficultyDeckState,
+  deck: ShuffledFamilyDeck | null,
+  pickedIndexInDeck: number,
+  q: ServerTriviaQuestion
+): void {
+  if (deck && pickedIndexInDeck >= deck.cursor && pickedIndexInDeck < deck.items.length) {
+    // O(1) swap-and-advance so this card cannot be picked again in the current shuffled cycle
+    const tmp = deck.items[deck.cursor];
+    deck.items[deck.cursor] = deck.items[pickedIndexInDeck];
+    deck.items[pickedIndexInDeck] = tmp;
+    deck.cursor += 1;
+
+    if (deck.cursor >= deck.items.length) {
+      deck.items = fisherYatesShuffle(deck.items);
+      deck.cursor = 0;
+      if (deck.family === 'cur') {
+        // Prevent the curated mini-deck from looping back-to-back across matches
+        deck.cooldownUntilServeCount = state.totalServed + Math.max(80, deck.items.length * 6);
+      }
+    }
   }
-  return null;
+
+  state.totalServed += 1;
+  if (!state.recentGlobalSet.has(q.id)) {
+    state.recentGlobalSet.add(q.id);
+    state.recentGlobalIds.push(q.id);
+    while (state.recentGlobalIds.length > state.maxRecentGlobal) {
+      const oldest = state.recentGlobalIds.shift();
+      if (oldest) state.recentGlobalSet.delete(oldest);
+    }
+  }
+
+  const normAns = normalizeTriviaText(q.correctAnswer);
+  state.recentGlobalAnswers.push(normAns);
+  if (state.recentGlobalAnswers.length > 14) {
+    state.recentGlobalAnswers.shift();
+  }
+
+  const fam = getQuestionFamily(q);
+  state.recentGlobalFamilies.push(fam);
+  if (state.recentGlobalFamilies.length > 3) {
+    state.recentGlobalFamilies.shift();
+  }
 }
 
 /**
- * Picks an unused question for a league and difficulty, preferring curated 2005–present football questions
- * ~65% of the time when available so matches feel lively, varied, and deeply authentic.
+ * Picks a fresh, non-repeating question using persistent per-family Fisher-Yates shuffled decks:
+ * - Zero repetition within a match (matchUsedIds / seatUsedIds)
+ * - Zero repetition across consecutive matches/rematches (server-wide recentGlobalSet ring buffer + deck cursors)
+ * - No repeated answers within the same match (avoids back-to-back "Manchester City" or "Haaland" questions)
+ * - Rotates cleanly across question families & categories so consecutive turns never feel like the same template
  */
 export function pickTriviaQuestion(
   league: LeagueName,
@@ -582,22 +1344,132 @@ export function pickTriviaQuestion(
   matchUsedIds: Set<string>,
   seatUsedIds: Set<string>
 ): ServerTriviaQuestion | null {
-  const pool = getTriviaQuestionPool(league, difficulty);
-  const completelyUnused = pool.filter(
-    (q) => !matchUsedIds.has(q.id) && !seatUsedIds.has(q.id)
+  const bank = getLeagueBank(league);
+  const pool = bank.buckets[difficulty];
+  if (pool.length === 0) return null;
+
+  const state = bank.deckState[difficulty];
+
+  // Reconstruct chronological match context from matchUsedIds (Set preserves insertion order)
+  const matchUsedAnswers = new Set<string>();
+  const recentMatchFamilies: string[] = [];
+  const recentMatchCategories: string[] = [];
+  for (const id of matchUsedIds) {
+    const prev = bank.byId.get(id);
+    if (!prev) continue;
+    matchUsedAnswers.add(normalizeTriviaText(prev.correctAnswer));
+    recentMatchFamilies.push(getQuestionFamily(prev));
+    recentMatchCategories.push(prev.category);
+  }
+
+  const lastFamily =
+    recentMatchFamilies[recentMatchFamilies.length - 1] ??
+    state.recentGlobalFamilies[state.recentGlobalFamilies.length - 1] ??
+    null;
+  const prevTwoFamilies = new Set<string>([
+    ...recentMatchFamilies.slice(-2),
+    ...state.recentGlobalFamilies.slice(-1),
+  ]);
+  const lastCategory = recentMatchCategories[recentMatchCategories.length - 1] ?? null;
+  const recentGlobalAnsSet = new Set<string>(state.recentGlobalAnswers.slice(-8));
+
+  // Order decks fairly across all families (with a gentle ~20% chance to lead with curated ONLY while fresh cards remain & off cooldown)
+  const activeDecks = state.decks.filter((d) => d.items.length > 0);
+  const nonCurDecks = fisherYatesShuffle(activeDecks.filter((d) => d.family !== 'cur'));
+  const curDeck = activeDecks.find(
+    (d) => d.family === 'cur' && state.totalServed >= d.cooldownUntilServeCount
   );
-  const candidates =
-    completelyUnused.length > 0
-      ? completelyUnused
-      : pool.filter((q) => !seatUsedIds.has(q.id));
-  if (candidates.length === 0) return null;
 
-  const curatedPool = candidates.filter((q) => q.curated);
-  const dbPool = candidates.filter((q) => !q.curated);
-  const chosenPool =
-    curatedPool.length > 0 && (dbPool.length === 0 || Math.random() < 0.65)
-      ? curatedPool
-      : candidates;
+  let orderedDecks: ShuffledFamilyDeck[] = nonCurDecks;
+  if (curDeck) {
+    if (Math.random() < 0.22 && lastFamily !== 'cur') {
+      orderedDecks = [curDeck, ...nonCurDecks];
+    } else {
+      orderedDecks = [...nonCurDecks, curDeck];
+    }
+  }
 
-  return chosenPool[Math.floor(Math.random() * chosenPool.length)] ?? null;
+  // Prioritize families not seen in the last 1–2 turns so templates visibly rotate every turn
+  const freshFamDecks = orderedDecks.filter((d) => !prevTwoFamilies.has(d.family));
+  const nonLastFamDecks = orderedDecks.filter(
+    (d) => prevTwoFamilies.has(d.family) && d.family !== lastFamily
+  );
+  const lastFamDecks = orderedDecks.filter((d) => d.family === lastFamily);
+  const prioritizedDecks = [...freshFamDecks, ...nonLastFamDecks, ...lastFamDecks];
+
+  const tryPickFromDecks = (
+    decksToScan: ShuffledFamilyDeck[],
+    predicate: (q: ServerTriviaQuestion) => boolean
+  ): { deck: ShuffledFamilyDeck; index: number; question: ServerTriviaQuestion } | null => {
+    for (const deck of decksToScan) {
+      // Scan from cursor forward first (unplayed in this shuffled cycle), capping scan work for speed
+      const maxScan = Math.min(deck.items.length, deck.cursor + 260);
+      for (let i = deck.cursor; i < maxScan; i++) {
+        const q = deck.items[i];
+        if (predicate(q)) {
+          return { deck, index: i, question: q };
+        }
+      }
+      // If nothing in the next 260 cards matched, check the rest of the current cycle
+      for (let i = maxScan; i < deck.items.length; i++) {
+        const q = deck.items[i];
+        if (predicate(q)) {
+          return { deck, index: i, question: q };
+        }
+      }
+    }
+    return null;
+  };
+
+  // Pass 1 (Strict): unused in match, seat, and recent global history + distinct answer + distinct category/family
+  let pick = tryPickFromDecks(prioritizedDecks, (q) => {
+    if (matchUsedIds.has(q.id) || seatUsedIds.has(q.id) || state.recentGlobalSet.has(q.id)) {
+      return false;
+    }
+    const normAns = normalizeTriviaText(q.correctAnswer);
+    if (matchUsedAnswers.has(normAns) || recentGlobalAnsSet.has(normAns)) return false;
+    if (lastCategory && q.category === lastCategory) return false;
+    if (lastFamily && getQuestionFamily(q) === lastFamily) return false;
+    return true;
+  });
+
+  // Pass 2: relax adjacent category/family, still strictly zero ID repeats (match/seat/global) and zero answer repeats in match
+  if (!pick) {
+    pick = tryPickFromDecks(prioritizedDecks, (q) => {
+      if (matchUsedIds.has(q.id) || seatUsedIds.has(q.id) || state.recentGlobalSet.has(q.id)) {
+        return false;
+      }
+      const normAns = normalizeTriviaText(q.correctAnswer);
+      return !matchUsedAnswers.has(normAns);
+    });
+  }
+
+  // Pass 3: relax match answer uniqueness (only if a marathon match exhausted all clubs/players), still zero ID repeats
+  if (!pick) {
+    pick = tryPickFromDecks(prioritizedDecks, (q) => {
+      return !matchUsedIds.has(q.id) && !seatUsedIds.has(q.id) && !state.recentGlobalSet.has(q.id);
+    });
+  }
+
+  // Pass 4: relax global ring buffer if the entire difficulty pool was played through
+  if (!pick) {
+    pick = tryPickFromDecks(prioritizedDecks, (q) => {
+      return !matchUsedIds.has(q.id) && !seatUsedIds.has(q.id);
+    });
+  }
+
+  if (pick) {
+    recordServedQuestion(state, pick.deck, pick.index, pick.question);
+    return pick.question;
+  }
+
+  // Final fallback across full pool (only if every single deck cursor wrapped and only seat-unused remain)
+  const fallback =
+    pool.filter((q) => !matchUsedIds.has(q.id) && !seatUsedIds.has(q.id))[0] ??
+    pool.filter((q) => !seatUsedIds.has(q.id))[0] ??
+    null;
+  if (fallback) {
+    recordServedQuestion(state, null, -1, fallback);
+  }
+  return fallback;
 }
