@@ -265,7 +265,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
     if (waitingFor.length > 1) return `Waiting for ${waitingFor.length} managers`;
     return 'Ready to start';
   })();
-  const allSet = wsConnected && (isHost ? canStart : Boolean(mySeat?.ready));
 
   const seatStatus = (seat: MultiplayerRoomSnapshot['seats'][number]) => {
     if (!seat.connected) return { text: 'Offline', tone: 'is-off' };
@@ -613,30 +612,43 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <button
               type="button"
               className="lob-start"
-              disabled={!canStart}
+              disabled={!wsConnected || !canStart}
               onClick={() => {
                 enterFullscreenIfWanted();
                 sendWs({ type: 'START_MATCH' });
               }}
             >
-              <Play fill="currentColor" />
-              {isSoccer ? 'Kick off' : 'Tip off'}
+              {wsConnected && canStart ? (
+                <>
+                  <Play fill="currentColor" />
+                  {isSoccer ? 'Kick off' : 'Tip off'}
+                </>
+              ) : (
+                <span className="lob-wait">{statusLine}</span>
+              )}
             </button>
           ) : (
             <button
               type="button"
               aria-pressed={Boolean(mySeat?.ready)}
+              disabled={!wsConnected}
               className="lob-start"
               onClick={() => {
                 enterFullscreenIfWanted();
                 sendWs({ type: 'SET_READY', ready: !mySeat?.ready });
               }}
             >
-              <UserCheck />
-              {mySeat?.ready ? 'Ready' : 'Ready up'}
+              {wsConnected ? (
+                <>
+                  <UserCheck />
+                  {mySeat?.ready ? 'Ready' : 'Ready up'}
+                </>
+              ) : (
+                <span className="lob-wait">{statusLine}</span>
+              )}
             </button>
           )}
-          <p role="status" className={`lob-status ${allSet ? 'is-ready' : ''}`}>
+          <p role="status" className="sr-only">
             {statusLine}
           </p>
         </section>
