@@ -556,6 +556,10 @@ html[data-screen='phone'] .lob-leagues--list .lob-btn {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.lob-trivia-specs .lob-bid span {
+  font-size: calc(var(--tag) * 0.88);
+  letter-spacing: 0;
+}
 .lob-bid b {
   color: #fff;
   font-size: var(--num);
