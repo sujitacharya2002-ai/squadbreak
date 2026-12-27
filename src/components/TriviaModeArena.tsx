@@ -49,7 +49,7 @@ import {
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
 import { getFormationVisualRows, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
-import { useFormationDraw, useOpeningSpin } from '../hooks/useMatchOpening';
+import { useFormationDraw, useSquadReveal } from '../hooks/useMatchOpening';
 import { GameViewport } from './GameViewport';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
@@ -114,7 +114,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     () => playCardDraw(settings.soundEnabled),
     () => playCardPlace(settings.soundEnabled)
   );
-  const cardsSpinning = useOpeningSpin(showFormation);
+  const squadRevealing = useSquadReveal(showFormation);
   const [isFsActive, setIsFsActive] = useState<boolean>(() =>
     browserFs || isBrowserFullscreenActive()
   );
@@ -544,7 +544,8 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                   cardWidth={pitchCardSize.cardWidth}
                   cardHeight={pitchCardSize.cardHeight}
                   colGap={pitchCardSize.colGap}
-                  spinning={cardsSpinning}
+                  revealing={squadRevealing}
+                  onLineReveal={() => playCardPlace(settings.soundEnabled)}
                   renderSlot={(row, index) => {
                     const slotKey = `${row.pos}-${index}`;
                     const card = sm.myPitchSlots[slotKey];

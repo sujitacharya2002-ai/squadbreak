@@ -67,7 +67,7 @@ import {
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
 import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
-import { useOpeningSpin } from '../hooks/useMatchOpening';
+import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
 import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
@@ -344,7 +344,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const prevLegendsCountRef = useRef<number | null>(null);
   const shownIntroKeyRef = useRef<string | null>(null);
   const formationTimerRef = useRef<number | null>(null);
-  const cardsSpinning = useOpeningSpin(preMatchStage !== 'NONE');
+  const squadRevealing = useSquadReveal(preMatchStage !== 'NONE');
 
   useEffect(() => {
     setLocalBrowserFs(isBrowserFullscreenActive());
@@ -1764,7 +1764,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   cardWidth={pitchCardMetrics.cardWidth}
                   cardHeight={pitchCardMetrics.cardHeight}
                   colGap={pitchCardMetrics.colGap}
-                  spinning={cardsSpinning}
+                  revealing={squadRevealing}
+                  onLineReveal={() => playCardPlace(settings.soundEnabled)}
                   renderSlot={({ pos }, idx) => {
                     const slotKey = `${pos}-${idx}`;
                     const card = displayedSlots[slotKey] ?? null;

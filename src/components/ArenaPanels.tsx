@@ -89,24 +89,32 @@ export const FormationRows = <Row extends { key: string; indices: number[] }>({
   cardWidth,
   cardHeight,
   colGap,
-  spinning = false,
+  revealing = false,
+  onLineReveal,
   renderSlot,
 }: {
   rows: Row[];
   cardWidth: number;
   cardHeight: number;
   colGap: number;
-  /** Turn every card once, as the match opens */
-  spinning?: boolean;
+  /** Start face down and turn the lines over one by one, attack first */
+  revealing?: boolean;
+  /** A line starts to turn over */
+  onLineReveal?: () => void;
   renderSlot: (row: Row, index: number) => React.ReactNode;
 }) => (
   <div
-    className={`absolute inset-x-0 flex flex-col justify-between items-center ${spinning ? 'sb-cards-spin' : ''}`}
+    className={`absolute inset-x-0 flex flex-col justify-between items-center ${revealing ? 'sb-cards-reveal' : ''}`}
     style={{ top: cardHeight / 2 + 6, bottom: cardHeight / 2 + 6 }}
   >
     {rows.map((row) => (
       <div
         key={row.key}
+        onAnimationStart={(event) => {
+          if (event.animationName === 'sb-card-reveal' && event.target === event.currentTarget.firstElementChild) {
+            onLineReveal?.();
+          }
+        }}
         className="h-0 w-full flex items-center justify-evenly"
         style={{
           maxWidth: row.indices.length <= 1 ? cardWidth : `${getRowTrackFraction(row.indices.length) * 100}%`,

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const DRAW_MS = 480;
-/** The last card of the widest formation has landed by then (see .sb-cards-spin in index.css). */
-const SPIN_MS = 2100;
+/** Six lines, the most a formation has, are all face up by then (see .sb-cards-reveal in index.css). */
+const REVEAL_MS = 4900;
 
 /** The face-down formation card: a tap turns it, then it shows the formation. */
 export function useFormationDraw(onDraw: () => void, onRevealed: () => void) {
@@ -31,22 +31,23 @@ export function useFormationDraw(onDraw: () => void, onRevealed: () => void) {
   };
 }
 
-/** True for the moment after the pages before a match close, while the eleven turns once. */
-export function useOpeningSpin(introOpen: boolean): boolean {
-  const [spinning, setSpinning] = useState(false);
+/** True after the pages before a match close, while the eleven is turned face up line by line. */
+export function useSquadReveal(introOpen: boolean): boolean {
+  const [revealing, setRevealing] = useState(false);
   const wasOpenRef = useRef(introOpen);
 
-  useEffect(() => {
+  // Before paint, so the cards are never seen face up first
+  useLayoutEffect(() => {
     const justClosed = wasOpenRef.current && !introOpen;
     wasOpenRef.current = introOpen;
-    if (justClosed) setSpinning(true);
+    if (justClosed) setRevealing(true);
   }, [introOpen]);
 
   useEffect(() => {
-    if (!spinning) return;
-    const timer = window.setTimeout(() => setSpinning(false), SPIN_MS);
+    if (!revealing) return;
+    const timer = window.setTimeout(() => setRevealing(false), REVEAL_MS);
     return () => window.clearTimeout(timer);
-  }, [spinning]);
+  }, [revealing]);
 
-  return spinning;
+  return revealing;
 }
