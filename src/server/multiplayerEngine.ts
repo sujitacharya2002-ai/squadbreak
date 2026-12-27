@@ -624,6 +624,11 @@ export class MultiplayerRoomManager {
           if (typeof room.match.turnDurationSec !== 'number') {
             room.match.turnDurationSec = SOCCER_TURN_DURATION_SEC;
           }
+          // Rooms saved while trivia turns still had a step after the transfer
+          const savedTrivia = room.match.triviaData;
+          if (savedTrivia && (savedTrivia.turnPhase as string) === 'POST_TRANSFER_ACTIONS') {
+            savedTrivia.turnPhase = 'QUESTION_SELECTION';
+          }
           if (!Array.isArray(room.match.telemetryEvents)) {
             room.match.telemetryEvents = [];
           }
@@ -4264,8 +4269,7 @@ export class MultiplayerRoomManager {
       msg.type === 'TRIVIA_USE_HINT' ||
       msg.type === 'TRIVIA_SUBMIT_ANSWER' ||
       msg.type === 'TRIVIA_SELECT_REWARD_AND_REPLACE' ||
-      msg.type === 'TRIVIA_SKIP_REWARD' ||
-      msg.type === 'TRIVIA_END_TURN'
+      msg.type === 'TRIVIA_SKIP_REWARD'
     ) {
       return this.handleTriviaAction(room, match, seatIndex, actorName, msg);
     }
@@ -4292,11 +4296,9 @@ export class MultiplayerRoomManager {
         if (
           !trv ||
           match.activeSeatIndex !== seatIndex ||
-          (trv.turnPhase !== 'QUESTION_SELECTION' &&
-            trv.turnPhase !== 'DIFFICULTY_SELECTION' &&
-            trv.turnPhase !== 'POST_TRANSFER_ACTIONS')
+          (trv.turnPhase !== 'QUESTION_SELECTION' && trv.turnPhase !== 'DIFFICULTY_SELECTION')
         ) {
-          return 'Activate Power Cards on your turn before starting a question or after your transfer.';
+          return 'Activate Power Cards on your turn before you pick a question.';
         }
       } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Power Cards on your turn.';
@@ -4352,11 +4354,9 @@ export class MultiplayerRoomManager {
         if (
           !trv ||
           match.activeSeatIndex !== seatIndex ||
-          (trv.turnPhase !== 'QUESTION_SELECTION' &&
-            trv.turnPhase !== 'DIFFICULTY_SELECTION' &&
-            trv.turnPhase !== 'POST_TRANSFER_ACTIONS')
+          (trv.turnPhase !== 'QUESTION_SELECTION' && trv.turnPhase !== 'DIFFICULTY_SELECTION')
         ) {
-          return 'Activate Trade Power Cards on your turn before starting a question or after your transfer.';
+          return 'Activate Trade Power Cards on your turn before you pick a question.';
         }
       } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Trade Power Cards on your turn.';
@@ -5712,7 +5712,6 @@ export class MultiplayerRoomManager {
       | { type: 'TRIVIA_SUBMIT_ANSWER' }
       | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE' }
       | { type: 'TRIVIA_SKIP_REWARD' }
-      | { type: 'TRIVIA_END_TURN' }
     >
   ): string | null {
     const modeDef = getSoccerModeDef(match.ruleIds);
@@ -5952,8 +5951,8 @@ export class MultiplayerRoomManager {
         trv.availablePool = drawn.remainingPool;
         trv.turnPhase = 'REWARD_SELECTION';
       } else {
-        trv.reservedRewardOptions = null;
-        trv.turnPhase = 'POST_TRANSFER_ACTIONS';
+        // Nobody left to offer, so there is nothing more to do this turn
+        this.advanceTriviaTurn(room, match);
       }
       return null;
     }
@@ -6025,7 +6024,8 @@ export class MultiplayerRoomManager {
         return null;
       }
 
-      trv.turnPhase = 'POST_TRANSFER_ACTIONS';
+      // The turn ends with the squad decision; Power Cards are used before picking a question
+      this.advanceTriviaTurn(room, match);
       return null;
     }
 
@@ -6046,15 +6046,7 @@ export class MultiplayerRoomManager {
       match.logs = match.logs.slice(0, 14);
 
       this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_SKIP_REWARD', {});
-      trv.turnPhase = 'POST_TRANSFER_ACTIONS';
-      return null;
-    }
-
-    if (msg.type === 'TRIVIA_END_TURN') {
-      if (trv.turnPhase !== 'POST_TRANSFER_ACTIONS') {
-        return 'Complete or skip your transfer before ending your turn.';
-      }
-      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_END_TURN', {});
+      // The turn ends with the squad decision; Power Cards are used before picking a question
       this.advanceTriviaTurn(room, match);
       return null;
     }
@@ -6345,15 +6337,6 @@ export class MultiplayerRoomManager {
         type: 'TRIVIA_SKIP_REWARD',
       });
       return;
-    }
-
-    if (trv.turnPhase === 'POST_TRANSFER_ACTIONS') {
-      if (this.tryExecuteTriviaBotPowerCard(room, match, seatIndex, actorName)) {
-        return;
-      }
-      this.handleTriviaAction(room, match, seatIndex, actorName, {
-        type: 'TRIVIA_END_TURN',
-      });
     }
   }
 
@@ -7470,8 +7453,6 @@ export class MultiplayerRoomManager {
                   activeStatusLabel = `${activeName} is answering a ${activeDiff ?? ''} ${activeCat ?? 'Football'} question...`;
                 } else if (trv.turnPhase === 'REWARD_SELECTION') {
                   activeStatusLabel = `${activeName} answered right & is choosing a player...`;
-                } else if (trv.turnPhase === 'POST_TRANSFER_ACTIONS') {
-                  activeStatusLabel = `${activeName} is checking Power Cards...`;
                 }
 
                 const myUsedSet = new Set(trv.seatUsedQuestionIds[resolvedSeatIndex] ?? []);

@@ -505,19 +505,6 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   font-size: var(--big);
 }
 
-.trv-signed {
-  container-type: size;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-}
-
-.trv-signed > div {
-  width: min(calc(82 * var(--cqw)), calc(100 * var(--cqh) * 5 / 7));
-}
-
 .trv-hero .trv-chips {
   min-height: calc(var(--big) * 1.8);
   margin-top: 14px;
@@ -526,14 +513,6 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 .trv-hero .trv-chip {
   padding: 0.3em 1.1em;
   font-size: var(--big);
-}
-
-.trv-tip {
-  flex: none;
-  color: #bfdbfe;
-  font-size: var(--small);
-  font-weight: 600;
-  text-align: center;
 }
 
 .trv-table {

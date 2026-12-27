@@ -209,7 +209,6 @@ export type SoccerTelemetryEventType =
   | 'TRIVIA_ANSWER_INCORRECT'
   | 'TRIVIA_TRANSFER_PLAYER'
   | 'TRIVIA_SKIP_REWARD'
-  | 'TRIVIA_END_TURN'
   | 'TRIVIA_TURN_TIMEOUT'
   | 'TURN_TIMEOUT'
   | 'CALL_FINAL_WHISTLE'
@@ -609,7 +608,6 @@ export type ClientWsMessage =
   | { type: 'TRIVIA_SUBMIT_ANSWER'; answer: string }
   | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE'; athleteId: string; slotKey: string }
   | { type: 'TRIVIA_SKIP_REWARD' }
-  | { type: 'TRIVIA_END_TURN' }
   // NBA match actions
   | { type: 'NBA_DRAW' }
   | { type: 'NBA_TAKE_DISCARD' }

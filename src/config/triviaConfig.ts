@@ -8,8 +8,7 @@ export type TriviaTurnPhase =
   | 'QUESTION_SELECTION'
   | 'DIFFICULTY_SELECTION'
   | 'QUESTION_ACTIVE'
-  | 'REWARD_SELECTION'
-  | 'POST_TRANSFER_ACTIONS';
+  | 'REWARD_SELECTION';
 
 export type TriviaAnswerKind = 'PLAYER' | 'TEAM';
 

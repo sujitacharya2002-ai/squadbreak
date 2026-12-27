@@ -146,7 +146,7 @@ const MODES: Record<
       {
         icon: <Star color={PURPLE} />,
         title: `Collect ${TEAMMATES} Hot Teammates`,
-        text: 'The Hot Player is visible from Turn 1. Existing Power Cards work before questions or after transfers.',
+        text: 'The Hot Player is visible from Turn 1. Existing Power Cards work before you pick a question.',
       },
       {
         icon: <Trophy color={YELLOW} />,

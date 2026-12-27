@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Brain, Check, Clock, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
+import { Brain, Check, Clock, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
@@ -85,7 +85,6 @@ interface TriviaPanelProps {
   onHint: () => void;
   onAnswer: (answer: string) => void;
   onSkipReward: () => void;
-  onEndTurn: () => void;
   onRematch: () => void;
   onShowResults: () => void;
 }
@@ -98,7 +97,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const { sm, trivia, isEnded, isMyTurn, activeName, rematchLabel } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
-  const answering = phase === 'QUESTION_ACTIVE';
+  const answering = !isEnded && phase === 'QUESTION_ACTIVE';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
   const [draft, setDraft] = useState('');
   const questionId = question?.questionId;
@@ -130,7 +129,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     );
   } else if (!isMyTurn) {
     const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
-    body = <TriviaWaiting trivia={trivia} activeName={activeName} />;
+    body = <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} activeName={activeName} />;
     action = (
       <div className="trv-goal">
         <strong>To win</strong>
@@ -246,47 +245,17 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         Keep my squad
       </button>
     );
-  } else {
-    const outcome = trivia.lastPublicOutcome;
-    const signed =
-      outcome?.kind === 'TRANSFER'
-        ? Object.values(sm.myPitchSlots).find((card) => card?.name === outcome.incomingName)
-        : null;
-    body = (
-      <>
-        <TriviaTitle>{signed ? 'New signing' : 'Squad updated'}</TriviaTitle>
-        <div className="trv-signed">
-          {signed && (
-            <div>
-              <PlayerTradingCard card={signed} isTeammate={isSpecialPlayerTeammate(signed, sm.specialCard)} disableInspect />
-            </div>
-          )}
-        </div>
-        <p className="trv-tip">Use a power card, or end your turn.</p>
-      </>
-    );
-    action = (
-      <button type="button" className="sb-auction-bid-btn sb-auction-bid-go" onClick={props.onEndTurn}>
-        End turn
-        <ArrowRight aria-hidden="true" />
-      </button>
-    );
   }
 
   return (
     <>
       <div className={`trv-panel ${isMyTurn ? 'is-mine' : ''}`}>
-        {/* On your turn the bar comes with the clock, once the question is revealed */}
-        {!isEnded && (answering || !isMyTurn) && (
-          <>
-            <div className="trv-hdr">
-              <Brain aria-hidden="true" />
-              <span>Trivia</span>
-              <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} />
-            </div>
-            <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} bar />
-          </>
-        )}
+        <div className="trv-hdr">
+          <Brain aria-hidden="true" />
+          <span>Trivia</span>
+          <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} />
+        </div>
+        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} bar />
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>
@@ -355,8 +324,9 @@ const TriviaQuestion: React.FC<{
 };
 
 /** What the last manager did, in a few words. */
-function outcomeText(outcome: TriviaPublicOutcome): string {
-  const who = outcome.actorName;
+function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
+  const mine = outcome.seatIndex === mySeat;
+  const who = mine ? 'You' : outcome.actorName;
   const level = outcome.difficulty ? TRIVIA_DIFFICULTY_META[outcome.difficulty].label : null;
   const question = level ? `${level} question` : 'question';
   switch (outcome.kind) {
@@ -369,7 +339,7 @@ function outcomeText(outcome: TriviaPublicOutcome): string {
         ? `${who} signed ${outcome.incomingName} for ${outcome.outgoingName}`
         : `${who} signed ${outcome.incomingName}`;
     case 'SKIP':
-      return `${who} kept their squad`;
+      return `${who} kept ${mine ? 'your' : 'their'} squad`;
     case 'TIMEOUT':
       return `${who} ran out of time`;
     default:
@@ -377,8 +347,9 @@ function outcomeText(outcome: TriviaPublicOutcome): string {
   }
 }
 
-const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; activeName: string }> = ({
+const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; mySeat: number; activeName: string }> = ({
   trivia,
+  mySeat,
   activeName,
 }) => {
   const wrong = trivia.myLastWrongFeedback;
@@ -389,7 +360,6 @@ const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; activeName: st
     DIFFICULTY_SELECTION: 'is choosing a question',
     QUESTION_ACTIVE: 'is answering',
     REWARD_SELECTION: 'is picking a player',
-    POST_TRANSFER_ACTIONS: 'is using power cards',
   }[trivia.turnPhase];
   return (
     <>
@@ -402,7 +372,7 @@ const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; activeName: st
         </div>
       ) : (
         <div className="trv-note">
-          <span>{outcome ? outcomeText(outcome) : 'Answer right to win a player'}</span>
+          <span>{outcome ? outcomeText(outcome, mySeat) : 'Answer right to win a player'}</span>
         </div>
       )}
       <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>

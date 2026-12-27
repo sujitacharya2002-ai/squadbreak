@@ -241,9 +241,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   const canUsePowerCards =
     !isEnded &&
     isMyTurn &&
-    (trivia?.turnPhase === 'QUESTION_SELECTION' ||
-      trivia?.turnPhase === 'DIFFICULTY_SELECTION' ||
-      trivia?.turnPhase === 'POST_TRANSFER_ACTIONS');
+    (trivia?.turnPhase === 'QUESTION_SELECTION' || trivia?.turnPhase === 'DIFFICULTY_SELECTION');
 
   const selectedRewardCard = useMemo(() => {
     if (!selectedRewardId || !trivia?.privateRewardOptions) return null;
@@ -695,10 +693,6 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               onSkipReward={() => {
                 playCardPlace(settings.soundEnabled);
                 sendWs({ type: 'TRIVIA_SKIP_REWARD' });
-              }}
-              onEndTurn={() => {
-                playCardPlace(settings.soundEnabled);
-                sendWs({ type: 'TRIVIA_END_TURN' });
               }}
               onRematch={() => sendWs({ type: 'REMATCH' })}
               onShowResults={() => setShowVictoryModal(true)}
