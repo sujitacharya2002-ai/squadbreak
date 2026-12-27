@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Shield,
   Trophy,
-  Users,
   Wifi,
   WifiOff,
   X,
@@ -161,6 +160,23 @@ const AuctionCountdownText: React.FC<{
       </span>
     );
   }
+);
+
+/** Gold-bordered box with the lowest bid that counts */
+const BidMinimum: React.FC<{ amount: number | null; label?: string }> = ({ amount, label = 'MIN' }) => (
+  <div className="sb-auction-bid-min">
+    <span>{label}</span>
+    <strong>
+      {amount === null ? (
+        '-'
+      ) : (
+        <>
+          <GoldenCoinIcon />
+          {amount}
+        </>
+      )}
+    </strong>
+  </div>
 );
 
 const AuctionTimerBar: React.FC<{
@@ -833,9 +849,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     mySquadPoints,
   ]);
 
-  const activeHoveredSwapPreview =
-    hoveredSwapSlotKey && swapPreviewForSlot ? swapPreviewForSlot[hoveredSwapSlotKey] ?? null : null;
-
   const canCallFinalWhistle =
     !isEnded &&
     !amEliminated &&
@@ -1184,6 +1197,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       ? room.seats.find((s) => s.seatIndex === activeLot.winnerSeatIndex)?.displayName ?? 'Manager'
       : '';
 
+  /** Two arenas: one for picking a card, one while a player is up for bidding */
+  const isBiddingArena = Boolean(activeLot) && !isEnded;
   const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
   /** Tap to pick a player to auction. Phones show it beside the power cards, larger screens in the right column. */
   const pickDeck = (
@@ -1224,7 +1239,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       onExitToMenu={onLeaveRoom}
       exitLabel="Leave Match"
     >
-      <div className="sb-auction-arena relative text-slate-100">
+      <div className={`sb-auction-arena ${isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick'} relative text-slate-100`}>
 
         {/* ROW 1: COMPACT FULL-WIDTH TOP NAVIGATION BAR (Figma Artboard 1) */}
         <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
@@ -1585,23 +1600,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </div>
                 </div>
 
-                <div title="Bonus points for having 4 or 5 Hot Player teammates"
-                  className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)]">
-                  <span className="text-sky-200/85 font-semibold truncate">
-                    {TEAMMATE_SYNERGY_RULES.bonusThreshold}: +{TEAMMATE_SYNERGY_RULES.bonusPoints}P · {TEAMMATE_SYNERGY_RULES.tier2BonusThreshold}: +{TEAMMATE_SYNERGY_RULES.tier2BonusPoints}P
-                  </span>
-                  <span
-                    className={`font-mono font-extrabold tabular-nums shrink-0 ${
-                      displayedScore.teammateBonusPoints > 0 ? 'text-[#FDE047]' : 'text-[#93C5FD]'
-                    }`}
-                  >
-                    {displayedScore.teammateBonusPoints >= 20
-                      ? 'ACTIVE +20P'
-                      : displayedScore.teammateBonusPoints > 0
-                      ? `+${displayedScore.teammateBonusPoints}P`
-                      : `${displayedScore.metrics.specialTeammatesCount}/${TEAMMATE_SYNERGY_RULES.bonusThreshold}`}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -1651,7 +1649,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
               <div className="flex-1 min-h-0 px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col justify-between gap-1 overflow-hidden">
                 {displayedHotTeammates.length > 0 ? (
-                  <>
                     <div className="sb-auction-thin-scroll flex-1 min-h-0 divide-y divide-white/10 overflow-y-auto pr-0.5">
                       {displayedHotTeammates.map(([key, card]) => (
                         <div
@@ -1664,14 +1661,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         </div>
                       ))}
                     </div>
-                    {displayedScore.metrics.specialTeammatesCount < 3 && (
-                      <div className="shrink-0 text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-tight pt-0.5">
-                        Need {3 - displayedScore.metrics.specialTeammatesCount} more{' '}
-                        {sm.specialCard?.club ?? 'Hot Club'} teammate
-                        {3 - displayedScore.metrics.specialTeammatesCount === 1 ? '' : 's'}
-                      </div>
-                    )}
-                  </>
                 ) : (
                   <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1">
                     <p className="text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-snug">
@@ -1736,43 +1725,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
               </div>
 
-              {/* Golden Prompt Banner when Human Won the Bid & Needs to Click a Pitch Slot */}
-              {isWaitingForMySlot && activeLot && (
-                <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-3 border-b border-amber-500/60 shadow-[0_6px_20px_rgba(250,204,21,0.35)]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Gavel className="w-4 h-4 text-slate-950 shrink-0" />
-                    <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
-                      WON FOR {activeLot.currentBid}. TAP A GLOWING{' '}
-                      {activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position} CARD
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {activeHoveredSwapPreview && (
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full font-mono text-xs font-black tabular-nums border shadow-sm ${
-                          activeHoveredSwapPreview.delta > 0
-                            ? 'bg-emerald-950 text-emerald-300 border-emerald-400/70'
-                            : activeHoveredSwapPreview.delta < 0
-                            ? 'bg-rose-950 text-rose-200 border-rose-400/70'
-                            : 'bg-slate-900 text-amber-200 border-slate-600'
-                        }`}
-                      >
-                        {activeHoveredSwapPreview.beforePts}P → {activeHoveredSwapPreview.afterPts}P (
-                        {activeHoveredSwapPreview.delta > 0 ? '+' : ''}
-                        {activeHoveredSwapPreview.delta}P)
-                      </span>
-                    )}
-                    <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap">
-                      The player you drop goes to bidding
-                    </span>
-                  </div>
-                </div>
-              )}
-
               {/* Formation, tucked into the corner of the pitch markings */}
               <div
                 aria-label={`Formation ${displayedFormation.code}`}
-                className={`sb-auction-formation-tag ${isWaitingForMySlot ? 'sb-auction-formation-tag--below-banner' : ''}`}
+                className="sb-auction-formation-tag"
               >
                 {displayedFormation.code}
               </div>
@@ -1780,9 +1736,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               {/* Floating Top-Right Pill (Only When Inspecting Rival XI or Out-of-Pos Warning) */}
               {(inspectedRevealed || outOfPosCount > 0) && (
                 <div
-                  className={`absolute ${
-                    isWaitingForMySlot ? 'top-13' : 'top-2'
-                  } right-2 z-20 flex items-center gap-1.5`}
+                  className="absolute top-2 right-2 z-20 flex items-center gap-1.5"
                 >
                   {inspectedRevealed && (
                     <span className="rounded-full bg-[#071A4A]/92 border border-[#3B82F6]/80 px-2.5 py-0.5 shadow-md font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide uppercase text-sky-100">
@@ -2024,10 +1978,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           {/* RIGHT COLUMN (27%): TRANSFER ROULETTE | PLAYER'S DECK | LIVE BIDDING | FINAL WHISTLE */}
           <aside
             className={`sb-auction-right sb-dock-stage ${
-              transferRoulette && !isEnded ? 'sb-auction-right--roulette' : ''
+              isBiddingArena
+                ? 'sb-auction-right--bid'
+                : transferRoulette && !isEnded
+                ? 'sb-auction-right--roulette'
+                : ''
             }`}
           >
-            {transferRoulette && !isEnded && (
+            {transferRoulette && !isEnded && !isBiddingArena && (
               <TransferRouletteButton
                 transferRoulette={transferRoulette}
                 activating={rouletteActivating}
@@ -2036,7 +1994,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               />
             )}
 
-            {/* A. PLAYER'S DECK (lit on your pick turn, dimmed while a player is being auctioned) */}
+            {/* A. PLAYER'S DECK (lit on your pick turn) */}
+            {!isBiddingArena && (
             <div className="sb-auction-deck-panel h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center justify-between gap-1.5">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white truncate">
@@ -2047,8 +2006,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     ? 'ENDED'
                     : amEliminated
                     ? 'ELIMINATED'
-                    : activeLot
-                    ? 'BIDDING'
                     : canUsePositionDecks
                     ? 'YOUR TURN'
                     : `WAIT · ${regularTurnManagerName}`}
@@ -2061,420 +2018,282 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
               </div>
             </div>
+            )}
 
-            {/* B. LIVE BIDDING + BIDDER STATUS */}
-            {(() => {
-              const firstDiscard = idleDiscard;
-              const showcaseCard = activeLot?.player ?? firstDiscard?.player ?? null;
-              const bidStep = activeLot?.minIncrement ?? AUCTION_BID_INCREMENT;
-              const minBidLabel = activeLot ? minRequiredBid : idleDiscardMinPrice;
-              const effectiveBidInput = Math.max(minBidLabel, customBidAmount);
-              // On your turn the open discard can be opened at its minimum or higher
-              const canOpenDiscardBid =
-                !activeLot &&
-                Boolean(firstDiscard) &&
-                canUsePositionDecks &&
-                auctionState.myCoins >= idleDiscardMinPrice;
-              const canAdjustBid = canOpenDiscardBid || Boolean(activeLot && canPlaceBidNow);
-              const canStepDown = canAdjustBid && effectiveBidInput - bidStep >= minBidLabel;
-              const canStepUp =
-                canAdjustBid && effectiveBidInput + bidStep <= auctionState.myCoins;
-              const canSubmitCustomBid =
-                canPlaceBidNow &&
-                effectiveBidInput >= minRequiredBid &&
-                effectiveBidInput <= auctionState.myCoins;
+            {/* B. OPEN DISCARD (opens at its minimum; raising happens in the bidding arena) */}
+            {!isBiddingArena && (
+              <div className="sb-auction-discard-panel h-full min-h-0 min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] flex flex-col overflow-hidden">
+                <div className="sb-auction-panel-hdr shrink-0 px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center bg-gradient-to-r from-[#C8102E] to-[#E11D38]">
+                  <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white truncate">
+                    OPEN DISCARD
+                  </span>
+                </div>
+                <div className="sb-auction-discard-body">
+                  <div className="sb-auction-lot">
+                    <div className="sb-auction-lot-card">
+                      {idleDiscard ? (
+                        <PlayerTradingCard
+                          card={idleDiscard.player}
+                          isTeammate={isSpecialPlayerTeammate(idleDiscard.player, sm.specialCard)}
+                          disableInspect
+                        />
+                      ) : (
+                        <div className="sb-auction-lot-empty">No player yet</div>
+                      )}
+                    </div>
+                    <div className="sb-auction-discard-controls">
+                      <BidMinimum amount={idleDiscard ? idleDiscardMinPrice : null} />
+                      <button
+                        type="button"
+                        disabled={
+                          !idleDiscard ||
+                          isEnded ||
+                          amEliminated ||
+                          (canUsePositionDecks && auctionState.myCoins < idleDiscardMinPrice)
+                        }
+                        onMouseEnter={prefetchAuctionMarketModal}
+                        onFocus={prefetchAuctionMarketModal}
+                        onClick={() => {
+                          if (!idleDiscard) return;
+                          if (canUsePositionDecks) {
+                            handleNominatePlayer('DISCARD', idleDiscard.player.athleteId, idleDiscardMinPrice);
+                          } else {
+                            handleOpenSharedDiscard(idleDiscard.player.athleteId);
+                          }
+                        }}
+                        className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
+                      >
+                        {idleDiscard && !canUsePositionDecks ? (
+                          'VIEW ALL'
+                        ) : (
+                          <>
+                            <Gavel aria-hidden="true" />
+                            {idleDiscard ? `BID ${idleDiscardMinPrice}C` : 'BID'}
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* LIVE BIDDING: the lot, the bid controls and every manager's status */}
+            {isBiddingArena && activeLot && (() => {
+              const bidStep = activeLot.minIncrement ?? AUCTION_BID_INCREMENT;
+              const bidAmount = Math.max(minRequiredBid, customBidAmount);
+              const canStepDown = canPlaceBidNow && bidAmount - bidStep >= minRequiredBid;
+              const canStepUp = canPlaceBidNow && bidAmount + bidStep <= auctionState.myCoins;
+              const canSubmitBid = canPlaceBidNow && bidAmount <= auctionState.myCoins;
+              const lotPosition = activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position;
+              const note = amEliminated
+                ? { tone: 'is-out', text: 'OUT OF COINS' }
+                : isWaitingForMySlot
+                ? { tone: 'is-won', text: 'YOU WON!', hint: `Tap a glowing ${lotPosition}` }
+                : isWaitingForOtherSlot
+                ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
+                : isExcludedThrower
+                ? { tone: '', text: 'RIVALS BIDDING' }
+                : hasPassedLot
+                ? { tone: '', text: 'YOU PASSED' }
+                : null;
 
               return (
-                <div
-                  className={`sb-auction-bidding-panel h-full min-h-0 min-w-0 rounded-xl border bg-[#071948] flex flex-col overflow-hidden transition-colors ${
-                    isLiveBidding
-                      ? 'border-[#F59E0B] shadow-[0_0_24px_rgba(245,158,11,0.26)]'
-                      : 'border-[#2563EB]/40'
-                  }`}
-                >
-                  {/* Top Header Bar: LIVE BIDDING + Amber Timer Pill */}
-                  <div className="sb-auction-panel-hdr shrink-0 px-[clamp(7px,calc(0.7*var(--vw)),12px)] py-[clamp(3px,calc(0.42*var(--vh)),6px)] flex items-center justify-between gap-2 bg-gradient-to-r from-[#C8102E] to-[#E11D38]">
-                    <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5 truncate">
-                      <Gavel className="w-4 h-4 text-[#FCD34D] shrink-0" />
-                      <span className="truncate">{firstDiscard && !activeLot ? 'OPEN DISCARD' : 'LIVE BIDDING'}</span>
-                    </span>
-
-                    {isLiveBidding ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#F59E0B] bg-[#020A22]/60 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-[#FEF3C7] shrink-0 tabular-nums">
-                        <Clock className="w-[clamp(9px,calc(1.1*var(--vh)),11.5px)] h-[clamp(9px,calc(1.1*var(--vh)),11.5px)] text-[#FCD34D]" />
+                <div className="sb-auction-bidding-panel">
+                  <div className="sb-auction-bidding-hdr">
+                    <Gavel aria-hidden="true" />
+                    <span>LIVE BIDDING</span>
+                    {isLiveBidding && (
+                      <span className="sb-auction-bidding-clock">
+                        <Clock aria-hidden="true" />
                         <AuctionCountdownText
-                          expiresAt={activeLot?.bidTurnExpiresAt}
+                          expiresAt={activeLot.bidTurnExpiresAt}
                           active={isLiveBidding}
                           paused={Boolean(timerPaused)}
                           format="clock"
                           fallback="00:10"
-                          urgentClassName="text-rose-300 animate-pulse font-black"
+                          urgentClassName="text-rose-200 animate-pulse font-black"
                         />
-                      </span>
-                    ) : activeLot?.phase === 'ASSIGN_SLOT' ? (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-amber-300/75 bg-black/30 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-amber-200 shrink-0">
-                        SLOTTING
-                      </span>
-                    ) : !firstDiscard || !canUsePositionDecks ? null : (
-                      <span className="sb-auction-panel-hdr-meta inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-white/30 bg-black/25 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider text-white shrink-0">
-                        <Check className="w-[clamp(9px,calc(1.1*var(--vh)),12px)] h-[clamp(9px,calc(1.1*var(--vh)),12px)] text-emerald-300" />
-                        <span>YOUR TURN</span>
                       </span>
                     )}
                   </div>
+                  <div className="sb-auction-bid-timer">
+                    <AuctionTimerBar
+                      expiresAt={activeLot.bidTurnExpiresAt}
+                      durationSec={bidDurationSec}
+                      active={isLiveBidding}
+                      paused={Boolean(timerPaused)}
+                    />
+                  </div>
 
-                  {/* Body: Tight Upper 46%/54% Split Above Full-Width 2-Column Bidder Status */}
-                  <div className="flex-1 min-h-0 p-[clamp(5px,calc(0.6*var(--vw)),9px)] flex flex-col gap-[clamp(5px,calc(0.65*var(--vh)),8px)] overflow-hidden">
-                    {/* UPPER SPLIT: 46% AUCTION CARD SPOTLIGHT | 54% BIDDING CONTROLS */}
-                    <div className="sb-auction-bidding-split flex-1 min-h-0 items-stretch">
-                      {/* LEFT (46%): Spotlight Auction Player Card */}
-                      <div className="min-w-0 min-h-0 rounded-xl border border-[#2563EB]/45 bg-[radial-gradient(circle_at_50%_46%,rgba(37,99,235,0.22)_0%,rgba(2,10,34,0.8)_76%)] p-[clamp(4px,calc(0.45*var(--vh)),6px)] flex flex-col items-center justify-center gap-1 overflow-hidden">
-                        <div className="sb-auction-card-stage flex-1 min-h-0">
-                          {showcaseCard ? (
-                            <div className="sb-auction-card-fit-lot flex flex-col items-center">
-                              <div className="relative z-10 w-full">
-                                <PlayerTradingCard
-                                  card={showcaseCard}
-                                  isTeammate={isSpecialPlayerTeammate(
-                                    showcaseCard,
-                                    sm.specialCard
-                                  )}
-                                  disableInspect
-                                />
-                              </div>
-                              <div
-                                aria-hidden="true"
-                                className="relative z-0 -mt-1.5 w-[84%] h-[clamp(5px,calc(0.85*var(--vh)),9px)] rounded-full border border-sky-300/75 bg-[radial-gradient(ellipse_at_50%_50%,rgba(56,189,248,0.5)_0%,rgba(37,99,235,0.22)_70%,transparent_100%)] shadow-[0_0_12px_rgba(56,189,248,0.6)] shrink-0"
-                              />
-                            </div>
-                          ) : (
-                            <div className="sb-auction-card-fit-lot aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex flex-col items-center justify-center gap-1.5 px-2 text-center">
-                              <Gavel className="w-[clamp(16px,calc(2.6*var(--vh)),28px)] h-[clamp(16px,calc(2.6*var(--vh)),28px)] text-sky-300" />
-                              <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100 leading-tight">
-                                No player yet
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                  <div className="sb-auction-bidding-body">
+                    <div className="sb-auction-lot">
+                      <div className="sb-auction-lot-card">
+                        <PlayerTradingCard
+                          card={activeLot.player}
+                          isTeammate={isSpecialPlayerTeammate(activeLot.player, sm.specialCard)}
+                          disableInspect
+                        />
                       </div>
 
-                      {/* RIGHT (54%): Min Bid, Stepper, Quick Bids, Place Bid + Pass */}
-                      <div className="min-w-0 min-h-0 flex flex-col justify-between overflow-hidden">
-                        {/* Gold-Bordered Min Bid Box + Timer Bar (the leading bid shows in Bidder Status) */}
-                        <div className="shrink-0 rounded-xl border-[1.2px] border-[#EAB308]/80 bg-[#030C24] overflow-hidden shadow-[0_0_14px_rgba(234,179,8,0.14)]">
-                          <div className="sb-auction-bid-readout">
-                            <span className="sb-auction-bid-min-label">MIN</span>
-                            <span className="sb-auction-bid-min-value">
-                              <GoldenCoinIcon className="w-[0.55em] h-[0.55em] shrink-0" />
-                              {minBidLabel}
-                            </span>
-                          </div>
-                          <AuctionTimerBar
-                            expiresAt={activeLot?.bidTurnExpiresAt}
-                            durationSec={bidDurationSec}
-                            active={isLiveBidding}
-                            paused={Boolean(timerPaused)}
-                          />
-                        </div>
+                      <div className="sb-auction-bid-controls">
+                        {isLiveBidding ? (
+                          <BidMinimum amount={minRequiredBid} />
+                        ) : (
+                          <BidMinimum label="PAID" amount={activeLot.currentBid} />
+                        )}
 
-                        {/* Ergonomic Bid Stepper (- | [Coin] Input | +) */}
-                        <div className="sb-auction-bid-row shrink-0 flex items-center gap-1.5">
+                        <div className="sb-auction-bid-stepper">
                           <button
                             type="button"
                             aria-label="Decrease bid"
                             disabled={!canStepDown}
-                            onClick={() =>
-                              setCustomBidAmount(
-                                Math.max(minBidLabel, effectiveBidInput - bidStep)
-                              )
-                            }
-                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer sb-auction-bid-off"
+                            onClick={() => setCustomBidAmount(Math.max(minRequiredBid, bidAmount - bidStep))}
+                            className="sb-auction-bid-step sb-auction-bid-off"
                           >
-                            <Minus className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)]" />
+                            <Minus aria-hidden="true" />
                           </button>
-
-                          <div className="sb-auction-bid-amount flex-1 min-w-0 rounded-lg border border-[#3B82F6] bg-[#030E2C] px-1.5 flex items-center justify-center gap-1">
-                            <GoldenCoinIcon className="w-4 h-4 shrink-0" />
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              aria-label="Bid amount in coins"
-                              disabled={!canAdjustBid}
-                              min={minBidLabel}
-                              max={Math.max(minBidLabel, auctionState.myCoins)}
-                              step={bidStep}
-                              value={bidDraft ?? effectiveBidInput}
-                              onChange={(e) => {
-                                setBidDraft(e.target.value);
-                                const parsed = Number.parseInt(e.target.value, 10);
-                                setCustomBidAmount(
-                                  Number.isNaN(parsed)
-                                    ? minBidLabel
-                                    : Math.min(Math.max(minBidLabel, auctionState.myCoins), parsed)
-                                );
-                              }}
-                              onBlur={() => setBidDraft(null)}
-                              className="sb-auction-bid-input w-full min-w-0 bg-transparent text-center text-[#FDE047] tabular-nums focus:outline-none disabled:text-[#8FA6D6] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            />
-                          </div>
-
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            aria-label="Bid amount in coins"
+                            disabled={!canPlaceBidNow}
+                            min={minRequiredBid}
+                            max={Math.max(minRequiredBid, auctionState.myCoins)}
+                            step={bidStep}
+                            value={bidDraft ?? (isLiveBidding ? bidAmount : activeLot.currentBid)}
+                            onChange={(e) => {
+                              setBidDraft(e.target.value);
+                              const parsed = Number.parseInt(e.target.value, 10);
+                              setCustomBidAmount(
+                                Number.isNaN(parsed)
+                                  ? minRequiredBid
+                                  : Math.min(Math.max(minRequiredBid, auctionState.myCoins), parsed)
+                              );
+                            }}
+                            onBlur={() => setBidDraft(null)}
+                            className="sb-auction-bid-input"
+                          />
                           <button
                             type="button"
                             aria-label="Increase bid"
                             disabled={!canStepUp}
-                            onClick={() =>
-                              setCustomBidAmount(
-                                Math.min(auctionState.myCoins, effectiveBidInput + bidStep)
-                              )
-                            }
-                            className="sb-auction-bid-step shrink-0 rounded-lg border border-[#3B82F6] bg-[#0A2563] text-white hover:bg-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer sb-auction-bid-off"
+                            onClick={() => setCustomBidAmount(Math.min(auctionState.myCoins, bidAmount + bidStep))}
+                            className="sb-auction-bid-step sb-auction-bid-off"
                           >
-                            <Plus className="w-[clamp(12px,calc(1.4*var(--vh)),16px)] h-[clamp(12px,calc(1.4*var(--vh)),16px)]" />
+                            <Plus aria-hidden="true" />
                           </button>
                         </div>
 
-                        {/* Quick Increment Chips (+50 / +100 / +250 / +500) */}
-                        <div className="shrink-0 grid grid-cols-4 gap-1">
-                          {[50, 100, 250, 500].map((inc) => {
-                            const targetAmt = effectiveBidInput + inc;
-                            const canBump =
-                              canAdjustBid && targetAmt <= auctionState.myCoins;
-                            return (
-                              <button
-                                key={inc}
-                                type="button"
-                                disabled={!canBump}
-                                onClick={() => setCustomBidAmount(targetAmt)}
-                                className={`sb-auction-bid-chip rounded-lg border font-display font-bold tabular-nums transition-all ${
-                                  canBump
-                                    ? 'border-[#60A5FA]/75 bg-[#123D99] text-white hover:bg-[#1D4ED8] shadow-sm cursor-pointer'
-                                    : 'sb-auction-bid-off'
-                                }`}
-                              >
-                                +{inc}
-                              </button>
-                            );
-                          })}
+                        <div className="sb-auction-bid-chips">
+                          {[50, 100, 250, 500].map((inc) => (
+                            <button
+                              key={inc}
+                              type="button"
+                              disabled={!canPlaceBidNow || bidAmount + inc > auctionState.myCoins}
+                              onClick={() => setCustomBidAmount(bidAmount + inc)}
+                              className="sb-auction-bid-chip sb-auction-bid-off"
+                            >
+                              +{inc}
+                            </button>
+                          ))}
                         </div>
 
-                        {/* Same-Row Gold PLACE BID & Crimson PASS Action Buttons */}
-                        <div className="shrink-0">
-                          {activeLot ? (
-                            amEliminated ? (
-                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-rose-400/55 bg-rose-950/70 px-2 flex items-center justify-center font-display font-bold text-rose-100 truncate">
-                                Eliminated · Spectating
-                              </div>
-                            ) : isWaitingForMySlot ? (
-                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-amber-300 bg-amber-400/20 px-2 flex items-center justify-center font-display font-extrabold text-amber-200 text-center leading-tight truncate">
-                                WON! Click{' '}
-                                {activeLot.player.position === 'ATK'
-                                  ? 'ATT'
-                                  : activeLot.player.position}{' '}
-                                slot
-                              </div>
-                            ) : isWaitingForOtherSlot ? (
-                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-[#3B82F6]/50 bg-[#020A22]/85 px-2 flex items-center justify-center font-display font-bold text-sky-200 truncate">
-                                SOLD to {lotWinnerName} ({activeLot.currentBid}C)
-                              </div>
-                            ) : isExcludedThrower ? (
-                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-rose-400/45 bg-rose-950/60 px-2 flex items-center justify-center font-display font-bold text-rose-100 truncate">
-                                Rivals bidding
-                              </div>
-                            ) : hasPassedLot ? (
-                              <div className="sb-auction-bid-cta sb-auction-bid-note rounded-lg border border-white/15 bg-[#020A22]/85 px-2 flex items-center justify-center font-display font-bold text-slate-300">
-                                YOU PASSED
-                              </div>
-                            ) : (
-                              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-                                <button
-                                  type="button"
-                                  disabled={!canSubmitCustomBid}
-                                  onClick={() => handlePlaceBid(effectiveBidInput)}
-                                  className={`sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 uppercase tracking-wide flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
-                                    canSubmitCustomBid
-                                      ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] shadow-[0_0_16px_rgba(250,204,21,0.42)] hover:brightness-105 cursor-pointer'
-                                      : 'border sb-auction-bid-off'
-                                  }`}
-                                >
-                                  <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
-                                  <span className="truncate">
-                                    {!isMyBidTurn
-                                      ? isHighestBidder
-                                        ? `LEAD ${activeLot.currentBid}C`
-                                        : 'PLACE BID'
-                                      : auctionState.myCoins < minRequiredBid
-                                      ? `NEED ${minRequiredBid}C`
-                                      : `BID ${effectiveBidInput}C`}
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={!canPassBidNow}
-                                  onClick={handlePassBid}
-                                  className={`sb-auction-bid-cta sb-auction-bid-pass px-1 rounded-lg border uppercase whitespace-nowrap transition-all ${
-                                    canPassBidNow
-                                      ? 'border-[#6B1733] bg-gradient-to-b from-[#F64F57] to-[#28211A] text-white hover:brightness-110 cursor-pointer'
-                                      : 'sb-auction-bid-off'
-                                  }`}
-                                >
-                                  PASS
-                                </button>
-                              </div>
-                            )
-                          ) : firstDiscard ? (
-                            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-                              <button
-                                type="button"
-                                disabled={
-                                  isEnded ||
-                                  amEliminated ||
-                                  (canUsePositionDecks &&
-                                    (!canOpenDiscardBid || effectiveBidInput > auctionState.myCoins))
-                                }
-                                onMouseEnter={prefetchAuctionMarketModal}
-                                onFocus={prefetchAuctionMarketModal}
-                                onClick={() =>
-                                  canUsePositionDecks
-                                    ? handleNominatePlayer(
-                                        'DISCARD',
-                                        firstDiscard.player.athleteId,
-                                        effectiveBidInput
-                                      )
-                                    : handleOpenSharedDiscard(firstDiscard.player.athleteId)
-                                }
-                                className="sb-auction-bid-cta sb-auction-bid-go rounded-lg px-1 bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] uppercase flex items-center justify-center gap-1 shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer sb-auction-bid-off whitespace-nowrap"
-                              >
-                                <Gavel className="w-[clamp(10px,calc(1.25*var(--vh)),14px)] h-[clamp(10px,calc(1.25*var(--vh)),14px)] shrink-0" />
-                                <span className="truncate">
-                                  {canUsePositionDecks
-                                    ? `BID ${effectiveBidInput}C`
-                                    : 'VIEW ALL'}
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled
-                                className="sb-auction-bid-cta sb-auction-bid-pass sb-auction-bid-off px-1 rounded-lg border uppercase whitespace-nowrap"
-                              >
-                                PASS
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-                              {['PLACE BID', 'PASS'].map((label) => (
-                                <button
-                                  key={label}
-                                  type="button"
-                                  disabled
-                                  className={`sb-auction-bid-cta ${label === 'PASS' ? 'sb-auction-bid-pass' : 'sb-auction-bid-go'} px-1 rounded-lg border sb-auction-bid-off whitespace-nowrap`}
-                                >
-                                  {label}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+                        {note ? (
+                          <div role="status" className={`sb-auction-bid-note ${note.tone}`}>
+                            <strong>{note.text}</strong>
+                            {note.hint && <span>{note.hint}</span>}
+                          </div>
+                        ) : (
+                          <div className="sb-auction-bid-actions">
+                            <button
+                              type="button"
+                              disabled={!canSubmitBid}
+                              onClick={() => handlePlaceBid(bidAmount)}
+                              className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
+                            >
+                              {!isMyBidTurn
+                                ? isHighestBidder
+                                  ? 'YOU LEAD'
+                                  : 'PLACE BID'
+                                : auctionState.myCoins < minRequiredBid
+                                ? `NEED ${minRequiredBid}C`
+                                : `BID ${bidAmount}C`}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canPassBidNow}
+                              onClick={handlePassBid}
+                              className="sb-auction-bid-btn sb-auction-bid-pass sb-auction-bid-off"
+                            >
+                              PASS
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* LOWER SECTION INSIDE LIVE BIDDING: 2-COLUMN BIDDER STATUS PILL GRID */}
-                    <div
-                      className="sb-auction-bidder-box shrink-0 max-h-[42%] border-t border-[#2563EB]/45 pt-[clamp(5px,calc(0.6*var(--vh)),8px)] flex flex-col gap-[clamp(4px,calc(0.5*var(--vh)),6px)] overflow-hidden"
-                    >
-                      <div className="shrink-0 flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase text-white tracking-wider">
-                          <Users className="w-[clamp(10px,calc(1.2*var(--vh)),12px)] h-[clamp(10px,calc(1.2*var(--vh)),12px)] text-[#60A5FA] shrink-0" />
-                          <span>BIDDER STATUS</span>
-                        </span>
-                        {activeLot && (
-                          <span className="font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold text-[#93C5FD] tabular-nums">
-                            {activeLot.passedSeatIndices.length} Passed
-                          </span>
-                        )}
-                      </div>
+                    <div className="sb-auction-bidder-grid" data-seats={room.seats.length}>
+                      {room.seats.slice(0, 5).map((seat) => {
+                      const isMeSeat = seat.seatIndex === sm.mySeatIndex;
+                      const isElim = eliminatedSeats.includes(seat.seatIndex);
+                      const isThrower = activeLot.excludedSeatIndex === seat.seatIndex;
+                      const hasPassed = activeLot.passedSeatIndices.includes(seat.seatIndex);
+                      const isCurrentTurn =
+                        activeLot.phase === 'BIDDING' &&
+                        activeLot.activeBidderSeatIndex === seat.seatIndex;
+                      const isLeader =
+                        activeLot.highestBidderSeat === seat.seatIndex;
+                      const isWinnerSlotting =
+                        activeLot.phase === 'ASSIGN_SLOT' &&
+                        activeLot.winnerSeatIndex === seat.seatIndex;
 
-                      <div className="sb-auction-thin-scroll sb-auction-bidder-grid flex-1 min-h-0 overflow-y-auto pr-0.5">
-                        {room.seats.slice(0, 5).map((seat) => {
-                          const isMeSeat = seat.seatIndex === sm.mySeatIndex;
-                          const isElim = eliminatedSeats.includes(seat.seatIndex);
-                          const isThrower = activeLot?.excludedSeatIndex === seat.seatIndex;
-                          const hasPassed = Boolean(
-                            activeLot?.passedSeatIndices.includes(seat.seatIndex)
-                          );
-                          const isCurrentTurn =
-                            activeLot?.phase === 'BIDDING' &&
-                            activeLot.activeBidderSeatIndex === seat.seatIndex;
-                          const isLeader =
-                            activeLot?.highestBidderSeat === seat.seatIndex;
-                          const isWinnerSlotting =
-                            activeLot?.phase === 'ASSIGN_SLOT' &&
-                            activeLot.winnerSeatIndex === seat.seatIndex;
-                          const isNominating =
-                            !activeLot &&
-                            auctionState.nominatorSeatIndex === seat.seatIndex;
+                      let statusText = 'WAITING';
+                      let pillClass =
+                        'border-[#2563EB]/40 bg-[#020B26]/85 text-[#E0F2FE]';
+                      let statusTextClass = 'text-[#93C5FD]';
 
-                          let statusText = 'WAITING';
-                          let pillClass =
-                            'border-[#2563EB]/40 bg-[#020B26]/85 text-[#E0F2FE]';
-                          let statusTextClass = 'text-[#93C5FD]';
-
-                          if (isElim) {
-                            statusText = 'OUT';
-                            pillClass = 'border-rose-400/50 bg-rose-950/70 text-rose-200';
-                            statusTextClass = 'text-rose-300';
-                          } else if (activeLot) {
-                            if (isWinnerSlotting) {
-                              statusText = `WON ${activeLot.currentBid}C`;
-                              pillClass = 'border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]';
-                              statusTextClass = 'text-[#FDE047]';
-                            } else if (isThrower) {
-                              statusText = 'DISCARD';
-                              pillClass = 'border-slate-500/40 bg-slate-900/75 text-slate-300';
-                              statusTextClass = 'text-slate-300';
-                            } else if (hasPassed) {
-                              statusText = 'PASSED';
-                              pillClass = 'border-[#FB7185]/35 bg-[#020B26]/70 text-[#FDA4AF]/90';
-                              statusTextClass = 'text-[#FDA4AF]';
-                            } else if (isLeader) {
-                              statusText = `LEAD ${activeLot.currentBid}C`;
-                              pillClass = 'border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]';
-                              statusTextClass = 'text-[#6EE7B7]';
-                            } else if (isCurrentTurn) {
-                              statusText = isMeSeat ? 'YOUR TURN' : 'BIDDING';
-                              pillClass = 'border-[#F59E0B]/75 bg-[#3A2A06]/65 text-[#FEF3C7]';
-                              statusTextClass = 'text-[#FDE047]';
-                            }
-                          } else if (isNominating) {
-                            statusText = isMeSeat ? 'YOUR TURN' : 'PICKING';
-                            pillClass = 'border-[#F59E0B]/75 bg-[#3A2A06]/65 text-[#FEF3C7]';
-                            statusTextClass = 'text-[#FDE047]';
-                          }
-
-                          return (
-                            <div
-                              key={seat.seatIndex}
-                              className={`min-h-[24px] rounded-md border px-1.5 py-1 flex items-center justify-between gap-1.5 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight ${pillClass}`}
-                            >
-                              <span className={`font-semibold ${isMeSeat ? 'shrink-0' : 'truncate min-w-0'}`}>
-                                {isMeSeat ? 'You' : seat.displayName.split(' ')[0]}
-                              </span>
-                              <span
-                                className={`font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-tight shrink-0 tabular-nums ${statusTextClass}`}
-                              >
-                                {statusText}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      if (isElim) {
+                        statusText = 'OUT';
+                        pillClass = 'border-rose-400/50 bg-rose-950/70 text-rose-200';
+                        statusTextClass = 'text-rose-300';
+                      } else if (isWinnerSlotting) {
+                        statusText = `WON ${activeLot.currentBid}C`;
+                        pillClass = 'border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]';
+                        statusTextClass = 'text-[#FDE047]';
+                      } else if (isThrower) {
+                        statusText = 'DISCARD';
+                        pillClass = 'border-slate-500/40 bg-slate-900/75 text-slate-300';
+                        statusTextClass = 'text-slate-300';
+                      } else if (hasPassed) {
+                        statusText = 'PASSED';
+                        pillClass = 'border-[#FB7185]/35 bg-[#020B26]/70 text-[#FDA4AF]/90';
+                        statusTextClass = 'text-[#FDA4AF]';
+                      } else if (isLeader) {
+                        statusText = `LEADS ${activeLot.currentBid}C`;
+                        pillClass = 'border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]';
+                        statusTextClass = 'text-[#6EE7B7]';
+                      } else if (isCurrentTurn) {
+                        statusText = isMeSeat ? 'YOUR TURN' : 'BIDDING';
+                        pillClass = 'border-[#F59E0B]/75 bg-[#3A2A06]/65 text-[#FEF3C7]';
+                        statusTextClass = 'text-[#FDE047]';
+                      }
+                        return (
+                          <div key={seat.seatIndex} className={`sb-auction-bidder ${pillClass}`}>
+                            <span>{isMeSeat ? 'You' : seat.displayName.split(' ')[0]}</span>
+                            <span className={statusTextClass}>{statusText}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
               );
             })()}
 
-            {/* C. FINAL WHISTLE (12% of Right Column Height, Full-Width Crimson CTA) */}
-            <div className="h-full min-h-0 min-w-0">
+            {/* C. FINAL WHISTLE (while bidding it only shows once you can call it) */}
+            {(!isBiddingArena || canCallFinalWhistle) && (
+            <div className="sb-auction-whistle h-full min-h-0 min-w-0">
               {isEnded ? (
                 <div className="h-full grid grid-cols-2 gap-2">
                   <button
@@ -2554,6 +2373,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </button>
               )}
             </div>
+            )}
           </aside>
         </div>
 
