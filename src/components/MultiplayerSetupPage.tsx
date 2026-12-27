@@ -13,6 +13,11 @@ import type {
 } from '../types/multiplayer';
 import { tryEnterBrowserFullscreen, type GameSettings } from '../utils/gameSettings';
 import { loadCareerProfile, updateCareerManagerName } from '../utils/careerProfile';
+import {
+  buildMultiplayerApiUrl,
+  isRemoteMultiplayerBackendConfigured,
+  resolveMultiplayerWsUrl,
+} from '../utils/multiplayerUrl';
 import { playCardDiscard, playCardPlace } from '../utils/soundFx';
 import { LobbyPage } from './LobbyPage';
 import { MultiplayerArena } from './MultiplayerArena';
@@ -108,17 +113,21 @@ function buildShareLink(code: string): string {
   return url.toString();
 }
 
-function resolveMultiplayerWsUrl(): string {
-  const configured = import.meta.env.VITE_WS_URL?.trim();
-  const pageProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  if (!configured) {
-    return `${pageProto}//${window.location.host}/ws`;
+const WS_PING_INTERVAL_MS = 15_000;
+const WS_PONG_TIMEOUT_MS = 8_000;
+const WS_CLOSE_SUPERSEDED = 4009;
+const WS_PENDING_TTL_MS = 12_000;
+const WS_PENDING_MAX = 16;
+
+function findSavedRoomToken(code: string): string | undefined {
+  try {
+    const fromSession = sessionStorage.getItem(`${SESSION_TOKEN_PREFIX}${code}`);
+    if (fromSession) return fromSession;
+  } catch {
+    // Ignore storage restrictions
   }
-  const withProto = configured.startsWith('ws://') || configured.startsWith('wss://')
-    ? configured
-    : `${pageProto}//${configured.replace(/^\/\//, '')}`;
-  const trimmed = withProto.replace(/\/$/, '');
-  return trimmed.endsWith('/ws') ? trimmed : `${trimmed}/ws`;
+  const fromLocal = loadSavedRooms().find((r) => r.code === code)?.playerToken;
+  return fromLocal || undefined;
 }
 
 function syncBrowserRoomQuery(code: string | null) {
@@ -210,11 +219,19 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
   const [showJoinDialog, setShowJoinDialog] = useState<boolean>(false);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const wsAuthenticatedRef = useRef<boolean>(false);
+  const pendingMessagesRef = useRef<Array<{ msg: ClientWsMessage; queuedAt: number }>>([]);
   const reconnectTimerRef = useRef<number | null>(null);
   const wsPingTimerRef = useRef<number | null>(null);
+  const wsPongTimeoutRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
   const authFailedRef = useRef<boolean>(false);
   const autoInitAttemptedRef = useRef<boolean>(false);
+  const soundEnabledRef = useRef<boolean>(settings.soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = settings.soundEnabled;
+  }, [settings.soundEnabled]);
 
   const parsedJoinCode = useMemo(() => extractRoomCodeFromInput(joinInput), [joinInput]);
 
@@ -246,6 +263,12 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         window.clearInterval(wsPingTimerRef.current);
         wsPingTimerRef.current = null;
       }
+      if (wsPongTimeoutRef.current) {
+        window.clearTimeout(wsPongTimeoutRef.current);
+        wsPongTimeoutRef.current = null;
+      }
+      wsAuthenticatedRef.current = false;
+      pendingMessagesRef.current = [];
       if (wsRef.current) {
         const old = wsRef.current;
         wsRef.current = null;
@@ -258,7 +281,15 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     let cancelled = false;
     const roomCode = room.code;
     authFailedRef.current = false;
+    wsAuthenticatedRef.current = false;
     reconnectAttemptRef.current = 0;
+
+    const clearPongTimeout = () => {
+      if (wsPongTimeoutRef.current) {
+        window.clearTimeout(wsPongTimeoutRef.current);
+        wsPongTimeoutRef.current = null;
+      }
+    };
 
     const clearSocketTimers = () => {
       if (reconnectTimerRef.current) {
@@ -269,11 +300,40 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         window.clearInterval(wsPingTimerRef.current);
         wsPingTimerRef.current = null;
       }
+      clearPongTimeout();
+    };
+
+    const flushPendingMessages = (socket: WebSocket) => {
+      if (wsRef.current !== socket || socket.readyState !== WebSocket.OPEN || !wsAuthenticatedRef.current) {
+        return;
+      }
+      const now = Date.now();
+      const queued = pendingMessagesRef.current;
+      pendingMessagesRef.current = [];
+      for (const entry of queued) {
+        if (now - entry.queuedAt > WS_PENDING_TTL_MS) continue;
+        try {
+          socket.send(JSON.stringify(entry.msg));
+        } catch {
+          // Stop flushing if the socket dropped mid-send
+          break;
+        }
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || authFailedRef.current) return;
+      const attempt = reconnectAttemptRef.current;
+      reconnectAttemptRef.current = Math.min(attempt + 1, 6);
+      const jitter = Math.round(Math.random() * 350);
+      const delayMs = Math.min(5000, Math.round(900 * Math.pow(1.45, attempt) + jitter));
+      reconnectTimerRef.current = window.setTimeout(connect, delayMs);
     };
 
     const connect = () => {
       if (cancelled || authFailedRef.current) return;
       clearSocketTimers();
+      wsAuthenticatedRef.current = false;
       if (wsRef.current && wsRef.current.readyState !== WebSocket.CLOSED) {
         const prev = wsRef.current;
         wsRef.current = null;
@@ -284,7 +344,15 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         }
       }
 
-      const socket = new WebSocket(resolveMultiplayerWsUrl());
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(resolveMultiplayerWsUrl());
+      } catch {
+        setWsConnected(false);
+        setErrorBanner('Could not open live WebSocket connection to multiplayer server.');
+        scheduleReconnect();
+        return;
+      }
       wsRef.current = socket;
 
       socket.onopen = () => {
@@ -293,25 +361,52 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           return;
         }
         reconnectAttemptRef.current = 0;
-        setWsConnected(true);
-        socket.send(JSON.stringify({ type: 'AUTH', code: roomCode, playerToken }));
+        try {
+          socket.send(JSON.stringify({ type: 'AUTH', code: roomCode, playerToken }));
+        } catch {
+          socket.close();
+          return;
+        }
         wsPingTimerRef.current = window.setInterval(() => {
           if (wsRef.current === socket && socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({ type: 'PING' }));
+            try {
+              socket.send(JSON.stringify({ type: 'PING' }));
+              clearPongTimeout();
+              wsPongTimeoutRef.current = window.setTimeout(() => {
+                if (wsRef.current === socket) {
+                  try {
+                    socket.close(4000, 'Heartbeat timeout');
+                  } catch {
+                    // Ignore close errors
+                  }
+                }
+              }, WS_PONG_TIMEOUT_MS);
+            } catch {
+              try {
+                socket.close();
+              } catch {
+                // Ignore close errors
+              }
+            }
           }
-        }, 20_000);
+        }, WS_PING_INTERVAL_MS);
       };
 
       socket.onmessage = (event) => {
         if (cancelled || wsRef.current !== socket) return;
+        // Any server frame proves the socket is alive
+        clearPongTimeout();
         try {
           const msg = JSON.parse(String(event.data)) as ServerWsMessage;
           if (msg.type === 'PONG') {
             return;
           }
           if (msg.type === 'ROOM_STATE') {
+            wsAuthenticatedRef.current = true;
+            setWsConnected(true);
             setRoom(applyMarketSnapshot(msg.room));
             setErrorBanner(null);
+            flushPendingMessages(socket);
             const mySeat = msg.room.seats.find((s) => s.seatIndex === msg.room.mySeatIndex);
             if (mySeat) {
               setSavedRooms(
@@ -328,12 +423,14 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
             }
           } else if (msg.type === 'ERROR') {
             setErrorBanner(msg.message);
-            playCardDiscard(settings.soundEnabled);
+            playCardDiscard(soundEnabledRef.current);
           } else if (msg.type === 'AUTH_ERROR') {
             authFailedRef.current = true;
+            wsAuthenticatedRef.current = false;
+            pendingMessagesRef.current = [];
             clearSocketTimers();
             setErrorBanner(msg.message || 'Room authentication failed.');
-            playCardDiscard(settings.soundEnabled);
+            playCardDiscard(soundEnabledRef.current);
             try {
               sessionStorage.removeItem(`${SESSION_TOKEN_PREFIX}${roomCode}`);
             } catch {
@@ -353,6 +450,8 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
             setWsConnected(false);
           } else if (msg.type === 'KICKED') {
             authFailedRef.current = true;
+            wsAuthenticatedRef.current = false;
+            pendingMessagesRef.current = [];
             clearSocketTimers();
             setErrorBanner(msg.reason || 'You were removed from the room.');
             try {
@@ -371,19 +470,22 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         }
       };
 
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (wsRef.current !== socket) return;
         wsRef.current = null;
-        if (wsPingTimerRef.current) {
-          window.clearInterval(wsPingTimerRef.current);
-          wsPingTimerRef.current = null;
-        }
+        wsAuthenticatedRef.current = false;
+        clearSocketTimers();
         setWsConnected(false);
+
+        if (event.code === WS_CLOSE_SUPERSEDED) {
+          authFailedRef.current = true;
+          pendingMessagesRef.current = [];
+          setErrorBanner('This room was opened in another tab or window.');
+          return;
+        }
+
         if (!cancelled && !authFailedRef.current) {
-          const attempt = reconnectAttemptRef.current;
-          reconnectAttemptRef.current = Math.min(attempt + 1, 6);
-          const delayMs = Math.min(5000, Math.round(1000 * Math.pow(1.4, attempt)));
-          reconnectTimerRef.current = window.setTimeout(connect, delayMs);
+          scheduleReconnect();
         }
       };
 
@@ -404,6 +506,27 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       if (!cur || (cur.readyState !== WebSocket.OPEN && cur.readyState !== WebSocket.CONNECTING)) {
         reconnectAttemptRef.current = 0;
         connect();
+      } else if (cur.readyState === WebSocket.OPEN) {
+        // Immediately probe an open socket after tab/network wake to catch silent half-open drops
+        try {
+          cur.send(JSON.stringify({ type: 'PING' }));
+          clearPongTimeout();
+          wsPongTimeoutRef.current = window.setTimeout(() => {
+            if (wsRef.current === cur) {
+              try {
+                cur.close(4000, 'Resume heartbeat timeout');
+              } catch {
+                // Ignore
+              }
+            }
+          }, WS_PONG_TIMEOUT_MS);
+        } catch {
+          try {
+            cur.close();
+          } catch {
+            // Ignore
+          }
+        }
       }
     };
 
@@ -416,21 +539,34 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       window.removeEventListener('online', handleResumeNetwork);
       document.removeEventListener('visibilitychange', handleResumeNetwork);
       clearSocketTimers();
+      wsAuthenticatedRef.current = false;
+      pendingMessagesRef.current = [];
       if (wsRef.current) {
         const old = wsRef.current;
         wsRef.current = null;
         old.close();
       }
     };
-  }, [room?.code, playerToken, settings.soundEnabled]);
+  }, [room?.code, playerToken]);
 
   const sendWs = useCallback((msg: ClientWsMessage) => {
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setErrorBanner('Reconnecting to room server — please try again in a moment.');
+    if (ws && ws.readyState === WebSocket.OPEN && wsAuthenticatedRef.current) {
+      try {
+        ws.send(JSON.stringify(msg));
+        return;
+      } catch {
+        // Fall through to queue/reconnect below
+      }
+    }
+    if (!authFailedRef.current && msg.type !== 'PING') {
+      pendingMessagesRef.current = [
+        ...pendingMessagesRef.current.slice(-(WS_PENDING_MAX - 1)),
+        { msg, queuedAt: Date.now() },
+      ];
       return;
     }
-    ws.send(JSON.stringify(msg));
+    setErrorBanner('Reconnecting to room server — please try again in a moment.');
   }, []);
 
   const readJsonSafely = async (res: Response): Promise<Record<string, unknown>> => {
@@ -439,8 +575,40 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     try {
       return JSON.parse(raw) as Record<string, unknown>;
     } catch {
+      const looksLikeHtml = /^\s*<!doctype\s+html|^\s*<html/i.test(raw);
+      if (looksLikeHtml && !isRemoteMultiplayerBackendConfigured()) {
+        return {
+          error:
+            'Multiplayer server is not reachable on this static host. Configure VITE_API_URL / VITE_WS_URL to point to your Node WebSocket server.',
+        };
+      }
       return { error: `Server returned an unexpected response (${res.status}).` };
     }
+  };
+
+  const fetchWithColdStartRetry = async (
+    url: string,
+    init: RequestInit,
+    retries = 2
+  ): Promise<Response> => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const res = await fetch(url, init);
+        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < retries) {
+          await new Promise((r) => window.setTimeout(r, 2500 * (attempt + 1)));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastError = err;
+        if (attempt < retries) {
+          await new Promise((r) => window.setTimeout(r, 2500 * (attempt + 1)));
+          continue;
+        }
+      }
+    }
+    throw lastError ?? new Error('Unable to reach multiplayer server');
   };
 
   const handleJoinRoom = useCallback(
@@ -456,27 +624,23 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       setBusyAction('join');
       setErrorBanner(null);
 
-      let storedToken = existingToken;
-      if (!storedToken) {
-        try {
-          storedToken = sessionStorage.getItem(`${SESSION_TOKEN_PREFIX}${codeToJoin}`) || undefined;
-        } catch {
-          // Ignore
-        }
-      }
+      const storedToken = existingToken ?? findSavedRoomToken(codeToJoin);
 
       const effectiveName = (joinPlayerName || displayName).trim() || 'Player';
       try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(codeToJoin)}/join`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            displayName: effectiveName,
-            playerToken: storedToken,
-          }),
-        });
+        const res = await fetchWithColdStartRetry(
+          buildMultiplayerApiUrl(`/api/rooms/${encodeURIComponent(codeToJoin)}/join`),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              displayName: effectiveName,
+              playerToken: storedToken,
+            }),
+          }
+        );
         const data = await readJsonSafely(res);
-        if (!res.ok) {
+        if (!res.ok || !data || typeof data !== 'object' || !('room' in data) || !('playerToken' in data)) {
           setErrorBanner(
             typeof data.error === 'string' ? data.error : `Unable to join room ${codeToJoin}.`
           );
@@ -541,7 +705,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     setErrorBanner(null);
     try {
       const hostName = displayName.trim() || 'Host';
-      const res = await fetch('/api/rooms', {
+      const res = await fetchWithColdStartRetry(buildMultiplayerApiUrl('/api/rooms'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -553,7 +717,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         }),
       });
       const data = await readJsonSafely(res);
-      if (!res.ok) {
+      if (!res.ok || !data || typeof data !== 'object' || !('room' in data) || !('playerToken' in data)) {
         setErrorBanner(
           typeof data.error === 'string' ? data.error : 'Could not create multiplayer room.'
         );
@@ -593,13 +757,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     autoInitAttemptedRef.current = true;
     const inviteCode = initialRoomCode ? extractRoomCodeFromInput(initialRoomCode) : '';
     if (inviteCode.length === 6) {
-      let token: string | undefined;
-      try {
-        token = sessionStorage.getItem(`${SESSION_TOKEN_PREFIX}${inviteCode}`) || undefined;
-      } catch {
-        // Ignore
-      }
-      void handleJoinRoom(inviteCode, token);
+      void handleJoinRoom(inviteCode, findSavedRoomToken(inviteCode));
     } else {
       void handleCreateRoom();
     }

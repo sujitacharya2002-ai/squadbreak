@@ -58,6 +58,7 @@ import {
   subscribeCareerProfile,
 } from './utils/careerProfile';
 import { playCardPlace } from './utils/soundFx';
+import { warmMultiplayerBackend } from './utils/multiplayerUrl';
 import { clearSoloAuctionResume, loadSoloAuctionResume } from './utils/soloAuctionStore';
 
 const TutorialPage = lazy(() =>
@@ -208,6 +209,7 @@ export default function App() {
   }, [settings.autoFullscreen]);
 
   useEffect(() => {
+    warmMultiplayerBackend();
     const unsubCareer = subscribeCareerProfile(setCareer);
     const unsubSp = subscribeSinglePlayerState(setSpState);
     let unsubAuth = () => {};

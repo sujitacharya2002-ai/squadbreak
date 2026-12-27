@@ -15,14 +15,48 @@ interface SocketBinding {
 }
 
 const PORT = Number(process.env.PORT) || 3000;
-const WS_HEARTBEAT_INTERVAL_MS = 25_000;
+const WS_HEARTBEAT_INTERVAL_MS = 20_000;
+const WS_AUTH_TIMEOUT_MS = 15_000;
+const WS_CLOSE_SUPERSEDED = 4009;
+const CORS_ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 
+// CORS headers for split-origin deployments (e.g. Vercel static frontend + external WS/API host)
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    const allowOrigin =
+      CORS_ALLOWED_ORIGINS.length === 0 || CORS_ALLOWED_ORIGINS.includes('*')
+        ? origin
+        : CORS_ALLOWED_ORIGINS.includes(origin)
+        ? origin
+        : null;
+    if (allowOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 const server = http.createServer(app);
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({
+  noServer: true,
+  maxPayload: 256 * 1024,
+});
 const socketBindings = new Map<WebSocket, SocketBinding>();
 
 function sendWs(ws: WebSocket, payload: ServerWsMessage) {
@@ -189,6 +223,17 @@ wss.on('close', () => {
 });
 
 wss.on('connection', (ws) => {
+  // Close sockets that never authenticate to prevent leaked descriptors
+  const authTimeout = setTimeout(() => {
+    if (!socketBindings.has(ws) && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.close(4008, 'Authentication timeout');
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }, WS_AUTH_TIMEOUT_MS);
+
   ws.on('error', (err) => {
     console.warn('WebSocket client error:', err?.message ?? err);
   });
@@ -247,13 +292,14 @@ wss.on('connection', (ws) => {
         ) {
           socketBindings.delete(otherWs);
           try {
-            otherWs.close(1000, 'Superseded by newer connection');
+            otherWs.close(WS_CLOSE_SUPERSEDED, 'Superseded by newer connection');
           } catch {
             // Ignore close errors
           }
         }
       }
 
+      clearTimeout(authTimeout);
       const binding: SocketBinding = {
         ws,
         code: auth.room.code,
@@ -300,6 +346,7 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    clearTimeout(authTimeout);
     const binding = socketBindings.get(ws);
     if (binding) {
       socketBindings.delete(ws);
@@ -415,6 +462,23 @@ async function startServer() {
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`SquadBreak server listening on http://0.0.0.0:${PORT}`);
   });
+
+  const gracefulShutdown = () => {
+    clearInterval(heartbeatTimer);
+    for (const ws of socketBindings.keys()) {
+      try {
+        ws.close(1001, 'Server restarting');
+      } catch {
+        // Ignore close errors
+      }
+    }
+    socketBindings.clear();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2500).unref();
+  };
+
+  process.once('SIGTERM', gracefulShutdown);
+  process.once('SIGINT', gracefulShutdown);
 }
 
 startServer().catch((err) => {
