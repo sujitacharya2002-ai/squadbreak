@@ -3121,6 +3121,17 @@ html[data-screen='phone'] .sb-auction-panel-hdr-title {
   letter-spacing: 0;
 }
 
+/* The left column is narrow: keep its longest lines whole */
+html[data-screen='phone'] .sb-auction-left .sb-auction-panel-hdr-title {
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  word-spacing: 0.12em;
+}
+
+html[data-screen='phone'] .sb-auction-left .truncate {
+  letter-spacing: -0.03em;
+}
+
 html[data-screen='phone'] .sb-auction-bidder-box {
   max-height: 46%;
 }
