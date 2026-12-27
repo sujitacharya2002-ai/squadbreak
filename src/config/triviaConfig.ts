@@ -5,6 +5,8 @@ export type TriviaDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
 export type TriviaBotSkill = 'BEGINNER' | 'NORMAL' | 'EXPERT';
 
 export type TriviaTurnPhase =
+  /** Squads are being revealed, then everyone gets the same countdown to the first turn. */
+  | 'KICKOFF'
   | 'QUESTION_SELECTION'
   | 'DIFFICULTY_SELECTION'
   | 'QUESTION_ACTIVE'
@@ -19,6 +21,9 @@ export const TRIVIA_RULES = {
   maxParticipants: 5,
   maxBots: 4,
   turnDurationSec: 30,
+  kickoffCountdownSec: 10,
+  /** The countdown starts without a manager who still hasn't revealed their squad by now. */
+  kickoffWaitMaxSec: 60,
   hintsPerMatch: 3,
   /** Turned on before answering, a Double Chance allows one wrong answer on that question. */
   doubleChancesPerMatch: 1,

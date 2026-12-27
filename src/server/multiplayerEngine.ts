@@ -417,6 +417,8 @@ interface InternalTriviaMatchData {
   matchUsedQuestionIds: string[];
   seatUsedQuestionIds: Record<number, string[]>;
   activeQuestion: InternalTriviaActiveQuestion | null;
+  /** KICKOFF: people whose squad reveal hasn't finished. Empty once the countdown runs. */
+  kickoffWaiting?: number[];
   /** INTERCEPT_WINDOW: seats that can still intercept and haven't passed */
   interceptWaiting?: number[];
   reservedRewardOptions: PlayerCard[] | null;
@@ -1724,10 +1726,11 @@ export class MultiplayerRoomManager {
           triviaData: {
             turnOrder,
             turnOrderCursor: 0,
-            turnPhase: 'QUESTION_SELECTION',
+            turnPhase: 'KICKOFF',
+            kickoffWaiting: finalSeats.filter((s) => !s.isBot).map((s) => s.seatIndex),
             turnStartedAt: now,
-            turnExpiresAt: 0,
-            turnDurationSec: TRIVIA_RULES.turnDurationSec,
+            turnExpiresAt: now + TRIVIA_RULES.kickoffWaitMaxSec * 1000,
+            turnDurationSec: TRIVIA_RULES.kickoffWaitMaxSec,
             availablePool,
             matchUsedQuestionIds: [],
             seatUsedQuestionIds,
@@ -2757,10 +2760,10 @@ export class MultiplayerRoomManager {
     }
     if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
 
-    // Trivia Mode: a strict server clock that runs only while a question is being answered or can be intercepted
+    // Trivia Mode: a strict server clock that runs before the first turn and while a question can be answered
     const trv = room.match.triviaData;
     if (trv) {
-      if (trv.turnPhase !== 'QUESTION_ACTIVE' && trv.turnPhase !== 'INTERCEPT_WINDOW') return;
+      if (!this.isTriviaClockRunning(trv)) return;
       const expectedPhase = trv.turnPhase;
       const expectedTurn = room.match.turnNumber;
       const expectedSeat = room.match.activeSeatIndex;
@@ -4257,6 +4260,7 @@ export class MultiplayerRoomManager {
     if (
       msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION' ||
       msg.type === 'TRIVIA_SELECT_DIFFICULTY' ||
+      msg.type === 'TRIVIA_READY' ||
       msg.type === 'TRIVIA_USE_HINT' ||
       msg.type === 'TRIVIA_USE_DOUBLE_CHANCE' ||
       msg.type === 'TRIVIA_INTERCEPT' ||
@@ -5624,11 +5628,22 @@ export class MultiplayerRoomManager {
     trv.turnExpiresAt = Date.now() + seconds * 1000;
   }
 
-  private isTriviaTimeUp(trv: InternalTriviaMatchData): boolean {
+  private isTriviaClockRunning(trv: InternalTriviaMatchData): boolean {
     return (
-      (trv.turnPhase === 'QUESTION_ACTIVE' || trv.turnPhase === 'INTERCEPT_WINDOW') &&
-      Date.now() >= trv.turnExpiresAt
+      trv.turnPhase === 'KICKOFF' ||
+      trv.turnPhase === 'QUESTION_ACTIVE' ||
+      trv.turnPhase === 'INTERCEPT_WINDOW'
     );
+  }
+
+  private isTriviaTimeUp(trv: InternalTriviaMatchData): boolean {
+    return this.isTriviaClockRunning(trv) && Date.now() >= trv.turnExpiresAt;
+  }
+
+  /** Every squad is revealed, or the wait for one ran out: the same countdown starts for everyone. */
+  private startTriviaCountdown(trv: InternalTriviaMatchData): void {
+    trv.kickoffWaiting = [];
+    this.startTriviaClock(trv, TRIVIA_RULES.kickoffCountdownSec);
   }
 
   /** Rivals who could intercept a question this seat missed. */
@@ -5778,6 +5793,16 @@ export class MultiplayerRoomManager {
     const trv = match.triviaData;
     if (!trv || room.status !== 'PLAYING') return;
 
+    if (trv.turnPhase === 'KICKOFF') {
+      if (trv.kickoffWaiting?.length) {
+        this.startTriviaCountdown(trv);
+        return;
+      }
+      trv.turnPhase = 'QUESTION_SELECTION';
+      trv.turnStartedAt = Date.now();
+      trv.turnExpiresAt = 0;
+      return;
+    }
     if (trv.turnPhase === 'INTERCEPT_WINDOW') {
       this.closeTriviaQuestion(room, match);
       return;
@@ -5802,6 +5827,7 @@ export class MultiplayerRoomManager {
       ClientWsMessage,
       | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
       | { type: 'TRIVIA_SELECT_DIFFICULTY' }
+      | { type: 'TRIVIA_READY' }
       | { type: 'TRIVIA_USE_HINT' }
       | { type: 'TRIVIA_USE_DOUBLE_CHANCE' }
       | { type: 'TRIVIA_INTERCEPT' }
@@ -5819,6 +5845,12 @@ export class MultiplayerRoomManager {
     }
     if (room.status !== 'PLAYING') {
       return 'Match is not active.';
+    }
+    if (msg.type === 'TRIVIA_READY') {
+      if (trv.turnPhase !== 'KICKOFF' || !trv.kickoffWaiting?.includes(seatIndex)) return null;
+      trv.kickoffWaiting = trv.kickoffWaiting.filter((s) => s !== seatIndex);
+      if (trv.kickoffWaiting.length === 0) this.startTriviaCountdown(trv);
+      return null;
     }
     const interceptMsg = msg.type === 'TRIVIA_INTERCEPT' || msg.type === 'TRIVIA_PASS_INTERCEPT';
     if (!interceptMsg && match.activeSeatIndex !== seatIndex) {
@@ -6460,6 +6492,7 @@ export class MultiplayerRoomManager {
     // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
     if (room.match.kind === 'soccer' && room.match.triviaData) {
       const trv = room.match.triviaData;
+      if (trv.turnPhase === 'KICKOFF') return;
       if (trv.turnPhase === 'INTERCEPT_WINDOW') {
         this.scheduleTriviaBotIntercept(room, trv);
         return;
@@ -7565,6 +7598,8 @@ export class MultiplayerRoomManager {
                 let activeStatusLabel = `${activeName} is choosing a question...`;
                 if (isEnded) {
                   activeStatusLabel = 'Match Complete';
+                } else if (trv.turnPhase === 'KICKOFF') {
+                  activeStatusLabel = `${activeName} goes first...`;
                 } else if (trv.turnPhase === 'DIFFICULTY_SELECTION') {
                   activeStatusLabel = `${activeName} is picking a difficulty...`;
                 } else if (trv.turnPhase === 'QUESTION_ACTIVE') {
@@ -7649,6 +7684,10 @@ export class MultiplayerRoomManager {
                   activeDifficulty: activeDiff,
                   activeCategory: activeCat,
                   activeStatusLabel,
+                  kickoffCounting: trv.turnPhase === 'KICKOFF' && !trv.kickoffWaiting?.length,
+                  kickoffWaitingFor: room.seats
+                    .filter((s) => s.seatIndex !== resolvedSeatIndex && trv.kickoffWaiting?.includes(s.seatIndex))
+                    .map((s) => s.displayName),
                   canIntercept:
                     !isEnded &&
                     trv.turnPhase === 'INTERCEPT_WINDOW' &&

@@ -137,6 +137,14 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     }
   }, [trivia?.turnPhase, trivia?.privateRewardOptions]);
 
+  // The first turn waits until every manager has seen their squad
+  const kickingOff = trivia?.turnPhase === 'KICKOFF';
+  const wasRevealing = useRef(false);
+  useEffect(() => {
+    if (wasRevealing.current && !squadRevealing && kickingOff) sendWs({ type: 'TRIVIA_READY' });
+    wasRevealing.current = squadRevealing;
+  }, [squadRevealing, kickingOff, sendWs]);
+
   // Each match opens with the manager's formation, face down
   const resetFormationDraw = formationDraw.reset;
   useEffect(() => {
@@ -361,7 +369,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
 
             <div className="sb-auction-topbar-info flex items-center justify-center min-w-0 max-w-[calc(42*var(--vw))]">
               <span className="inline-flex items-center px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
-                {isEnded ? 'Match ended' : isMyTurn ? 'Your turn' : `${activeSeatName}'s turn`}
+                {isEnded ? 'Match ended' : kickingOff ? 'Get ready' : isMyTurn ? 'Your turn' : `${activeSeatName}'s turn`}
               </span>
             </div>
 
@@ -401,7 +409,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             style={{ gridTemplateColumns: `repeat(${Math.max(1, sm.seatSummaries.length)}, minmax(0, 1fr))` }}
           >
             {sm.seatSummaries.map((seat) => {
-              const active = !isEnded && sm.activeSeatIndex === seat.seatIndex;
+              const active = !isEnded && !kickingOff && sm.activeSeatIndex === seat.seatIndex;
               return (
                 <div
                   key={seat.seatIndex}
@@ -638,6 +646,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               sm={sm}
               trivia={trivia}
               isMyTurn={isMyTurn}
+              revealing={showFormation || squadRevealing}
               activeName={activeSeatName}
               selectedReward={selectedRewardCard}
               onSelectReward={(card) => {

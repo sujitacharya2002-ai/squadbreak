@@ -343,12 +343,16 @@ export interface TriviaPublicOutcome {
 export interface TriviaMatchSnapshotState {
   turnPhase: TriviaTurnPhase;
   turnStartedAt: number;
-  /** When the clock runs out. Only runs during QUESTION_ACTIVE and INTERCEPT_WINDOW; 0 otherwise. */
+  /** When the clock runs out. Runs during KICKOFF, QUESTION_ACTIVE and INTERCEPT_WINDOW; 0 otherwise. */
   turnExpiresAt: number;
   turnDurationSec: number;
   activeDifficulty: TriviaDifficulty | null;
   activeCategory: string | null;
   activeStatusLabel: string;
+  /** KICKOFF: the clock is counting down to the first turn. */
+  kickoffCounting: boolean;
+  /** KICKOFF: the other managers still revealing their squad. */
+  kickoffWaitingFor: string[];
   /** The missed question can be intercepted by this manager right now. */
   canIntercept: boolean;
   difficultyAvailability: Record<TriviaDifficulty, { available: boolean; reason?: string }>;
@@ -616,6 +620,8 @@ export type ClientWsMessage =
   // Trivia Mode match actions (strictly server-validated turn-based flow)
   | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
   | { type: 'TRIVIA_SELECT_DIFFICULTY'; difficulty: TriviaDifficulty }
+  /** This manager's squad reveal has finished */
+  | { type: 'TRIVIA_READY' }
   | { type: 'TRIVIA_USE_HINT' }
   | { type: 'TRIVIA_USE_DOUBLE_CHANCE' }
   | { type: 'TRIVIA_INTERCEPT' }

@@ -274,79 +274,120 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   display: grid;
   flex: none;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 7px;
+  /* Room for the counters on the corners */
+  padding: 4px 4px 0 0;
 }
 
 .trv-life {
-  --tone: 250, 204, 21;
+  --tone: 255, 200, 30;
+  --deep: 150, 78, 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
+  justify-content: flex-end;
+  gap: 4px;
   min-width: 0;
-  padding: 7px 0 6px;
-  border: 1.5px solid rgb(var(--tone));
-  border-radius: 10px;
-  background: rgba(var(--tone), 0.16);
+  height: calc(var(--mid) * 3.7);
+  padding: 0 0 7px;
+  border: 2px solid rgb(var(--tone));
+  border-radius: 13px;
+  /* The same light band as the Easy, Medium and Hard buttons */
+  background:
+    linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.2) 30% 46%, transparent 46% 53%, rgba(255, 255, 255, 0.12) 53% 59%, transparent 59%),
+    linear-gradient(165deg, rgb(var(--tone)), rgb(var(--deep)) 92%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 0 rgb(var(--deep)), 0 7px 14px rgba(0, 0, 0, 0.4);
   color: #fff;
   cursor: pointer;
   /* "Intercept" fills its button at every width */
-  font-size: min(var(--small), calc(4.4 * var(--cqw)));
+  font-size: min(var(--small), calc(4.5 * var(--cqw)));
   line-height: 1;
   white-space: nowrap;
+  transition: transform 120ms, filter 120ms;
+}
+
+.trv-life > svg,
+.trv-life > i {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+.trv-life > svg {
+  width: calc(var(--mid) * 1.65);
+  height: calc(var(--mid) * 1.65);
+  fill: rgba(255, 255, 255, 0.35);
+}
+
+.trv-life > i {
+  font-size: calc(var(--mid) * 1.65);
+  font-weight: 900;
+  letter-spacing: -0.04em;
 }
 
 .trv-life > span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: rgb(var(--tone));
-  font-size: calc(var(--mid) * 1.1);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
-.trv-life svg {
-  width: 1.15em;
-  height: 1.15em;
+.trv-life > b {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border: 2px solid rgb(var(--tone));
+  border-radius: 99px;
+  background: #fff;
+  color: #0a1433;
+  font-size: var(--small);
+  font-weight: 900;
+}
+
+.trv-life > b svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 4;
 }
 
 .trv-life--double {
-  --tone: 96, 165, 250;
+  --tone: 70, 150, 255;
+  --deep: 16, 54, 160;
 }
 
 .trv-life--steal {
-  --tone: 52, 211, 153;
+  --tone: 32, 205, 140;
+  --deep: 2, 88, 66;
 }
 
 .trv-life--hot {
-  --tone: 255, 157, 46;
+  --tone: 255, 120, 40;
+  --deep: 165, 18, 18;
 }
 
-.trv-life:not(:disabled, .is-on):hover {
-  background: rgba(var(--tone), 0.3);
+.trv-life:not(:disabled):hover {
+  filter: brightness(1.12);
 }
 
+.trv-life:not(:disabled):active {
+  transform: translateY(3px);
+}
+
+/* Yours, but not for this moment */
 .trv-life:disabled {
-  border-color: rgba(var(--tone), 0.35);
-  background: rgba(2, 11, 38, 0.5);
-  color: #9fb6e3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
   cursor: default;
+  filter: brightness(0.58) saturate(0.85);
 }
 
-.trv-life:disabled > span {
-  opacity: 0.6;
+.trv-life.is-spent {
+  filter: grayscale(1) brightness(0.45);
 }
 
 .trv-life.is-on {
-  border-color: rgb(var(--tone));
-  background: rgb(var(--tone));
-  box-shadow: 0 0 14px rgba(var(--tone), 0.6);
-  color: #0a1433;
-}
-
-.trv-life.is-on > span {
-  color: inherit;
-  opacity: 1;
+  border-color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 18px 2px rgba(var(--tone), 0.85);
+  filter: none;
 }
 
 .trv-input {
@@ -433,6 +474,81 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 
 .trv-goal span {
   color: #ffd9df;
+}
+
+/* ---- Before the first turn ---- */
+.trv-count {
+  container-type: size;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+
+.trv-count > * {
+  grid-area: 1 / 1;
+}
+
+.trv-count svg {
+  width: min(calc(82 * var(--cqw)), calc(96 * var(--cqh)));
+  aspect-ratio: 1;
+  transform: rotate(-90deg);
+}
+
+.trv-count circle {
+  fill: rgba(2, 11, 38, 0.55);
+  stroke: rgba(96, 165, 250, 0.25);
+  stroke-width: 7;
+}
+
+.trv-count circle + circle {
+  fill: none;
+  stroke: #ffd23f;
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 200ms linear;
+}
+
+.trv-count strong {
+  animation: trv-count-pop 350ms ease-out;
+  font-size: min(calc(42 * var(--cqw)), calc(50 * var(--cqh)));
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.trv-count span {
+  color: #bfdbfe;
+  font-size: var(--big);
+  text-align: center;
+  text-wrap: balance;
+}
+
+@keyframes trv-count-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trv-count strong {
+    animation: none;
+  }
+}
+
+.trv-first {
+  flex: none;
+  overflow: hidden;
+  color: #bfdbfe;
+  font-size: var(--big);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trv-first strong {
+  color: #ffd23f;
 }
 
 /* ---- Choose a player ---- */

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Brain, Check, Clock, Flame, Lightbulb, RotateCcw, SkipForward, X, Zap } from 'lucide-react';
+import { Brain, Check, Clock, Flame, Lightbulb, SkipForward, X, Zap } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
@@ -61,6 +61,27 @@ const TriviaClock: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: numb
   );
 };
 
+/** The big countdown to the first turn, in a ring that empties. */
+const TriviaCountdown: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: number }> = ({ trivia, serverNow }) => {
+  const left = useTimeLeft(trivia.turnExpiresAt, serverNow, true);
+  const seconds = Math.ceil(left / 1000);
+  return (
+    <div className="trv-count" role="timer">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="45" />
+        <circle
+          cx="50"
+          cy="50"
+          r="45"
+          pathLength={1}
+          style={{ strokeDashoffset: 1 - Math.min(1, left / Math.max(1, trivia.turnDurationSec * 1000)) }}
+        />
+      </svg>
+      <strong key={seconds}>{seconds}</strong>
+    </div>
+  );
+};
+
 /** Lets the CSS size a line to its length, so long names and titles stay on one line. */
 const textLength = (text: string) => ({ '--len': Math.max(text.length, 3) }) as React.CSSProperties;
 
@@ -98,6 +119,8 @@ interface TriviaPanelProps {
   sm: SoccerMatchSnapshot;
   trivia: TriviaMatchSnapshotState;
   isMyTurn: boolean;
+  /** This manager's own squad is still being shown */
+  revealing: boolean;
   activeName: string;
   selectedReward: PlayerCard | null;
   onSelectReward: (card: PlayerCard) => void;
@@ -119,6 +142,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const { sm, trivia, isMyTurn, activeName } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
+  const kickingOff = phase === 'KICKOFF';
   const answering = phase === 'QUESTION_ACTIVE';
   const intercepting = phase === 'INTERCEPT_WINDOW';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
@@ -148,7 +172,26 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
 
   let body: React.ReactNode;
   let action: React.ReactNode;
-  if (!isMyTurn || intercepting) {
+  if (kickingOff) {
+    const others = trivia.kickoffWaitingFor;
+    body = (
+      <>
+        <TriviaTitle>Get ready</TriviaTitle>
+        {trivia.kickoffCounting ? (
+          <TriviaCountdown trivia={trivia} serverNow={sm.serverNow} />
+        ) : (
+          <div className="trv-count">
+            <span>{props.revealing || others.length === 0 ? 'Revealing your squad' : `Waiting for ${others.join(', ')}`}</span>
+          </div>
+        )}
+        <div className="trv-first">
+          <strong>{isMyTurn ? 'You' : activeName}</strong> {isMyTurn ? 'go first' : 'goes first'}
+        </div>
+        {lifelines}
+      </>
+    );
+    action = goal;
+  } else if (!isMyTurn || intercepting) {
     const rival = sm.seatSummaries.find((seat) => seat.seatIndex === sm.activeSeatIndex);
     body = (
       <>
@@ -274,7 +317,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
 
   return (
     <>
-      <div className={`trv-panel ${isMyTurn ? 'is-mine' : ''}`}>
+      <div className={`trv-panel ${isMyTurn && !kickingOff ? 'is-mine' : ''}`}>
         <div className="trv-hdr">
           <Brain aria-hidden="true" />
           <span>Trivia</span>
@@ -314,7 +357,7 @@ const TriviaLifelines: React.FC<{
     {
       key: 'double',
       label: 'Double',
-      icon: <RotateCcw aria-hidden="true" />,
+      icon: <i aria-hidden="true">x2</i>,
       left: doubles,
       on: question?.doubleChanceOn ?? false,
       open: question !== null && !question.doubleChanceOn && doubles > 0,
@@ -348,18 +391,18 @@ const TriviaLifelines: React.FC<{
         <button
           key={item.key}
           type="button"
-          className={`trv-life trv-life--${item.key} ${item.on ? 'is-on' : ''}`}
+          className={`trv-life trv-life--${item.key} ${item.on ? 'is-on' : ''} ${item.left === 0 && !item.on ? 'is-spent' : ''}`}
           aria-label={item.left === null ? item.label : `${item.label}, ${item.left} left`}
           aria-pressed={item.key === 'hot' ? item.on : undefined}
           disabled={!item.open}
           title={item.title}
           onClick={item.use}
         >
-          <span>
-            {item.icon}
-            {item.left !== null && <b>{item.left}</b>}
-          </span>
-          {item.label}
+          {item.icon}
+          <span>{item.label}</span>
+          {(item.left !== null || item.on) && (
+            <b>{item.on && !item.left ? <Check aria-hidden="true" /> : item.left}</b>
+          )}
         </button>
       ))}
     </div>
@@ -482,6 +525,7 @@ const TriviaWaiting: React.FC<{
   const missed = trivia.turnPhase === 'INTERCEPT_WINDOW';
   const missedNote = trivia.canIntercept ? 'Know it? Take the question' : 'Rivals can intercept';
   const doing = {
+    KICKOFF: '',
     QUESTION_SELECTION: 'is choosing a question',
     DIFFICULTY_SELECTION: 'is choosing a question',
     QUESTION_ACTIVE: 'is answering',
