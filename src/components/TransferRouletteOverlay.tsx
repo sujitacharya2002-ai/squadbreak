@@ -156,13 +156,11 @@ export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = (
               } as React.CSSProperties
             }
           >
-            <span className="abl-flip-inner">
-              <span className="abl-flip-side">
-                <RouletteCardBack footer={`PLAYER ${i + 1}`} />
-              </span>
-              <span className="abl-flip-side abl-flip-side--front">
-                <PlayerTradingCard card={card} isTeammate={isHot(card)} disableInspect />
-              </span>
+            <span className="abl-flip-side">
+              <RouletteCardBack footer={`PLAYER ${i + 1}`} />
+            </span>
+            <span className="abl-flip-side abl-flip-side--front">
+              <PlayerTradingCard card={card} isTeammate={isHot(card)} disableInspect />
             </span>
           </button>
           {revealed && (

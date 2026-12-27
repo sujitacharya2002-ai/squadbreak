@@ -452,6 +452,17 @@ export function getShieldTierSpec(points: number, tier?: CardTier): ShieldTierSp
 const BUST_JERSEY_PATH =
   'M 82 69 Q 110 78 138 69 L 172 82 Q 183 87 189 99 L 204 146 L 170 160 L 158 134 L 160 186 H 60 L 62 134 L 50 160 L 16 146 L 31 99 Q 37 87 48 82 Z';
 
+// Shadows on the card face are drawn, not SVG filters: Safari and moving cards render filters at a low resolution.
+const TEXT_SHADOW: React.CSSProperties = { textShadow: '0 1.8px 3.2px rgba(0, 0, 0, 0.75)' };
+
+const JerseyShadow: React.FC = () => (
+  <g transform="translate(0 5)" stroke="#000000" strokeLinejoin="round" opacity="0.13">
+    {[0, 4, 8].map((width) => (
+      <path key={width} d={BUST_JERSEY_PATH} strokeWidth={width} />
+    ))}
+  </g>
+);
+
 // Bottom Beveled Metallic Trapezoid Plate + Flanking Shoulder Brackets
 const FOOTER_LEFT_BRACKET_PATH = 'M 33 321 L 46 301 H 58 L 45 321 Z';
 const FOOTER_RIGHT_BRACKET_PATH = 'M 187 321 L 174 301 H 162 L 175 321 Z';
@@ -713,19 +724,19 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const hasPrimaryClick = Boolean(onClick) && !disabled;
   const interactive = hasPrimaryClick || canInspect;
 
-  const outerFilterClass = highlightDiscardPick
-    ? 'drop-shadow-[0_6px_14px_rgba(0,0,0,0.68)]'
+  const outerShadowClass = highlightDiscardPick
+    ? 'shadow-[0_6px_28px_rgba(0,0,0,0.68)]'
     : isSpecialMatch
-    ? 'drop-shadow-[0_0_20px_rgba(251,191,36,0.95)] drop-shadow-[0_0_6px_rgba(254,240,138,0.85)] drop-shadow-[0_10px_18px_rgba(0,0,0,0.72)]'
+    ? 'shadow-[0_0_40px_rgba(251,191,36,0.95),0_0_12px_rgba(254,240,138,0.85),0_10px_36px_rgba(0,0,0,0.72)]'
     : selectedForDiscard
-    ? 'drop-shadow-[0_0_15px_rgba(251,113,133,0.92)] drop-shadow-[0_8px_16px_rgba(0,0,0,0.68)]'
+    ? 'shadow-[0_0_30px_rgba(251,113,133,0.92),0_8px_32px_rgba(0,0,0,0.68)]'
     : highlightSwap
-    ? 'drop-shadow-[0_0_16px_rgba(52,211,153,0.92)] drop-shadow-[0_8px_16px_rgba(0,0,0,0.68)]'
+    ? 'shadow-[0_0_32px_rgba(52,211,153,0.92),0_8px_32px_rgba(0,0,0,0.68)]'
     : isTeammate
-    ? 'drop-shadow-[0_0_10px_rgba(56,189,248,0.68)] drop-shadow-[0_8px_14px_rgba(0,0,0,0.66)]'
+    ? 'shadow-[0_0_20px_rgba(56,189,248,0.68),0_8px_28px_rgba(0,0,0,0.66)]'
     : spec.key === 'LEGEND'
-    ? 'drop-shadow-[0_0_15px_rgba(253,224,71,0.78)] drop-shadow-[0_8px_16px_rgba(0,0,0,0.68)]'
-    : 'drop-shadow-[0_6px_14px_rgba(0,0,0,0.68)]';
+    ? 'shadow-[0_0_30px_rgba(253,224,71,0.78),0_8px_32px_rgba(0,0,0,0.68)]'
+    : 'shadow-[0_6px_28px_rgba(0,0,0,0.68)]';
 
   const footerLabel =
     highlightDiscardPick
@@ -781,7 +792,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
       style={cardInnerStyle}
       className={`relative w-full ${
         cardAspect === '5/6' ? 'aspect-[5/6]' : 'aspect-[5/7]'
-      } select-none transition-transform duration-150 ease-out ${outerFilterClass} ${
+      } select-none transition-transform duration-150 ease-out sb-card-shape ${outerShadowClass} ${
         highlightSwap || selectedForDiscard ? '-translate-y-1' : ''
       } ${interactive ? 'hover:-translate-y-1.5 cursor-pointer' : ''}`}
     >
@@ -945,20 +956,6 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
             <rect x="10" y="56" width="200" height="122" fill={`url(#bust-fade-grad-${uid})`} />
           </mask>
 
-          {!liteChrome && (
-            <>
-              {/* Crisp Drop Shadow for Bust Jersey */}
-              <filter id={`jshadow-${uid}`} x="-14%" y="-10%" width="128%" height="128%">
-                <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#000000" floodOpacity="0.44" />
-              </filter>
-
-              {/* Clean Text Drop Shadow */}
-              <filter id={`tshadow-${uid}`} x="-12%" y="-20%" width="124%" height="150%">
-                <feDropShadow dx="0" dy="1.8" stdDeviation="1.6" floodColor="#000000" floodOpacity="0.72" />
-              </filter>
-            </>
-          )}
-
           <clipPath id={`clip-inner-${uid}`}>
             <rect x="12" y="12" width="196" height="306" rx="11.5" />
           </clipPath>
@@ -1048,7 +1045,8 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         )}
 
         {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
-        <g mask={`url(#bust-fade-mask-${uid})`} filter={liteChrome ? undefined : `url(#jshadow-${uid})`}>
+        <g mask={`url(#bust-fade-mask-${uid})`}>
+          {!liteChrome && <JerseyShadow />}
           {/* Dark Inner Collar Opening */}
           <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
 
@@ -1165,7 +1163,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
         {/* Top-Right Clean Bold Position */}
-        <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
+        <g style={liteChrome ? undefined : TEXT_SHADOW}>
           <text
             x={spec.wideCorners ? 197 : 202}
             y="47.5"
@@ -1188,7 +1186,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
         </g>
 
         {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
-        <g filter={liteChrome ? undefined : `url(#tshadow-${uid})`}>
+        <g style={liteChrome ? undefined : TEXT_SHADOW}>
           {nameFirstLine ? (
             <>
               <text
@@ -1247,8 +1245,8 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           y="273"
           textAnchor="middle"
           fill={spec.clubColor}
-          filter={liteChrome ? undefined : `url(#tshadow-${uid})`}
           style={{
+            ...(liteChrome ? undefined : TEXT_SHADOW),
             fontFamily: 'var(--font-display)',
             fontWeight: 800,
             fontSize: `${textSizes.club}px`,
@@ -1614,14 +1612,6 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
             <stop offset="100%" stopColor="#FACC15" stopOpacity="0.25" />
           </linearGradient>
 
-          <filter id={`sp-jshadow-${uid}`} x="-14%" y="-10%" width="128%" height="128%">
-            <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#000000" floodOpacity="0.48" />
-          </filter>
-
-          <filter id={`sp-tshadow-${uid}`} x="-12%" y="-20%" width="124%" height="150%">
-            <feDropShadow dx="0" dy="1.8" stdDeviation="1.6" floodColor="#000000" floodOpacity="0.78" />
-          </filter>
-
           <clipPath id={`sp-clip-inner-${uid}`}>
             <rect x="12" y="12" width="196" height="306" rx="11.5" />
           </clipPath>
@@ -1688,7 +1678,8 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
         <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.4" strokeLinecap="round" />
 
         {/* Zoomed-In Special Hot Player Bust Jersey with Smooth Bottom Fade-Out */}
-        <g mask={`url(#sp-bust-fade-mask-${uid})`} filter={`url(#sp-jshadow-${uid})`}>
+        <g mask={`url(#sp-bust-fade-mask-${uid})`}>
+          <JerseyShadow />
           <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
           <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
 
@@ -1759,7 +1750,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
         <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#sp-mist-${uid})`} />
 
         {/* Top-Right Clean Bold Position */}
-        <g filter={`url(#sp-tshadow-${uid})`}>
+        <g style={TEXT_SHADOW}>
           <text
             x="197"
             y="47.5"
@@ -1777,7 +1768,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
         </g>
 
         {/* Spacious, Ultra-Legible Player Name */}
-        <g filter={`url(#sp-tshadow-${uid})`}>
+        <g style={TEXT_SHADOW}>
           {nameFirstLine ? (
             <>
               <text
@@ -1836,8 +1827,8 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
           y="273"
           textAnchor="middle"
           fill="#FFFFFF"
-          filter={`url(#sp-tshadow-${uid})`}
           style={{
+            ...TEXT_SHADOW,
             fontFamily: 'var(--font-display)',
             fontWeight: 800,
             fontSize: `${textSizes.club}px`,

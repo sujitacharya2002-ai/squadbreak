@@ -453,6 +453,11 @@
   flex-shrink: 0;
 }
 
+/* The rounded outline of a player card, for its glow */
+.sb-card-shape {
+  border-radius: 8.2% / 5.8%;
+}
+
 .sb-special-hero {
   container-type: inline-size;
 }
@@ -3398,22 +3403,23 @@ html[data-screen='phone'] .sb-rush-board {
 
 /* Swap the new teammate in */
 .sb-rush-new-card {
+  border-radius: 8.2% / 5.8%;
   width: calc(var(--rush-card-h) * 5 / 7);
   flex-shrink: 0;
   animation: sb-rush-reveal 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sb-rush-new-card--blue {
-  filter: drop-shadow(0 0 26px rgba(56, 189, 248, 0.75));
+  box-shadow: 0 0 44px rgba(56, 189, 248, 0.75);
 }
 
 .sb-rush-new-card--gold {
-  filter: drop-shadow(0 0 40px rgba(250, 204, 21, 0.7));
+  box-shadow: 0 0 48px rgba(250, 204, 21, 0.7);
 }
 
 @keyframes sb-rush-reveal {
   from {
-    transform: perspective(960px) rotateY(90deg);
+    transform: scaleX(0);
   }
 }
 

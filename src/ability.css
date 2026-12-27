@@ -169,22 +169,22 @@ html[data-screen='phone'] .abl-pill--right { right: 16px; }
     repeating-conic-gradient(#b3122e 0 18deg, #0b2a78 18deg 36deg);
   animation: abl-spin 1600ms cubic-bezier(0.12, 0.7, 0.2, 1) both;
 }
-.abl .abl-flip { padding: 0; border: 0; background: none; perspective: 1400px; }
-.abl-flip-inner {
+/* A flat flip: the back narrows to a line, then the player opens out. 3D would blur the card. */
+.abl .abl-flip { padding: 0; border: 0; background: none; }
+.abl-flip-side {
   position: absolute;
   inset: 0;
-  transform: rotate(var(--tilt));
-  transform-style: preserve-3d;
-  transition: transform 620ms cubic-bezier(0.3, 0.9, 0.3, 1) var(--delay);
+  transform: rotate(var(--tilt)) scaleX(1);
+  transition: transform 260ms cubic-bezier(0.5, 0, 0.9, 0.6) var(--delay);
 }
-.abl-flip.is-open .abl-flip-inner { transform: rotateY(180deg); }
-.abl-flip-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.abl-flip-side--front { transform: rotateY(180deg); }
+.abl-flip-side--front { transform: scaleX(0); transition: transform 360ms cubic-bezier(0.1, 0.6, 0.3, 1) calc(var(--delay) + 260ms); }
+.abl-flip.is-open .abl-flip-side { transform: rotate(0deg) scaleX(0); }
+.abl-flip.is-open .abl-flip-side--front { transform: scaleX(1); }
 .abl-flip.is-open { transition: translate 160ms, filter 160ms; }
 .abl-flip.is-open:hover { translate: 0 -6px; filter: brightness(1.06); }
 
 /* Who leaves? */
-.abl-new-card { animation: abl-land 420ms cubic-bezier(0.22, 1, 0.36, 1); filter: drop-shadow(0 0 30px rgba(var(--glow), 0.6)); }
+.abl-new-card { animation: abl-land 420ms cubic-bezier(0.22, 1, 0.36, 1); border-radius: 8.2% / 5.8%; box-shadow: 0 0 44px rgba(var(--glow), 0.6); }
 .abl .abl-arrow { color: #ffd23f; stroke-width: 3; }
 .abl-panel { border: 1px solid rgba(122, 162, 255, 0.32); border-radius: calc(var(--r) * 1.4); background: rgba(6, 18, 58, 0.8); }
 .abl .abl-choice { padding: 0; border: 0; background: none; color: #fff; }
@@ -274,7 +274,7 @@ html[data-screen='phone'] .abl-pill--right { right: 16px; }
 .abl .abl-aim { z-index: 1; color: #ff3b57; filter: drop-shadow(0 0 20px #ff3b57); animation: abl-spin 2400ms linear infinite; }
 .abl--red .abl-fan:not(.is-behind) { z-index: 2; }
 .abl .abl-miss { color: #ff3b57; filter: drop-shadow(0 0 18px #000); animation: abl-lock-on 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-.abl-swap-card { animation: abl-land 420ms cubic-bezier(0.22, 1, 0.36, 1); filter: drop-shadow(0 0 30px rgba(76, 201, 255, 0.6)); }
+.abl-swap-card { animation: abl-land 420ms cubic-bezier(0.22, 1, 0.36, 1); border-radius: 8.2% / 5.8%; box-shadow: 0 0 44px rgba(76, 201, 255, 0.6); }
 .abl-swap-card.is-lost { filter: brightness(0.8); }
 .abl-swap-icon { display: grid; place-items: center; border-radius: 50%; background: linear-gradient(180deg, #ff3b57, #c8102e); box-shadow: 0 0 34px rgba(255, 59, 87, 0.5); }
 .abl .abl-swap-icon svg { width: 55%; height: 55%; }
@@ -333,7 +333,7 @@ html[data-screen='phone'] .abl-bar--roulette { font-size: 18px; }
 
 @keyframes abl-spin { from { rotate: -360deg; } }
 @keyframes abl-fade { from { opacity: 0; } }
-@keyframes abl-land { from { transform: perspective(960px) rotateY(80deg); } }
+@keyframes abl-land { from { transform: scaleX(0.17); } }
 @keyframes abl-lock-on { from { scale: 1.6; opacity: 0; } }
 @keyframes abl-radar { from { scale: 0.7; opacity: 0; } 50% { opacity: 1; } to { opacity: 0; } }
 @keyframes abl-shake { 25% { rotate: -2deg; scale: 1.02; } 75% { rotate: 2deg; scale: 1.02; } }

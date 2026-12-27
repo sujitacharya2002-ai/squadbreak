@@ -97,13 +97,11 @@
 .sbp-fan {
   overflow: visible;
 }
+/* The fan is flat on purpose: with 3D perspective, browsers draw the moving cards small and stretch them. */
 .sbp-fan-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  perspective: calc(1200 * var(--u));
-  perspective-origin: 50% 48%;
-  transform-style: preserve-3d;
 }
 .sbp-fan-aura {
   position: absolute;
@@ -111,7 +109,7 @@
   top: 52%;
   width: 58%;
   height: 76%;
-  transform: translate3d(-50%, -50%, -90px);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
@@ -126,13 +124,12 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 38.5%;
+  width: 42.45%;
   aspect-ratio: 5 / 7;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  transform-style: preserve-3d;
   transition:
     transform 780ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 620ms ease;
@@ -145,64 +142,63 @@
   border-radius: 14px;
 }
 
-/* 6-card 3D rotating fan positions (5 visible fan arcs + 1 rear wrap-around slot) */
+/* 6-card rotating fan positions (5 visible fan arcs + 1 rear wrap-around slot) */
 .sbp-fan-slot--0 {
   z-index: 6;
   opacity: 1;
-  transform: translate3d(-50%, -52%, 90px) scale(1.02) rotateZ(0deg) rotateY(0deg);
+  transform: translate(-50%, -51.8%) rotate(0deg) scale(1, 1);
 }
 .sbp-fan-slot--1 {
   z-index: 4;
   opacity: 0.94;
-  transform: translate3d(8%, -44%, 25px) scale(0.8) rotateZ(7deg) rotateY(-18deg);
+  transform: translate(3.7%, -44.4%) rotate(7deg) scale(0.705, 0.741);
 }
 .sbp-fan-slot--5 {
   z-index: 4;
   opacity: 0.94;
-  transform: translate3d(-108%, -44%, 25px) scale(0.8) rotateZ(-7deg) rotateY(18deg);
+  transform: translate(-103.7%, -44.4%) rotate(-7deg) scale(0.705, 0.741);
 }
 .sbp-fan-slot--2 {
   z-index: 2;
   opacity: 0.78;
-  transform: translate3d(46%, -36%, -45px) scale(0.64) rotateZ(14deg) rotateY(-30deg);
+  transform: translate(33.9%, -37.8%) rotate(14deg) scale(0.484, 0.559);
 }
 .sbp-fan-slot--4 {
   z-index: 2;
   opacity: 0.78;
-  transform: translate3d(-146%, -36%, -45px) scale(0.64) rotateZ(-14deg) rotateY(30deg);
+  transform: translate(-133.9%, -37.8%) rotate(-14deg) scale(0.484, 0.559);
 }
 .sbp-fan-slot--3 {
   z-index: 1;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(-50%, -32%, -115px) scale(0.54) rotateZ(0deg) rotateY(0deg);
+  transform: translate(-50%, -35.3%) rotate(0deg) scale(0.447, 0.447);
 }
 
 .sbp-fan-slot--1:hover {
   z-index: 5;
   opacity: 1;
-  transform: translate3d(10%, -48%, 45px) scale(0.84) rotateZ(5deg) rotateY(-10deg);
+  transform: translate(6.5%, -48%) rotate(5deg) scale(0.779, 0.791);
 }
 .sbp-fan-slot--5:hover {
   z-index: 5;
   opacity: 1;
-  transform: translate3d(-110%, -48%, 45px) scale(0.84) rotateZ(-5deg) rotateY(10deg);
+  transform: translate(-106.5%, -48%) rotate(-5deg) scale(0.779, 0.791);
 }
 .sbp-fan-slot--2:hover {
   z-index: 3;
   opacity: 0.95;
-  transform: translate3d(48%, -40%, -25px) scale(0.69) rotateZ(11deg) rotateY(-20deg);
+  transform: translate(37.1%, -41.2%) rotate(11deg) scale(0.576, 0.613);
 }
 .sbp-fan-slot--4:hover {
   z-index: 3;
   opacity: 0.95;
-  transform: translate3d(-148%, -40%, -25px) scale(0.69) rotateZ(-11deg) rotateY(20deg);
+  transform: translate(-137.1%, -41.2%) rotate(-11deg) scale(0.576, 0.613);
 }
 
 .sbp-fan-float {
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
   animation: sbp-card-float 4.2s ease-in-out infinite;
 }
 .sbp-fan-float--0 { animation-delay: 0s; }
@@ -216,8 +212,6 @@
   position: relative;
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
-  will-change: transform;
 }
 .sbp-fan-rotator--center {
   animation: sbp-card-hero-sway 2.8s ease-in-out infinite;
@@ -268,10 +262,10 @@
 
 @keyframes sbp-card-hero-sway {
   0%, 100% {
-    transform: rotateY(-8deg) rotateX(2deg);
+    transform: rotate(-0.8deg);
   }
   50% {
-    transform: rotateY(8deg) rotateX(-2deg);
+    transform: rotate(0.8deg);
   }
 }
 
@@ -292,11 +286,11 @@
 @keyframes sbp-aura-breathe {
   0%, 100% {
     opacity: 0.75;
-    transform: translate3d(-50%, -50%, -90px) scale(0.96);
+    transform: translate(-50%, -50%) scale(0.96);
   }
   50% {
     opacity: 1;
-    transform: translate3d(-50%, -50%, -90px) scale(1.06);
+    transform: translate(-50%, -50%) scale(1.06);
   }
 }
 
