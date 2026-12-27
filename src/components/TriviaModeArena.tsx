@@ -431,6 +431,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                   } ${isEnded ? 'cursor-pointer hover:border-[#60A5FA]/90' : 'cursor-default'}`}
                 >
                   <span className="truncate">{seat.displayName}</span>
+                  <span className="trv-tab-score">{seat.liveScore}</span>
                 </button>
               );
             })}

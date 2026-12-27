@@ -4,6 +4,13 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   grid-template-rows: minmax(0, 1fr) var(--whistle-h);
 }
 
+.trv-tab-score {
+  flex: none;
+  color: #ffd23f;
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+}
+
 .trv-panel {
   --pad: 14px;
   --hdr: 42px;
@@ -502,9 +509,8 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
 
 .trv-hero > small {
   color: #ffd23f;
-  font-size: var(--mid);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: calc(var(--big) * 1.25);
+  font-variant-numeric: tabular-nums;
 }
 
 .trv-hero > span {

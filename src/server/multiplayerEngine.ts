@@ -7521,7 +7521,6 @@ export class MultiplayerRoomManager {
                   myLastWrongFeedback,
                   lastPublicOutcome: trv.lastPublicOutcome,
                   seatStats: trv.seatStats,
-                  botSkillBySeat: trv.botSkillBySeat,
                 } satisfies TriviaMatchSnapshotState;
               })()
             : null,

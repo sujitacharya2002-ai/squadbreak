@@ -5,7 +5,6 @@ import type { MatchPowerState } from '../engine/powerCardEngine.ts';
 import type { AuctionModeConfig, AuctionRarityPriceMap } from '../config/auctionConfig.ts';
 import type {
   TriviaAnswerKind,
-  TriviaBotSkill,
   TriviaDifficulty,
   TriviaTurnPhase,
 } from '../config/triviaConfig.ts';
@@ -355,7 +354,6 @@ export interface TriviaMatchSnapshotState {
   } | null;
   lastPublicOutcome: TriviaPublicOutcome | null;
   seatStats: Record<number, TriviaSeatStats>;
-  botSkillBySeat: Record<number, TriviaBotSkill>;
 }
 
 export interface SoccerTelemetryEvent {

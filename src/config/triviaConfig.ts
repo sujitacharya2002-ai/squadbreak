@@ -49,12 +49,6 @@ export const TRIVIA_BOT_DELAY_RANGE_MS: Record<TriviaBotSkill, readonly [number,
   EXPERT: [2000, 7000],
 };
 
-export const TRIVIA_BOT_SKILL_LABELS: Record<TriviaBotSkill, string> = {
-  BEGINNER: 'Beginner',
-  NORMAL: 'Normal',
-  EXPERT: 'Expert',
-};
-
 /**
  * What each bot knows, by its name in utils/botNames.ts: Expert in its best leagues, Beginner in its weak ones and
  * Normal in the rest. Every league has 5 or 6 of each, so no league is the easy pick.
