@@ -8,6 +8,8 @@ export type TriviaTurnPhase =
   | 'QUESTION_SELECTION'
   | 'DIFFICULTY_SELECTION'
   | 'QUESTION_ACTIVE'
+  /** A manager missed: rivals may intercept the question before play moves on. */
+  | 'INTERCEPT_WINDOW'
   | 'REWARD_SELECTION';
 
 export type TriviaAnswerKind = 'PLAYER' | 'TEAM';
@@ -18,6 +20,14 @@ export const TRIVIA_RULES = {
   maxBots: 4,
   turnDurationSec: 30,
   hintsPerMatch: 3,
+  /** Turned on before answering, a Double Chance allows one wrong answer on that question. */
+  doubleChancesPerMatch: 1,
+  /** The clock never drops below this for the second try. */
+  secondTryMinSec: 10,
+  /** Interceptions let a manager answer the question a rival just missed. */
+  interceptionsPerMatch: 1,
+  interceptWindowSec: 8,
+  interceptAnswerSec: 15,
   winningPointsTarget: 85,
   minHotTeammates: 3,
   winnerFinishBonus: 20,
@@ -26,6 +36,8 @@ export const TRIVIA_RULES = {
   hotTeammateRewardProbability: 0.25,
   /** How often a bot that still needs hot teammates takes a Hot Rush on a Hard question. */
   botHotRushChance: 0.5,
+  /** How often a bot turns on its Double Chance on a Medium or Hard question. */
+  botDoubleChanceChance: 0.3,
   /** Probability boost when a bot consumes one of its hints on a question. */
   botHintAccuracyBoost: 0.14,
 } as const;
@@ -43,6 +55,13 @@ export const TRIVIA_BOT_ACCURACY: Record<TriviaBotSkill, Record<TriviaDifficulty
   BEGINNER: { EASY: 0.75, MEDIUM: 0.5, HARD: 0.25 },
   NORMAL: { EASY: 0.9, MEDIUM: 0.7, HARD: 0.45 },
   EXPERT: { EASY: 0.98, MEDIUM: 0.9, HARD: 0.75 },
+};
+
+/** How often a bot intercepts a question a rival missed. It has one per match, so it waits for one it likes. */
+export const TRIVIA_BOT_INTERCEPT_CHANCE: Record<TriviaBotSkill, number> = {
+  BEGINNER: 0.12,
+  NORMAL: 0.2,
+  EXPERT: 0.3,
 };
 
 export const TRIVIA_BOT_DELAY_RANGE_MS: Record<TriviaBotSkill, readonly [number, number]> = {

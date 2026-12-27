@@ -125,28 +125,28 @@ const MODES: Record<
     rules: [
       {
         icon: <Brain color={GREEN} />,
-        title: 'Same or New Question',
-        text: 'Attempt the previous player’s question or choose a new Easy, Medium, or Hard challenge.',
+        title: 'Pick your question',
+        text: 'Harder questions win better players. Use Power Cards before you pick.',
       },
       {
         icon: <Timer color={BLUE} />,
         title: `${TRIVIA_RULES.turnDurationSec} seconds to answer`,
-        text: 'The clock starts when your question is revealed and stops when you answer. Rivals cannot see your question.',
+        text: 'The clock starts when your question is revealed and stops when you answer. Everyone sees the question live.',
       },
       {
         icon: <Lightbulb color={YELLOW} />,
-        title: `${TRIVIA_RULES.hintsPerMatch} hints and Hot Rush`,
-        text: 'Use 1 hint per question. On Hard, turn on Hot Rush to win a random Hot Teammate instead of choosing.',
+        title: `${TRIVIA_RULES.hintsPerMatch} hints, ${TRIVIA_RULES.doubleChancesPerMatch} Double Chance`,
+        text: 'Use 1 hint per question. Double Chance gives a second try. On Hard, Hot Rush wins a random Hot Teammate.',
+      },
+      {
+        icon: <Zap color={GREEN} />,
+        title: `${TRIVIA_RULES.interceptionsPerMatch} interception`,
+        text: 'When a rival misses, tap Intercept first to answer their question and win the player yourself.',
       },
       {
         icon: <Layers color={PURPLE} />,
         title: 'Choose 1 of 3 rewards',
         text: 'Easy: 2 Bronze + 1 Silver · Medium: 2 Silver + 1 Gold · Hard: 2 Gold + 1 Elite. Replace a matching position or skip.',
-      },
-      {
-        icon: <Star color={PURPLE} />,
-        title: `Collect ${TEAMMATES} Hot Teammates`,
-        text: 'The Hot Player is visible from Turn 1. Existing Power Cards work before you pick a question.',
       },
       {
         icon: <Trophy color={YELLOW} />,

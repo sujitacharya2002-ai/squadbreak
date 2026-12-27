@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Brain, Check, Clock, Flame, Lightbulb, SkipForward, X } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Brain, Check, Clock, Flame, Lightbulb, RotateCcw, SkipForward, X, Zap } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
@@ -70,6 +70,30 @@ const TriviaTitle: React.FC<{ children: string }> = ({ children }) => (
   </h2>
 );
 
+/** A question, set smaller only when it wouldn't fit the room left by a hint or the answer box. */
+const TriviaPrompt: React.FC<{ text: string }> = ({ text }) => {
+  const box = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      for (let scale = 1; scale >= 0.6; scale -= 0.05) {
+        el.style.setProperty('--fit', scale.toFixed(2));
+        if (el.scrollHeight <= el.clientHeight + 1) break;
+      }
+    };
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [text]);
+  return (
+    <p ref={box} className="trv-prompt">
+      {text}
+    </p>
+  );
+};
+
 interface TriviaPanelProps {
   sm: SoccerMatchSnapshot;
   trivia: TriviaMatchSnapshotState;
@@ -77,7 +101,9 @@ interface TriviaPanelProps {
   activeName: string;
   selectedReward: PlayerCard | null;
   onSelectReward: (card: PlayerCard) => void;
-  onSameQuestion: () => void;
+  onIntercept: () => void;
+  onPassIntercept: () => void;
+  onDoubleChance: () => void;
   onDifficulty: (difficulty: TriviaDifficulty) => void;
   onHint: () => void;
   onHotRush: (on: boolean) => void;
@@ -94,30 +120,56 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
   const answering = phase === 'QUESTION_ACTIVE';
+  const intercepting = phase === 'INTERCEPT_WINDOW';
   const choosing = phase === 'QUESTION_SELECTION' || phase === 'DIFFICULTY_SELECTION';
   const [draft, setDraft] = useState('');
   const questionId = question?.questionId;
-  useEffect(() => setDraft(''), [questionId]);
+  const onSecondTry = question?.onSecondTry;
+  useEffect(() => setDraft(''), [questionId, onSecondTry]);
+
+  const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
+  const goal = (
+    <div className="trv-goal">
+      <strong>To win</strong>
+      <span>
+        {`${me?.liveScore ?? 0}/${TRIVIA_RULES.winningPointsTarget} pts · ${me?.teammatesCount ?? 0}/${TRIVIA_RULES.minHotTeammates} teammates`}
+      </span>
+    </div>
+  );
+  const lifelines = (
+    <TriviaLifelines
+      trivia={trivia}
+      onHint={props.onHint}
+      onDoubleChance={props.onDoubleChance}
+      onIntercept={props.onIntercept}
+      onHotRush={props.onHotRush}
+    />
+  );
 
   let body: React.ReactNode;
   let action: React.ReactNode;
-  if (!isMyTurn) {
-    const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
+  if (!isMyTurn || intercepting) {
     const rival = sm.seatSummaries.find((seat) => seat.seatIndex === sm.activeSeatIndex);
     body = (
-      <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} score={rival?.liveScore ?? 0} activeName={activeName} />
+      <>
+        <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} score={rival?.liveScore ?? 0} activeName={activeName} />
+        {lifelines}
+      </>
     );
-    action = (
-      <div className="trv-goal">
-        <strong>To win</strong>
-        <span>
-          {`${me?.liveScore ?? 0}/${TRIVIA_RULES.winningPointsTarget} pts · ${me?.teammatesCount ?? 0}/${TRIVIA_RULES.minHotTeammates} teammates`}
-        </span>
-      </div>
+    action = trivia.canIntercept ? (
+      <>
+        <button type="button" className="sb-auction-bid-btn trv-btn-steal" onClick={props.onIntercept}>
+          <Zap aria-hidden="true" />
+          Intercept
+        </button>
+        <button type="button" className="sb-auction-bid-btn trv-btn-blue" onClick={props.onPassIntercept}>
+          Skip
+        </button>
+      </>
+    ) : (
+      goal
     );
   } else if (choosing) {
-    const previous = trivia.previousQuestionMeta;
-    const canRepeat = phase === 'QUESTION_SELECTION' && trivia.sameQuestionAvailable && previous !== null;
     body = (
       <>
         <TriviaTitle>Pick a question</TriviaTitle>
@@ -138,34 +190,19 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
             );
           })}
         </div>
+        {lifelines}
       </>
     );
-    action = (
-      <button
-        type="button"
-        className="sb-auction-bid-btn trv-btn-blue trv-same"
-        disabled={!canRepeat}
-        onClick={props.onSameQuestion}
-      >
-        <span>Same question</span>
-        {canRepeat && (
-          <small>
-            {TRIVIA_DIFFICULTY_META[previous.difficulty].label}, {previous.previousSeatName}{' '}
-            {previous.answeredCorrectly ? 'got it' : 'missed it'}
-          </small>
-        )}
-      </button>
-    );
+    action = goal;
   } else if (answering && question) {
     const answer = draft.trim();
     body = (
       <TriviaQuestion
         question={question}
-        hintsLeft={trivia.myHintsRemaining}
         draft={draft}
         onDraft={setDraft}
-        onHint={props.onHint}
-        onHotRush={props.onHotRush}
+        lifelines={lifelines}
+        interceptedFrom={trivia.liveQuestion?.interceptedFrom ?? null}
         onSubmit={() => {
           if (answer) props.onAnswer(answer);
         }}
@@ -241,9 +278,9 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         <div className="trv-hdr">
           <Brain aria-hidden="true" />
           <span>Trivia</span>
-          <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} />
+          <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting} />
         </div>
-        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering} bar />
+        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting} bar />
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>
@@ -251,17 +288,94 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   );
 };
 
+/** The four helps of a match. They keep one place in the box, and light up when they can be used. */
+const TriviaLifelines: React.FC<{
+  trivia: TriviaMatchSnapshotState;
+  onHint: () => void;
+  onDoubleChance: () => void;
+  onIntercept: () => void;
+  onHotRush: (on: boolean) => void;
+}> = ({ trivia, onHint, onDoubleChance, onIntercept, onHotRush }) => {
+  const question = trivia.turnPhase === 'QUESTION_ACTIVE' ? trivia.privateQuestion : null;
+  const hints = trivia.myHintsRemaining;
+  const doubles = trivia.myDoubleChancesRemaining;
+  const intercepts = trivia.myInterceptionsRemaining;
+  const items = [
+    {
+      key: 'hint',
+      label: 'Hint',
+      icon: <Lightbulb aria-hidden="true" />,
+      left: hints,
+      on: question?.hintUsedThisTurn ?? false,
+      open: question !== null && !question.hintUsedThisTurn && hints > 0,
+      title: 'Show a clue for this question',
+      use: onHint,
+    },
+    {
+      key: 'double',
+      label: 'Double',
+      icon: <RotateCcw aria-hidden="true" />,
+      left: doubles,
+      on: question?.doubleChanceOn ?? false,
+      open: question !== null && !question.doubleChanceOn && doubles > 0,
+      title: 'Double Chance: get a second try if your answer is wrong',
+      use: onDoubleChance,
+    },
+    {
+      key: 'steal',
+      label: 'Intercept',
+      icon: <Zap aria-hidden="true" />,
+      left: intercepts,
+      on: false,
+      open: trivia.canIntercept,
+      title: 'Answer a question a rival just missed',
+      use: onIntercept,
+    },
+    {
+      key: 'hot',
+      label: 'Hot Rush',
+      icon: <Flame aria-hidden="true" />,
+      left: null,
+      on: question?.hotRushOn ?? false,
+      open: question?.hotRushAvailable ?? false,
+      title: 'Hard questions: answer right to get a random hot teammate',
+      use: () => onHotRush(!question?.hotRushOn),
+    },
+  ];
+  return (
+    <div className="trv-lifelines">
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className={`trv-life trv-life--${item.key} ${item.on ? 'is-on' : ''}`}
+          aria-label={item.left === null ? item.label : `${item.label}, ${item.left} left`}
+          aria-pressed={item.key === 'hot' ? item.on : undefined}
+          disabled={!item.open}
+          title={item.title}
+          onClick={item.use}
+        >
+          <span>
+            {item.icon}
+            {item.left !== null && <b>{item.left}</b>}
+          </span>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const QUESTION_FORM = 'trivia-question';
 
 const TriviaQuestion: React.FC<{
   question: TriviaPrivateQuestionState;
-  hintsLeft: number;
   draft: string;
   onDraft: (draft: string) => void;
-  onHint: () => void;
-  onHotRush: (on: boolean) => void;
+  lifelines: React.ReactNode;
+  interceptedFrom: string | null;
   onSubmit: () => void;
-}> = ({ question, hintsLeft, draft, onDraft, onHint, onHotRush, onSubmit }) => {
+}> = ({ question, draft, onDraft, lifelines, interceptedFrom, onSubmit }) => {
   const team = question.answerKind === 'TEAM';
   return (
     <form
@@ -272,42 +386,34 @@ const TriviaQuestion: React.FC<{
         onSubmit();
       }}
     >
-      <div className="trv-chips">
-        <span className={`trv-chip trv-chip--${question.difficulty.toLowerCase()}`}>
-          {TRIVIA_DIFFICULTY_META[question.difficulty].label}
-        </span>
-        <span className="trv-chip">{question.category}</span>
-      </div>
-      <p className="trv-prompt">{question.prompt}</p>
-      {/* The hint opens where its button was */}
-      <div className="trv-hint" aria-live="polite">
-        {question.hintUsedThisTurn && question.hintText ? (
-          <>
-            {question.difficulty !== 'HARD' && <Lightbulb aria-hidden="true" />}
-            <span>{question.hintText}</span>
-          </>
-        ) : (
-          <button type="button" className="trv-hint-btn" disabled={hintsLeft <= 0} onClick={onHint}>
-            <Lightbulb aria-hidden="true" />
-            {hintsLeft > 0 ? `Hint (${hintsLeft})` : 'No hints left'}
-          </button>
-        )}
-        {question.difficulty === 'HARD' && (
-          <button
-            type="button"
-            className="trv-hint-btn trv-hot-btn"
-            aria-label="Hot Rush"
-            aria-pressed={question.hotRushOn}
-            disabled={!question.hotRushAvailable}
-            title="Answer right to get a random hot teammate"
-            onClick={() => onHotRush(!question.hotRushOn)}
-          >
-            <Flame aria-hidden="true" />
-            {/* Just the flame once the hint needs the room */}
-            {!question.hintUsedThisTurn && 'Hot Rush'}
-          </button>
-        )}
-      </div>
+      {/* One line on top: a warning takes the place of the level and topic */}
+      {question.onSecondTry ? (
+        <div className="trv-note is-wrong" role="alert">
+          <X aria-hidden="true" />
+          <span>
+            <strong>Wrong!</strong> One more try
+          </span>
+        </div>
+      ) : interceptedFrom ? (
+        <div className="trv-note is-steal">
+          <Zap aria-hidden="true" />
+          <span>{interceptedFrom} missed it. Your answer?</span>
+        </div>
+      ) : (
+        <div className="trv-chips">
+          <span className={`trv-chip trv-chip--${question.difficulty.toLowerCase()}`}>
+            {TRIVIA_DIFFICULTY_META[question.difficulty].label}
+          </span>
+          <span className="trv-chip">{question.category}</span>
+        </div>
+      )}
+      <TriviaPrompt text={question.prompt} />
+      {question.hintUsedThisTurn && question.hintText && (
+        <div className="trv-hint" aria-live="polite">
+          <Lightbulb aria-hidden="true" />
+          <span>{question.hintText}</span>
+        </div>
+      )}
       <input
         className="trv-input"
         type="text"
@@ -323,6 +429,7 @@ const TriviaQuestion: React.FC<{
         placeholder={team ? 'Type the club' : 'Type the player'}
         aria-label={team ? 'Club name' : 'Player name'}
       />
+      {lifelines}
     </form>
   );
 };
@@ -337,7 +444,9 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
     case 'CORRECT':
       return `${who} got the ${question} right`;
     case 'INCORRECT':
-      return `${who} missed the ${question}`;
+      return outcome.correctAnswer ? `${who} missed. It was ${outcome.correctAnswer}` : `${who} missed the ${question}`;
+    case 'INTERCEPT':
+      return `${who} intercepted the question`;
     case 'TRANSFER':
       return outcome.outgoingName
         ? `${who} signed ${outcome.incomingName} for ${outcome.outgoingName}`
@@ -345,12 +454,15 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
     case 'SKIP':
       return `${who} kept ${mine ? 'your' : 'their'} squad`;
     case 'TIMEOUT':
-      return `${who} ran out of time`;
+      return outcome.correctAnswer
+        ? `${who} ran out of time. It was ${outcome.correctAnswer}`
+        : `${who} ran out of time`;
     default:
       return outcome.message;
   }
 }
 
+/** The turn of a rival, or the moment a missed question can be intercepted. */
 const TriviaWaiting: React.FC<{
   trivia: TriviaMatchSnapshotState;
   mySeat: number;
@@ -365,11 +477,15 @@ const TriviaWaiting: React.FC<{
 }) => {
   const wrong = trivia.myLastWrongFeedback;
   const outcome = trivia.lastPublicOutcome;
+  const live = trivia.liveQuestion;
   const level = trivia.activeDifficulty;
+  const missed = trivia.turnPhase === 'INTERCEPT_WINDOW';
+  const missedNote = trivia.canIntercept ? 'Know it? Take the question' : 'Rivals can intercept';
   const doing = {
     QUESTION_SELECTION: 'is choosing a question',
     DIFFICULTY_SELECTION: 'is choosing a question',
     QUESTION_ACTIVE: 'is answering',
+    INTERCEPT_WINDOW: 'missed',
     REWARD_SELECTION: 'is picking a player',
   }[trivia.turnPhase];
   return (
@@ -383,19 +499,34 @@ const TriviaWaiting: React.FC<{
         </div>
       ) : (
         <div className="trv-note">
-          <span>{outcome ? outcomeText(outcome, mySeat) : 'Answer right to win a player'}</span>
+          <span>{missed ? missedNote : outcome ? outcomeText(outcome, mySeat) : 'Answer right to win a player'}</span>
         </div>
       )}
-      <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>
-        <small>{score} pts</small>
-        <strong style={textLength(activeName)}>{activeName}</strong>
-        <span>{doing}</span>
-        <div className="trv-chips">
-          {level && (
-            <span className={`trv-chip trv-chip--${level.toLowerCase()}`}>{TRIVIA_DIFFICULTY_META[level].label}</span>
-          )}
+      {live ? (
+        <>
+          <div className="trv-live-who">
+            <strong>{missed && mySeat === outcome?.seatIndex ? 'You' : activeName}</strong> {doing}
+          </div>
+          <div className="trv-chips">
+            <span className={`trv-chip trv-chip--${live.difficulty.toLowerCase()}`}>
+              {TRIVIA_DIFFICULTY_META[live.difficulty].label}
+            </span>
+            <span className="trv-chip">{live.category}</span>
+          </div>
+          <TriviaPrompt text={live.prompt} />
+        </>
+      ) : (
+        <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>
+          <small>{score} pts</small>
+          <strong style={textLength(activeName)}>{activeName}</strong>
+          <span>{doing}</span>
+          <div className="trv-chips">
+            {level && (
+              <span className={`trv-chip trv-chip--${level.toLowerCase()}`}>{TRIVIA_DIFFICULTY_META[level].label}</span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 };

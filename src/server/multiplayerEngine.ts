@@ -124,6 +124,7 @@ import {
   getActiveSnatchBonusPowerIds,
 } from '../utils/mysterySnatch.ts';
 import {
+  TRIVIA_BOT_INTERCEPT_CHANCE,
   TRIVIA_RULES,
   getTriviaBotSkill,
   type TriviaBotSkill,
@@ -131,7 +132,6 @@ import {
   type TriviaTurnPhase,
 } from '../config/triviaConfig.ts';
 import {
-  getTriviaQuestionById,
   isTriviaAnswerCorrect,
   pickTriviaQuestion,
   type ServerTriviaQuestion,
@@ -393,21 +393,15 @@ interface InternalSnatchState {
   latestResult: SnatchResultSnapshot | null;
 }
 
-interface InternalTriviaPreviousQuestion {
-  questionId: string;
-  league: LeagueName;
-  difficulty: TriviaDifficulty;
-  category: string;
-  previousSeatIndex: number;
-  previousSeatName: string;
-  answeredCorrectly: boolean;
-}
-
 interface InternalTriviaActiveQuestion {
   question: ServerTriviaQuestion;
   hintUsedThisTurn: boolean;
   /** Missing in rooms saved before trivia had a Hot Rush */
   hotRushOn?: boolean;
+  doubleChanceOn?: boolean;
+  onSecondTry?: boolean;
+  /** Set when a manager intercepts the question from the rival who missed it */
+  interceptedFrom?: { seatIndex: number; name: string };
   submittedAnswer: string | null;
   isCorrect: boolean | null;
 }
@@ -422,8 +416,9 @@ interface InternalTriviaMatchData {
   availablePool: PlayerCard[];
   matchUsedQuestionIds: string[];
   seatUsedQuestionIds: Record<number, string[]>;
-  previousQuestion: InternalTriviaPreviousQuestion | null;
   activeQuestion: InternalTriviaActiveQuestion | null;
+  /** INTERCEPT_WINDOW: seats that can still intercept and haven't passed */
+  interceptWaiting?: number[];
   reservedRewardOptions: PlayerCard[] | null;
   seatStats: Record<number, TriviaSeatStats>;
   lastWrongFeedbackBySeat: Record<
@@ -1659,6 +1654,8 @@ export class MultiplayerRoomManager {
             hardCorrect: 0,
             hintsUsed: 0,
             hintsRemaining: TRIVIA_RULES.hintsPerMatch,
+            doubleChancesRemaining: TRIVIA_RULES.doubleChancesPerMatch,
+            interceptionsRemaining: TRIVIA_RULES.interceptionsPerMatch,
             transfersCompleted: 0,
             powerCardsActivated: 0,
           };
@@ -1734,7 +1731,6 @@ export class MultiplayerRoomManager {
             availablePool,
             matchUsedQuestionIds: [],
             seatUsedQuestionIds,
-            previousQuestion: null,
             activeQuestion: null,
             reservedRewardOptions: null,
             seatStats,
@@ -2761,10 +2757,11 @@ export class MultiplayerRoomManager {
     }
     if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
 
-    // Trivia Mode: a strict 30-second server clock that runs only while a revealed question is being answered
+    // Trivia Mode: a strict server clock that runs only while a question is being answered or can be intercepted
     const trv = room.match.triviaData;
     if (trv) {
-      if (trv.turnPhase !== 'QUESTION_ACTIVE') return;
+      if (trv.turnPhase !== 'QUESTION_ACTIVE' && trv.turnPhase !== 'INTERCEPT_WINDOW') return;
+      const expectedPhase = trv.turnPhase;
       const expectedTurn = room.match.turnNumber;
       const expectedSeat = room.match.activeSeatIndex;
       const delayMs = Math.max(50, trv.turnExpiresAt - Date.now());
@@ -2774,7 +2771,7 @@ export class MultiplayerRoomManager {
         const curTrv = room.match.triviaData;
         if (
           !curTrv ||
-          curTrv.turnPhase !== 'QUESTION_ACTIVE' ||
+          curTrv.turnPhase !== expectedPhase ||
           room.match.turnNumber !== expectedTurn ||
           room.match.activeSeatIndex !== expectedSeat
         ) {
@@ -4258,10 +4255,12 @@ export class MultiplayerRoomManager {
 
     // Trivia Mode dedicated actions (strictly Trivia Mode only)
     if (
-      msg.type === 'TRIVIA_CHOOSE_SAME_QUESTION' ||
       msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION' ||
       msg.type === 'TRIVIA_SELECT_DIFFICULTY' ||
       msg.type === 'TRIVIA_USE_HINT' ||
+      msg.type === 'TRIVIA_USE_DOUBLE_CHANCE' ||
+      msg.type === 'TRIVIA_INTERCEPT' ||
+      msg.type === 'TRIVIA_PASS_INTERCEPT' ||
       msg.type === 'TRIVIA_SET_HOT_RUSH' ||
       msg.type === 'TRIVIA_SUBMIT_ANSWER' ||
       msg.type === 'TRIVIA_SELECT_REWARD_AND_REPLACE' ||
@@ -5519,27 +5518,6 @@ export class MultiplayerRoomManager {
   // TRIVIA MODE — SERVER-AUTHORITATIVE GAME ENGINE & BOT STATE MACHINE
   // =========================================================================
 
-  private isSameQuestionEligibleForSeat(match: InternalSoccerMatch, seatIndex: number): boolean {
-    const trv = match.triviaData;
-    const sm = match.seatMatches[seatIndex];
-    if (!trv || !sm || !trv.previousQuestion) return false;
-    const prev = trv.previousQuestion;
-    if (prev.league !== match.league) return false;
-    if (prev.previousSeatIndex === seatIndex) return false;
-    const usedIds = trv.seatUsedQuestionIds[seatIndex] ?? [];
-    if (usedIds.includes(prev.questionId)) return false;
-    const q = getTriviaQuestionById(match.league, prev.questionId);
-    if (!q || q.league !== match.league) return false;
-    const frm = resolveFormation(sm.formationId);
-    const availability = computeTriviaDifficultyAvailability({
-      league: match.league,
-      availablePool: trv.availablePool,
-      formation: frm,
-      seatUsedQuestionIds: new Set<string>(),
-    });
-    return Boolean(availability[prev.difficulty]?.available);
-  }
-
   private releaseTriviaReservedRewards(
     trv: InternalTriviaMatchData,
     excludeAthleteId?: string
@@ -5565,6 +5543,7 @@ export class MultiplayerRoomManager {
 
     this.releaseTriviaReservedRewards(trv);
     trv.activeQuestion = null;
+    trv.interceptWaiting = [];
 
     const orderLen = Math.max(1, trv.turnOrder.length);
     trv.turnOrderCursor = (trv.turnOrderCursor + 1) % orderLen;
@@ -5577,7 +5556,7 @@ export class MultiplayerRoomManager {
     trv.turnExpiresAt = 0;
     match.turnStartedAt = now;
 
-    // Safeguard: verify at least one playable difficulty or Same Question exists for the next seat
+    // Safeguard: verify at least one playable difficulty exists for the next seat
     const nextSm = match.seatMatches[match.activeSeatIndex];
     if (nextSm) {
       const nextFrm = resolveFormation(nextSm.formationId);
@@ -5589,8 +5568,7 @@ export class MultiplayerRoomManager {
         seatUsedQuestionIds: nextUsed,
       });
       const anyDiff = avail.EASY.available || avail.MEDIUM.available || avail.HARD.available;
-      const canSame = this.isSameQuestionEligibleForSeat(match, match.activeSeatIndex);
-      if (!anyDiff && !canSame) {
+      if (!anyDiff) {
         let bestSeat = match.activeSeatIndex;
         let bestPts = -Infinity;
         for (const s of room.seats) {
@@ -5624,74 +5602,195 @@ export class MultiplayerRoomManager {
     }
   }
 
-  /** Reveals a question to the active seat and starts its answer clock. */
-  private startTriviaQuestion(trv: InternalTriviaMatchData, question: ServerTriviaQuestion): void {
+  /** Puts a question in front of the active seat and starts its answer clock. */
+  private startTriviaQuestion(
+    trv: InternalTriviaMatchData,
+    question: ServerTriviaQuestion,
+    interceptedFrom?: { seatIndex: number; name: string }
+  ): void {
     trv.activeQuestion = {
       question,
       hintUsedThisTurn: false,
       submittedAnswer: null,
       isCorrect: null,
+      interceptedFrom,
     };
     trv.turnPhase = 'QUESTION_ACTIVE';
-    trv.turnExpiresAt = Date.now() + trv.turnDurationSec * 1000;
+    this.startTriviaClock(trv, interceptedFrom ? TRIVIA_RULES.interceptAnswerSec : TRIVIA_RULES.turnDurationSec);
   }
 
-  private isTriviaAnswerTimeUp(trv: InternalTriviaMatchData): boolean {
-    return trv.turnPhase === 'QUESTION_ACTIVE' && Date.now() >= trv.turnExpiresAt;
+  private startTriviaClock(trv: InternalTriviaMatchData, seconds: number): void {
+    trv.turnDurationSec = seconds;
+    trv.turnExpiresAt = Date.now() + seconds * 1000;
+  }
+
+  private isTriviaTimeUp(trv: InternalTriviaMatchData): boolean {
+    return (
+      (trv.turnPhase === 'QUESTION_ACTIVE' || trv.turnPhase === 'INTERCEPT_WINDOW') &&
+      Date.now() >= trv.turnExpiresAt
+    );
+  }
+
+  /** Rivals who could intercept a question this seat missed. */
+  private getTriviaInterceptors(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    missedSeat: number,
+    difficulty: TriviaDifficulty
+  ): number[] {
+    const trv = match.triviaData!;
+    return room.seats
+      .map((s) => s.seatIndex)
+      .filter((seatIndex) => {
+        const sm = match.seatMatches[seatIndex];
+        const stats = trv.seatStats[seatIndex];
+        if (seatIndex === missedSeat || !sm || !stats) return false;
+        if ((stats.interceptionsRemaining ?? TRIVIA_RULES.interceptionsPerMatch) <= 0) return false;
+        // Nobody spends an interception on a question that has no player left to win
+        return computeTriviaDifficultyAvailability({
+          league: match.league,
+          availablePool: trv.availablePool,
+          formation: resolveFormation(sm.formationId),
+          seatUsedQuestionIds: new Set<string>(),
+        })[difficulty].available;
+      });
+  }
+
+  /** A missed question: rivals get a moment to intercept it, unless it was already intercepted. */
+  private resolveTriviaMiss(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    submittedAnswer: string | null
+  ): void {
+    const trv = match.triviaData;
+    const active = trv?.activeQuestion;
+    if (!trv || !active) return;
+    const q = active.question;
+    const timedOut = submittedAnswer === null;
+    const stats = trv.seatStats[seatIndex];
+
+    active.submittedAnswer = submittedAnswer ?? '(Timed Out)';
+    active.isCorrect = false;
+    if (stats) {
+      stats.questionsAttempted += 1;
+      stats.incorrectAnswers += 1;
+    }
+    trv.lastWrongFeedbackBySeat[seatIndex] = {
+      turnNumber: match.turnNumber,
+      submittedAnswer: active.submittedAnswer,
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation,
+      timestamp: Date.now(),
+    };
+    const msgText = timedOut
+      ? `${actorName} ran out of time to answer!`
+      : `${actorName} missed a ${q.difficulty} question (${q.category}).`;
+    trv.lastPublicOutcome = {
+      id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      seatIndex,
+      actorName,
+      kind: timedOut ? 'TIMEOUT' : 'INCORRECT',
+      difficulty: q.difficulty,
+      category: q.category,
+      message: msgText,
+      timestamp: Date.now(),
+    };
+    match.logs.unshift(`${timedOut ? '⏱' : '✖'} ${msgText}`);
+    match.logs = match.logs.slice(0, 14);
+
+    const interceptors = active.interceptedFrom
+      ? []
+      : this.getTriviaInterceptors(room, match, seatIndex, q.difficulty);
+    if (interceptors.length === 0) {
+      this.closeTriviaQuestion(room, match);
+      return;
+    }
+    trv.turnPhase = 'INTERCEPT_WINDOW';
+    trv.interceptWaiting = interceptors;
+    this.startTriviaClock(trv, TRIVIA_RULES.interceptWindowSec);
+  }
+
+  /** Nobody can answer the missed question any more, so its answer is shown and play moves on. */
+  private closeTriviaQuestion(room: InternalRoom, match: InternalSoccerMatch): void {
+    const trv = match.triviaData;
+    if (!trv) return;
+    if (trv.activeQuestion && trv.lastPublicOutcome) {
+      trv.lastPublicOutcome.correctAnswer = trv.activeQuestion.question.correctAnswer;
+    }
+    this.advanceTriviaTurn(room, match);
+  }
+
+  private handleTriviaIntercept(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    trv: InternalTriviaMatchData,
+    seatIndex: number,
+    actorName: string,
+    take: boolean
+  ): string | null {
+    const waiting = trv.interceptWaiting ?? [];
+    const missed = trv.activeQuestion;
+    if (trv.turnPhase !== 'INTERCEPT_WINDOW' || !missed || !waiting.includes(seatIndex)) {
+      return take ? 'Too late to intercept this question.' : null;
+    }
+    if (!take) {
+      trv.interceptWaiting = waiting.filter((s) => s !== seatIndex);
+      if (trv.interceptWaiting.length === 0) this.closeTriviaQuestion(room, match);
+      return null;
+    }
+
+    const stats = trv.seatStats[seatIndex];
+    stats.interceptionsRemaining =
+      (stats.interceptionsRemaining ?? TRIVIA_RULES.interceptionsPerMatch) - 1;
+    const missedSeat = match.activeSeatIndex;
+    const missedName =
+      room.seats.find((s) => s.seatIndex === missedSeat)?.displayName ?? `Manager ${missedSeat + 1}`;
+    const q = missed.question;
+    (trv.seatUsedQuestionIds[seatIndex] ??= []).push(q.id);
+    trv.interceptWaiting = [];
+    // The turn order stays where it is, so play carries on after the manager who missed
+    match.activeSeatIndex = seatIndex;
+    this.startTriviaQuestion(trv, q, { seatIndex: missedSeat, name: missedName });
+
+    trv.lastPublicOutcome = {
+      id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      seatIndex,
+      actorName,
+      kind: 'INTERCEPT',
+      difficulty: q.difficulty,
+      category: q.category,
+      message: `${actorName} intercepted ${missedName}'s question!`,
+      timestamp: Date.now(),
+    };
+    match.logs.unshift(`${actorName} intercepted ${missedName}'s ${q.difficulty} question!`);
+    match.logs = match.logs.slice(0, 14);
+    this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_INTERCEPT', {
+      questionId: q.id,
+      difficulty: q.difficulty,
+      fromSeat: missedSeat,
+    });
+    return null;
   }
 
   private handleTriviaTurnTimeout(room: InternalRoom, match: InternalSoccerMatch): void {
     const trv = match.triviaData;
     if (!trv || room.status !== 'PLAYING') return;
 
+    if (trv.turnPhase === 'INTERCEPT_WINDOW') {
+      this.closeTriviaQuestion(room, match);
+      return;
+    }
+
     const seatIndex = match.activeSeatIndex;
     const seat = room.seats.find((s) => s.seatIndex === seatIndex);
     const actorName = seat?.displayName ?? `Manager ${seatIndex + 1}`;
-    const stats = trv.seatStats[seatIndex];
-
-    if (trv.activeQuestion && trv.activeQuestion.isCorrect === null) {
-      const q = trv.activeQuestion.question;
-      if (stats) {
-        stats.questionsAttempted += 1;
-        stats.incorrectAnswers += 1;
-      }
-      trv.previousQuestion = {
-        questionId: q.id,
-        league: q.league,
-        difficulty: q.difficulty,
-        category: q.category,
-        previousSeatIndex: seatIndex,
-        previousSeatName: actorName,
-        answeredCorrectly: false,
-      };
-      trv.lastWrongFeedbackBySeat[seatIndex] = {
-        turnNumber: match.turnNumber,
-        submittedAnswer: '(Timed Out)',
-        correctAnswer: q.correctAnswer,
-        explanation: q.explanation,
-        timestamp: Date.now(),
-      };
-    }
-
-    const msgText = `${actorName} ran out of time to answer!`;
-    trv.lastPublicOutcome = {
-      id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      seatIndex,
-      actorName,
-      kind: 'TIMEOUT',
-      difficulty: trv.activeQuestion?.question.difficulty ?? null,
-      category: trv.activeQuestion?.question.category ?? null,
-      message: msgText,
-      timestamp: Date.now(),
-    };
-    match.logs.unshift(`⏱ ${msgText}`);
-    match.logs = match.logs.slice(0, 14);
-
     this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_TURN_TIMEOUT', {
       turnPhase: trv.turnPhase,
     });
-
-    this.advanceTriviaTurn(room, match);
+    if (trv.activeQuestion) this.resolveTriviaMiss(room, match, seatIndex, actorName, null);
+    else this.advanceTriviaTurn(room, match);
   }
 
   private handleTriviaAction(
@@ -5701,10 +5800,12 @@ export class MultiplayerRoomManager {
     actorName: string,
     msg: Extract<
       ClientWsMessage,
-      | { type: 'TRIVIA_CHOOSE_SAME_QUESTION' }
       | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
       | { type: 'TRIVIA_SELECT_DIFFICULTY' }
       | { type: 'TRIVIA_USE_HINT' }
+      | { type: 'TRIVIA_USE_DOUBLE_CHANCE' }
+      | { type: 'TRIVIA_INTERCEPT' }
+      | { type: 'TRIVIA_PASS_INTERCEPT' }
       | { type: 'TRIVIA_SET_HOT_RUSH' }
       | { type: 'TRIVIA_SUBMIT_ANSWER' }
       | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE' }
@@ -5719,48 +5820,23 @@ export class MultiplayerRoomManager {
     if (room.status !== 'PLAYING') {
       return 'Match is not active.';
     }
-    if (match.activeSeatIndex !== seatIndex) {
+    const interceptMsg = msg.type === 'TRIVIA_INTERCEPT' || msg.type === 'TRIVIA_PASS_INTERCEPT';
+    if (!interceptMsg && match.activeSeatIndex !== seatIndex) {
       return 'Wait for your turn.';
     }
-    if (this.isTriviaAnswerTimeUp(trv)) {
+    if (this.isTriviaTimeUp(trv)) {
+      // Not an error: the match moved on, so everyone must be told and the next clock started
       this.handleTriviaTurnTimeout(room, match);
-      return 'Time ran out on your question.';
+      return null;
+    }
+    if (interceptMsg) {
+      return this.handleTriviaIntercept(room, match, trv, seatIndex, actorName, msg.type === 'TRIVIA_INTERCEPT');
     }
 
     const sm = match.seatMatches[seatIndex];
     if (!sm) return 'Invalid player seat.';
     const frm = resolveFormation(sm.formationId);
     const stats = trv.seatStats[seatIndex];
-
-    if (msg.type === 'TRIVIA_CHOOSE_SAME_QUESTION') {
-      if (trv.turnPhase !== 'QUESTION_SELECTION') {
-        return 'Choose Same Question at the start of your turn.';
-      }
-      if (!this.isSameQuestionEligibleForSeat(match, seatIndex) || !trv.previousQuestion) {
-        return 'Same Question is not available for your turn.';
-      }
-      const q = getTriviaQuestionById(match.league, trv.previousQuestion.questionId);
-      if (!q) return 'Previous question is no longer available.';
-
-      if (!trv.seatUsedQuestionIds[seatIndex]) trv.seatUsedQuestionIds[seatIndex] = [];
-      if (!trv.seatUsedQuestionIds[seatIndex].includes(q.id)) {
-        trv.seatUsedQuestionIds[seatIndex].push(q.id);
-      }
-      if (!trv.matchUsedQuestionIds.includes(q.id)) {
-        trv.matchUsedQuestionIds.push(q.id);
-      }
-
-      this.startTriviaQuestion(trv, q);
-
-      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_CHOOSE_SAME', {
-        questionId: q.id,
-        difficulty: q.difficulty,
-        category: q.category,
-      });
-      match.logs.unshift(`${actorName} took the Same Question (${q.difficulty} · ${q.category}).`);
-      match.logs = match.logs.slice(0, 14);
-      return null;
-    }
 
     if (msg.type === 'TRIVIA_CHOOSE_NEW_QUESTION') {
       if (trv.turnPhase !== 'QUESTION_SELECTION') {
@@ -5841,6 +5917,22 @@ export class MultiplayerRoomManager {
       return null;
     }
 
+    if (msg.type === 'TRIVIA_USE_DOUBLE_CHANCE') {
+      if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
+        return 'Double Chance can only be used while answering a question.';
+      }
+      if (trv.activeQuestion.doubleChanceOn) return 'Double Chance is already on.';
+      const left = stats?.doubleChancesRemaining ?? TRIVIA_RULES.doubleChancesPerMatch;
+      if (!stats || left <= 0) return 'No Double Chance left in this match.';
+      stats.doubleChancesRemaining = left - 1;
+      trv.activeQuestion.doubleChanceOn = true;
+      this.recordSoccerTelemetry(room, match, seatIndex, 'TRIVIA_USE_DOUBLE_CHANCE', {
+        questionId: trv.activeQuestion.question.id,
+        difficulty: trv.activeQuestion.question.difficulty,
+      });
+      return null;
+    }
+
     if (msg.type === 'TRIVIA_SET_HOT_RUSH') {
       if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.activeQuestion) {
         return 'Hot Rush can only be used while answering a question.';
@@ -5873,30 +5965,7 @@ export class MultiplayerRoomManager {
       const isCorrect =
         rawAnswer === '__BOT_INCORRECT__' ? false : isTriviaAnswerCorrect(rawAnswer, q);
 
-      trv.activeQuestion.submittedAnswer = rawAnswer === '__BOT_INCORRECT__' ? '(Missed)' : rawAnswer;
-      trv.activeQuestion.isCorrect = isCorrect;
-
-      if (stats) {
-        stats.questionsAttempted += 1;
-        if (isCorrect) {
-          stats.correctAnswers += 1;
-          if (q.difficulty === 'EASY') stats.easyCorrect += 1;
-          else if (q.difficulty === 'MEDIUM') stats.mediumCorrect += 1;
-          else stats.hardCorrect += 1;
-        } else {
-          stats.incorrectAnswers += 1;
-        }
-      }
-
-      trv.previousQuestion = {
-        questionId: q.id,
-        league: q.league,
-        difficulty: q.difficulty,
-        category: q.category,
-        previousSeatIndex: seatIndex,
-        previousSeatName: actorName,
-        answeredCorrectly: isCorrect,
-      };
+      const submitted = rawAnswer === '__BOT_INCORRECT__' ? '(Missed)' : rawAnswer;
 
       this.recordSoccerTelemetry(
         room,
@@ -5913,27 +5982,25 @@ export class MultiplayerRoomManager {
       );
 
       if (!isCorrect) {
-        trv.lastWrongFeedbackBySeat[seatIndex] = {
-          turnNumber: match.turnNumber,
-          submittedAnswer: trv.activeQuestion.submittedAnswer,
-          correctAnswer: q.correctAnswer,
-          explanation: q.explanation,
-          timestamp: Date.now(),
-        };
-        trv.lastPublicOutcome = {
-          id: `trv-out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          seatIndex,
-          actorName,
-          kind: 'INCORRECT',
-          difficulty: q.difficulty,
-          category: q.category,
-          message: `${actorName} missed a ${q.difficulty} question (${q.category}).`,
-          timestamp: Date.now(),
-        };
-        match.logs.unshift(`✖ ${actorName} missed a ${q.difficulty} ${q.category} question.`);
-        match.logs = match.logs.slice(0, 14);
-        this.advanceTriviaTurn(room, match);
+        if (trv.activeQuestion.doubleChanceOn && !trv.activeQuestion.onSecondTry) {
+          trv.activeQuestion.onSecondTry = true;
+          if (trv.turnExpiresAt - Date.now() < TRIVIA_RULES.secondTryMinSec * 1000) {
+            this.startTriviaClock(trv, TRIVIA_RULES.secondTryMinSec);
+          }
+          return null;
+        }
+        this.resolveTriviaMiss(room, match, seatIndex, actorName, submitted);
         return null;
+      }
+
+      trv.activeQuestion.submittedAnswer = submitted;
+      trv.activeQuestion.isCorrect = true;
+      if (stats) {
+        stats.questionsAttempted += 1;
+        stats.correctAnswers += 1;
+        if (q.difficulty === 'EASY') stats.easyCorrect += 1;
+        else if (q.difficulty === 'MEDIUM') stats.mediumCorrect += 1;
+        else stats.hardCorrect += 1;
       }
 
       // Correct answer! Draw & reserve 3 exact-rarity reward players (the answer clock stops here)
@@ -6199,7 +6266,7 @@ export class MultiplayerRoomManager {
     const sm = match.seatMatches[seatIndex];
     if (!sm) return;
 
-    if (this.isTriviaAnswerTimeUp(trv)) {
+    if (this.isTriviaTimeUp(trv)) {
       this.handleTriviaTurnTimeout(room, match);
       return;
     }
@@ -6212,30 +6279,6 @@ export class MultiplayerRoomManager {
       // Optionally fire a ready power card before answering
       if (this.tryExecuteTriviaBotPowerCard(room, match, seatIndex, actorName)) {
         return;
-      }
-
-      const canSame = this.isSameQuestionEligibleForSeat(match, seatIndex);
-      const prevDiff = trv.previousQuestion?.difficulty;
-      const prevWasMissed = trv.previousQuestion?.answeredCorrectly === false;
-      const takeSameChance = prevWasMissed
-        ? skill === 'EXPERT'
-          ? prevDiff === 'HARD' || prevDiff === 'MEDIUM'
-            ? 0.18
-            : 0.06
-          : skill === 'NORMAL'
-          ? prevDiff === 'MEDIUM' || prevDiff === 'EASY'
-            ? 0.14
-            : 0.08
-          : prevDiff === 'EASY'
-          ? 0.16
-          : 0.05
-        : 0.05;
-
-      if (canSame && Math.random() < takeSameChance) {
-        const err = this.handleTriviaAction(room, match, seatIndex, actorName, {
-          type: 'TRIVIA_CHOOSE_SAME_QUESTION',
-        });
-        if (!err) return;
       }
 
       const sc = scoreSinglePlayerSquad({
@@ -6268,10 +6311,6 @@ export class MultiplayerRoomManager {
         this.handleTriviaAction(room, match, seatIndex, actorName, {
           type: 'TRIVIA_SELECT_DIFFICULTY',
           difficulty: chosenDiff,
-        });
-      } else if (canSame) {
-        this.handleTriviaAction(room, match, seatIndex, actorName, {
-          type: 'TRIVIA_CHOOSE_SAME_QUESTION',
         });
       } else {
         this.advanceTriviaTurn(room, match);
@@ -6343,6 +6382,14 @@ export class MultiplayerRoomManager {
       ) {
         this.handleTriviaAction(room, match, seatIndex, actorName, { type: 'TRIVIA_SET_HOT_RUSH', on: true });
       }
+      if (
+        !aq.doubleChanceOn &&
+        aq.question.difficulty !== 'EASY' &&
+        (stats?.doubleChancesRemaining ?? TRIVIA_RULES.doubleChancesPerMatch) > 0 &&
+        Math.random() < TRIVIA_RULES.botDoubleChanceChance
+      ) {
+        this.handleTriviaAction(room, match, seatIndex, actorName, { type: 'TRIVIA_USE_DOUBLE_CHANCE' });
+      }
 
       const isCorrect = rollTriviaBotAnswerCorrect({
         skill,
@@ -6379,12 +6426,44 @@ export class MultiplayerRoomManager {
     }
   }
 
+  /** Bots decide on an interception one at a time, after any person has had a fair look at it. */
+  private scheduleTriviaBotIntercept(room: InternalRoom, trv: InternalTriviaMatchData): void {
+    const waiting = room.seats.filter((s) => (trv.interceptWaiting ?? []).includes(s.seatIndex));
+    const bots = waiting.filter((s) => s.isBot);
+    if (bots.length === 0) return;
+    const bot = bots[Math.floor(Math.random() * bots.length)];
+    const elapsedMs = trv.turnDurationSec * 1000 - (trv.turnExpiresAt - Date.now());
+    const personWaiting = waiting.length > bots.length;
+    const question = trv.activeQuestion;
+    const delayMs = Math.max(500 + Math.random() * 400, (personWaiting ? 4500 : 1200) - elapsedMs);
+
+    if (room.botTimer) clearTimeout(room.botTimer);
+    room.botTimer = setTimeout(() => {
+      room.botTimer = null;
+      const match = room.match;
+      if (room.status !== 'PLAYING' || !match || match.kind !== 'soccer' || !match.triviaData) return;
+      if (match.triviaData.turnPhase !== 'INTERCEPT_WINDOW' || match.triviaData.activeQuestion !== question) return;
+      const skill = match.triviaData.botSkillBySeat[bot.seatIndex] ?? 'NORMAL';
+      this.handleTriviaAction(room, match, bot.seatIndex, bot.displayName, {
+        type: Math.random() < TRIVIA_BOT_INTERCEPT_CHANCE[skill] ? 'TRIVIA_INTERCEPT' : 'TRIVIA_PASS_INTERCEPT',
+      });
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
+      this.onRoomChanged(room.code);
+      this.scheduleBotIfNeeded(room);
+      this.scheduleSoccerTurnTimerIfNeeded(room);
+    }, delayMs);
+  }
+
   private scheduleBotIfNeeded(room: InternalRoom) {
     if (room.status !== 'PLAYING' || !room.match) return;
 
     // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
     if (room.match.kind === 'soccer' && room.match.triviaData) {
       const trv = room.match.triviaData;
+      if (trv.turnPhase === 'INTERCEPT_WINDOW') {
+        this.scheduleTriviaBotIntercept(room, trv);
+        return;
+      }
       const activeSeat = room.seats.find((s) => s.seatIndex === room.match!.activeSeatIndex);
       if (!activeSeat || !activeSeat.isBot) return;
 
@@ -7490,6 +7569,8 @@ export class MultiplayerRoomManager {
                   activeStatusLabel = `${activeName} is picking a difficulty...`;
                 } else if (trv.turnPhase === 'QUESTION_ACTIVE') {
                   activeStatusLabel = `${activeName} is answering a ${activeDiff ?? ''} ${activeCat ?? 'Football'} question...`;
+                } else if (trv.turnPhase === 'INTERCEPT_WINDOW') {
+                  activeStatusLabel = `${activeName} missed! Rivals can intercept...`;
                 } else if (trv.turnPhase === 'REWARD_SELECTION') {
                   activeStatusLabel = `${activeName} answered right & is choosing a player...`;
                 }
@@ -7503,13 +7584,26 @@ export class MultiplayerRoomManager {
                 });
 
                 const myStats = trv.seatStats[resolvedSeatIndex];
+                // While a rival can still win a missed question, not even the manager who missed it sees the answer
+                const answerStillOpen =
+                  trv.turnPhase === 'INTERCEPT_WINDOW' ||
+                  (trv.turnPhase === 'QUESTION_ACTIVE' && Boolean(trv.activeQuestion?.interceptedFrom));
                 const rawWrong = trv.lastWrongFeedbackBySeat[resolvedSeatIndex] ?? null;
                 const myLastWrongFeedback =
-                  rawWrong && Date.now() - rawWrong.timestamp < 25_000 ? rawWrong : null;
+                  rawWrong && !answerStillOpen && Date.now() - rawWrong.timestamp < 25_000 ? rawWrong : null;
 
-                // STRICT PRIVACY: Opponents NEVER receive question text, hint text, answer, or reward options
+                // Every manager sees the question in play, but NEVER a rival's hint, answer or reward options
+                const liveQuestion =
+                  !isEnded && trv.activeQuestion
+                    ? {
+                        category: trv.activeQuestion.question.category,
+                        difficulty: trv.activeQuestion.question.difficulty,
+                        prompt: trv.activeQuestion.question.prompt,
+                        interceptedFrom: trv.activeQuestion.interceptedFrom?.name ?? null,
+                      }
+                    : null;
                 const privateQuestion =
-                  isMyActiveTurn && trv.activeQuestion
+                  isMyActiveTurn && trv.activeQuestion && trv.turnPhase !== 'INTERCEPT_WINDOW'
                     ? {
                         questionId: trv.activeQuestion.question.id,
                         league: trv.activeQuestion.question.league,
@@ -7518,6 +7612,8 @@ export class MultiplayerRoomManager {
                         answerKind: trv.activeQuestion.question.answerKind,
                         prompt: trv.activeQuestion.question.prompt,
                         hintUsedThisTurn: trv.activeQuestion.hintUsedThisTurn,
+                        doubleChanceOn: trv.activeQuestion.doubleChanceOn === true,
+                        onSecondTry: trv.activeQuestion.onSecondTry === true,
                         hotRushOn: trv.activeQuestion.hotRushOn === true,
                         hotRushAvailable:
                           trv.activeQuestion.question.difficulty === 'HARD' &&
@@ -7545,11 +7641,6 @@ export class MultiplayerRoomManager {
                     ? trv.reservedRewardOptions
                     : null;
 
-                const sameQuestionAvailable =
-                  isMyActiveTurn &&
-                  trv.turnPhase === 'QUESTION_SELECTION' &&
-                  this.isSameQuestionEligibleForSeat(m, resolvedSeatIndex);
-
                 return {
                   turnPhase: trv.turnPhase,
                   turnStartedAt: trv.turnStartedAt,
@@ -7558,19 +7649,19 @@ export class MultiplayerRoomManager {
                   activeDifficulty: activeDiff,
                   activeCategory: activeCat,
                   activeStatusLabel,
-                  sameQuestionAvailable,
-                  previousQuestionMeta: trv.previousQuestion
-                    ? {
-                        difficulty: trv.previousQuestion.difficulty,
-                        category: trv.previousQuestion.category,
-                        previousSeatName: trv.previousQuestion.previousSeatName,
-                        answeredCorrectly: trv.previousQuestion.answeredCorrectly,
-                      }
-                    : null,
+                  canIntercept:
+                    !isEnded &&
+                    trv.turnPhase === 'INTERCEPT_WINDOW' &&
+                    (trv.interceptWaiting ?? []).includes(resolvedSeatIndex),
                   difficultyAvailability: diffAvail,
                   remainingPoolCount: trv.availablePool.length,
                   myHintsRemaining: myStats?.hintsRemaining ?? 0,
                   myHintsTotal: TRIVIA_RULES.hintsPerMatch,
+                  myDoubleChancesRemaining:
+                    myStats?.doubleChancesRemaining ?? TRIVIA_RULES.doubleChancesPerMatch,
+                  myInterceptionsRemaining:
+                    myStats?.interceptionsRemaining ?? TRIVIA_RULES.interceptionsPerMatch,
+                  liveQuestion,
                   privateQuestion,
                   privateRewardOptions,
                   myLastWrongFeedback,

@@ -199,9 +199,10 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_PLAYER_ELIMINATED'
   | 'AUCTION_SET_FORMATION'
   | 'AUCTION_PASS_TURN'
-  | 'TRIVIA_CHOOSE_SAME'
   | 'TRIVIA_SELECT_DIFFICULTY'
   | 'TRIVIA_USE_HINT'
+  | 'TRIVIA_USE_DOUBLE_CHANCE'
+  | 'TRIVIA_INTERCEPT'
   | 'TRIVIA_HOT_RUSH'
   | 'TRIVIA_ANSWER_CORRECT'
   | 'TRIVIA_ANSWER_INCORRECT'
@@ -274,11 +275,13 @@ export interface SnatchMatchSnapshotState {
   latestResult: SnatchResultSnapshot | null;
 }
 
-export interface TriviaPreviousQuestionMeta {
-  difficulty: TriviaDifficulty;
+/** The question in play, shown to every manager. Never holds the hint or the answer. */
+export interface TriviaLiveQuestion {
   category: string;
-  previousSeatName: string;
-  answeredCorrectly: boolean;
+  difficulty: TriviaDifficulty;
+  prompt: string;
+  /** The rival who missed it, once another manager intercepts. */
+  interceptedFrom: string | null;
 }
 
 export interface TriviaPrivateQuestionState {
@@ -289,6 +292,9 @@ export interface TriviaPrivateQuestionState {
   answerKind: TriviaAnswerKind;
   prompt: string;
   hintUsedThisTurn: boolean;
+  doubleChanceOn: boolean;
+  /** The first answer was wrong and the Double Chance gives another. */
+  onSecondTry: boolean;
   /** Hard questions: a right answer brings one random hot teammate instead of a choice of 3 players. */
   hotRushOn: boolean;
   hotRushAvailable: boolean;
@@ -312,6 +318,9 @@ export interface TriviaSeatStats {
   hardCorrect: number;
   hintsUsed: number;
   hintsRemaining: number;
+  /** Missing in rooms saved before trivia had these. */
+  doubleChancesRemaining?: number;
+  interceptionsRemaining?: number;
   transfersCompleted: number;
   powerCardsActivated: number;
 }
@@ -320,11 +329,13 @@ export interface TriviaPublicOutcome {
   id: string;
   seatIndex: number;
   actorName: string;
-  kind: 'CORRECT' | 'INCORRECT' | 'TRANSFER' | 'SKIP' | 'TIMEOUT' | 'POWER';
+  kind: 'CORRECT' | 'INCORRECT' | 'INTERCEPT' | 'TRANSFER' | 'SKIP' | 'TIMEOUT' | 'POWER';
   difficulty?: TriviaDifficulty | null;
   category?: string | null;
   incomingName?: string | null;
   outgoingName?: string | null;
+  /** The answer to a missed question, once nobody can intercept it. */
+  correctAnswer?: string | null;
   message: string;
   timestamp: number;
 }
@@ -332,18 +343,21 @@ export interface TriviaPublicOutcome {
 export interface TriviaMatchSnapshotState {
   turnPhase: TriviaTurnPhase;
   turnStartedAt: number;
-  /** When the answer clock runs out. Only runs during QUESTION_ACTIVE; 0 before a question is revealed. */
+  /** When the clock runs out. Only runs during QUESTION_ACTIVE and INTERCEPT_WINDOW; 0 otherwise. */
   turnExpiresAt: number;
   turnDurationSec: number;
   activeDifficulty: TriviaDifficulty | null;
   activeCategory: string | null;
   activeStatusLabel: string;
-  sameQuestionAvailable: boolean;
-  previousQuestionMeta: TriviaPreviousQuestionMeta | null;
+  /** The missed question can be intercepted by this manager right now. */
+  canIntercept: boolean;
   difficultyAvailability: Record<TriviaDifficulty, { available: boolean; reason?: string }>;
   remainingPoolCount: number;
   myHintsRemaining: number;
   myHintsTotal: number;
+  myDoubleChancesRemaining: number;
+  myInterceptionsRemaining: number;
+  liveQuestion: TriviaLiveQuestion | null;
   /** Strictly populated ONLY for the active seat; always null for all other seats. */
   privateQuestion: TriviaPrivateQuestionState | null;
   /** Strictly populated ONLY for the active seat during REWARD_SELECTION; always null for other seats. */
@@ -600,10 +614,12 @@ export type ClientWsMessage =
       slotKey: string;
     }
   // Trivia Mode match actions (strictly server-validated turn-based flow)
-  | { type: 'TRIVIA_CHOOSE_SAME_QUESTION' }
   | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }
   | { type: 'TRIVIA_SELECT_DIFFICULTY'; difficulty: TriviaDifficulty }
   | { type: 'TRIVIA_USE_HINT' }
+  | { type: 'TRIVIA_USE_DOUBLE_CHANCE' }
+  | { type: 'TRIVIA_INTERCEPT' }
+  | { type: 'TRIVIA_PASS_INTERCEPT' }
   | { type: 'TRIVIA_SET_HOT_RUSH'; on: boolean }
   | { type: 'TRIVIA_SUBMIT_ANSWER'; answer: string }
   | { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE'; athleteId: string; slotKey: string }

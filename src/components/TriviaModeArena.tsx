@@ -644,9 +644,14 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 playCardDraw(settings.soundEnabled);
                 setSelectedRewardId((prev) => (prev === card.athleteId ? null : card.athleteId));
               }}
-              onSameQuestion={() => {
+              onIntercept={() => {
                 playCardDraw(settings.soundEnabled);
-                sendWs({ type: 'TRIVIA_CHOOSE_SAME_QUESTION' });
+                sendWs({ type: 'TRIVIA_INTERCEPT' });
+              }}
+              onPassIntercept={() => sendWs({ type: 'TRIVIA_PASS_INTERCEPT' })}
+              onDoubleChance={() => {
+                playCardDraw(settings.soundEnabled);
+                sendWs({ type: 'TRIVIA_USE_DOUBLE_CHANCE' });
               }}
               onDifficulty={(difficulty) => {
                 playCardDraw(settings.soundEnabled);
