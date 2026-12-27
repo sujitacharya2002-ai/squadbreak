@@ -18,9 +18,10 @@ const PORT = Number(process.env.PORT) || 3000;
 const WS_HEARTBEAT_INTERVAL_MS = 20_000;
 const WS_AUTH_TIMEOUT_MS = 15_000;
 const WS_CLOSE_SUPERSEDED = 4009;
+// Browsers send an origin without a trailing slash, so drop one if the setting has it
 const CORS_ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || '')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, '').toLowerCase())
   .filter(Boolean);
 
 const app = express();
