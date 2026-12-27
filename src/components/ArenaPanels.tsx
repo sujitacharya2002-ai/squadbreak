@@ -1,5 +1,8 @@
 import React from 'react';
+import type { Position } from '../data/gddData';
 import { getRowTrackFraction } from '../hooks/useAdaptiveArena';
+import { getRevealTimes } from '../hooks/useMatchOpening';
+import { DeckCardBack } from './DeckCardBack';
 
 const TEXT = 'text-[clamp(12px,calc(1.02*var(--vw)),17px)]';
 
@@ -83,8 +86,10 @@ export const ArenaIconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElem
   </button>
 );
 
+const REVEAL_GLOW: Record<Position, string> = { GK: '#facc15', DEF: '#38bdf8', MID: '#e0924f', ATK: '#fb4766' };
+
 /** Lines of a formation, with row centres spread evenly so staggered lines can interlock. */
-export const FormationRows = <Row extends { key: string; indices: number[] }>({
+export const FormationRows = <Row extends { key: string; pos: Position; indices: number[] }>({
   rows,
   cardWidth,
   cardHeight,
@@ -97,7 +102,7 @@ export const FormationRows = <Row extends { key: string; indices: number[] }>({
   cardWidth: number;
   cardHeight: number;
   colGap: number;
-  /** Start face down and turn the lines over one by one, attack first */
+  /** Deal the cards face down, then turn the lines over one by one, attack first */
   revealing?: boolean;
   /** A line starts to turn over */
   onLineReveal?: () => void;
@@ -107,7 +112,7 @@ export const FormationRows = <Row extends { key: string; indices: number[] }>({
     className={`absolute inset-x-0 flex flex-col justify-between items-center ${revealing ? 'sb-cards-reveal' : ''}`}
     style={{ top: cardHeight / 2 + 6, bottom: cardHeight / 2 + 6 }}
   >
-    {rows.map((row) => (
+    {rows.map((row, line) => (
       <div
         key={row.key}
         onAnimationStart={(event) => {
@@ -121,7 +126,33 @@ export const FormationRows = <Row extends { key: string; indices: number[] }>({
           columnGap: colGap,
         }}
       >
-        {row.indices.map((index) => renderSlot(row, index))}
+        {row.indices.map((index, i) => {
+          const { dealAt, turnAt } = getRevealTimes(line, rows.length, i);
+          return (
+            <div
+              key={index}
+              className="relative shrink-0"
+              style={
+                revealing
+                  ? ({
+                      '--deal-at': `${dealAt}ms`,
+                      '--turn-at': `${turnAt}ms`,
+                      '--glow': REVEAL_GLOW[row.pos],
+                      // The top line has no room above it
+                      '--lift': line === 0 ? '12%' : '-9%',
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              {renderSlot(row, index)}
+              {revealing && (
+                <div aria-hidden="true" className="sb-reveal-back">
+                  <DeckCardBack variant={row.pos} stackDepth={false} />
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     ))}
   </div>

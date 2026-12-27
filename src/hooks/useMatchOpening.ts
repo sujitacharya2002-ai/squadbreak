@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const DRAW_MS = 480;
-/** Six lines, the most a formation has, are all face up by then (see .sb-cards-reveal in index.css). */
-const REVEAL_MS = 4900;
+/** The squad reveal at kickoff. The animations themselves are under .sb-cards-reveal in index.css. */
+const DEAL_STEP_MS = 55;
+const FIRST_TURN_MS = 1250;
+/** From the first line turning to the last, however many lines the formation has */
+const LINES_MS = 3300;
+const CARD_STEP_MS = 140;
+const TURN_MS = 1300;
+const REVEAL_MS = FIRST_TURN_MS + LINES_MS + 4 * CARD_STEP_MS + TURN_MS + 300;
+
+/** When a card is dealt onto the pitch, and when it turns face up. */
+export function getRevealTimes(line: number, lineCount: number, card: number) {
+  return {
+    dealAt: (line * 3 + card) * DEAL_STEP_MS,
+    turnAt: FIRST_TURN_MS + (line * LINES_MS) / Math.max(1, lineCount - 1) + card * CARD_STEP_MS,
+  };
+}
 
 /** The face-down formation card: a tap turns it, then it shows the formation. */
 export function useFormationDraw(onDraw: () => void, onRevealed: () => void) {

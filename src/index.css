@@ -462,59 +462,92 @@
   container-type: inline-size;
 }
 
-/* The squad reveal at kickoff: all eleven face down, then each line turns over, attack first and the goalkeeper last.
-   The class goes away afterwards, so no 3D layer is left behind to soften the cards. */
+/* The squad reveal at kickoff: all eleven are dealt face down as position deck cards, then each line lifts and turns
+   over, attack first and the goalkeeper last. Deal and turn use separate properties, so they add up. The class goes
+   away afterwards, so no 3D layer is left behind to soften the cards. */
 .sb-cards-reveal > div > * {
-  --at: calc(500ms + var(--row, 0) * 640ms + var(--col, 0) * 110ms);
   transform-style: preserve-3d;
-  animation: sb-card-reveal 720ms cubic-bezier(0.3, 0.1, 0.25, 1) var(--at) backwards;
+  animation:
+    sb-card-deal 560ms cubic-bezier(0.16, 0.9, 0.3, 1) var(--deal-at) backwards,
+    sb-card-reveal 1300ms linear var(--turn-at) backwards;
 }
 
-.sb-cards-reveal > div > * > * {
+.sb-cards-reveal > div > * > :first-child {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  animation: sb-card-flash 900ms ease-out var(--at);
+  animation: sb-card-flash 1500ms ease-out var(--turn-at);
 }
 
-.sb-cards-reveal > div > *::after {
-  content: '';
+.sb-reveal-back {
   position: absolute;
   inset: 0;
-  border: 2px solid #f5b841;
-  border-radius: 8.2% / 5.8%;
-  background:
-    url('/assets/squadbreak/logo.webp') center / 82% no-repeat,
-    linear-gradient(100deg, #123c9e 0%, #0a1b52 38%, #1a0b2c 60%, #8e1230 100%);
-  box-shadow: 0 6px 20px rgba(0, 4, 16, 0.6);
+  pointer-events: none;
   transform: rotateY(180deg);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 
-.sb-cards-reveal > div:nth-child(2) { --row: 1; }
-.sb-cards-reveal > div:nth-child(3) { --row: 2; }
-.sb-cards-reveal > div:nth-child(4) { --row: 3; }
-.sb-cards-reveal > div:nth-child(5) { --row: 4; }
-.sb-cards-reveal > div:nth-child(6) { --row: 5; }
-.sb-cards-reveal > div > :nth-child(2) { --col: 1; }
-.sb-cards-reveal > div > :nth-child(3) { --col: 2; }
-.sb-cards-reveal > div > :nth-child(4) { --col: 3; }
-.sb-cards-reveal > div > :nth-child(5) { --col: 4; }
+/* A burst in the colour of the line behind the card, and a light that crosses its face once it has turned */
+.sb-cards-reveal > div > *::before,
+.sb-cards-reveal > div > *::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8.2% / 5.8%;
+  opacity: 0;
+  pointer-events: none;
+}
 
+.sb-cards-reveal > div > *::before {
+  background: var(--glow);
+  box-shadow: 0 0 26px 10px var(--glow), 0 0 60px 18px var(--glow);
+  transform: translateZ(-1px);
+  animation: sb-card-burst 1300ms ease-out var(--turn-at);
+}
+
+.sb-cards-reveal > div > *::after {
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%) 130% 0 / 280% 100% no-repeat;
+  transform: translateZ(1px);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  animation: sb-card-shine 620ms ease-in-out calc(var(--turn-at) + 860ms);
+}
+
+@keyframes sb-card-deal {
+  from { translate: 900% -80%; rotate: 70deg; }
+  to { translate: 0 0; rotate: 0deg; }
+}
+
+/* Dip, lift, turn, overshoot, land */
 @keyframes sb-card-reveal {
-  0% { transform: perspective(900px) rotateY(180deg); }
-  55% { transform: perspective(900px) rotateY(290deg) scale(1.12); }
-  100% { transform: perspective(900px) rotateY(360deg); }
+  0% { transform: perspective(900px) rotateY(180deg); z-index: 5; animation-timing-function: ease-out; }
+  16% { transform: perspective(900px) translateY(3%) rotateY(163deg) scale(0.95); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  66% { transform: perspective(900px) translateY(var(--lift)) rotateY(374deg) scale(1.22); animation-timing-function: ease-in-out; }
+  88% { transform: perspective(900px) translateY(1%) rotateY(357deg) scale(0.97); animation-timing-function: ease-out; }
+  100% { transform: perspective(900px) rotateY(360deg); z-index: 5; }
 }
 
 @keyframes sb-card-flash {
-  0%, 45% { filter: brightness(2.2); }
-  100% { filter: brightness(1); }
+  0%, 38% { filter: brightness(1.9); }
+  75%, 100% { filter: brightness(1); }
+}
+
+@keyframes sb-card-burst {
+  0%, 22% { opacity: 0; }
+  58% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+
+@keyframes sb-card-shine {
+  0% { opacity: 1; background-position: 130% 0; }
+  100% { opacity: 1; background-position: -30% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sb-cards-reveal > div > *,
-  .sb-cards-reveal > div > * > * { animation: none; }
+  .sb-cards-reveal > div > * > *,
+  .sb-cards-reveal > div > *::before,
+  .sb-cards-reveal > div > *::after { animation: none; }
 }
 
 /* Container-queried Command Dock Cards */
