@@ -541,7 +541,7 @@ function createAuction(): { start: PracticeState; steps: TutorialStep[] } {
     {
       title: 'Maya picks a player',
       text: 'Managers can bid on any player, even one from Open Discard.',
-      target: '.sb-auction-discard-panel, .sb-auction-bidding-panel',
+      target: '.sb-auction-bidding-panel',
       rivals: [
         [1600, () => ({ lot: openLot(pricey, 2, getPlayerMarketPrice(pricey), 3) })],
         [1300, bid(3, getPlayerMarketPrice(pricey) + 4 * AUCTION_BID_INCREMENT, ME)],

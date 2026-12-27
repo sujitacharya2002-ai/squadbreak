@@ -1703,16 +1703,19 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 }
 
 /* ---- Auction Mode has two arenas on one stage ----
-   Picking: roulette, deck, open discard and whistle on the right.
-   Bidding: a wider panel on the right for the player on sale.
-   The pitch, the power cards and the left column stay in both. */
+   Picking, on your own turn: roulette, deck and open discard on the right.
+   Bidding, the rest of the time: a wider panel for the player on sale.
+   The pitch, power cards, left column and Final Whistle stay in both. */
+.sb-auction-arena {
+  --whistle-h: clamp(40px, calc(7.6 * var(--vh)), 72px);
+}
+
 .sb-auction-arena--bid .sb-auction-grid {
   grid-template-columns: minmax(136px, 16fr) minmax(0, 43.5fr) minmax(236px, 40.5fr);
 }
 
 .sb-auction-arena--pick .sb-auction-right {
   --discard-h: 214px;
-  --whistle-h: clamp(40px, calc(7.6 * var(--vh)), 72px);
   grid-template-rows: minmax(0, 1fr) var(--discard-h) var(--whistle-h);
 }
 
@@ -1720,9 +1723,23 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
   grid-template-rows: 66px minmax(0, 1fr) var(--discard-h) var(--whistle-h);
 }
 
-.sb-auction-arena--bid .sb-auction-right {
-  grid-template-rows: minmax(0, 1fr);
-  grid-auto-rows: 54px;
+html[data-screen] .sb-auction-arena--bid .sb-auction-right {
+  grid-template-rows: minmax(0, 1fr) var(--whistle-h);
+}
+
+/* An open Transfer Roulette pick stays within reach */
+html[data-screen] .sb-auction-arena--bid .sb-auction-right--signing {
+  grid-template-rows: 56px minmax(0, 1fr) var(--whistle-h);
+}
+
+/* Notices sit over the pitch, clear of the bid controls and the clock */
+.sb-auction-arena--bid .sb-auction-notices {
+  left: 17%;
+  right: 42%;
+}
+
+.sb-auction-arena--bid .sb-auction-notices > * {
+  flex-wrap: nowrap;
 }
 
 /* The pitch is narrower here, so the power cards need less height and the squad gets it */
@@ -2089,7 +2106,7 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 .sb-auction-bidder-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 98px;
+  grid-auto-rows: 72px;
   gap: 10px;
 }
 
@@ -2099,7 +2116,7 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
 }
 
 .sb-auction-bidder-grid[data-seats='5'] {
-  grid-auto-rows: 62px;
+  grid-auto-rows: 52px;
 }
 
 .sb-auction-bidder {
@@ -2592,6 +2609,7 @@ html[data-screen='phone'] .sb-auction-arena {
   --cqh: calc(1cqh * var(--cq-fix-small, 1));
   --vw: 15.5px;
   --vh: 5.6px;
+  --whistle-h: 44px;
   max-height: 742px;
 }
 
@@ -2618,7 +2636,6 @@ html[data-screen='phone'] .sb-auction-right {
 
 html[data-screen='phone'] .sb-auction-arena--pick .sb-auction-right {
   --discard-h: 156px;
-  --whistle-h: 44px;
   grid-template-rows: minmax(0, 1fr) var(--discard-h) var(--whistle-h);
 }
 
@@ -2630,9 +2647,12 @@ html[data-screen='phone'] .sb-auction-arena--bid .sb-auction-grid {
   grid-template-columns: minmax(136px, 16fr) minmax(0, 39.2fr) minmax(236px, 44.8fr);
 }
 
-html[data-screen='phone'] .sb-auction-arena--bid .sb-auction-right {
-  grid-template-rows: minmax(0, 1fr);
-  grid-auto-rows: 44px;
+html[data-screen='phone'] .sb-auction-arena--bid .sb-auction-right--signing {
+  grid-template-rows: 48px minmax(0, 1fr) var(--whistle-h);
+}
+
+html[data-screen='phone'] .sb-auction-arena--bid .sb-auction-notices {
+  right: 46%;
 }
 
 html[data-screen='phone'] :is(.sb-auction-arena--pick, .sb-auction-arena--bid) .sb-auction-left {
@@ -2653,12 +2673,12 @@ html[data-screen='phone'] .sb-auction-bid-timer {
 }
 
 html[data-screen='phone'] .sb-auction-bidder-grid {
-  grid-auto-rows: 54px;
-  gap: 8px;
+  grid-auto-rows: 42px;
+  gap: 7px;
 }
 
 html[data-screen='phone'] .sb-auction-bidder-grid[data-seats='5'] {
-  grid-auto-rows: 40px;
+  grid-auto-rows: 34px;
 }
 
 html[data-screen='phone'] .sb-auction-bidder {

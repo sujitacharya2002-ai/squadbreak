@@ -1197,8 +1197,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       ? room.seats.find((s) => s.seatIndex === activeLot.winnerSeatIndex)?.displayName ?? 'Manager'
       : '';
 
-  /** Two arenas: one for picking a card, one while a player is up for bidding */
-  const isBiddingArena = Boolean(activeLot) && !isEnded;
+  /** The picking arena only opens on your own turn; the bidding arena stays up the rest of the match */
+  const isBiddingArena = !isEnded && !isMyRegularTurn;
   const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
   /** Tap to pick a player to auction. Phones show it beside the power cards, larger screens in the right column. */
   const pickDeck = (
@@ -1408,7 +1408,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
         {/* FLOATING NON-LAYOUT-SHIFTING NOTICES & TOASTS */}
         {(amEliminated || serverError || (legendsFinishedNotice && !isEnded) || (turnPowerToast && !isEnded)) && (
-          <div className="pointer-events-none absolute top-[clamp(52px,calc(7.5*var(--vh)),80px)] inset-x-4 z-40 flex flex-col items-center gap-1.5">
+          <div className="sb-auction-notices pointer-events-none absolute top-[clamp(52px,calc(7.5*var(--vh)),80px)] inset-x-4 z-40 flex flex-col items-center gap-1.5">
             {amEliminated && (
               <div className="pointer-events-auto max-w-3xl w-full rounded-xl border border-rose-400/80 bg-gradient-to-r from-[#7F0D1D]/95 via-[#B91C1C]/95 to-[#7F0D1D]/95 backdrop-blur-md px-3.5 py-1.5 text-xs text-white shadow-[0_8px_24px_rgba(225,29,56,0.45)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1979,13 +1979,15 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           <aside
             className={`sb-auction-right sb-dock-stage ${
               isBiddingArena
-                ? 'sb-auction-right--bid'
+                ? transferRoulette?.activeSession
+                  ? 'sb-auction-right--signing'
+                  : ''
                 : transferRoulette && !isEnded
                 ? 'sb-auction-right--roulette'
                 : ''
             }`}
           >
-            {transferRoulette && !isEnded && !isBiddingArena && (
+            {transferRoulette && !isEnded && (!isBiddingArena || transferRoulette.activeSession) && (
               <TransferRouletteButton
                 transferRoulette={transferRoulette}
                 activating={rouletteActivating}
@@ -2079,17 +2081,22 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             )}
 
             {/* LIVE BIDDING: the lot, the bid controls and every manager's status */}
-            {isBiddingArena && activeLot && (() => {
-              const bidStep = activeLot.minIncrement ?? AUCTION_BID_INCREMENT;
+            {isBiddingArena && (() => {
+              const bidStep = activeLot?.minIncrement ?? AUCTION_BID_INCREMENT;
               const bidAmount = Math.max(minRequiredBid, customBidAmount);
               const canStepDown = canPlaceBidNow && bidAmount - bidStep >= minRequiredBid;
               const canStepUp = canPlaceBidNow && bidAmount + bidStep <= auctionState.myCoins;
               const canSubmitBid = canPlaceBidNow && bidAmount <= auctionState.myCoins;
-              const lotPosition = activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position;
               const note = amEliminated
                 ? { tone: 'is-out', text: 'OUT OF COINS' }
+                : !activeLot
+                ? { tone: '', text: 'NEXT PLAYER', hint: `${regularTurnManagerName} is picking` }
                 : isWaitingForMySlot
-                ? { tone: 'is-won', text: 'YOU WON!', hint: `Tap a glowing ${lotPosition}` }
+                ? {
+                    tone: 'is-won',
+                    text: 'YOU WON!',
+                    hint: `Tap a glowing ${activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position}`,
+                  }
                 : isWaitingForOtherSlot
                 ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
                 : isExcludedThrower
@@ -2107,7 +2114,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       <span className="sb-auction-bidding-clock">
                         <Clock aria-hidden="true" />
                         <AuctionCountdownText
-                          expiresAt={activeLot.bidTurnExpiresAt}
+                          expiresAt={activeLot?.bidTurnExpiresAt}
                           active={isLiveBidding}
                           paused={Boolean(timerPaused)}
                           format="clock"
@@ -2119,7 +2126,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </div>
                   <div className="sb-auction-bid-timer">
                     <AuctionTimerBar
-                      expiresAt={activeLot.bidTurnExpiresAt}
+                      expiresAt={activeLot?.bidTurnExpiresAt}
                       durationSec={bidDurationSec}
                       active={isLiveBidding}
                       paused={Boolean(timerPaused)}
@@ -2129,18 +2136,28 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <div className="sb-auction-bidding-body">
                     <div className="sb-auction-lot">
                       <div className="sb-auction-lot-card">
-                        <PlayerTradingCard
-                          card={activeLot.player}
-                          isTeammate={isSpecialPlayerTeammate(activeLot.player, sm.specialCard)}
-                          disableInspect
-                        />
+                        {activeLot ? (
+                          <PlayerTradingCard
+                            card={activeLot.player}
+                            isTeammate={isSpecialPlayerTeammate(activeLot.player, sm.specialCard)}
+                            disableInspect
+                          />
+                        ) : (
+                          <DeckCardBack
+                            variant="HIDDEN"
+                            subtitle="NEXT PLAYER"
+                            footerText="WAIT"
+                            stackDepth={false}
+                            disabled
+                          />
+                        )}
                       </div>
 
                       <div className="sb-auction-bid-controls">
-                        {isLiveBidding ? (
-                          <BidMinimum amount={minRequiredBid} />
-                        ) : (
+                        {activeLot?.phase === 'ASSIGN_SLOT' ? (
                           <BidMinimum label="PAID" amount={activeLot.currentBid} />
+                        ) : (
+                          <BidMinimum amount={activeLot ? minRequiredBid : null} />
                         )}
 
                         <div className="sb-auction-bid-stepper">
@@ -2154,14 +2171,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             <Minus aria-hidden="true" />
                           </button>
                           <input
-                            type="number"
+                            type={activeLot ? 'number' : 'text'}
                             inputMode="numeric"
                             aria-label="Bid amount in coins"
                             disabled={!canPlaceBidNow}
                             min={minRequiredBid}
                             max={Math.max(minRequiredBid, auctionState.myCoins)}
                             step={bidStep}
-                            value={bidDraft ?? (isLiveBidding ? bidAmount : activeLot.currentBid)}
+                            value={activeLot ? bidDraft ?? (isLiveBidding ? bidAmount : activeLot.currentBid) : '-'}
                             onChange={(e) => {
                               setBidDraft(e.target.value);
                               const parsed = Number.parseInt(e.target.value, 10);
@@ -2237,16 +2254,18 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       {room.seats.slice(0, 5).map((seat) => {
                       const isMeSeat = seat.seatIndex === sm.mySeatIndex;
                       const isElim = eliminatedSeats.includes(seat.seatIndex);
-                      const isThrower = activeLot.excludedSeatIndex === seat.seatIndex;
-                      const hasPassed = activeLot.passedSeatIndices.includes(seat.seatIndex);
+                      const isThrower = activeLot?.excludedSeatIndex === seat.seatIndex;
+                      const hasPassed = Boolean(activeLot?.passedSeatIndices.includes(seat.seatIndex));
                       const isCurrentTurn =
-                        activeLot.phase === 'BIDDING' &&
+                        activeLot?.phase === 'BIDDING' &&
                         activeLot.activeBidderSeatIndex === seat.seatIndex;
                       const isLeader =
-                        activeLot.highestBidderSeat === seat.seatIndex;
+                        activeLot?.highestBidderSeat === seat.seatIndex;
                       const isWinnerSlotting =
-                        activeLot.phase === 'ASSIGN_SLOT' &&
+                        activeLot?.phase === 'ASSIGN_SLOT' &&
                         activeLot.winnerSeatIndex === seat.seatIndex;
+
+                      const isPicking = !activeLot && auctionState.nominatorSeatIndex === seat.seatIndex;
 
                       let statusText = 'WAITING';
                       let pillClass =
@@ -2258,7 +2277,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         pillClass = 'border-rose-400/50 bg-rose-950/70 text-rose-200';
                         statusTextClass = 'text-rose-300';
                       } else if (isWinnerSlotting) {
-                        statusText = `WON ${activeLot.currentBid}C`;
+                        statusText = `WON ${activeLot?.currentBid}C`;
                         pillClass = 'border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]';
                         statusTextClass = 'text-[#FDE047]';
                       } else if (isThrower) {
@@ -2270,11 +2289,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         pillClass = 'border-[#FB7185]/35 bg-[#020B26]/70 text-[#FDA4AF]/90';
                         statusTextClass = 'text-[#FDA4AF]';
                       } else if (isLeader) {
-                        statusText = `LEADS ${activeLot.currentBid}C`;
+                        statusText = `LEADS ${activeLot?.currentBid}C`;
                         pillClass = 'border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]';
                         statusTextClass = 'text-[#6EE7B7]';
-                      } else if (isCurrentTurn) {
-                        statusText = isMeSeat ? 'YOUR TURN' : 'BIDDING';
+                      } else if (isCurrentTurn || isPicking) {
+                        statusText = isPicking ? 'PICKING' : isMeSeat ? 'YOUR TURN' : 'BIDDING';
                         pillClass = 'border-[#F59E0B]/75 bg-[#3A2A06]/65 text-[#FEF3C7]';
                         statusTextClass = 'text-[#FDE047]';
                       }
@@ -2291,8 +2310,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               );
             })()}
 
-            {/* C. FINAL WHISTLE (while bidding it only shows once you can call it) */}
-            {(!isBiddingArena || canCallFinalWhistle) && (
+            {/* C. FINAL WHISTLE (same spot in both arenas) */}
             <div className="sb-auction-whistle h-full min-h-0 min-w-0">
               {isEnded ? (
                 <div className="h-full grid grid-cols-2 gap-2">
@@ -2373,7 +2391,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </button>
               )}
             </div>
-            )}
           </aside>
         </div>
 
