@@ -1455,6 +1455,7 @@ interface SpecialHeroCardProps {
   card: PlayerCard;
   onClick?: () => void;
   fireGlow?: boolean;
+  interactive?: boolean;
 }
 
 /**
@@ -1465,6 +1466,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   card,
   onClick,
   fireGlow = false,
+  interactive = true,
 }) => {
   const uid = useId().replace(/:/g, '');
   const rawPos = (card.fc27Position || card.position).toUpperCase();
@@ -1474,11 +1476,18 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const upperClub = card.club.trim().toUpperCase();
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
+  const WrapperTag: 'button' | 'div' = interactive ? 'button' : 'div';
+  const wrapperProps = interactive
+    ? {
+        type: 'button' as const,
+        onClick,
+        title: `Hot Player: ${card.name} (#${shirtNumber} · ${card.club}) · Click for Hot Player & Rules`,
+      }
+    : {};
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={`Hot Player: ${card.name} (#${shirtNumber} · ${card.club}) · Click for Hot Player & Rules`}
+    <WrapperTag
+      {...wrapperProps}
       style={
         fireGlow
           ? {
@@ -1490,7 +1499,11 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 '0 0 20px rgba(168,85,247,0.75), 0 0 9px rgba(251,191,36,0.7)',
             }
       }
-      className={`sb-special-hero group relative w-full aspect-[5/7] select-none cursor-pointer transition-transform duration-150 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-xl`}
+      className={`sb-special-hero group relative w-full aspect-[5/7] select-none rounded-xl ${
+        interactive
+          ? 'cursor-pointer transition-transform duration-150 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300'
+          : ''
+      }`}
     >
       {fireGlow ? (
         <>
@@ -1868,7 +1881,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
       <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
         <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
       </div>
-    </button>
+    </WrapperTag>
   );
 };
 

@@ -587,14 +587,17 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
   };
 
   const fetchWithColdStartRetry = async (
-    url: string,
+    apiPath: string,
     init: RequestInit,
     retries = 2
   ): Promise<Response> => {
+    const primaryUrl = buildMultiplayerApiUrl(apiPath);
+    const sameOriginUrl = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+    const hasProxyFallback = primaryUrl !== sameOriginUrl;
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
-        const res = await fetch(url, init);
+        const res = await fetch(primaryUrl, init);
         if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < retries) {
           await new Promise((r) => window.setTimeout(r, 2500 * (attempt + 1)));
           continue;
@@ -602,6 +605,17 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         return res;
       } catch (err) {
         lastError = err;
+        // If a cross-origin VITE_API_URL fetch was blocked by CORS, immediately try same-origin Vercel proxy
+        if (hasProxyFallback) {
+          try {
+            const proxyRes = await fetch(sameOriginUrl, init);
+            if (proxyRes.status !== 502 && proxyRes.status !== 503 && proxyRes.status !== 504) {
+              return proxyRes;
+            }
+          } catch {
+            // Continue retry loop below
+          }
+        }
         if (attempt < retries) {
           await new Promise((r) => window.setTimeout(r, 2500 * (attempt + 1)));
           continue;
@@ -629,7 +643,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       const effectiveName = (joinPlayerName || displayName).trim() || 'Player';
       try {
         const res = await fetchWithColdStartRetry(
-          buildMultiplayerApiUrl(`/api/rooms/${encodeURIComponent(codeToJoin)}/join`),
+          `/api/rooms/${encodeURIComponent(codeToJoin)}/join`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -705,7 +719,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     setErrorBanner(null);
     try {
       const hostName = displayName.trim() || 'Host';
-      const res = await fetchWithColdStartRetry(buildMultiplayerApiUrl('/api/rooms'), {
+      const res = await fetchWithColdStartRetry('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

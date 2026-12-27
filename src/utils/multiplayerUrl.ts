@@ -1,12 +1,14 @@
 /**
  * Unified multiplayer backend URL resolver.
  *
- * Priority:
- * 1. Explicit `VITE_API_URL` / `VITE_WS_URL` environment variables.
- * 2. Same-origin (`window.location.host`) when running locally (`localhost` / `127.0.0.1`),
- *    on AI Studio / Cloud Run (`*.run.app`), or directly on Render (`*.onrender.com`).
- * 3. Default Render multiplayer server (`https://squadbreak.onrender.com` /
- *    `wss://squadbreak.onrender.com/ws`) when served from a static host such as Vercel.
+ * - HTTP API (`/api/*`):
+ *   - Uses explicit `VITE_API_URL` if set.
+ *   - Otherwise uses same-origin `/api/*` (hits local `server.ts` on localhost/AI Studio/Render,
+ *     and hits the zero-CORS Vercel rewrite proxy to `https://squadbreak.onrender.com/api/*` on Vercel).
+ * - WebSocket (`/ws`):
+ *   - Uses explicit `VITE_WS_URL` or `VITE_API_URL` if set.
+ *   - Uses same-origin `/ws` on localhost, AI Studio / Cloud Run (`*.run.app`), and Render (`*.onrender.com`).
+ *   - Defaults to `wss://squadbreak.onrender.com/ws` on static production hosts such as Vercel.
  */
 
 export const DEFAULT_MULTIPLAYER_BACKEND_URL = 'https://squadbreak.onrender.com';
@@ -34,7 +36,6 @@ function normalizeConfiguredBase(raw: string): URL | null {
 
   try {
     const parsed = new URL(candidate);
-    // Strip a trailing `/ws` path if the user passed a full WebSocket endpoint
     parsed.pathname = parsed.pathname.replace(/\/ws\/?$/i, '');
     parsed.search = '';
     parsed.hash = '';
@@ -57,18 +58,25 @@ function isSameOriginFullStackHost(): boolean {
   );
 }
 
-function getConfiguredOriginUrl(): URL | null {
+function getExplicitApiOriginUrl(): URL | null {
   const apiEnv = import.meta.env.VITE_API_URL?.trim();
-  const wsEnv = import.meta.env.VITE_WS_URL?.trim();
   if (apiEnv) {
-    const parsed = normalizeConfiguredBase(apiEnv);
-    if (parsed) return parsed;
+    return normalizeConfiguredBase(apiEnv);
   }
+  return null;
+}
+
+function getConfiguredWsOriginUrl(): URL | null {
+  const wsEnv = import.meta.env.VITE_WS_URL?.trim();
+  const apiEnv = import.meta.env.VITE_API_URL?.trim();
   if (wsEnv) {
     const parsed = normalizeConfiguredBase(wsEnv);
     if (parsed) return parsed;
   }
-  // Static production hosts (e.g. Vercel) cannot run persistent WebSockets, so route to Render
+  if (apiEnv) {
+    const parsed = normalizeConfiguredBase(apiEnv);
+    if (parsed) return parsed;
+  }
   if (import.meta.env.PROD && !isSameOriginFullStackHost()) {
     return normalizeConfiguredBase(DEFAULT_MULTIPLAYER_BACKEND_URL);
   }
@@ -76,28 +84,26 @@ function getConfiguredOriginUrl(): URL | null {
 }
 
 export function isRemoteMultiplayerBackendConfigured(): boolean {
-  return getConfiguredOriginUrl() !== null;
+  return getConfiguredWsOriginUrl() !== null;
 }
 
 export function buildMultiplayerApiUrl(apiPath: string): string {
   const normalizedPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
-  const base = getConfiguredOriginUrl();
-  if (!base) {
+  const explicitApi = getExplicitApiOriginUrl();
+  if (!explicitApi) {
+    // Same-origin `/api/*` works on localhost, AI Studio, Render, and Vercel (via vercel.json proxy)
     return normalizedPath;
   }
-  const basePath = stripTrailingSlash(base.pathname);
-  return `${base.origin}${basePath}${normalizedPath}`;
+  const basePath = stripTrailingSlash(explicitApi.pathname);
+  return `${explicitApi.origin}${basePath}${normalizedPath}`;
 }
 
 export function resolveMultiplayerWsUrl(): string {
-  const wsEnv = import.meta.env.VITE_WS_URL?.trim();
-  const apiEnv = import.meta.env.VITE_API_URL?.trim();
   const isHttpsPage =
     typeof window !== 'undefined' && window.location.protocol === 'https:';
   const pageWsProto = isHttpsPage ? 'wss:' : 'ws:';
 
-  const explicit = wsEnv || apiEnv;
-  const parsed = explicit ? normalizeConfiguredBase(explicit) : getConfiguredOriginUrl();
+  const parsed = getConfiguredWsOriginUrl();
   if (!parsed) {
     return `${pageWsProto}//${window.location.host}/ws`;
   }
@@ -117,10 +123,8 @@ export function warmMultiplayerBackend(): void {
   try {
     void fetch(buildMultiplayerApiUrl('/api/health'), {
       method: 'GET',
-      mode: 'cors',
       cache: 'no-store',
     }).catch(() => {
-      // Allow retry if initial warm-up failed while waking
       warmedRemoteBackend = false;
     });
   } catch {
