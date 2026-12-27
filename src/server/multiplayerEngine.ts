@@ -6213,18 +6213,20 @@ export class MultiplayerRoomManager {
 
       const canSame = this.isSameQuestionEligibleForSeat(match, seatIndex);
       const prevDiff = trv.previousQuestion?.difficulty;
-      const takeSameChance =
-        skill === 'EXPERT'
+      const prevWasMissed = trv.previousQuestion?.answeredCorrectly === false;
+      const takeSameChance = prevWasMissed
+        ? skill === 'EXPERT'
           ? prevDiff === 'HARD' || prevDiff === 'MEDIUM'
-            ? 0.42
-            : 0.15
+            ? 0.18
+            : 0.06
           : skill === 'NORMAL'
           ? prevDiff === 'MEDIUM' || prevDiff === 'EASY'
-            ? 0.35
-            : 0.2
+            ? 0.14
+            : 0.08
           : prevDiff === 'EASY'
-          ? 0.45
-          : 0.15;
+          ? 0.16
+          : 0.05
+        : 0.05;
 
       if (canSame && Math.random() < takeSameChance) {
         const err = this.handleTriviaAction(room, match, seatIndex, actorName, {
