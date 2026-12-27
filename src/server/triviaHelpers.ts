@@ -15,7 +15,6 @@ import {
   TRIVIA_BOT_DELAY_RANGE_MS,
   TRIVIA_REWARD_DISTRIBUTIONS,
   TRIVIA_RULES,
-  type TriviaBotDifficulty,
   type TriviaBotSkill,
   type TriviaDifficulty,
 } from '../config/triviaConfig.ts';
@@ -44,22 +43,6 @@ export function getFormationPositionsSet(formation: FormationSpec): Set<Position
     if ((formation.slots[pos] ?? 0) > 0) set.add(pos);
   });
   return set;
-}
-
-export function assignTriviaBotSkills(
-  botSeatIndices: number[],
-  setting: TriviaBotDifficulty
-): Record<number, TriviaBotSkill> {
-  const result: Record<number, TriviaBotSkill> = {};
-  const mixedCycle: TriviaBotSkill[] = ['BEGINNER', 'NORMAL', 'EXPERT', 'NORMAL'];
-  botSeatIndices.forEach((seatIdx, i) => {
-    if (setting === 'MIXED') {
-      result[seatIdx] = mixedCycle[i % mixedCycle.length];
-    } else {
-      result[seatIdx] = setting;
-    }
-  });
-  return result;
 }
 
 /**

@@ -32,11 +32,6 @@ import {
 } from '../config/auctionConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
-import {
-  TRIVIA_BOT_DIFFICULTY_OPTIONS,
-  TRIVIA_RULES,
-  normalizeTriviaBotDifficulty,
-} from '../config/triviaConfig';
 import type { CardRarityKey } from '../data/playerMetadata';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import { NBA_GAME_MODES } from '../types/nba2k';
@@ -224,8 +219,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const mode = getMultiplayerSoccerModeDef(config.soccerRuleIds?.[0]);
   const isAuction = isSoccer && mode.id === 'mode-auction';
-  const isTrivia = isSoccer && mode.id === 'mode-trivia';
-  const triviaBotDiff = normalizeTriviaBotDifficulty(config.triviaBotDifficulty);
   const lockedLeagues = mode.lockedLeagues ?? [];
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
@@ -416,7 +409,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <section className="lob-col">
               <h2 className="lob-label">League</h2>
               <div
-                className={`lob-leagues ${isAuction || isTrivia ? '' : 'lob-leagues--list'}`}
+                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
                 role="group"
                 aria-label="Select league"
               >
@@ -519,46 +512,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                       {watchAd}
                     </button>
                   )}
-                </>
-              )}
-
-              {isTrivia && (
-                <>
-                  <h2 className="lob-label">AI Bot difficulty</h2>
-                  <div className="lob-trivia-bots" role="group" aria-label="Trivia bot difficulty">
-                    {TRIVIA_BOT_DIFFICULTY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className="lob-btn"
-                        aria-pressed={triviaBotDiff === opt.id}
-                        disabled={!isHost}
-                        onClick={() => updateConfig({ triviaBotDifficulty: opt.id })}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <h2 className="lob-label">Match rules</h2>
-                  <div className="lob-bids lob-trivia-specs">
-                    <div className="lob-bid" style={{ color: '#FFD23F' }}>
-                      <span>Target</span>
-                      <b>{TRIVIA_RULES.winningPointsTarget}+</b>
-                    </div>
-                    <div className="lob-bid" style={{ color: '#C9A2FF' }}>
-                      <span>Teammates</span>
-                      <b>{TRIVIA_RULES.minHotTeammates}</b>
-                    </div>
-                    <div className="lob-bid" style={{ color: '#38BDF8' }}>
-                      <span>Answer</span>
-                      <b>{TRIVIA_RULES.turnDurationSec}s</b>
-                    </div>
-                    <div className="lob-bid" style={{ color: '#2EE8B5' }}>
-                      <span>Hints</span>
-                      <b>{TRIVIA_RULES.hintsPerMatch}</b>
-                    </div>
-                  </div>
                 </>
               )}
             </section>

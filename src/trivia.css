@@ -500,6 +500,13 @@ html[data-screen] .sb-auction-arena--pick .trv-right {
   --tone: 250, 190, 30;
 }
 
+.trv-hero > small {
+  color: #ffd23f;
+  font-size: var(--mid);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .trv-hero > span {
   color: #bfdbfe;
   font-size: var(--big);

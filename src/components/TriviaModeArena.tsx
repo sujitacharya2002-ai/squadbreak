@@ -29,7 +29,6 @@ import {
 import {
   TRIVIA_DIFFICULTY_META,
   TRIVIA_RULES,
-  type TriviaBotSkill,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine';

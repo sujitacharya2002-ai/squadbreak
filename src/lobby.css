@@ -455,16 +455,6 @@ html[data-screen='portrait'] .lob-modes {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   height: 112px;
 }
-.lob-trivia-bots {
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: var(--row-h);
-  gap: var(--gap);
-}
-.lob-trivia-specs {
-  max-height: 112px;
-}
 
 /* League, starting coins, minimum bids */
 .lob-leagues {
@@ -555,10 +545,6 @@ html[data-screen='phone'] .lob-leagues--list .lob-btn {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-.lob-trivia-specs .lob-bid span {
-  font-size: calc(var(--tag) * 0.88);
-  letter-spacing: 0;
 }
 .lob-bid b {
   color: #fff;

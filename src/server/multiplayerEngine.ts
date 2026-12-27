@@ -125,8 +125,7 @@ import {
 } from '../utils/mysterySnatch.ts';
 import {
   TRIVIA_RULES,
-  normalizeTriviaBotDifficulty,
-  type TriviaBotDifficulty,
+  getTriviaBotSkill,
   type TriviaBotSkill,
   type TriviaDifficulty,
   type TriviaTurnPhase,
@@ -138,7 +137,6 @@ import {
   type ServerTriviaQuestion,
 } from './triviaQuestionBank.ts';
 import {
-  assignTriviaBotSkills,
   chooseTriviaBotDifficulty,
   chooseTriviaBotRewardReplacement,
   computeTriviaBotResponseDelayMs,
@@ -435,7 +433,6 @@ interface InternalTriviaMatchData {
     }
   >;
   lastPublicOutcome: TriviaPublicOutcome | null;
-  botDifficultySetting: TriviaBotDifficulty;
   botSkillBySeat: Record<number, TriviaBotSkill>;
 }
 
@@ -571,7 +568,6 @@ export class MultiplayerRoomManager {
           auctionPriceOverrides: item.config?.auctionPriceOverrides
             ? normalizeAuctionRarityPrices(item.config.auctionPriceOverrides)
             : undefined,
-          triviaBotDifficulty: normalizeTriviaBotDifficulty(item.config?.triviaBotDifficulty),
         };
         const room: InternalRoom = {
           ...item,
@@ -880,7 +876,6 @@ export class MultiplayerRoomManager {
     nbaMode?: NbaGameModeId;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
-    triviaBotDifficulty?: TriviaBotDifficulty;
   }) {
     this.pruneOldRooms();
     const code = this.generateUniqueCode();
@@ -931,7 +926,6 @@ export class MultiplayerRoomManager {
         auctionPriceOverrides: params.auctionPriceOverrides
           ? normalizeAuctionRarityPrices(params.auctionPriceOverrides)
           : undefined,
-        triviaBotDifficulty: normalizeTriviaBotDifficulty(params.triviaBotDifficulty),
       },
       seats: [hostSeat],
       match: null,
@@ -1282,9 +1276,6 @@ export class MultiplayerRoomManager {
           patch.auctionPriceOverrides
         );
       }
-      if (typeof patch.triviaBotDifficulty === 'string') {
-        room.config.triviaBotDifficulty = normalizeTriviaBotDifficulty(patch.triviaBotDifficulty);
-      }
       if (patch.league && VALID_LEAGUES.includes(patch.league)) {
         const currentModeDef = getSoccerModeDef(room.config.soccerRuleIds);
         if (isLeagueLockedForSoccerMode(currentModeDef, patch.league)) {
@@ -1629,7 +1620,7 @@ export class MultiplayerRoomManager {
         const seatMatches: Record<number, InternalSoccerSeatMatch> = {};
         const seatStats: Record<number, TriviaSeatStats> = {};
         const seatUsedQuestionIds: Record<number, string[]> = {};
-        const botSeatIndices: number[] = [];
+        const botSkillBySeat: Record<number, TriviaBotSkill> = {};
 
         finalSeats.forEach((s, orderIdx) => {
           const frm = seatFormations[orderIdx];
@@ -1668,7 +1659,7 @@ export class MultiplayerRoomManager {
             powerCardsActivated: 0,
           };
           seatUsedQuestionIds[s.seatIndex] = [];
-          if (s.isBot) botSeatIndices.push(s.seatIndex);
+          if (s.isBot) botSkillBySeat[s.seatIndex] = getTriviaBotSkill(s.displayName, effectiveLeague);
         });
 
         // Deduplicated non-Legend remaining league pool for trivia player rewards
@@ -1689,8 +1680,6 @@ export class MultiplayerRoomManager {
         const firstSeatIndex = turnOrder[0] ?? 0;
         const firstName =
           finalSeats.find((s) => s.seatIndex === firstSeatIndex)?.displayName ?? 'Manager';
-        const botDifficultySetting = normalizeTriviaBotDifficulty(room.config.triviaBotDifficulty);
-        const botSkillBySeat = assignTriviaBotSkills(botSeatIndices, botDifficultySetting);
 
         const emptyDecks: Record<Position, PlayerCard[]> = { GK: [], DEF: [], MID: [], ATK: [] };
         const triviaMatch: InternalSoccerMatch = {
@@ -1727,7 +1716,7 @@ export class MultiplayerRoomManager {
                 seatCount: finalSeats.length,
                 poolSize: availablePool.length,
                 hotPlayerId: specialCard?.athleteId ?? null,
-                botDifficulty: botDifficultySetting,
+                botSkills: Object.values(botSkillBySeat).join(','),
               },
             },
           ],
@@ -1747,7 +1736,6 @@ export class MultiplayerRoomManager {
             seatStats,
             lastWrongFeedbackBySeat: {},
             lastPublicOutcome: null,
-            botDifficultySetting,
             botSkillBySeat,
           },
           logs: [
@@ -7534,7 +7522,6 @@ export class MultiplayerRoomManager {
                   lastPublicOutcome: trv.lastPublicOutcome,
                   seatStats: trv.seatStats,
                   botSkillBySeat: trv.botSkillBySeat,
-                  botDifficultySetting: trv.botDifficultySetting,
                 } satisfies TriviaMatchSnapshotState;
               })()
             : null,

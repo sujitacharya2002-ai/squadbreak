@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Brain, Check, Clock, Lightbulb, RotateCcw, SkipForward, Trophy, X } from 'lucide-react';
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
+  TRIVIA_BOT_SKILL_LABELS,
   TRIVIA_DIFFICULTY_META,
   TRIVIA_RULES,
+  type TriviaBotSkill,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
 import type { PlayerCard } from '../data/gddData';
@@ -129,7 +131,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     );
   } else if (!isMyTurn) {
     const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
-    body = <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} activeName={activeName} />;
+    body = <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} botSkill={trivia.botSkillBySeat[sm.activeSeatIndex]} activeName={activeName} />;
     action = (
       <div className="trv-goal">
         <strong>To win</strong>
@@ -347,9 +349,16 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
   }
 }
 
-const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; mySeat: number; activeName: string }> = ({
+const TriviaWaiting: React.FC<{
+  trivia: TriviaMatchSnapshotState;
+  mySeat: number;
+  /** Set when the active manager is a bot */
+  botSkill?: TriviaBotSkill;
+  activeName: string;
+}> = ({
   trivia,
   mySeat,
+  botSkill,
   activeName,
 }) => {
   const wrong = trivia.myLastWrongFeedback;
@@ -376,6 +385,7 @@ const TriviaWaiting: React.FC<{ trivia: TriviaMatchSnapshotState; mySeat: number
         </div>
       )}
       <div className={`trv-hero ${level ? `trv-hero--${level.toLowerCase()}` : ''}`}>
+        {botSkill && <small>{TRIVIA_BOT_SKILL_LABELS[botSkill]} AI</small>}
         <strong style={textLength(activeName)}>{activeName}</strong>
         <span>{doing}</span>
         <div className="trv-chips">

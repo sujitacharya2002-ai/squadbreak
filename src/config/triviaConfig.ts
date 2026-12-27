@@ -1,7 +1,7 @@
+import type { LeagueName } from '../data/gddData.ts';
 import type { CardRarityKey } from '../data/playerMetadata.ts';
 
 export type TriviaDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
-export type TriviaBotDifficulty = 'BEGINNER' | 'NORMAL' | 'EXPERT' | 'MIXED';
 export type TriviaBotSkill = 'BEGINNER' | 'NORMAL' | 'EXPERT';
 
 export type TriviaTurnPhase =
@@ -49,22 +49,41 @@ export const TRIVIA_BOT_DELAY_RANGE_MS: Record<TriviaBotSkill, readonly [number,
   EXPERT: [2000, 7000],
 };
 
-export const VALID_TRIVIA_BOT_DIFFICULTIES: readonly TriviaBotDifficulty[] = [
-  'BEGINNER',
-  'NORMAL',
-  'EXPERT',
-  'MIXED',
-];
+export const TRIVIA_BOT_SKILL_LABELS: Record<TriviaBotSkill, string> = {
+  BEGINNER: 'Beginner',
+  NORMAL: 'Normal',
+  EXPERT: 'Expert',
+};
 
-export const TRIVIA_BOT_DIFFICULTY_OPTIONS: ReadonlyArray<{
-  id: TriviaBotDifficulty;
-  label: string;
-}> = [
-  { id: 'BEGINNER', label: 'Beginner' },
-  { id: 'NORMAL', label: 'Normal' },
-  { id: 'EXPERT', label: 'Expert' },
-  { id: 'MIXED', label: 'Mixed' },
-];
+/**
+ * What each bot knows, by its name in utils/botNames.ts: Expert in its best leagues, Beginner in its weak ones and
+ * Normal in the rest. Every league has 5 or 6 of each, so no league is the easy pick.
+ */
+const TRIVIA_BOT_LEAGUES: Record<string, { best: readonly LeagueName[]; weak: readonly LeagueName[] }> = {
+  Popeye: { best: ['Premier League', 'Bundesliga'], weak: ['La Liga', 'Serie A'] },
+  Scooby: { best: ['World League', 'La Liga', 'Ligue 1'], weak: ['Champions League', 'Premier League'] },
+  Snoopy: { best: ['Serie A', 'Champions League'], weak: ['World League', 'Ligue 1', 'Bundesliga'] },
+  Garfield: { best: ['Bundesliga', 'La Liga'], weak: ['Ligue 1', 'Champions League'] },
+  Pikachu: { best: ['World League', 'Ligue 1', 'Serie A'], weak: ['Bundesliga', 'Premier League'] },
+  Sonic: { best: ['Champions League', 'Premier League'], weak: ['La Liga', 'Serie A'] },
+  Daffy: { best: ['Premier League', 'La Liga'], weak: ['World League', 'Serie A', 'Bundesliga'] },
+  Bugs: { best: ['Serie A', 'Bundesliga'], weak: ['Champions League', 'Premier League'] },
+  Shrek: { best: ['World League', 'Premier League', 'Bundesliga'], weak: ['Ligue 1', 'La Liga'] },
+  Homer: { best: ['La Liga', 'Ligue 1'], weak: ['World League', 'Bundesliga', 'Champions League'] },
+  Stitch: { best: ['Serie A', 'Champions League'], weak: ['Ligue 1', 'Premier League'] },
+  Simba: { best: ['World League', 'Bundesliga', 'La Liga'], weak: ['Serie A', 'Ligue 1'] },
+  Goku: { best: ['Ligue 1', 'Serie A'], weak: ['World League', 'La Liga', 'Premier League'] },
+  Naruto: { best: ['Champions League', 'Premier League'], weak: ['La Liga', 'Serie A'] },
+  Dexter: { best: ['World League', 'Ligue 1', 'La Liga'], weak: ['Champions League', 'Bundesliga'] },
+  Goofy: { best: ['Serie A', 'Champions League'], weak: ['World League', 'Ligue 1', 'Bundesliga'] },
+};
+
+export function getTriviaBotSkill(botName: string, league: LeagueName): TriviaBotSkill {
+  const leagues = TRIVIA_BOT_LEAGUES[botName];
+  if (leagues?.best.includes(league)) return 'EXPERT';
+  if (leagues?.weak.includes(league)) return 'BEGINNER';
+  return 'NORMAL';
+}
 
 export const TRIVIA_DIFFICULTY_META: Record<
   TriviaDifficulty,
@@ -86,10 +105,3 @@ export const TRIVIA_DIFFICULTY_META: Record<
     shortDesc: 'Tougher challenges with Elite match-winners.',
   },
 };
-
-export function normalizeTriviaBotDifficulty(raw?: string | null): TriviaBotDifficulty {
-  if (raw === 'BEGINNER' || raw === 'NORMAL' || raw === 'EXPERT' || raw === 'MIXED') {
-    return raw;
-  }
-  return 'NORMAL';
-}

@@ -123,7 +123,6 @@ app.post('/api/rooms', (req, res) => {
       nbaMode?: string;
       auctionBudget?: number;
       auctionPriceOverrides?: Record<string, number>;
-      triviaBotDifficulty?: string;
     };
     const created = roomManager.createRoom({
       displayName: body.displayName,
@@ -134,7 +133,6 @@ app.post('/api/rooms', (req, res) => {
       nbaMode: body.nbaMode as any,
       auctionBudget: body.auctionBudget,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
-      triviaBotDifficulty: body.triviaBotDifficulty as any,
     });
     res.status(201).json(created);
   } catch (err) {
