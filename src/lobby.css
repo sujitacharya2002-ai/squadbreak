@@ -375,25 +375,6 @@ html[data-screen='portrait'] .lob-col--wide {
 .lob-mode:hover:not(:disabled) img {
   opacity: 1;
 }
-.lob-mode--trivia::after {
-  background:
-    radial-gradient(circle at 80% 25%, rgba(16, 185, 129, 0.42), transparent 58%),
-    linear-gradient(180deg, rgba(2, 18, 34, 0.25) 20%, rgba(2, 10, 34, 0.94) 100%);
-}
-.lob-mode-emblem {
-  position: absolute;
-  z-index: 1;
-  right: var(--pad);
-  bottom: var(--pad);
-  display: grid;
-  place-items: center;
-  width: calc(var(--icon) * 1.9);
-  height: calc(var(--icon) * 1.9);
-  border-radius: 50%;
-  background: rgba(16, 185, 129, 0.2);
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  color: #34d399;
-}
 .lob-mode-copy {
   position: absolute;
   z-index: 1;
@@ -446,9 +427,9 @@ html:not([data-screen='wide']) .lob-mode strong {
 html:not([data-screen='wide']) .lob-mode small {
   font-size: 10px;
 }
-html:not([data-screen='wide']) .lob-mode-emblem {
-  width: calc(var(--icon) * 1.45);
-  height: calc(var(--icon) * 1.45);
+/* The square card on an upright phone: keep the football clear of the tick */
+html[data-screen='portrait'] .lob-mode--trivia img {
+  object-position: 84% 50%;
 }
 html[data-screen='portrait'] .lob-modes {
   flex: none;

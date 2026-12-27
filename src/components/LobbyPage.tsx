@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Bot,
   BookOpen,
-  Brain,
   Check,
   CirclePlay,
   Copy,
@@ -54,7 +53,7 @@ const DEFAULT_COINS = AUCTION_DEFAULT_CONFIG.startingCoins;
 const MODE_CARDS = [
   { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
   { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
-  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/stadium-night.jpg`, accent: 'trivia' },
+  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/mode-trivia.jpg`, accent: 'trivia' },
 ] as const;
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
@@ -387,11 +386,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                     onClick={() => selectMode(card.id)}
                   >
                     <img src={card.photo} alt="" />
-                    {card.accent === 'trivia' && (
-                      <span className="lob-mode-emblem" aria-hidden="true">
-                        <Brain />
-                      </span>
-                    )}
                     {mode.id === card.id && (
                       <i aria-hidden="true">
                         <Check />
