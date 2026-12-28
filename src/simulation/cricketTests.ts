@@ -279,7 +279,27 @@ function testOverseasLimit() {
   assert.ok(legends.length > 0 && legends.every((l) => l.nationality === 'India'), 'Trades keep the limit too');
 }
 
+/** Managers with coins who never buy: the auction still ends, after a warning. */
+function testAuctionEndsWhenNobodyBuys() {
+  const mgr = new MultiplayerRoomManager(() => {}, () => {});
+  const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: 'INTERNATIONAL', cricketModeId: 'mode-auction' });
+  mgr.joinRoom(room.code, { displayName: 'Guest' });
+  mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: 2, fillWithBots: false } });
+  mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
+  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
+  const read = () => mgr.getSnapshotForSeat(room.code, 0)!;
+  for (let turn = 1; turn <= 6; turn++) {
+    const { status, match } = read();
+    assert.equal(status, 'PLAYING', `Ended before pass ${turn}`);
+    assert.ok(match?.kind === 'soccer');
+    assert.equal(match.logs.some((line) => line.startsWith('Nobody is buying')), turn > 4);
+    assert.equal(mgr.handleWsMessage(room.code, match.activeSeatIndex, { type: 'AUCTION_PASS_TURN' }), null);
+  }
+  assert.equal(read().status, 'ENDED');
+}
+
 testPlayerList();
+testAuctionEndsWhenNobodyBuys();
 testOverseasLimit();
 testMatchStart();
 testPowerCards();

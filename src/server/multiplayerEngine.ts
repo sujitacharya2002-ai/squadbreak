@@ -193,6 +193,8 @@ const NBA_POSITIONS: NbaPosition[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_SOCCER_TURNS = 9999;
 const SOCCER_TURN_DURATION_SEC = 60;
+/** An auction ends when every manager passes this many turns in a row */
+const AUCTION_IDLE_ROUNDS = 3;
 const MIN_NBA_BUZZER_TURN = 2;
 
 function resolveSoccerModeId(raw?: string | null): GameModeId {
@@ -370,6 +372,8 @@ interface InternalAuctionMatchData {
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
   eliminatedSeats: number[];
+  /** Regular turns in a row that ended with no bid, trade or signing by anyone, and the squads they left */
+  idleTurns?: { count: number; squads: string };
 }
 
 interface InternalHotRushEvent {
@@ -3604,6 +3608,35 @@ export class MultiplayerRoomManager {
     }
   }
 
+  /**
+   * Managers who can afford a player but want none would pass forever. The auction ends once every
+   * active manager has passed AUCTION_IDLE_ROUNDS turns in a row and nobody's squad has changed.
+   */
+  private endAuctionIfNobodyBuys(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData
+  ): boolean {
+    const squads = JSON.stringify([
+      auc.lotCounter,
+      Object.values(match.seatMatches).map((sm) =>
+        Object.values(sm.pitchSlots).map((card) => card?.athleteId)
+      ),
+    ]);
+    const count = auc.idleTurns?.squads === squads ? auc.idleTurns.count + 1 : 1;
+    auc.idleTurns = { count, squads };
+    const managers = this.getActiveAuctionSeatIndices(room, auc).length;
+    if (count >= managers * AUCTION_IDLE_ROUNDS) {
+      this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'Nobody Is Buying');
+      return true;
+    }
+    if (count === managers * (AUCTION_IDLE_ROUNDS - 1)) {
+      match.logs.unshift('Nobody is buying. The auction ends if everyone passes once more.');
+      match.logs = match.logs.slice(0, 14);
+    }
+    return false;
+  }
+
   /** Whether a manager has the coins for a bid, and a place in the squad for the player. */
   private canSeatBid(match: InternalSoccerMatch, seatIndex: number, card: PlayerCard, price: number): boolean {
     const sm = match.seatMatches[seatIndex];
@@ -5132,6 +5165,7 @@ export class MultiplayerRoomManager {
         });
         match.logs.unshift(`${actorName} ended their turn without making a purchase.`);
         match.logs = match.logs.slice(0, 14);
+        if (this.endAuctionIfNobodyBuys(room, match, auc)) return null;
         auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
           room,
           auc,
