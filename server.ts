@@ -21,6 +21,10 @@ import {
   syncNba2kPlayers,
 } from './src/server/nba2kApiService.ts';
 import {
+  getNbaTriviaBankStats,
+  warmNbaTriviaBank,
+} from './src/server/nbaTriviaQuestionBank.ts';
+import {
   getNflApiStatus,
   getNflGames,
   getNflPlayerStats,
@@ -215,8 +219,19 @@ app.post('/api/nba/sync', async (_req, res) => {
   }
 });
 
-// Warm-sync the live NBA 2K roster on boot without blocking server startup.
+app.get('/api/nba/trivia/stats', (_req, res) => {
+  res.json(getNbaTriviaBankStats());
+});
+
+// Warm-sync the live NBA 2K roster and NBA 85,000-question trivia bank on boot without blocking startup.
 void syncNba2kPlayers({ force: false });
+setTimeout(() => {
+  try {
+    warmNbaTriviaBank();
+  } catch {
+    // Non-fatal; bank initializes lazily on first query.
+  }
+}, 250);
 
 app.get('/api/nfl/status', (_req, res) => {
   res.json(getNflApiStatus());
