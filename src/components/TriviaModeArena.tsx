@@ -21,6 +21,7 @@ import {
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import {
   getCardRarityKey,
+  getHotTeammateGroupLabel,
   isSpecialPlayerTeammate,
 } from '../data/playerMetadata';
 import {
@@ -546,7 +547,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 </div>
               ) : (
                 <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
-                  Need 3 {sm.specialCard?.club ?? `Hot ${teamWord}`} teammates
+                  Need 3 {getHotTeammateGroupLabel(sm.specialCard) || `Hot ${teamWord}`} teammates
                 </div>
               )}
             </ArenaPanel>

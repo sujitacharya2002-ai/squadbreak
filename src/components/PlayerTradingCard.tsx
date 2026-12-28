@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import { CardTier, PlayerCard, Position } from '../data/gddData';
+import { getHotTeammateGroupLabel } from '../data/playerMetadata';
 import { getCricketPlayer } from '../data/cricketMatch';
 import type { CardKit } from '../data/showcaseCards';
 import { CountryFlag } from './CountryFlag';
@@ -1645,7 +1646,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
     ? {
         type: 'button' as const,
         onClick,
-        title: `Hot Player: ${card.name} (${cricketPlayer || kit?.label ? '' : `#${shirtNumber} · `}${card.club}) · Click for Hot Player & Rules`,
+        title: `Hot Player: ${card.name} (${cricketPlayer || kit?.label ? '' : `#${shirtNumber} · `}${getHotTeammateGroupLabel(card)}) · Click for Hot Player & Rules`,
       }
     : {};
 

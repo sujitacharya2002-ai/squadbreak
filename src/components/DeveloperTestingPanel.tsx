@@ -11,6 +11,7 @@ import type { LeagueName, PlayerCard } from '../data/gddData';
 import { GAME_MODES_REGISTRY, type GameModeDefinition, type GameModeId } from '../data/gameModesRegistry';
 import { POWER_CARDS_REGISTRY, type PowerCardId } from '../data/powerCardsRegistry';
 import {
+  getHotTeammateGroupLabel,
   getPlayerAge,
   getPlayerContinent,
   getSinglePlayerCardBasePoints,
@@ -306,7 +307,7 @@ export const DeveloperTestingPanel: React.FC<DeveloperTestingPanelProps> = ({
               filters={
                 specialCard ? (
                   <div className="px-3 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 font-mono text-[11px] text-amber-200">
-                    Special: {specialCard.name} ({specialCard.club})
+                    Special: {specialCard.name} ({getHotTeammateGroupLabel(specialCard)})
                   </div>
                 ) : undefined
               }

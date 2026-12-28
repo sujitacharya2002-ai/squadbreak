@@ -23,7 +23,13 @@ import {
   POWER_CARD_BY_ID,
   type PowerCardId,
 } from '../data/powerCardsRegistry.ts';
-import { getCardRarityKey, isLegendCard, isSpecialPlayerTeammate } from '../data/playerMetadata.ts';
+import {
+  getCardRarityKey,
+  getHotTeammateGroupKey,
+  getHotTeammateGroupLabel,
+  isLegendCard,
+  isSpecialPlayerTeammate,
+} from '../data/playerMetadata.ts';
 import { CARTOON_BOT_NAMES } from '../utils/botNames.ts';
 import {
   evaluateSquadMetrics,
@@ -1594,9 +1600,13 @@ export class MultiplayerRoomManager {
 
       if (modeDef.id === 'mode-auction') {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
-        const clubCounts = new Map<string, number>();
-        activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
-        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
+        const groupCounts = new Map<string, number>();
+        activeCatalog.forEach((c) => {
+          const gKey = getHotTeammateGroupKey(c);
+          groupCounts.set(gKey, (groupCounts.get(gKey) ?? 0) + 1);
+        });
+        const minGroupSize = effectiveLeague === 'World Cup' ? 8 : 4;
+        const eligibleSpecial = activeCatalog.filter((c) => (groupCounts.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
         const spPool = eligibleSpecial.length > 0 ? eligibleSpecial : activeCatalog;
         const specialCard = spPool[Math.floor(Math.random() * spPool.length)] ?? null;
 
@@ -1734,15 +1744,19 @@ export class MultiplayerRoomManager {
             eliminatedSeats: [],
           },
           logs: [
-            `Auction Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Starting coins: ${auctionConfig.startingCoins}. ${finalSeats[0]?.displayName ?? 'Host'}'s turn — pick a position deck to browse the Player Market!`,
+            `Auction Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${auctionConfig.startingCoins}. ${finalSeats[0]?.displayName ?? 'Host'}'s turn — pick a position deck to browse the Player Market!`,
           ],
         };
         room.match = auctionMatch;
       } else if (modeDef.id === 'mode-trivia') {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
-        const clubCounts = new Map<string, number>();
-        activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
-        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
+        const groupCounts = new Map<string, number>();
+        activeCatalog.forEach((c) => {
+          const gKey = getHotTeammateGroupKey(c);
+          groupCounts.set(gKey, (groupCounts.get(gKey) ?? 0) + 1);
+        });
+        const minGroupSize = effectiveLeague === 'World Cup' ? 8 : 4;
+        const eligibleSpecial = activeCatalog.filter((c) => (groupCounts.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
         const spPool = eligibleSpecial.length > 0 ? eligibleSpecial : activeCatalog;
         const specialCard = spPool[Math.floor(Math.random() * spPool.length)] ?? null;
 
@@ -1884,7 +1898,7 @@ export class MultiplayerRoomManager {
             botSkillBySeat,
           },
           logs: [
-            `Trivia Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Target: 85+ PTS & 3 Hot Teammates. ${firstName} goes first!`,
+            `Trivia Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Target: 85+ PTS & 3 Hot Teammates. ${firstName} goes first!`,
           ],
         };
         room.match = triviaMatch;
@@ -1904,9 +1918,13 @@ export class MultiplayerRoomManager {
         }
 
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
-        const clubCounts = new Map<string, number>();
-        activeCatalog.forEach((c) => clubCounts.set(c.club, (clubCounts.get(c.club) ?? 0) + 1));
-        const eligibleSpecial = activeCatalog.filter((c) => (clubCounts.get(c.club) ?? 0) >= 4);
+        const groupCounts = new Map<string, number>();
+        activeCatalog.forEach((c) => {
+          const gKey = getHotTeammateGroupKey(c);
+          groupCounts.set(gKey, (groupCounts.get(gKey) ?? 0) + 1);
+        });
+        const minGroupSize = effectiveLeague === 'World Cup' ? 8 : 4;
+        const eligibleSpecial = activeCatalog.filter((c) => (groupCounts.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
         const spPool =
           eligibleSpecial.length > 0
             ? eligibleSpecial

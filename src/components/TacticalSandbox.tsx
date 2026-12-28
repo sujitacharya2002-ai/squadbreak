@@ -74,6 +74,8 @@ import {
   TEAMMATE_SYNERGY_RULES,
 } from '../config/rulesConfig';
 import {
+  getHotTeammateGroupKey,
+  getHotTeammateGroupLabel,
   getSinglePlayerCardBasePoints,
   isLegendCard,
   isSpecialPlayerTeammate,
@@ -814,10 +816,14 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       rng
     );
 
-    const leagueBase = getLeagueCatalog(targetLeague, false);
-    const clubFreq = new Map<string, number>();
-    leagueBase.forEach((c) => clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1));
-    const eligibleSpecial = leagueBase.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+    const leagueBase = getLeagueCatalog(targetLeague, false).filter((c) => !isLegendCard(c));
+    const groupFreq = new Map<string, number>();
+    leagueBase.forEach((c) => {
+      const gKey = getHotTeammateGroupKey(c);
+      groupFreq.set(gKey, (groupFreq.get(gKey) ?? 0) + 1);
+    });
+    const minGroupSize = targetLeague === 'World Cup' ? 8 : 4;
+    const eligibleSpecial = leagueBase.filter((c) => (groupFreq.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
     const basePool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueBase;
     const nonRepeatingPool =
       isRegame && specialCard && basePool.length > 1
@@ -1550,7 +1556,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
       if (specialCard) setHotPlayerRevealModalCard(specialCard);
       playGameUpChime(soundEnabled);
       pushLog(
-        `Objective 1 Complete: 5+ Gold+ achieved! Hot Player revealed: ${specialCard?.name ?? 'Unknown'} (${specialCard?.club ?? ''}) — turn passed.`
+        `Objective 1 Complete: 5+ Gold+ achieved! Hot Player revealed: ${specialCard?.name ?? 'Unknown'} (${getHotTeammateGroupLabel(specialCard)}) — turn passed.`
       );
       advanceToBots(nextDecks, nextDiscard, nextPitchSlots);
       return true;
@@ -2859,7 +2865,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                         {effectiveSpecialCard ? (
                           <div className="space-y-0.5 shrink-0">
                             <div className="font-mono text-[11px] text-sky-200 font-bold truncate">
-                              {effectiveSpecialCard.name} · {effectiveSpecialCard.club}
+                              {effectiveSpecialCard.name} · {getHotTeammateGroupLabel(effectiveSpecialCard)}
                             </div>
                             {activeModeDef.ruleBreakSupported && displayedScore.ruleBreakEligible && (
                               <div className="font-mono text-[10.5px] font-extrabold text-sky-300 uppercase">
@@ -2902,7 +2908,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           <div className="flex-1 min-h-0 border-t border-white/10 pt-2 flex items-center justify-center text-center px-2">
                             <p className="text-[11px] text-sky-100/80 leading-relaxed">
                               {effectiveSpecialCard
-                                ? `Collect 3 ${effectiveSpecialCard.club} teammates for Final Whistle (4+ for +10P, 5+ for +20P).`
+                                ? `Collect 3 ${getHotTeammateGroupLabel(effectiveSpecialCard)} teammates for Final Whistle (4+ for +10P, 5+ for +20P).`
                                 : 'Teammate links will appear here when a Hot Player is active.'}
                             </p>
                           </div>
@@ -4028,10 +4034,10 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
               {hotPlayerRevealModalCard.name}
             </h3>
             <p className="font-mono text-xs font-bold text-blue-300">
-              {hotPlayerRevealModalCard.club} · Objective 2 Unlocked
+              {getHotTeammateGroupLabel(hotPlayerRevealModalCard)} · Objective 2 Unlocked
             </p>
             <p className="text-xs text-slate-300 leading-relaxed pt-1">
-              Collect <strong className="text-white">3+ {hotPlayerRevealModalCard.club} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
+              Collect <strong className="text-white">3+ {getHotTeammateGroupLabel(hotPlayerRevealModalCard)} teammates</strong> while keeping 5+ Gold+ footballers (<strong className="text-blue-300">4+ = +10 PTS · 5+ = +20 PTS</strong>). Your turn has passed to the next participant.
             </p>
           </div>
         </Modal>

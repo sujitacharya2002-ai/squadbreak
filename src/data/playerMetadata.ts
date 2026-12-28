@@ -878,10 +878,33 @@ export function getPlayerAllClubsNormalized(card: PlayerCard): Set<string> {
   return clubs;
 }
 
+export function isWorldCupLeague(league: string | undefined | null): boolean {
+  return league === 'World Cup';
+}
+
+export function getHotTeammateGroupKey(card: PlayerCard | undefined | null): string {
+  if (!card) return '';
+  return isWorldCupLeague(card.league)
+    ? normalizeNationalityKey(card.nationality)
+    : normalizeClubName(card.club);
+}
+
+export function getHotTeammateGroupLabel(card: PlayerCard | undefined | null): string {
+  if (!card) return '';
+  return isWorldCupLeague(card.league)
+    ? normalizeNationalityName(card.nationality) || card.nationality
+    : card.club;
+}
+
+export function getHotTeammateGroupNoun(card: PlayerCard | undefined | null): 'country' | 'club' {
+  return isWorldCupLeague(card?.league) ? 'country' : 'club';
+}
+
 /**
  * Hot Player Teammate Definition:
- * Assigned club matches the designated Hot Player's club.
- * Legendary players also count as teammates if their assigned club matches.
+ * - In World Cup mode: plays for the same country as the designated Hot Player.
+ * - In all other Soccer leagues: assigned club matches the designated Hot Player's club.
+ * Legendary players also count as teammates if their country (World Cup) or club matches.
  * The Hot Player themselves is never a playable card or teammate.
  */
 export function isHotPlayerTeammate(
@@ -891,6 +914,11 @@ export function isHotPlayerTeammate(
   if (!hotCard) return false;
   if (card.athleteId === hotCard.athleteId) return false;
   if (card.name.trim().toLowerCase() === hotCard.name.trim().toLowerCase()) return false;
+  if (isWorldCupLeague(hotCard.league)) {
+    const hotNat = normalizeNationalityKey(hotCard.nationality);
+    if (!hotNat) return false;
+    return normalizeNationalityKey(card.nationality) === hotNat;
+  }
   const hotClub = normalizeClubName(hotCard.club);
   if (!hotClub) return false;
   return normalizeClubName(card.club) === hotClub;

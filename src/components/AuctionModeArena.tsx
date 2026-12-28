@@ -31,6 +31,7 @@ import {
 } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import {
+  getHotTeammateGroupLabel,
   getSinglePlayerCardBasePoints,
   isLegendCard,
   isSpecialPlayerTeammate,
@@ -1683,7 +1684,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ) : (
                   <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1">
                     <p className="text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-snug">
-                      Need 3 {sm.specialCard?.club ?? `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates
+                      Need 3 {getHotTeammateGroupLabel(sm.specialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates
                     </p>
                   </div>
                 )}

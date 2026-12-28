@@ -3,6 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { getCricketPlayer } from '../data/cricketMatch';
 import type { PlayerCard } from '../data/gddData';
+import { getHotTeammateGroupLabel, isWorldCupLeague } from '../data/playerMetadata';
 import type { CardKit } from '../data/showcaseCards';
 import { CountryFlag } from './CountryFlag';
 import { SpecialHeroCard } from './PlayerTradingCard';
@@ -78,13 +79,14 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
         <div>
           <h3>{card.name}</h3>
           <p>
-            <b>{card.club}</b>
+            <b>{isWorldCupLeague(card.league) ? getHotTeammateGroupLabel(card) : card.club}</b>
             <span>{card.fc27Position || card.position}</span>
-            {card.nationality && (
+            {card.nationality && !isWorldCupLeague(card.league) && (
               <span>
                 <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
               </span>
             )}
+            {isWorldCupLeague(card.league) && card.club && <span>{card.club}</span>}
           </p>
         </div>
         {!kit && !getCricketPlayer(card) && <PlayerStats card={card} />}
@@ -93,7 +95,7 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
             <strong>
               {teammates}/{requiredForFinalWhistle}
             </strong>
-            <span>{card.club} teammates to win</span>
+            <span>{getHotTeammateGroupLabel(card)} teammates to win</span>
           </div>
           <ul>
             <li>
