@@ -21,8 +21,13 @@ import type {
   Nba10PowerCardId,
   Nba10SlotId,
 } from './nba10.ts';
+import type {
+  Nfl11MatchSnapshot,
+  Nfl11PowerCardId,
+  Nfl11SlotId,
+} from './nfl11.ts';
 
-export type RoomSport = 'soccer' | 'nba' | 'cricket';
+export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
 export interface MultiplayerRoomConfig {
   sport: RoomSport;
@@ -32,6 +37,7 @@ export interface MultiplayerRoomConfig {
   cricketLeague?: CricketLeagueId;
   cricketModeId?: SharedSportModeId;
   basketballModeId?: SharedSportModeId;
+  nflModeId?: SharedSportModeId;
   maxPlayers: number;
   fillWithBots: boolean;
   auctionBudget?: number;
@@ -542,7 +548,7 @@ export interface MultiplayerRoomSnapshot {
   isHost: boolean;
   config: MultiplayerRoomConfig;
   seats: RoomSeatInfo[];
-  match: SoccerMatchSnapshot | NbaMatchSnapshot | Nba10MatchSnapshot | null;
+  match: SoccerMatchSnapshot | NbaMatchSnapshot | Nba10MatchSnapshot | Nfl11MatchSnapshot | null;
   createdAt: number;
 }
 
@@ -672,6 +678,36 @@ export type ClientWsMessage =
       sessionId: string;
       playerId: string;
       slotKey: Nba10SlotId;
+    }
+  // NFL Starting 11 Match actions (Auction & Mystery)
+  | { type: 'NFL11_SWAP_SLOTS'; fromSlot: Nfl11SlotId; toSlot: Nfl11SlotId }
+  | { type: 'NFL11_ACTIVATE_BONUS_POWER'; powerId: Nfl11PowerCardId }
+  | {
+      type: 'NFL11_EXECUTE_TRADE_POWER';
+      powerId: 'CLUBSIDE' | 'GOLDEN_GRIDIRON';
+      slotKey: Nfl11SlotId;
+      legendId: string;
+    }
+  | { type: 'NFL11_CALL_FINISH' }
+  | { type: 'NFL11_MYSTERY_REVEAL_SLOT'; slotKey: Nfl11SlotId }
+  | { type: 'NFL11_MYSTERY_SHUFFLE' }
+  | { type: 'NFL11_MYSTERY_DRAW' }
+  | { type: 'NFL11_MYSTERY_TAKE_DISCARD' }
+  | { type: 'NFL11_MYSTERY_PLACE_DRAWN'; slotKey: Nfl11SlotId }
+  | { type: 'NFL11_MYSTERY_DISCARD_DRAWN' }
+  | { type: 'NFL11_MYSTERY_SNATCH_ATTEMPT'; targetSeatIndex: number }
+  | { type: 'NFL11_MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: Nfl11SlotId }
+  | { type: 'NFL11_AUCTION_PICK_DECK' }
+  | { type: 'NFL11_AUCTION_NOMINATE'; playerId: string; openingBid?: number }
+  | { type: 'NFL11_AUCTION_PLACE_BID'; amount: number }
+  | { type: 'NFL11_AUCTION_PASS_BID' }
+  | { type: 'NFL11_AUCTION_ASSIGN_LOT'; slotKey: Nfl11SlotId }
+  | { type: 'NFL11_AUCTION_ROULETTE_ACTIVATE' }
+  | {
+      type: 'NFL11_AUCTION_ROULETTE_CONFIRM';
+      sessionId: string;
+      playerId: string;
+      slotKey: Nfl11SlotId;
     };
 
 export type ServerWsMessage =
