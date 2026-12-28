@@ -7,6 +7,7 @@ import {
   PlayerCard,
   Position,
   getLeagueCatalog,
+  drawNextFormation,
   resolveFormation,
 } from '../data/gddData';
 import { AUCTION_MODE_DEF } from '../data/gameModesRegistry';
@@ -1733,7 +1734,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
           createInitialLocalAuctionState(
             league,
             playerCount,
-            initialFormation,
+            drawNextFormation(prev.seats[0].formationId, getMatchRng()),
             prev.matchNumber + 1
           )
         );

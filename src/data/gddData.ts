@@ -1338,6 +1338,12 @@ export const FORMATIONS: FormationSpec[] = [
   },
 ];
 
+/** A random formation, never the one just played. */
+export function drawNextFormation(previousId: string, rng: () => number = Math.random): FormationSpec {
+  const others = FORMATIONS.filter((f) => f.id !== previousId);
+  return others[Math.floor(rng() * others.length)];
+}
+
 export function resolveFormation(idOrCode?: string | null): FormationSpec {
   if (!idOrCode) return FORMATIONS[0];
   if (idOrCode === CRICKET_XI.id || idOrCode === CRICKET_XI.code) return CRICKET_XI;

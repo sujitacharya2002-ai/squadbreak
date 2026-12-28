@@ -51,6 +51,7 @@ import {
   buildSingleLeagueMatchPool,
   getLeagueCatalog,
   normalizeDomesticLeague,
+  drawNextFormation,
   resolveFormation,
 } from '../data/gddData';
 import {
@@ -1014,13 +1015,13 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     }
   };
 
-  // Instant Regame: replay immediately with the exact same Mode, League, Players & Formation
+  // Instant Regame: replay immediately with the same Mode, League & Players, in a new formation
   const handleRegameSameSettings = () => {
     clearBotTimer();
     xpAwardedRef.current = false;
     tutorialShownAfterRevealRef.current = false;
     setIsOverlayMode(true);
-    dealFreshMatch(playerFormation, true);
+    dealFreshMatch(drawNextFormation(playerFormation.id, getMatchRng()), true);
   };
 
   const resetToSetupStepOne = () => {

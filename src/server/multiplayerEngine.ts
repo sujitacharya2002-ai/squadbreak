@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   FORMATIONS,
+  type FormationSpec,
   buildSingleLeagueMatchPool,
   getLeagueCatalog,
   resolveFormation,
@@ -311,6 +312,23 @@ function shuffle<T>(arr: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+/**
+ * Draws a random formation for every seat, each one different while there are enough of them.
+ * In a rematch nobody gets the formation they just played.
+ */
+function drawSeatFormations(
+  seats: readonly InternalSeat[],
+  formations: readonly FormationSpec[],
+  isRematch: boolean
+): FormationSpec[] {
+  let deck = shuffle([...formations]);
+  return seats.map((seat) => {
+    if (deck.length === 0) deck = shuffle([...formations]);
+    const fresh = isRematch ? deck.findIndex((f) => f.id !== seat.formationId) : 0;
+    return deck.splice(Math.max(0, fresh), 1)[0];
+  });
 }
 
 function evaluateNbaSeatScore(
@@ -1615,13 +1633,7 @@ export class MultiplayerRoomManager {
           rarityPrices: room.config.auctionPriceOverrides,
         });
 
-        const shuffledFormations = shuffle(matchFormations);
-        const seatFormations = finalSeats.map(
-          (s, idx) =>
-            matchFormations.find((f) => f.id === s.formationId) ??
-            shuffledFormations[idx % shuffledFormations.length] ??
-            matchFormations[0]
-        );
+        const seatFormations = drawSeatFormations(finalSeats, matchFormations, room.matchNumber > 1);
 
         const { pitchSlotsBySeat, remainingPool } = createBalancedAuctionStartingXIs({
           league: effectiveLeague,
@@ -1760,13 +1772,7 @@ export class MultiplayerRoomManager {
         const spPool = eligibleSpecial.length > 0 ? eligibleSpecial : activeCatalog;
         const specialCard = spPool[Math.floor(Math.random() * spPool.length)] ?? null;
 
-        const shuffledFormations = shuffle(matchFormations);
-        const seatFormations = finalSeats.map(
-          (s, idx) =>
-            matchFormations.find((f) => f.id === s.formationId) ??
-            shuffledFormations[idx % shuffledFormations.length] ??
-            matchFormations[0]
-        );
+        const seatFormations = drawSeatFormations(finalSeats, matchFormations, room.matchNumber > 1);
 
         const { pitchSlotsBySeat, remainingPool } = createBalancedAuctionStartingXIs({
           league: effectiveLeague,
@@ -1949,7 +1955,7 @@ export class MultiplayerRoomManager {
           ATK: shuffle(playablePool.filter((c) => c.position === 'ATK')),
         };
 
-        const shuffledFormations = shuffle(matchFormations);
+        const seatFormations = drawSeatFormations(finalSeats, matchFormations, room.matchNumber > 1);
         const seatMatches: Record<number, InternalSoccerSeatMatch> = {};
         const globalDealtIds = new Set<string>(specialCard ? [specialCard.athleteId] : []);
         const globalDealtNames = new Set<string>(specialNorm ? [specialNorm] : []);
@@ -1961,7 +1967,7 @@ export class MultiplayerRoomManager {
         };
 
         finalSeats.forEach((s, seatOrderIdx) => {
-          const frm = shuffledFormations[seatOrderIdx % shuffledFormations.length] ?? matchFormations[0];
+          const frm = seatFormations[seatOrderIdx];
           s.formationId = frm.id;
           const pitchSlots: Record<string, PlayerCard | null> = {};
           for (const pos of POSITIONS) {
