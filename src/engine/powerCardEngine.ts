@@ -1,5 +1,5 @@
 import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
-import { getLeagueLegends } from '../data/gddData.ts';
+import { getAllCombinedWorldLegends, getLeagueLegends } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import { isCricketPowerCardId } from '../data/cricketConfig.ts';
 import { fitsOverseasLimit } from '../data/cricketMatch.ts';
@@ -160,7 +160,7 @@ export function shouldRestrictLegendsToSelectedLeague(
   league: LeagueName
 ): boolean {
   if (mode?.id === 'mode-balance') return true;
-  return league !== 'World League' && league !== 'Champions League';
+  return league !== 'Champions League';
 }
 
 export function shouldRestrictLegendsToSelectedLeagueForPower(
@@ -168,8 +168,8 @@ export function shouldRestrictLegendsToSelectedLeagueForPower(
   league: LeagueName,
   _powerId: PowerCardId
 ): boolean {
-  // Whenever playing in a specific country's league (not World League / Champions League),
-  // EVERY Legend exchange power card restricts available Legends strictly to that league.
+  // Whenever playing in a domestic league or World Cup (not Champions League),
+  // Legend exchange power cards restrict available Legends strictly to that pool.
   return shouldRestrictLegendsToSelectedLeague(mode, league);
 }
 
@@ -182,7 +182,7 @@ function getSortedBaseLegendPool(
   const key = restrictToSelectedLeague ? `L:${league}` : 'WORLD_EXT';
   const rawSource = restrictToSelectedLeague
     ? getLeagueLegends(league)
-    : getLeagueLegends('World League');
+    : getAllCombinedWorldLegends();
   const cached = sortedLegendPoolCache.get(key);
   if (cached && cached.sourceLen === rawSource.length) {
     return cached.sorted;

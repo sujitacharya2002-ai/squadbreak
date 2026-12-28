@@ -71,13 +71,13 @@ export function runAutomatedRuleTests(): RuleTestSuiteReport {
     `Discovered ${adaptedModes.length}/${GAME_MODES_REGISTRY.length} modes.`
   );
 
-  // 2. Balanced Mode locked leagues (Champions League & World League MUST stay locked)
+  // 2. Balanced Mode locked leagues (Champions League & World Cup MUST stay locked)
   const bal = universalGameModeRegistry.getMode('mode-balance');
   assert(
-    'Balanced Mode locks Champions League and World League',
+    'Balanced Mode locks Champions League and World Cup',
     bal.leagueCountryRestrictions.lockedLeagues.includes('Champions League') &&
-      bal.leagueCountryRestrictions.lockedLeagues.includes('World League') &&
-      !universalGameModeRegistry.isLeagueAllowedForMode('mode-balance', 'World League') &&
+      bal.leagueCountryRestrictions.lockedLeagues.includes('World Cup') &&
+      !universalGameModeRegistry.isLeagueAllowedForMode('mode-balance', 'World Cup') &&
       !universalGameModeRegistry.isLeagueAllowedForMode('mode-balance', 'Champions League'),
     `Locked leagues: ${bal.leagueCountryRestrictions.lockedLeagues.join(', ')}`
   );

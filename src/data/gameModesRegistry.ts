@@ -129,7 +129,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     xpReward: 100,
     ruleBreakSupported: false,
     recommendedLeague: 'Premier League',
-    lockedLeagues: ['Champions League', 'World League'],
+    lockedLeagues: ['Champions League', 'World Cup'],
     koThreshold: MODE_SCORING_RULES.BALANCED.koThreshold,
     allowLegendJokers: true,
     mastery: {
@@ -163,7 +163,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 20,
     xpReward: 150,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 5,
       powerCardId: 'GOLDMAN',
@@ -195,7 +195,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 20,
     xpReward: 200,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 7,
       powerCardId: 'CHEMISTRY',
@@ -229,7 +229,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 30,
     xpReward: 250,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 7,
       powerCardId: 'COUNTRYMEN',
@@ -263,7 +263,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 30,
     xpReward: 300,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 10,
       powerCardId: 'ELITE_SQUAD',
@@ -299,7 +299,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 30,
     xpReward: 350,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 10,
       powerCardId: 'TEN_PLUS',
@@ -342,7 +342,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 40,
     xpReward: 400,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 12,
       powerCardId: 'EURO_GLORY',
@@ -386,7 +386,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 40,
     xpReward: 450,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 12,
       powerCardId: 'AMERICAN_CAPTAIN',
@@ -431,7 +431,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 40,
     xpReward: 500,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 15,
       powerCardId: 'SAVANNAH',
@@ -477,7 +477,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 50,
     xpReward: 600,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 15,
       powerCardId: 'RISING_SUN',
@@ -525,7 +525,7 @@ export const GAME_MODES_REGISTRY: GameModeDefinition[] = [
     maxDirectBonus: 50,
     xpReward: 750,
     ruleBreakSupported: true,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     mastery: {
       requiredWins: 20,
       powerCardId: 'WORLD_CHAMPIONS',

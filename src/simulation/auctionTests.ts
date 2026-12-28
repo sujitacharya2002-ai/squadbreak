@@ -994,9 +994,9 @@ function runAllAuctionTests() {
           `${powerId} must restrict Legends to La Liga`
         );
         assert.equal(
-          shouldRestrictLegendsToSelectedLeagueForPower(AUCTION_MODE_DEF, 'World League', powerId),
-          false,
-          `${powerId} should allow cross-league Legends in World League`
+          shouldRestrictLegendsToSelectedLeagueForPower(AUCTION_MODE_DEF, 'World Cup', powerId),
+          true,
+          `${powerId} should restrict Legends to retired international World Cup winners in World Cup`
         );
         assert.equal(
           shouldRestrictLegendsToSelectedLeagueForPower(AUCTION_MODE_DEF, 'Champions League', powerId),

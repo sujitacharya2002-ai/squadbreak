@@ -242,10 +242,21 @@ export const VERIFIED_WORLD_CUP_WINNERS = new Set<string>([
   'ea-178509', // Olivier Giroud
   'ea-167948', // Hugo Lloris
   // Active Germany 2014
-  'ea-167495', // Manuel Neuer
-  'ea-189596', // Thomas Müller
+  'ea-167495', // Manuel Neuer (retired international June 2026)
+  'ea-189596', // Thomas Müller (retired international July 2024)
   'ea-207862', // Matthias Ginter
   'ea-192318', // Mario Götze
+  // Recently retired international World Cup champions (club-active)
+  'ea-183898', // Ángel Di María (Argentina 2022)
+  'ea-192366', // Nicolás Otamendi (Argentina 2022)
+  'ath-leg-wc-messi',     // Lionel Messi (Argentina 2022, retired Aug 2026)
+  'ath-leg-wc-griezmann', // Antoine Griezmann (France 2018, retired Sep 2024)
+  'ath-leg-wc-muller',    // Thomas Müller (Germany 2014, retired Jul 2024)
+  'ath-leg-wc-lloris',    // Hugo Lloris (France 2018, retired Jan 2023)
+  'ath-leg-wc-dimaria',   // Ángel Di María (Argentina 2022, retired Jul 2024)
+  'ath-leg-wc-otamendi',  // Nicolás Otamendi (Argentina 2022, retired Jul 2026)
+  'ath-leg-wc-neuer',     // Manuel Neuer (Germany 2014, retired Jun 2026)
+  'ath-leg-wc-giroud',    // Olivier Giroud (France 2018, retired Jul 2024)
   // Retired Legends (World Cup Champions)
   'ath-leg-sa-maradona',   // Diego Maradona (1986)
   'ath-leg-beckenbauer',   // Franz Beckenbauer (1974)
@@ -503,8 +514,8 @@ function makeExtendedLegend(
     athleteId,
     name,
     nationality,
-    league: 'World League',
-    domesticLeague: 'World League',
+    league: 'World Cup',
+    domesticLeague: 'World Cup',
     club,
     position,
     fc27Position,
@@ -551,8 +562,64 @@ export const EXTENDED_WORLD_LEGENDS: PlayerCard[] = [
   makeExtendedLegend('leg-ext-batistuta', 'ath-leg-batistuta', 'Gabriel Batistuta', 'Argentina', 'Fiorentina', 'ATK', 'ST', 94, ['Power Shot+'], [86, 96, 79, 86, 42, 91]),
   makeExtendedLegend('leg-ext-riquelme', 'ath-leg-riquelme', 'Juan Román Riquelme', 'Argentina', 'Villarreal CF', 'MID', 'CAM', 93, ['Incisive Pass+'], [72, 87, 96, 95, 38, 69]),
   makeExtendedLegend('leg-ext-forlan', 'ath-leg-forlan', 'Diego Forlán', 'Uruguay', 'Atlético de Madrid', 'ATK', 'ST', 93, ['Power Shot+'], [87, 94, 85, 89, 44, 82]),
-  makeExtendedLegend('leg-ext-pele', 'ath-leg-pele', 'Pelé', 'Brazil', 'World League', 'ATK', 'CF', 98, ['Trickster+'], [95, 96, 93, 97, 56, 84]),
+  makeExtendedLegend('leg-ext-pele', 'ath-leg-pele', 'Pelé', 'Brazil', 'World Cup', 'ATK', 'CF', 98, ['Trickster+'], [95, 96, 93, 97, 56, 84]),
   makeExtendedLegend('leg-ext-romario', 'ath-leg-romario', 'Romário', 'Brazil', 'FC Barcelona', 'ATK', 'ST', 95, ['Low Driven Shot+'], [92, 96, 82, 95, 36, 72]),
+];
+
+/**
+ * All 48 qualified nations for the 2026 FIFA World Cup (normalized lowercase keys
+ * plus FC27 dataset nationality labels such as "Netherlands Antilles" for Curaçao).
+ */
+export const WORLD_CUP_2026_NATION_KEYS = new Set<string>([
+  // Hosts + Concacaf (6)
+  'canada', 'mexico', 'united states', 'usa', 'panama', 'haiti', 'curaçao', 'curacao', 'netherlands antilles',
+  // UEFA (16)
+  'england', 'france', 'germany', 'spain', 'portugal', 'netherlands', 'holland', 'belgium', 'croatia',
+  'switzerland', 'norway', 'scotland', 'austria', 'czech republic', 'czechia',
+  'bosnia and herzegovina', 'bosnia herzegovina', 'sweden', 'turkey', 'türkiye',
+  // CAF (10)
+  'morocco', 'egypt', 'algeria', 'ghana', 'ivory coast', "côte d'ivoire", "cote d'ivoire",
+  'tunisia', 'senegal', 'south africa', 'dr congo', 'congo dr', 'cape verde', 'cape verde islands',
+  // AFC (9)
+  'japan', 'south korea', 'korea republic', 'iran', 'australia', 'saudi arabia', 'qatar', 'iraq', 'uzbekistan', 'jordan',
+  // CONMEBOL (6)
+  'argentina', 'brazil', 'colombia', 'uruguay', 'ecuador', 'paraguay',
+  // OFC (1)
+  'new zealand',
+]);
+
+export function isWorldCup2026Nation(nationality: string | undefined | null): boolean {
+  if (!nationality) return false;
+  const raw = nationality.trim().toLowerCase();
+  return WORLD_CUP_2026_NATION_KEYS.has(raw) || WORLD_CUP_2026_NATION_KEYS.has(normalizeNationalityKey(nationality));
+}
+
+/**
+ * Active-club players in fc27Players.json who have won a FIFA World Cup AND
+ * officially retired from international football (moved from the WC 2026 player deck
+ * into the World Cup Legends deck).
+ */
+export const RETIRED_INTL_WC_WINNER_EA_IDS = new Set<number>([
+  183898, // Ángel Di María (Argentina 2022 · retired intl Jul 2024)
+  192366, // Nicolás Otamendi (Argentina 2022 · retired intl Jul 2026)
+  167495, // Manuel Neuer (Germany 2014 · retired intl Jun 2026)
+  178509, // Olivier Giroud (France 2018 · retired intl Jul 2024)
+]);
+
+/**
+ * Verified retired-from-international FIFA World Cup champions promoted into the
+ * World Cup Legends pool (not present as active cards in fc27Legends.json).
+ */
+export const WORLD_CUP_RETIRED_INTL_CHAMPIONS: PlayerCard[] = [
+  makeExtendedLegend('leg-wc-messi', 'ath-leg-wc-messi', 'Lionel Messi', 'Argentina', 'Inter Miami CF', 'ATK', 'RW', 95, ['Finesse Shot+', 'Incisive Pass+'], [86, 93, 94, 96, 36, 68]),
+  makeExtendedLegend('leg-wc-griezmann', 'ath-leg-wc-griezmann', 'Antoine Griezmann', 'France', 'Atlético de Madrid', 'MID', 'CAM', 90, ['Incisive Pass+'], [82, 87, 89, 89, 60, 74]),
+  makeExtendedLegend('leg-wc-muller', 'ath-leg-wc-muller', 'Thomas Müller', 'Germany', 'FC Bayern München', 'MID', 'CAM', 90, ['First Touch+'], [78, 86, 86, 84, 58, 76]),
+  makeExtendedLegend('leg-wc-lloris', 'ath-leg-wc-lloris', 'Hugo Lloris', 'France', 'Spurs', 'GK', 'GK', 89, ['Far Reach+'], [89, 88, 74, 91, 52, 86]),
+  makeExtendedLegend('leg-wc-dimaria', 'ath-leg-wc-dimaria', 'Ángel Di María', 'Argentina', 'Rosario Central', 'ATK', 'RW', 89, ['Whipped Pass+'], [84, 83, 88, 90, 48, 66]),
+  makeExtendedLegend('leg-wc-otamendi', 'ath-leg-wc-otamendi', 'Nicolás Otamendi', 'Argentina', 'River Plate', 'DEF', 'CB', 88, ['Anticipate+'], [70, 56, 68, 64, 88, 86]),
+  makeExtendedLegend('leg-wc-neuer', 'ath-leg-wc-neuer', 'Manuel Neuer', 'Germany', 'FC Bayern München', 'GK', 'GK', 91, ['Footwork+'], [88, 90, 91, 89, 52, 89]),
+  makeExtendedLegend('leg-wc-giroud', 'ath-leg-wc-giroud', 'Olivier Giroud', 'France', 'LOSC Lille', 'ATK', 'ST', 87, ['Power Header+'], [58, 87, 74, 72, 46, 88]),
+  makeExtendedLegend('leg-wc-dida', 'ath-leg-dida', 'Dida', 'Brazil', 'Milano FC', 'GK', 'GK', 90, ['Far Reach+'], [90, 88, 76, 92, 50, 88]),
 ];
 
 export function isLegendCard(card: PlayerCard): boolean {
@@ -609,17 +676,21 @@ export function isPlayerUnder23(card: PlayerCard): boolean {
 }
 
 const VERIFIED_WC_LEGEND_NAMES = new Set<string>([
-  'pelé', 'diego maradona', 'garrincha', 'jairzinho', 'rivellino', 'carlos alberto', 'ronaldo', 'ronaldo nazário',
-  'ronaldinho', 'roberto carlos', 'cafu', 'kaká', 'rivaldo', 'romário', 'dida', 'lúcio', 'gilberto silva',
+  'pelé', 'diego maradona', 'diego armando maradona', 'garrincha', 'jairzinho', 'rivellino', 'carlos alberto',
+  'ronaldo', 'ronaldo nazário', 'ronaldinho', 'roberto carlos', 'cafu', 'kaká', 'rivaldo', 'romário', 'dida',
+  'lúcio', 'dunga', 'gilberto silva',
   'franz beckenbauer', 'gerd müller', 'sepp maier', 'lothar matthäus', 'philipp lahm', 'bastian schweinsteiger',
   'miroslav klose', 'jürgen kohler', 'andreas brehme', 'rudi völler', 'uli hoeneß', 'toni kroos',
-  'zinedine zidane', 'thierry henry', 'patrick vieira', 'fabien barthez', 'lilian thuram', 'marcel desailly',
-  'laurent blanc', 'bixente lizarazu', 'emmanuel petit', 'robert pirès', 'david trezeguet',
+  'thomas müller', 'manuel neuer',
+  'zinedine zidane', 'thierry henry', 'patrick vieira', 'fabien barthez', 'bernard lama', 'lilian thuram',
+  'marcel desailly', 'laurent blanc', 'bixente lizarazu', 'emmanuel petit', 'robert pirès', 'david trezeguet',
+  'raphael varane', 'raphaël varane', 'blaise matuidi', 'antoine griezmann', 'hugo lloris', 'olivier giroud',
   'gianluigi buffon', 'fabio cannavaro', 'alessandro nesta', 'andrea pirlo', 'francesco totti', 'alessandro del piero',
-  'gennaro gattuso', 'gianluca zambrotta', 'andrea barzagli', 'filippo inzaghi', 'dino zoff', 'franco baresi',
+  'gennaro gattuso', 'gianluca zambrotta', 'andrea barzagli', 'daniele de rossi', 'filippo inzaghi', 'dino zoff', 'franco baresi',
   'iker casillas', 'casillas', 'carles puyol', 'xavi', 'xavi hernández', 'iniesta', 'andrés iniesta',
   'david silva', 'david villa', 'fernando torres', 'xabi alonso', 'cesc fàbregas', 'capdevila',
   'bobby charlton', 'bobby moore', 'geoff hurst', 'mario kempes',
+  'lionel messi', 'ángel di maría', 'nicolás otamendi',
   'mia hamm', 'alex morgan', 'julie foudy', 'tobin heath', 'birgit prinz', 'nadine angerer', 'steffi jones',
   'simone laudehr', 'homare sawa', 'aya miyama', 'yuki nagasato', 'hege riise',
 ]);
@@ -816,7 +887,7 @@ export function filterLeagueLegendsWithExtended(
   league: LeagueName,
   baseLegends: PlayerCard[]
 ): PlayerCard[] {
-  if (league === 'World League' || league === 'Champions League') {
+  if (league === 'Champions League') {
     return getAllAvailableLegendsWithExtended(baseLegends);
   }
   return baseLegends;

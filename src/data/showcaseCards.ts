@@ -45,7 +45,7 @@ function kitCard(shape: CardKit['shape'], [name, position, number, team, country
     athleteId: id,
     name,
     nationality: country,
-    league: 'World League',
+    league: 'World Cup',
     domesticLeague: shape === 'basketball' ? 'NBA' : 'NFL',
     club: team,
     position: 'ATK',

@@ -904,7 +904,7 @@ function scoreDeckPositionNeed(
  * Strategically deduplicates equivalent candidate Legend trade actions (same power,
  * group, outgoing slot, and strategic feature signature), keeping the highest-rated
  * Legend per equivalence class. Preserves 100% decision optimality while speeding up
- * World League multi-power simulations by 10-20x.
+ * World Cup multi-power simulations by 10-20x.
  */
 function pruneEquivalentPostActions(
   actions: LegalPostDrawAction[],

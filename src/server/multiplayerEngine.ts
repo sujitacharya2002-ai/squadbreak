@@ -208,7 +208,7 @@ const VALID_LEAGUES: LeagueName[] = [
   'Serie A',
   'Ligue 1',
   'Champions League',
-  'World League',
+  'World Cup',
 ];
 
 const VALID_SOCCER_MODE_IDS = new Set<string>([

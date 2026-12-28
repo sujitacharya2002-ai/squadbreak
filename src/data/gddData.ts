@@ -2,11 +2,18 @@ import rawFc27Players from './fc27Players.json' with { type: 'json' };
 import rawFc27Legends from './fc27Legends.json' with { type: 'json' };
 import type { CardKit } from './showcaseCards.ts';
 import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS, CRICKET_XI } from './cricketMatch.ts';
+import {
+  EXTENDED_WORLD_LEGENDS,
+  RETIRED_INTL_WC_WINNER_EA_IDS,
+  WORLD_CUP_RETIRED_INTL_CHAMPIONS,
+  isVerifiedWorldCupWinner,
+  isWorldCup2026Nation,
+} from './playerMetadata.ts';
 
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATK';
 export type CardTier = 'GOLDEN' | 'SILVER' | 'BRONZE' | 'LEGEND';
 export type LeagueName =
-  | 'World League'
+  | 'World Cup'
   | 'Premier League'
   | 'Serie A'
   | 'La Liga'
@@ -92,7 +99,7 @@ export const LEAGUE_HOME_NATION: Record<
   LeagueName,
   { label: string; matches: string[] } | null
 > = {
-  'World League': null,
+  'World Cup': null,
   'Premier League': { label: 'England', matches: ['England'] },
   'Serie A': { label: 'Italy', matches: ['Italy'] },
   'La Liga': { label: 'Spain', matches: ['Spain'] },
@@ -129,7 +136,7 @@ export const DOMESTIC_LEAGUE_HOME_NATIONS: Record<
 
 export function normalizeDomesticLeague(rawLeague?: string | null): string {
   const trimmed = (rawLeague ?? '').trim();
-  if (!trimmed) return 'World League';
+  if (!trimmed) return 'World Cup';
   if (trimmed === 'Serie A Enilive' || trimmed === 'Serie A') return 'Serie A';
   return trimmed;
 }
@@ -203,7 +210,7 @@ export function evaluateCountryModeSquad(
     };
   }
 
-  // Multi-league pools (World League / Champions League): highest same-nationality home-domestic-league group
+  // Multi-league pools (World Cup / Champions League): highest same-nationality home-domestic-league group
   const groupCounts = new Map<string, { nationLabel: string; leagueLabel: string; count: number }>();
   for (const card of squad) {
     const match = getHomeDomesticNation(card);
@@ -258,7 +265,7 @@ export function getDistinctFootballLeagues(squad: PlayerCard[]): {
       continue;
     }
     const norm = normalizeDomesticLeague(card.domesticLeague);
-    if (norm && norm !== 'World League' && norm !== 'Champions League') {
+    if (norm && norm !== 'World Cup' && norm !== 'Champions League') {
       leagueSet.add(norm);
     }
   }
@@ -490,7 +497,7 @@ export const LEAGUE_WINNER_CLUBS: Record<LeagueName, Set<string>> = {
     'OM',
     'Aston Villa',
   ]),
-  'World League': new Set(),
+  'World Cup': new Set(),
   International: new Set(),
   IPL: new Set(),
 };
@@ -669,7 +676,7 @@ function recordToCard(r: RawFc27Record, modeLeague?: LeagueName): PlayerCard {
       ? 'Serie A'
       : r.ucl === 1
       ? 'Champions League'
-      : 'World League') as LeagueName);
+      : 'World Cup') as LeagueName);
 
   const primaryTrait =
     r.ps && r.ps.length > 0
@@ -826,7 +833,7 @@ function buildLeagueLegendsFromJson(): Record<LeagueName, PlayerCard[]> {
     Bundesliga: byDomestic('Bundesliga'),
     'Serie A': byDomestic('Serie A'),
     'Champions League': uclLegends,
-    'World League': [],
+    'World Cup': [],
     ...CRICKET_MATCH_LEGENDS,
   };
 }
@@ -841,7 +848,7 @@ const COMBINED_WORLD_LEGENDS_CACHE: PlayerCard[] = (() => {
   const combined: PlayerCard[] = [];
 
   for (const r of rawLegends) {
-    const card = legendRecordToCard(r, 'World League');
+    const card = legendRecordToCard(r, 'World Cup');
     const nameKey = card.name.trim().toLowerCase();
     if (seenIds.has(card.athleteId) || seenNames.has(nameKey)) continue;
     seenIds.add(card.athleteId);
@@ -856,19 +863,41 @@ const COMBINED_WORLD_LEGENDS_CACHE: PlayerCard[] = (() => {
       if (seenIds.has(card.athleteId) || seenNames.has(nameKey)) continue;
       seenIds.add(card.athleteId);
       seenNames.add(nameKey);
-      combined.push({ ...card, league: 'World League' });
+      combined.push({ ...card, league: 'World Cup' });
     }
   }
   return combined;
 })();
 
-function getCombinedWorldLegends(): PlayerCard[] {
+const WORLD_CUP_LEGENDS_CACHE: PlayerCard[] = (() => {
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const wcLegends: PlayerCard[] = [];
+
+  const tryAdd = (card: PlayerCard) => {
+    if (!isVerifiedWorldCupWinner(card)) return;
+    const nameKey = card.name.trim().toLowerCase();
+    if (seenIds.has(card.athleteId) || seenNames.has(nameKey)) return;
+    seenIds.add(card.athleteId);
+    seenNames.add(nameKey);
+    wcLegends.push({ ...card, league: 'World Cup' });
+  };
+
+  for (const card of WORLD_CUP_RETIRED_INTL_CHAMPIONS) tryAdd(card);
+  for (const card of COMBINED_WORLD_LEGENDS_CACHE) tryAdd(card);
+  for (const card of EXTENDED_WORLD_LEGENDS) tryAdd(card);
+
+  return wcLegends.sort((a, b) => b.fifaRating - a.fifaRating || a.name.localeCompare(b.name));
+})();
+
+/** Full pool of all retired Legends across all leagues (used for Champions League & full collection). */
+export function getAllCombinedWorldLegends(): PlayerCard[] {
   return COMBINED_WORLD_LEGENDS_CACHE;
 }
 
 export function getLeagueLegends(league: LeagueName): PlayerCard[] {
   const base =
-    league === 'World League' ? getCombinedWorldLegends() : LEAGUE_LEGENDS[league];
+    league === 'World Cup' ? WORLD_CUP_LEGENDS_CACHE : LEAGUE_LEGENDS[league];
   const extras = activeCustomDb?.extraLegends?.[league] ?? [];
   if (extras.length === 0) return base;
   const seenNames = new Set(base.map((c) => c.name.toLowerCase()));
@@ -931,8 +960,10 @@ export function getLeagueCatalog(league: LeagueName, includeLegends = false): Pl
   const baseCards =
     league === 'International' || league === 'IPL'
       ? CRICKET_MATCH_CARDS[league]
-      : league === 'World League'
-      ? rawList.map((r) => recordToCard(r, 'World League'))
+      : league === 'World Cup'
+      ? rawList
+          .filter((r) => isWorldCup2026Nation(r.nat) && !RETIRED_INTL_WC_WINNER_EA_IDS.has(r.id))
+          .map((r) => recordToCard(r, 'World Cup'))
       : league === 'Champions League'
       ? rawList.filter((r) => r.ucl === 1).map((r) => recordToCard(r, 'Champions League'))
       : league === 'Serie A'
@@ -942,6 +973,12 @@ export function getLeagueCatalog(league: LeagueName, includeLegends = false): Pl
   const result = includeLegends ? [...getLeagueLegends(league), ...baseCards] : baseCards;
   leagueCatalogCache.set(key, result);
   return result;
+}
+
+/** Full FC27 active catalog (+ all retired Legends) for global collection & reward pools. */
+export function getAllSoccerCatalog(includeLegends = true): PlayerCard[] {
+  const baseCards = activeRawRecords.map((r) => recordToCard(r, 'World Cup'));
+  return includeLegends ? [...COMBINED_WORLD_LEGENDS_CACHE, ...baseCards] : baseCards;
 }
 
 /** Precomputed rarity and search text for a league. Built once per catalog generation. */
@@ -1025,11 +1062,13 @@ const LEAGUE_SUMMARY_SEEDS: Array<{
   name: LeagueName;
   region: string;
   clubsHighlight: string;
+  description?: string;
 }> = [
   {
-    name: 'World League',
-    region: `Global Mix · ${(rawFc27Players as RawFc27Record[]).length.toLocaleString()}+ Stars`,
-    clubsHighlight: 'Real Madrid · Man City · FC Barcelona · Bayern · Milano FC · Paris SG',
+    name: 'World Cup',
+    region: '48 Nations · FIFA World Cup 2026',
+    clubsHighlight: 'Spain · Argentina · France · Brazil · Germany · England · Portugal',
+    description: 'Active players from qualified World Cup 2026 nations + retired international World Cup champion Legends.',
   },
   {
     name: 'Premier League',
@@ -1065,7 +1104,7 @@ const LEAGUE_SUMMARY_SEEDS: Array<{
 
 export function getGameModeLeagues(): LeagueStatsSummary[] {
   return LEAGUE_SUMMARY_SEEDS.map((s) =>
-    summarizeLeague(s.name, s.region, s.clubsHighlight)
+    summarizeLeague(s.name, s.region, s.clubsHighlight, s.description)
   );
 }
 
@@ -1410,12 +1449,12 @@ export const GAME_MODES: GameModeSpec[] = [
     category: 'Diversity',
     shortTag: '7+ Different Football Leagues',
     description:
-      'Field at least 7 players representing 7 different football leagues + 3+ Hot Club teammates. Playable in World League & Champions League; Legends = 10P. Mandatory (-50 PTS if missed) unless waived by Rule Break (5+ Club) or 100P KO.',
+      'Field at least 7 players representing 7 different football leagues + 3+ Hot Club teammates. Playable in World Cup & Champions League; Legends = 10P. Mandatory (-50 PTS if missed) unless waived by Rule Break (5+ Club) or 100P KO.',
     ineligibleLeagues: ['Premier League', 'Serie A', 'La Liga', 'Bundesliga', 'Ligue 1'],
     bonusPoints: 0,
     penaltyPoints: 50,
     predicateJson:
-      '{ "op": "DISTINCT_LEAGUES_GTE", "field": "domesticLeague", "target": 7, "legendJoker": true, "eligibleLeagues": ["World League", "Champions League"], "missPenalty": 50 }',
+      '{ "op": "DISTINCT_LEAGUES_GTE", "field": "domesticLeague", "target": 7, "legendJoker": true, "eligibleLeagues": ["World Cup", "Champions League"], "missPenalty": 50 }',
     evaluate: (squad) => {
       const { leagues, legendCount, effectiveCount } = getDistinctFootballLeagues(squad);
       return {
@@ -1613,7 +1652,7 @@ export const POSTGRES_SCHEMA_SQL = `-- SquadBreak: EA SPORTS FC 27 Full-League D
 -- ETL Pipeline: hosseinbadrnezhad/ea-sports-fc27-player-ratings-etl-eda-visualize-mo
 
 CREATE TABLE game_modes (
-  mode_id           TEXT PRIMARY KEY,               -- 'World League', 'Premier League', 'Serie A', 'La Liga', 'Bundesliga', 'Ligue 1', 'Champions League'
+  mode_id           TEXT PRIMARY KEY,               -- 'World Cup', 'Premier League', 'Serie A', 'La Liga', 'Bundesliga', 'Ligue 1', 'Champions League'
   sport_id          TEXT NOT NULL DEFAULT 'SOCCER',
   fc27_league_key   TEXT NOT NULL,
   is_active         BOOLEAN NOT NULL DEFAULT TRUE

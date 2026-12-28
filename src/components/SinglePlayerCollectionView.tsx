@@ -13,12 +13,13 @@ import {
 import {
   GAME_MODE_LEAGUES,
   POWER_CARD_PLACEHOLDERS,
-  getLeagueCatalog,
+  getAllSoccerCatalog,
   normalizeDomesticLeague,
   type PlayerCard,
   type Position,
   type PowerCardKind,
 } from '../data/gddData';
+import { isWorldCup2026Nation } from '../data/playerMetadata';
 import {
   MAX_EQUIPPED_POWERS,
   POWER_CARD_UNLOCK_LEVEL,
@@ -172,7 +173,7 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
 
   // Build deduplicated master player catalog
   const playerCatalog = useMemo(() => {
-    const raw = getLeagueCatalog('World League', true);
+    const raw = getAllSoccerCatalog(true);
     const seen = new Map<string, PlayerCard>();
     for (const card of raw) {
       if (!seen.has(card.athleteId)) {
@@ -205,8 +206,8 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
     for (const c of playerCatalog) {
       if (leagueFilter !== 'ALL') {
         const matchLeague =
-          leagueFilter === 'World League'
-            ? true
+          leagueFilter === 'World Cup'
+            ? isWorldCup2026Nation(c.nationality)
             : leagueFilter === 'Champions League'
             ? c.isChampionsLeague
             : normalizeDomesticLeague(c.domesticLeague) === leagueFilter;
@@ -248,8 +249,8 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
 
       if (leagueFilter !== 'ALL') {
         const matchLeague =
-          leagueFilter === 'World League'
-            ? true
+          leagueFilter === 'World Cup'
+            ? isWorldCup2026Nation(card.nationality)
             : leagueFilter === 'Champions League'
             ? card.isChampionsLeague
             : normalizeDomesticLeague(card.domesticLeague) === leagueFilter;
