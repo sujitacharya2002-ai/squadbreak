@@ -757,6 +757,9 @@ const CardPart: React.FC<{
   );
 };
 
+/** The conference lines up with the position, until the design moves it: then it has one place on every rank. */
+const getBadgeRight = (cornerX: number, design?: KitCardDesign) => (design?.parts.conference?.x ? 202 : cornerX);
+
 /** The flag is an image over the drawing: 48 by 34.3 card units. */
 function getFlagStyle(design?: KitCardDesign): React.CSSProperties | undefined {
   const { x = 0, y = 0, size = 1 } = design?.parts.flag ?? {};
@@ -814,6 +817,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const shirtNumber = kit?.number ?? resolveShirtNumber(card);
   const shirtText = kit?.label ?? String(shirtNumber);
   const cornerX = spec.wideCorners ? 197 : 202;
+  const badgeRight = getBadgeRight(cornerX, design);
   const canInspect = !disableInspect;
   const hasPrimaryClick = Boolean(onClick) && !disabled;
   const interactive = hasPrimaryClick || canInspect;
@@ -1316,8 +1320,8 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
               </g>
             </CardPart>
             {kit?.conference && (
-              <CardPart part="conference" design={design} cx={cornerX} cy={65.5}>
-                <ConferenceBadge conference={kit.conference} right={cornerX} colour={design?.conferences[kit.conference]} />
+              <CardPart part="conference" design={design} cx={badgeRight} cy={65.5}>
+                <ConferenceBadge conference={kit.conference} right={badgeRight} colour={design?.conferences[kit.conference]} />
               </CardPart>
             )}
 
@@ -1633,6 +1637,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub, design);
 
   const cricketPlayer = getCricketPlayer(card);
+  const badgeRight = getBadgeRight(197, design);
   const look = getKitColourOverrides(design?.colours.HOT);
 
   const WrapperTag: 'button' | 'div' = interactive ? 'button' : 'div';
@@ -1946,8 +1951,8 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               </g>
             </CardPart>
             {kit?.conference && (
-              <CardPart part="conference" design={design} cx={197} cy={65.5}>
-                <ConferenceBadge conference={kit.conference} right={197} colour={design?.conferences[kit.conference]} />
+              <CardPart part="conference" design={design} cx={badgeRight} cy={65.5}>
+                <ConferenceBadge conference={kit.conference} right={badgeRight} colour={design?.conferences[kit.conference]} />
               </CardPart>
             )}
 

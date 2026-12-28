@@ -52,8 +52,16 @@ export type KitCardDesigns = Record<CardKit['shape'], KitCardDesign>;
 
 /** What differs from the standard card. Made with the card editor in tools/card-editor. */
 export const KIT_CARD_DESIGNS: KitCardDesigns = {
-  basketball: { parts: {}, colours: {}, conferences: {} },
-  football: { parts: {}, colours: {}, conferences: {} },
+  basketball: {
+    parts: { conference: { x: -75.5, y: 219.5, size: 0.57 }, jersey: { y: -5.5 } },
+    colours: {},
+    conferences: {},
+  },
+  football: {
+    parts: { conference: { x: -79, y: 219.5, size: 0.54 } },
+    colours: {},
+    conferences: {},
+  },
 };
 
 export const KitCardDesignContext = createContext<KitCardDesigns>(KIT_CARD_DESIGNS);
