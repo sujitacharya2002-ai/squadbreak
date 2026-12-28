@@ -24,7 +24,7 @@ interface RuleStep {
   text: string;
 }
 
-function auctionSteps(targetPoints: number, teamWord: string, hasClock: boolean): RuleStep[] {
+function auctionSteps(targetPoints: number, teammateText: string, hasClock: boolean): RuleStep[] {
   return [
     { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
     {
@@ -35,7 +35,7 @@ function auctionSteps(targetPoints: number, teamWord: string, hasClock: boolean)
     {
       icon: <Star color="#C9A2FF" />,
       title: `Collect ${TEAMMATES} teammates`,
-      text: `They must play for the same ${teamWord} as the Hot Player.`,
+      text: teammateText,
     },
     {
       icon: <WhistleIcon color="#2EE8B5" />,
@@ -46,7 +46,7 @@ function auctionSteps(targetPoints: number, teamWord: string, hasClock: boolean)
 }
 
 const MYSTERY = MODE_SCORING_RULES.MYSTERY;
-const mysterySteps = (teamWord: string, squadWord: string): RuleStep[] => [
+const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: `Swap it into your ${squadWord}, or throw it on the discard pile.` },
   {
     icon: <Zap color="#38BDF8" />,
@@ -56,7 +56,7 @@ const mysterySteps = (teamWord: string, squadWord: string): RuleStep[] => [
   {
     icon: <Star color="#C9A2FF" />,
     title: `Collect ${TEAMMATES} teammates`,
-    text: `They must play for the same ${teamWord} as the Hot Player.`,
+    text: teammateText,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
@@ -66,7 +66,7 @@ const mysterySteps = (teamWord: string, squadWord: string): RuleStep[] => [
 ];
 
 const TRIVIA = MODE_SCORING_RULES.TRIVIA;
-const triviaSteps = (teamWord: string, squadWord: string, hasClock: boolean): RuleStep[] => [
+const triviaSteps = (teammateText: string, squadWord: string, hasClock: boolean): RuleStep[] => [
   { icon: <Brain color="#FFD23F" />, title: 'Pick a question', text: 'Easy, Medium or Hard. Harder questions win better players.' },
   {
     icon: <Zap color="#38BDF8" />,
@@ -76,7 +76,7 @@ const triviaSteps = (teamWord: string, squadWord: string, hasClock: boolean): Ru
   {
     icon: <Star color="#C9A2FF" />,
     title: `Collect ${TEAMMATES} teammates`,
-    text: `They must play for the same ${teamWord} as the Hot Player.`,
+    text: teammateText,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
@@ -119,12 +119,13 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
     : squadSport?.samples;
   const squadWord = squadSport ? 'squad' : 'eleven';
   const hasClock = squadSport?.hasClock ?? true;
+  const teammateText = `They must play for the same ${teamWord} as the Hot Player.${squadSport ? ' Legends always count.' : ''}`;
   const steps =
     mode === 'auction'
-      ? auctionSteps(targetPoints, teamWord, hasClock)
+      ? auctionSteps(targetPoints, teammateText, hasClock)
       : mode === 'trivia'
-      ? triviaSteps(teamWord, squadWord, hasClock)
-      : mysterySteps(teamWord, squadWord);
+      ? triviaSteps(teammateText, squadWord, hasClock)
+      : mysterySteps(teammateText, squadWord);
   return (
     <Stage overlay label="Squad rules" image={squadSport?.image ?? `${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
       <p className="sbp-b sbp-kicker" style={place([64, 196, 500, undefined, 24], [24, 110, 300, undefined, 13])}>

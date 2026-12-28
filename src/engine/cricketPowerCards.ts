@@ -1,5 +1,5 @@
 import { CRICKET_POWER_CARDS, isCricketPowerCardId, type CricketPowerCardId } from '../data/cricketConfig.ts';
-import { getCricketPlayer } from '../data/cricketMatch.ts';
+import { CRICKET_LEAGUE_NAMES, getCricketPlayer, isOverseasPlayer } from '../data/cricketMatch.ts';
 import type { PlayerCard } from '../data/gddData.ts';
 import { normalizeNationalityKey } from '../data/playerMetadata.ts';
 import type { SquadMetrics } from './objectiveValidators.ts';
@@ -20,7 +20,7 @@ export interface CricketPowerProgress {
 
 /**
  * How close a squad is to a cricket power card. One player can count towards several cards.
- * Countries that were already traded with (`usedGroups`) no longer count.
+ * Countries that were already traded with (`usedGroups`) no longer count. India never counts in the IPL.
  */
 export function getCricketPowerProgress(
   id: CricketPowerCardId,
@@ -37,7 +37,12 @@ export function getCricketPowerProgress(
     ? Array.from(from === 'SAME_COUNTRY' ? metrics.nationalityGroups : metrics.clubGroups, ([groupKey, group]) => ({
         groupKey,
         ...group,
-      })).filter((group) => !usedGroups.includes(group.groupKey))
+      })).filter(
+        ({ groupKey, entries }) =>
+          !usedGroups.includes(groupKey) &&
+          // Most of an IPL squad is Indian, so there only overseas players count as countrymen
+          !(from === 'SAME_COUNTRY' && entries[0].card.league === CRICKET_LEAGUE_NAMES.IPL && !isOverseasPlayer(entries[0].card))
+      )
     : [
         {
           groupKey: id,
@@ -54,6 +59,12 @@ export function getCricketPowerProgress(
     target,
     groups: candidates.filter((group) => group.entries.length >= target),
   };
+}
+
+/** What a cricket power card asks for, such as "3 players from the same country". */
+export function describeCricketNeed(id: CricketPowerCardId, league: string): string {
+  const { count, from, text } = CRICKET_POWER_CARDS[id].need;
+  return `${count} ${from === 'SAME_COUNTRY' && league === CRICKET_LEAGUE_NAMES.IPL ? 'overseas ' : ''}${text}`;
 }
 
 /** Countryman gives a Legend from the country that qualified. Clubside and Gold Duck give any Legend. */

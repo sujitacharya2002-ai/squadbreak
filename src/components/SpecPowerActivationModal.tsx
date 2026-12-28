@@ -31,6 +31,8 @@ import {
   emptyLegendCatalog,
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
+import { isCricketPowerCardId } from '../data/cricketConfig';
+import { describeCricketNeed } from '../engine/cricketPowerCards';
 import { POWER_NEEDS } from './RulebookPage';
 import { SpecPowerTradingCard } from './PowerTradingCard';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
@@ -61,7 +63,7 @@ interface SpecPowerActivationModalProps {
 /** What a cricket card needs, or what it is doing, for a manager who tapped one they cannot use now. */
 function describeCricketPower(powerId: PowerCardId, ev: PowerCardEvaluation, league: LeagueName): string {
   const def = POWER_CARD_BY_ID[powerId];
-  const need = def.activationCondition;
+  const need = isCricketPowerCardId(powerId) ? describeCricketNeed(powerId, league) : def.activationCondition;
   const reward = `+${def.baseBonusPoints} points`;
   if (ev.status === 'USED') return 'Used. This card works once per match.';
   if (ev.status === 'ACTIVE') return `On. You keep ${reward} while your squad has ${need}.`;
@@ -122,7 +124,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   );
   const tradeNeed = POWER_NEEDS[powerId];
   const tradeRuleSummary = [
-    cricket && `Give one of your ${def.activationCondition}. ${def.effectDescription.replace('Trade one of these players for', 'Take')}`,
+    isCricketPowerCardId(powerId) && `Give one of your ${describeCricketNeed(powerId, league)}. ${def.effectDescription.replace('Trade one of these players for', 'Take')}`,
     !cricket && `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take a Legend.`,
     tradeNeed?.limit && `${tradeNeed.limit}.`,
   ]

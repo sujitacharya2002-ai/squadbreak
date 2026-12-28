@@ -7,7 +7,7 @@ import { setNba10LiveActivePlayers } from '../data/nba10Database.ts';
 import { getNbaNationality } from '../data/nba10Nationalities.ts';
 import { NFL11_FRANCHISES } from '../data/nfl11Config.ts';
 import { getNfl11ActivePlayers, setNfl11LiveActivePlayers } from '../data/nfl11Database.ts';
-import { deckOf, isHotTeammate, SQUAD_RULES } from '../engine/squadEngine.ts';
+import { deckOf, isHotTeammate, scoreSquad, SQUAD_RULES } from '../engine/squadEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import { getNbaTriviaPool, getNbaTriviaQuestionById, isNbaTriviaAnswerCorrect } from '../server/nbaTriviaQuestionBank.ts';
 import { getNflTriviaQuestionById } from '../server/nflTriviaQuestionBank.ts';
@@ -263,6 +263,28 @@ function testHotRush(kind: Kind) {
   assertNoCardTwice(match);
 }
 
+/** A Legend is a joker: a Hot teammate for whoever has them, but not one a rival can snatch. */
+function testLegendJoker(kind: Kind) {
+  const rules = SQUAD_RULES[kind];
+  const { match, ok } = setUp(kind, 'MYSTERY');
+  setTeammates(match, 0, 0);
+  setTeammates(match, 1, 0);
+  const legend = getAvailableLegends(match)[0];
+  assert.equal(isHotTeammate(legend, null), false, 'Nobody has teammates before the Hot Player is known');
+  const { slots } = match.seatStates[1];
+  const placed = rules.place(slots, legend, rules.findSlots(slots, legend)[0]);
+  assert.ok(placed.ok);
+  match.seatStates[1].slots = placed.nextSlots;
+  const { hotTeammateCount } = scoreSquad(rules, placed.nextSlots, [], match.hotPlayer);
+  assert.equal(hotTeammateCount, 1);
+
+  Object.values(match.seatStates[0].slots).forEach((player) => (player!.base_points = legend.base_points));
+  match.seatStates[0].hotPlayerRevealed = true;
+  match.seatStates[0].activatedPowerIds = rules.powerCards.filter((p) => p.category === 'BONUS').slice(0, 2).map((p) => p.id);
+  ok(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
+  assert.equal(match.latestSnatchResult?.success, false);
+}
+
 function testSnatch(kind: Kind) {
   const rules = SQUAD_RULES[kind];
   const start = (mySquad: 'weaker' | 'equal') => {
@@ -502,6 +524,7 @@ for (const kind of KINDS) {
   testFinish(kind);
   testReveal(kind);
   testHotRush(kind);
+  testLegendJoker(kind);
   testSnatch(kind);
   testKnockout(kind);
 }

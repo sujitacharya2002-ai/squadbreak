@@ -373,7 +373,9 @@ function findSnatches(match: InternalSquadMatch, seatIndex: number, targetSeatIn
   const theirs = match.seatStates[targetSeatIndex].slots;
   return rules.slotIds.flatMap((targetSlotId) => {
     const wanted = theirs[targetSlotId];
-    if (!wanted || !isHotTeammate(wanted, match.hotPlayer) || match.snatchedPlayerIds.includes(wanted.player_id)) return [];
+    // A Legend counts as a teammate, but only for the manager who traded for them
+    if (!wanted || wanted.is_legend || !isHotTeammate(wanted, match.hotPlayer)) return [];
+    if (match.snatchedPlayerIds.includes(wanted.player_id)) return [];
     const giveSlotIds = rules.slotIds
       .filter((slotId) => {
         const given = mine[slotId];
@@ -584,11 +586,12 @@ function canPowersSave(match: InternalSquadMatch, seatIndex: number): boolean {
   const score = getSquadScore(match, seatIndex);
   const ready = rules.powers(seat.slots, seat.activatedPowerIds).filter((status) => status.canActivate);
   const readyPowers = rules.powerCards.filter((power) => ready.some((status) => status.id === power.id));
-  const hasTrade = readyPowers.some((power) => power.category === 'TRADE');
+  const trades = readyPowers.filter((power) => power.category === 'TRADE').length;
   const readyPoints = readyPowers.reduce((sum, power) => sum + power.bonusPoints, 0);
   return (
-    (score.hotRequirementMet && (hasTrade || score.totalScore + readyPoints >= SQUAD_TARGET_SCORE)) ||
-    (hasTrade && score.hotTeammateCount >= SQUAD_TEAMMATES_REQUIRED - 1)
+    (score.hotRequirementMet && (trades > 0 || score.totalScore + readyPoints >= SQUAD_TARGET_SCORE)) ||
+    // Every Legend is a teammate too
+    (trades > 0 && score.hotTeammateCount + trades >= SQUAD_TEAMMATES_REQUIRED)
   );
 }
 

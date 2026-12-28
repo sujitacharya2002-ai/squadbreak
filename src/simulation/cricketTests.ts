@@ -190,12 +190,20 @@ function testPowerCards() {
     // Trade cards: only the qualifying players, only the right Legends, once
     const trades: [PowerCardId, Slots][] = [];
     const team = league === 'IPL' ? 'Chennai Super Kings' : 'India';
+    const country = league === 'IPL' ? 'Australia' : 'India';
     let sameTeam = plain;
     for (const slot of ['DEF-0', 'DEF-1', 'ATK-0']) {
       sameTeam = { ...sameTeam, [slot]: find(league, slot.split('-')[0] as Position, sameTeam, (p) => (p.iplTeam ?? p.country) === team) };
     }
     trades.push([league === 'IPL' ? 'FRANCHISE' : 'COUNTRYMAN', sameTeam]);
-    if (league === 'IPL') trades.push(['COUNTRYMAN', plain]);
+    if (league === 'IPL') {
+      assert.equal(score(plain).powerEvals.COUNTRYMAN.status, 'RESTRICTED', 'Indian players are not countrymen in the IPL');
+      let overseas = plain;
+      for (const slot of ['MID-0', 'ATK-0', 'ATK-1']) {
+        overseas = { ...overseas, [slot]: find(league, slot.split('-')[0] as Position, overseas, (p) => p.country === country) };
+      }
+      trades.push(['COUNTRYMAN', overseas]);
+    }
     let gold = plain;
     for (const slot of ['GK-0', 'DEF-0', 'DEF-1', 'MID-0']) {
       gold = { ...gold, [slot]: find(league, slot.split('-')[0] as Position, gold, (p) => p.tier === 'GOLD') };
@@ -206,7 +214,7 @@ function testPowerCards() {
     for (const [id, squad] of trades) {
       const ev = score(squad).powerEvals[id];
       assert.equal(ev.status, 'READY', id);
-      const belongs = (l: PlayerCard) => l.nationality === 'India';
+      const belongs = (l: PlayerCard) => l.nationality === country;
       const group = ev.tradeGroups[0];
       const legends = (key: string, card: PlayerCard) =>
         getMatchingLegendsForReplacement(id, key, card, league, Object.values(squad).filter((c) => c !== null), {
@@ -234,15 +242,16 @@ function testPowerCards() {
       assert.equal(score(done.nextPitchSlots, done.nextPowerState).powerEvals[id].status, after);
       assert.equal(score(squad, done.nextPowerState).powerEvals[id].status, after, 'Once per match or country');
       if (id === 'COUNTRYMAN') {
+        const secondCountry = country === 'Australia' ? 'South Africa' : 'Australia';
         // Three players from a second country make the card ready again, for that country only
         let second = done.nextPitchSlots;
-        let placed = Object.values(second).filter((c) => c?.nationality === 'Australia').length;
+        let placed = Object.values(second).filter((c) => c?.nationality === secondCountry).length;
         for (const key of Object.keys(second)) {
           if (placed >= 3) break;
-          if (second[key]?.nationality === 'Australia' || key === slotKey) continue;
+          if (second[key]?.nationality === secondCountry || key === slotKey) continue;
           const used = new Set(Object.values(second).map((c) => c?.name));
           const next = CRICKET_MATCH_CARDS[league].find(
-            (c) => c.position === second[key]!.position && c.nationality === 'Australia' && c.tier !== 'LEGEND' && !used.has(c.name),
+            (c) => c.position === second[key]!.position && c.nationality === secondCountry && c.tier !== 'LEGEND' && !used.has(c.name),
           );
           if (!next || !fitsOverseasLimit(Object.values(second), second[key], next)) continue;
           second = { ...second, [key]: next };
@@ -250,7 +259,7 @@ function testPowerCards() {
         }
         const again = score(second, done.nextPowerState).powerEvals[id];
         assert.equal(again.status, 'READY', 'A second country');
-        assert.deepEqual(again.tradeGroups.map((g) => g.label), ['Australia']);
+        assert.deepEqual(again.tradeGroups.map((g) => g.label), [secondCountry]);
       }
     }
   }

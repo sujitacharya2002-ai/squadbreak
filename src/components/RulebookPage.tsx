@@ -351,7 +351,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
                     <strong>
                       {need?.count} <small>{need?.count === 1 ? 'player' : 'players'}</small>
                     </strong>
-                    <span>{need?.who}</span>
+                    <span>{threeTrades && id === 'COUNTRYMAN' ? 'same country, except India' : need?.who}</span>
                     <em>{group.category === 'TRADE' ? need?.limit : `+${POWER_CARD_BY_ID[id].baseBonusPoints} points`}</em>
                   </li>
                 );

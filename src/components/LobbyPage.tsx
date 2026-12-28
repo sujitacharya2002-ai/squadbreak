@@ -51,11 +51,11 @@ import { Modal, Stage } from './ui';
 
 const ART = '/assets/squadbreak';
 
-/** Pictures and short names for the three mode cards, in the order they are shown. Trivia's picture depends on the sport. */
+/** Pictures and short names for the three mode cards, in the order they are shown. */
 const MODE_CARDS = [
   { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
   { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
-  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: null, accent: 'trivia' },
+  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/mode-trivia.jpg`, accent: 'trivia' },
 ] as const;
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
@@ -450,7 +450,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 disabled={!isHost}
                 onClick={() => selectMode(card.id)}
               >
-                <img src={card.photo ?? getHubSport(config.sport).triviaPhoto} alt="" />
+                <img src={card.photo} alt="" />
                 {activeModeId === card.id && (
                   <i aria-hidden="true">
                     <Check />

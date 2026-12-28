@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Flame, Search } from 'lucide-react';
 import type { SquadPlayer } from '../../types/squad';
 import { GoldenCoinIcon } from '../GoldenCoinIcon';
 import { Button, Modal, Tabs } from '../ui';
@@ -31,6 +31,8 @@ interface SquadPlayerPickerProps {
   extraAction?: React.ReactNode;
   /** Off for a list where everyone has the same rank */
   hasRanks?: boolean;
+  /** Adds a filter for the Hot Player's teammates */
+  hasTeammates?: boolean;
   onConfirm: (item: SquadPickerItem) => void;
   onClose: () => void;
 }
@@ -122,6 +124,7 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   confirmLabel,
   extraAction,
   hasRanks = true,
+  hasTeammates = false,
   onConfirm,
   onClose,
 }) => {
@@ -129,25 +132,28 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState('ALL');
   const [rank, setRank] = useState<(typeof RANKS)[number]>('ALL');
+  const [teammatesOnly, setTeammatesOnly] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const list = lists.find((l) => l.id === listId) ?? lists[0];
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return list.items.filter(
-      ({ player }) =>
+      ({ player, isTeammate }) =>
+        (!teammatesOnly || isTeammate) &&
         (position === 'ALL' || player.eligible_positions.includes(position)) &&
         (rank === 'ALL' || player.rarity === rank) &&
         (!q ||
           `${player.player_name} ${player.franchise_name ?? ''} ${player.nationality}`.toLowerCase().includes(q))
     );
-  }, [list.items, query, position, rank]);
+  }, [list.items, query, position, rank, teammatesOnly]);
+  const teammateCount = list.items.filter((item) => item.isTeammate).length;
   const [limit, setLimit] = useState(BATCH);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLimit(BATCH);
     scroller.current?.scrollTo({ top: 0 });
-  }, [listId, query, position, rank]);
+  }, [listId, query, position, rank, teammatesOnly]);
   // The list can change while it is open, for example when a rival signs the player
   const picked = list.items.find((item) => item.player.player_id === pickedId) ?? null;
 
@@ -174,8 +180,10 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
       bodyClassName="flex flex-col overflow-hidden"
     >
       <div className="sb-picker-body flex-1 min-h-0 flex flex-col overflow-hidden p-2.5 sm:p-3 gap-2">
-        <div className="shrink-0 flex items-center gap-2 phone:contents">
-          <div className="sb-picker-tools flex-1 min-w-0 flex flex-wrap lg:flex-nowrap items-center gap-2">
+        <div className="shrink-0 flex flex-wrap items-center gap-2 phone:contents">
+          <div
+            className={`sb-picker-tools flex-1 min-w-0 flex flex-wrap lg:flex-nowrap items-center gap-2 ${hasTeammates ? 'lg:basis-full' : ''}`}
+          >
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-sky-300/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -197,6 +205,22 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
                 }}
                 items={lists.map((l) => ({ id: l.id, label: `${l.label} (${l.items.length})` }))}
               />
+            )}
+            {hasTeammates && (
+              <button
+                type="button"
+                aria-pressed={teammatesOnly}
+                aria-label={`Hot teammates only (${teammateCount})`}
+                onClick={() => setTeammatesOnly(!teammatesOnly)}
+                className={`h-10 px-3 rounded-xl border font-display text-sm font-extrabold inline-flex items-center justify-center gap-1.5 phone:w-full transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  teammatesOnly
+                    ? 'border-sky-300 bg-sky-500/30 text-white'
+                    : 'border-[#2563EB]/45 bg-[#061844] text-sky-100 hover:border-[#60A5FA]/70'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 text-amber-300" />
+                Hot teammates ({teammateCount})
+              </button>
             )}
           </div>
           <div className="sb-picker-filters shrink-0 flex items-center gap-2">

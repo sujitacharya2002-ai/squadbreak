@@ -24,7 +24,7 @@ import {
   evaluateSquadMetrics,
   type SquadMetrics,
 } from './objectiveValidators.ts';
-import { getCricketPowerProgress, legendFitsTradeGroup } from './cricketPowerCards.ts';
+import { describeCricketNeed, getCricketPowerProgress, legendFitsTradeGroup } from './cricketPowerCards.ts';
 import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/testingConfig.ts';
 
 export type PowerRuntimeStatus =
@@ -470,7 +470,7 @@ export function evaluateAllPowerCards(
         if (!isCricketPowerCardId(def.id) || !isAllowedInMode) break;
         progress = getCricketPowerProgress(def.id, metrics, powerState.usedTradeKeysByCard[def.id]);
         conditionMet = !limits.enforceConditions || progress.current >= progress.target;
-        progressText = `${progress.current}/${def.activationCondition}`;
+        progressText = `${progress.current}/${describeCricketNeed(def.id, league)}`;
         if (def.category === 'BONUS') break;
         tradeGroups = findTradeGroupsForPower(def.id, metrics, powerState);
         if (usesCount >= def.maxUsesPerMatch) break;

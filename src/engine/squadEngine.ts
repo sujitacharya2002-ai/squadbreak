@@ -68,9 +68,11 @@ export const SQUAD_RULES: Record<SquadMatch['kind'], SquadRules> = {
   },
 };
 
-/** Whether a player is on the Hot Player's team. Legends have no team, and the Hot Player isn't their own teammate. */
+/** Whether a player counts as the Hot Player's teammate: anyone else on their team, and every Legend, who is a joker. */
 export const isHotTeammate = (player: SquadPlayer, hot: SquadPlayer | null): boolean =>
-  Boolean(hot?.franchise_id) && player.franchise_id === hot?.franchise_id && player.player_id !== hot?.player_id;
+  hot !== null &&
+  player.player_id !== hot.player_id &&
+  (player.is_legend || (Boolean(hot.franchise_id) && player.franchise_id === hot.franchise_id));
 
 export const isGoldPlus = (player: SquadPlayer): boolean => player.base_points >= 5;
 

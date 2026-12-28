@@ -949,6 +949,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           <SquadPlayerPicker
             sport={sport}
             title="Pick a player to auction"
+            hasTeammates
             headerRight={
               <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
                 <GoldenCoinIcon className="w-4 h-4" />
@@ -1003,7 +1004,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               },
             ]}
             hasRanks={false}
-            hint="Every Legend is worth 10 points"
+            hint="Every Legend is worth 10 points and counts as a Hot teammate"
             confirmLabel={() => 'Choose who leaves'}
             onConfirm={(item) => setLegend(item.player)}
             onClose={() => setTradePowerId(null)}
