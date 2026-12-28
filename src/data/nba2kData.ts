@@ -10,8 +10,7 @@ import {
 } from '../types/nba2k.ts';
 import preloadedData from './nba2kPreloaded.json' with { type: 'json' };
 
-export const NBA_2K_API_KEY = '2k_4f2s86nzlkdgqljywb4fforf4mu9y8wq';
-export const NBA_2K_API_BASE = 'https://api.nba2kapi.com/api/players';
+// Live NBA 2K API requests are proxied server-side via /api/nba/players so credentials stay private.
 
 const EAST_TEAMS = new Set([
   'Boston Celtics',
@@ -1151,14 +1150,10 @@ export function scoreNbaLineup(
 
 export async function fetchLiveNba2kPlayers(minRating: number = 78): Promise<NbaPlayerCard[]> {
   try {
-    const url = `${NBA_2K_API_BASE}?minRating=${minRating}&limit=150`;
-    const res = await fetch(url, {
-      headers: {
-        'X-API-Key': NBA_2K_API_KEY,
-      },
-    });
+    const safeMin = Math.max(40, Math.min(99, Math.floor(minRating)));
+    const res = await fetch(`/api/nba/players?minRating=${safeMin}&limit=300`);
     if (!res.ok) {
-      throw new Error(`NBA 2K API status: ${res.status}`);
+      throw new Error(`NBA proxy status: ${res.status}`);
     }
     const json = await res.json();
     if (json.data && Array.isArray(json.data) && json.data.length > 0) {
@@ -1166,7 +1161,7 @@ export async function fetchLiveNba2kPlayers(minRating: number = 78): Promise<Nba
     }
     return NBA_2K_SEED_PLAYERS;
   } catch (err) {
-    console.warn('Live NBA 2K API fetch fell back to preloaded database:', err);
+    console.warn('Live NBA 2K API proxy fell back to preloaded database:', err);
     return NBA_2K_SEED_PLAYERS;
   }
 }

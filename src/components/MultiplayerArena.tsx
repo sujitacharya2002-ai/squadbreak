@@ -118,6 +118,7 @@ import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal, Tabs } from './ui';
+import { NbaMultiplayerArena } from './nba10/NbaMultiplayerArena';
 
 interface MultiplayerArenaProps {
   room: MultiplayerRoomSnapshot;
@@ -500,7 +501,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   }, [settings.autoFullscreen]);
 
   useEffect(() => {
-    if (isEnded && room.match) {
+    if (isEnded && room.match && room.match.kind !== 'nba10') {
       setResultsTab('match');
       setShowResultsModal(true);
       const matchKey = `mp-${room.code}-${room.matchNumber}-${room.match.kind}-${room.createdAt}-${room.match.turnNumber}`;
@@ -639,6 +640,18 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   };
 
   if (!room.match) return null;
+
+  if (room.match.kind === 'nba10') {
+    return (
+      <NbaMultiplayerArena
+        room={room}
+        match={room.match}
+        wsConnected={wsConnected}
+        onSendAction={sendWs}
+        onLeaveRoom={onLeaveRoom}
+      />
+    );
+  }
 
   const isSoccerMatch = room.match.kind === 'soccer';
   const wrapperBgClass = isSoccerMatch ? theme.arenaBgClass : theme.appBgClass;
@@ -2957,8 +2970,9 @@ function renderMenuAndResultsModals(params: {
     careerXpToast,
   } = params;
 
-  const rankedSeats = room.match
-    ? [...room.match.seatSummaries].sort((a, b) => b.liveScore - a.liveScore)
+  const legacyMatch = room.match && room.match.kind !== 'nba10' ? room.match : null;
+  const rankedSeats = legacyMatch
+    ? [...legacyMatch.seatSummaries].sort((a, b) => b.liveScore - a.liveScore)
     : [];
   const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
 
@@ -2986,7 +3000,7 @@ function renderMenuAndResultsModals(params: {
       />
 
       {/* POST-MATCH RESULTS, ROOM LEADERBOARD & REMATCH MODAL */}
-      {isEnded && room.match && (
+      {isEnded && legacyMatch && (
         <Modal
           open={showResultsModal}
           onClose={() => setShowResultsModal(false)}
@@ -2997,15 +3011,15 @@ function renderMenuAndResultsModals(params: {
             <div className="flex items-center gap-2.5 min-w-0">
               <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
               <span className="truncate">
-                {room.match.winnerSeat === room.mySeatIndex
+                {legacyMatch.winnerSeat === room.mySeatIndex
                   ? 'Victory! You Won the Match'
                   : `${rankedSeats[0]?.displayName ?? 'Opponent'} Wins Match #${room.matchNumber || 1}`}
               </span>
             </div>
           }
           subtitle={`${room.roomName} · ${
-            room.match.kind === 'soccer' && room.match.finishReason
-              ? `${room.match.finishReason} · Click Inspect to view any XI.`
+            legacyMatch.kind === 'soccer' && legacyMatch.finishReason
+              ? `${legacyMatch.finishReason} · Click Inspect to view any XI.`
               : 'All opponent squads revealed — click Inspect to view any lineup.'
           }`}
           bodyClassName="p-4 sm:p-5 space-y-4"
@@ -3088,11 +3102,11 @@ function renderMenuAndResultsModals(params: {
 
                 <div className="space-y-2">
                   {rankedSeats.map((s, idx) => {
-                    const isWinner = s.seatIndex === room.match!.winnerSeat;
+                    const isWinner = s.seatIndex === legacyMatch.winnerSeat;
                     const isMe = s.seatIndex === room.mySeatIndex;
                     const revealedBd =
-                      room.match!.kind === 'soccer'
-                        ? room.match!.revealedSquads?.[s.seatIndex]?.scoreBreakdown
+                      legacyMatch.kind === 'soccer'
+                        ? legacyMatch.revealedSquads?.[s.seatIndex]?.scoreBreakdown
                         : null;
                     return (
                       <div

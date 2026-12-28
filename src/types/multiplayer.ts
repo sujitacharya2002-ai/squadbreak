@@ -16,6 +16,11 @@ import type {
   NbaPosition,
   NbaStartingFiveSlots,
 } from './nba2k.ts';
+import type {
+  Nba10MatchSnapshot,
+  Nba10PowerCardId,
+  Nba10SlotId,
+} from './nba10.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket';
 
@@ -537,7 +542,7 @@ export interface MultiplayerRoomSnapshot {
   isHost: boolean;
   config: MultiplayerRoomConfig;
   seats: RoomSeatInfo[];
-  match: SoccerMatchSnapshot | NbaMatchSnapshot | null;
+  match: SoccerMatchSnapshot | NbaMatchSnapshot | Nba10MatchSnapshot | null;
   createdAt: number;
 }
 
@@ -639,7 +644,35 @@ export type ClientWsMessage =
       powerKind: 'TEAMMATE' | 'CHEMISTRY' | 'CONFERENCE' | 'ELITE_MAX' | 'ALL_STAR';
     }
   | { type: 'NBA_LEGEND_TRADE'; legendId: string; position: NbaPosition }
-  | { type: 'NBA_CALL_BUZZER' };
+  | { type: 'NBA_CALL_BUZZER' }
+  // NBA 10-Slot Match actions (Auction & Mystery)
+  | { type: 'NBA10_SWAP_SLOTS'; fromSlot: Nba10SlotId; toSlot: Nba10SlotId }
+  | { type: 'NBA10_ACTIVATE_BONUS_POWER'; powerId: Nba10PowerCardId }
+  | {
+      type: 'NBA10_EXECUTE_TRADE_POWER';
+      powerId: 'CLUBSIDE' | 'GOLDEN_HOOPS';
+      slotKey: Nba10SlotId;
+      legendId: string;
+    }
+  | { type: 'NBA10_CALL_FINISH' }
+  | { type: 'NBA10_MYSTERY_REVEAL_SLOT'; slotKey: Nba10SlotId }
+  | { type: 'NBA10_MYSTERY_SHUFFLE' }
+  | { type: 'NBA10_MYSTERY_DRAW' }
+  | { type: 'NBA10_MYSTERY_TAKE_DISCARD' }
+  | { type: 'NBA10_MYSTERY_PLACE_DRAWN'; slotKey: Nba10SlotId }
+  | { type: 'NBA10_MYSTERY_DISCARD_DRAWN' }
+  | { type: 'NBA10_AUCTION_PICK_DECK' }
+  | { type: 'NBA10_AUCTION_NOMINATE'; playerId: string; openingBid?: number }
+  | { type: 'NBA10_AUCTION_PLACE_BID'; amount: number }
+  | { type: 'NBA10_AUCTION_PASS_BID' }
+  | { type: 'NBA10_AUCTION_ASSIGN_LOT'; slotKey: Nba10SlotId }
+  | { type: 'NBA10_AUCTION_ROULETTE_ACTIVATE' }
+  | {
+      type: 'NBA10_AUCTION_ROULETTE_CONFIRM';
+      sessionId: string;
+      playerId: string;
+      slotKey: Nba10SlotId;
+    };
 
 export type ServerWsMessage =
   | { type: 'ROOM_STATE'; room: MultiplayerRoomSnapshot }
