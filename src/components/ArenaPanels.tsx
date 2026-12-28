@@ -129,10 +129,8 @@ export const FormationRows: React.FC<{
   revealing?: boolean;
   /** A line starts to turn over */
   onLineReveal?: () => void;
-  /** The back of a dealt card, instead of its soccer position deck */
-  renderBack?: (index: number) => React.ReactNode;
   renderSlot: (slot: FormationSlot, index: number) => React.ReactNode;
-}> = ({ rows, cardWidth, cardHeight, colGap, revealing = false, onLineReveal, renderBack, renderSlot }) => {
+}> = ({ rows, cardWidth, cardHeight, colGap, revealing = false, onLineReveal, renderSlot }) => {
   const cricket = useIsCricket();
   const lines = rows.map((row, line) => {
     const slots = row.slots ?? row.indices.map((index) => ({ pos: row.pos, index }));
@@ -174,7 +172,7 @@ export const FormationRows: React.FC<{
               {renderSlot(slot, slot.index)}
               {revealing && (
                 <div aria-hidden="true" className="sb-reveal-back">
-                  {renderBack ? renderBack(slot.index) : <DeckCardBack variant={slot.pos} stackDepth={false} />}
+                  <DeckCardBack variant={slot.pos} stackDepth={false} />
                 </div>
               )}
             </div>

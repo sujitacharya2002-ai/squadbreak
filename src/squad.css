@@ -2,15 +2,25 @@
 .nba-court {
   position: absolute;
   inset: 0;
-  padding: clamp(6px, calc(0.9 * var(--vw)), 12px);
-  background: #e8964a;
+  display: flex;
+  flex-direction: column;
+  background: #071848;
 }
 
+.nba-court-stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* Half a court for the five who play */
 .nba-court-floor {
   position: relative;
-  width: 100%;
-  height: 100%;
-  border: 2px solid #fff9ee;
+  flex: 1;
+  min-height: 0;
+  border: solid #e8964a;
+  border-width: clamp(4px, calc(0.6 * var(--vw)), 8px);
+  border-bottom: 0;
+  box-shadow: inset 0 0 0 2px #fff9ee;
   overflow: hidden;
 }
 
@@ -19,12 +29,45 @@
   inset: 0;
 }
 
-.nba-court-half {
+/* The bench, with a seat behind each sub */
+.nba-court-bench {
+  position: relative;
+  flex: 0 0 31%;
+  border-top: 3px solid #fff9ee;
+  background: linear-gradient(#0d2b73, #071848);
+}
+
+.nba-court-seat {
   position: absolute;
-  inset: 50% 0 auto;
-  height: 2px;
-  margin-top: -1px;
-  background: #fff9ee;
+  inset: 12% auto 0;
+  width: 16.5%;
+  translate: -50% 0;
+  border-radius: 10px 10px 0 0;
+  border: 1.5px solid #4f7fe0;
+  border-bottom: 0;
+  background: #16409f;
+}
+
+.nba-court-label {
+  position: absolute;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(9px, calc(1.9 * var(--vh)), 15px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.nba-court-label.is-starters {
+  top: 0.9em;
+  left: 1.1em;
+  color: #6b2f08;
+}
+
+.nba-court-label.is-subs {
+  top: 50%;
+  left: 2.2%;
+  writing-mode: vertical-rl;
+  transform: translate(-50%, -50%) rotate(180deg);
 }
 
 /* NFL field */
@@ -189,45 +232,6 @@
 /* The NBA has three decks and the NFL four */
 .sb-mystery-deck-row[data-decks='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* Transfer Roulette, with its price on a second line when End turn is beside it */
-.squad-turn-row {
-  display: flex;
-  gap: 7px;
-  min-width: 0;
-  height: 100%;
-}
-
-.squad-turn-row > .abl-bar--roulette:not(:only-child) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: center;
-  gap: 5px 8px;
-  padding: 0 4px;
-  font-size: 15px;
-  letter-spacing: 0;
-}
-
-.squad-turn-row > .abl-bar--roulette:not(:only-child) > span {
-  grid-area: 1 / 1 / 2 / 3;
-}
-
-.squad-turn-row > .abl-bar--roulette:not(:only-child) > svg {
-  justify-self: end;
-}
-
-.squad-turn-row > .squad-end-turn {
-  flex: none;
-  flex-direction: column;
-  gap: 5px;
-  height: 100%;
-  font-size: 13px;
-}
-
-.squad-end-turn svg {
-  width: 1.5em;
-  height: 1.5em;
 }
 
 .squad-power-pop {

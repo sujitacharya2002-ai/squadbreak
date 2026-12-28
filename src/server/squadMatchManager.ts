@@ -757,7 +757,7 @@ function handleAuctionTurn(
     // Players nobody can afford leave the match
     let player = match.deck.shift();
     while (player && priceOf(auction, player) > richest) player = match.deck.shift();
-    if (!player) return 'No players are left in the deck. Pick one from the discards, or end your turn.';
+    if (!player) return 'No players are left in the deck. Pick one from the discards.';
     log(match, `${actorName} put ${player.player_name} up for auction.`);
     auction.nextNominatorSeatIndex = nextNominator;
     openLot(match, seats, { player, source: 'DECK', excludedSeatIndex: null });

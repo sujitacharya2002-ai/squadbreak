@@ -3,7 +3,6 @@ import {
   Brain,
   Check,
   Clock,
-  FastForward,
   Flame,
   Gavel,
   Lock,
@@ -849,42 +848,26 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           {auction && (
             <aside className={`sb-auction-right sb-dock-stage ${rightClass}`}>
               {!isEnded && (!isBiddingArena || rouletteOptions) && (
-                <div className="squad-turn-row">
-                  <TransferRouletteButton
-                    transferRoulette={{
-                      cost: auction.rouletteCost,
-                      myUsed: auction.rouletteUsed,
-                      insufficientCoins: auction.myCoins < auction.rouletteCost,
-                      poolTooSmall: auction.deckCount < 3,
-                      canActivate:
-                        !auction.rouletteUsed && auction.myCoins >= auction.rouletteCost && auction.deckCount >= 3,
-                      hasActiveSession: Boolean(rouletteOptions),
-                    }}
-                    onActivate={() => {
-                      playCardDraw(soundEnabled);
-                      setRouletteMinimized(false);
-                      act({ type: 'SQUAD_ROULETTE' });
-                    }}
-                    onResumeActive={() => {
-                      setRoulettePick(null);
-                      setRouletteMinimized(false);
-                    }}
-                  />
-                  {isMyPick && !rouletteOptions && (
-                    <button
-                      type="button"
-                      className="sb-auction-bid-btn sb-auction-bid-pass squad-end-turn"
-                      title="End your turn without putting a player up for auction"
-                      onClick={() => {
-                        playCardDiscard(soundEnabled);
-                        act({ type: 'SQUAD_PASS' });
-                      }}
-                    >
-                      <FastForward aria-hidden="true" />
-                      End turn
-                    </button>
-                  )}
-                </div>
+                <TransferRouletteButton
+                  transferRoulette={{
+                    cost: auction.rouletteCost,
+                    myUsed: auction.rouletteUsed,
+                    insufficientCoins: auction.myCoins < auction.rouletteCost,
+                    poolTooSmall: auction.deckCount < 3,
+                    canActivate:
+                      !auction.rouletteUsed && auction.myCoins >= auction.rouletteCost && auction.deckCount >= 3,
+                    hasActiveSession: Boolean(rouletteOptions),
+                  }}
+                  onActivate={() => {
+                    playCardDraw(soundEnabled);
+                    setRouletteMinimized(false);
+                    act({ type: 'SQUAD_ROULETTE' });
+                  }}
+                  onResumeActive={() => {
+                    setRoulettePick(null);
+                    setRouletteMinimized(false);
+                  }}
+                />
               )}
 
               {isBiddingArena ? (

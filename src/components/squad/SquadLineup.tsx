@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useFormationCardSize } from '../../hooks/useAdaptiveArena';
 import { getRevealTimes } from '../../hooks/useMatchOpening';
 import type { SquadPlayer, SquadSlots } from '../../types/squad';
-import { FormationRows } from '../ArenaPanels';
 import { DeckCardBack } from '../DeckCardBack';
 import { SquadCard, type SquadSport } from './squadSport';
 
@@ -40,24 +39,16 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
   onPlaceIncoming,
   onInvalidAction,
 }) => {
-  const { rules, slotById, rows, formation } = sport;
+  const { rules, slotById, formation } = sport;
   const { slotIds } = rules;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const size = useFormationCardSize(stageRef, {
-    rowCounts: rows.map((row) => row.indices.length),
-    cardAspectRatio: 5 / PLACE_HEIGHT,
-    interlock: true,
-    rowHeaderHeight: 0,
-    minCardWidth: 26,
-    maxCardWidth: 164,
-  });
-  const cardWidth = formation
-    ? Math.min(
-        size.containerWidth * formation.cardShare,
-        ((size.containerHeight / formation.cardsHigh) * 5) / PLACE_HEIGHT
-      )
-    : size.cardWidth;
+  const { containerWidth, containerHeight } = useFormationCardSize(stageRef, { rowCounts: [] });
+  const cardWidth = Math.min(
+    containerWidth * formation.cardShare,
+    ((containerHeight / formation.cardsHigh) * 5) / PLACE_HEIGHT
+  );
+  const widthOf = (slotId: string) => (formation.subs?.slotIds.includes(slotId) ? cardWidth * formation.subs.scale : cardWidth);
 
   const movingSlot = incomingPlayer ? null : selectedSlot;
   const openSlots = useMemo(
@@ -129,8 +120,8 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       : '';
 
     return (
-      <div style={{ width: cardWidth }}>
-        <span className="squad-slot-tag" data-open={isOpen} style={{ fontSize: cardWidth * 0.14 }}>
+      <div style={{ width: widthOf(slotId) }}>
+        <span className="squad-slot-tag" data-open={isOpen} style={{ fontSize: widthOf(slotId) * 0.14 }}>
           {shortLabel}
         </span>
         <div
@@ -174,66 +165,48 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
     </div>
   );
 
-  if (formation) {
-    const room = size.containerHeight - (cardWidth * PLACE_HEIGHT) / 5;
-    const { spots } = formation;
-    const depths = [...new Set(slotIds.map((slotId) => spots[slotId][1]))].sort((a, b) => a - b);
-    const lines = depths.map((depth) =>
-      slotIds.filter((slotId) => spots[slotId][1] === depth).sort((a, b) => spots[a][0] - spots[b][0])
-    );
-    return (
-      <div ref={stageRef} className={`${formation.stageClassName} ${revealing ? 'sb-cards-reveal' : ''}`}>
-        <div>
-          {lines.flatMap((line, lineIndex) =>
-            line.map((slotId, i) => {
-              const [x, y] = spots[slotId];
-              const { dealAt, turnAt } = getRevealTimes(lineIndex, lines.length, i);
-              return (
-                <div
-                  key={slotId}
-                  className="absolute"
-                  onAnimationStart={({ animationName, target, currentTarget }) => {
-                    if (i === 0 && animationName === 'sb-card-reveal' && target === currentTarget) onLineReveal?.();
-                  }}
-                  style={
-                    {
-                      left: size.containerWidth * x - cardWidth / 2,
-                      top: room * y,
-                      '--deal-at': `${dealAt}ms`,
-                      '--turn-at': `${turnAt}ms`,
-                      '--glow': LINE_GLOW[lineIndex % LINE_GLOW.length],
-                      // The top line has no room above it
-                      '--lift': lineIndex === 0 ? '12%' : '-9%',
-                    } as React.CSSProperties
-                  }
-                >
-                  {renderSlot(slotId)}
-                  {revealing && (
-                    <div aria-hidden="true" className="sb-reveal-back">
-                      {renderBack(slotId)}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-    );
-  }
-
+  const { spots } = formation;
+  const depths = [...new Set(slotIds.map((slotId) => spots[slotId][1]))].sort((a, b) => a - b);
+  const lines = depths.map((depth) =>
+    slotIds.filter((slotId) => spots[slotId][1] === depth).sort((a, b) => spots[a][0] - spots[b][0])
+  );
   return (
-    <div ref={stageRef} className="absolute inset-0 overflow-hidden">
-      <FormationRows
-        rows={rows}
-        cardWidth={size.cardWidth}
-        cardHeight={size.cardHeight}
-        colGap={size.colGap}
-        revealing={revealing}
-        onLineReveal={onLineReveal}
-        renderBack={(index) => renderBack(slotIds[index])}
-        renderSlot={(_, index) => renderSlot(slotIds[index])}
-      />
+    <div ref={stageRef} className={`${formation.stageClassName} ${revealing ? 'sb-cards-reveal' : ''}`}>
+      <div>
+        {lines.flatMap((line, lineIndex) =>
+          line.map((slotId, i) => {
+            const [x, y] = spots[slotId];
+            const { dealAt, turnAt } = getRevealTimes(lineIndex, lines.length, i);
+            return (
+              <div
+                key={slotId}
+                className="absolute"
+                onAnimationStart={({ animationName, target, currentTarget }) => {
+                  if (i === 0 && animationName === 'sb-card-reveal' && target === currentTarget) onLineReveal?.();
+                }}
+                style={
+                  {
+                    left: containerWidth * x - widthOf(slotId) / 2,
+                    top: (containerHeight - (widthOf(slotId) * PLACE_HEIGHT) / 5) * y,
+                    '--deal-at': `${dealAt}ms`,
+                    '--turn-at': `${turnAt}ms`,
+                    '--glow': LINE_GLOW[lineIndex % LINE_GLOW.length],
+                    // The top line has no room above it
+                    '--lift': lineIndex === 0 ? '12%' : '-9%',
+                  } as React.CSSProperties
+                }
+              >
+                {renderSlot(slotId)}
+                {revealing && (
+                  <div aria-hidden="true" className="sb-reveal-back">
+                    {renderBack(slotId)}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 };

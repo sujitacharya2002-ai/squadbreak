@@ -5,6 +5,7 @@ import { SQUAD_RULES } from '../../engine/squadEngine';
 import { SPEC_POWER_THEMES } from '../PowerTradingCard';
 import { SquadArena, type SquadArenaProps } from '../squad/SquadArena';
 import type { SquadSport } from '../squad/squadSport';
+import type { Nba10SlotId } from '../../types/nba10';
 import { NbaCourt } from './NbaCourt';
 
 const ART = '/src/assets/images';
@@ -17,11 +18,25 @@ const NBA: SquadSport = {
   backdrop: '/assets/squadbreak/court-night.jpg',
   deckVariant: 'HOOPS',
   slotById: NBA10_SLOT_BY_ID,
-  rows: [
-    { key: 'GUARDS', pos: 'ATK', label: 'Guards', indices: [0, 1, 2] },
-    { key: 'FORWARDS', pos: 'MID', label: 'Forwards', indices: [3, 4, 5] },
-    { key: 'BIGS', pos: 'DEF', label: 'Center and utility', indices: [6, 7, 8, 9] },
-  ],
+  // The five who play, with the big men under the basket and the point guard out in front, then the bench
+  formation: {
+    stageClassName: 'nba-court-stage',
+    cardShare: 0.155,
+    cardsHigh: 3.08,
+    subs: { slotIds: ['G', 'F', 'UTIL1', 'UTIL2', 'UTIL3'], scale: 0.86 },
+    spots: {
+      PF: [0.345, 0.012],
+      C: [0.655, 0.012],
+      SF: [0.12, 0.26],
+      SG: [0.88, 0.26],
+      PG: [0.5, 0.52],
+      G: [0.14, 0.982],
+      F: [0.325, 0.982],
+      UTIL1: [0.51, 0.982],
+      UTIL2: [0.695, 0.982],
+      UTIL3: [0.88, 0.982],
+    } satisfies Record<Nba10SlotId, readonly [number, number]>,
+  },
   positions: ['PG', 'SG', 'SF', 'PF', 'C'],
   toTradingCard: toNbaTradingCard,
   powerLooks: {

@@ -18,7 +18,6 @@ const NFL: SquadSport = {
   backdrop: '/assets/squadbreak/field-night.jpg',
   deckVariant: 'GRIDIRON',
   slotById: NFL11_SLOT_BY_ID,
-  rows: [],
   // Two at the back, three behind the line, a wide receiver on each side and four on the line
   formation: {
     stageClassName: 'nfl-field-stage',

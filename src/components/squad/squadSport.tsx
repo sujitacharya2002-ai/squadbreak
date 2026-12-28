@@ -1,7 +1,6 @@
 import React from 'react';
 import type { SquadTradingCard } from '../../data/squadCards';
 import type { SquadRules } from '../../engine/squadEngine';
-import type { FormationVisualRow } from '../../hooks/useAdaptiveArena';
 import type { SquadPlayer, SquadSlotDef } from '../../types/squad';
 import type { DeckBackVariant } from '../DeckCardBack';
 import { PlayerTradingCard } from '../PlayerTradingCard';
@@ -15,6 +14,8 @@ export interface SquadFormation {
   /** The widest card, as a share of the stage, and how many cards fit above each other */
   cardShare: number;
   cardsHigh: number;
+  /** Smaller cards for the players who are not in the starting line-up */
+  subs?: { slotIds: readonly string[]; scale: number };
 }
 
 /** Everything that makes the shared arena an NBA or an NFL one. */
@@ -27,10 +28,7 @@ export interface SquadSport {
   backdrop: string;
   deckVariant: DeckBackVariant;
   slotById: Readonly<Record<string, SquadSlotDef>>;
-  /** Lines from top to bottom. Each index is a place in rules.slotIds. */
-  rows: FormationVisualRow[];
-  /** A set place for each card instead of even lines */
-  formation?: SquadFormation;
+  formation: SquadFormation;
   positions: readonly string[];
   toTradingCard: (player: SquadPlayer) => SquadTradingCard;
   powerLooks: Readonly<Record<string, { theme: SpecPowerTheme; art: string }>>;
