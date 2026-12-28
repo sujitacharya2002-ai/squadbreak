@@ -22,12 +22,13 @@ import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookPage } from './components/RulebookPage';
 import { type DashboardTab } from './components/SinglePlayerDashboard';
 import { HomePage } from './components/HomePage';
+import { SportPickerPage } from './components/SportPickerPage';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { IntroSequence } from './components/IntroSequence';
-import { AppHeader, Button, Modal } from './components/ui';
+import { AppHeader, Button } from './components/ui';
 import type { LeagueName } from './data/gddData';
-import { SPORTS_CATALOG, type HubSportId } from './data/sportsConfig';
+import { getHubSport, type HubSportId } from './data/sportsConfig';
 import {
   SinglePlayerState,
   getLevelChallengeProgress,
@@ -113,6 +114,7 @@ type AppView =
   | 'INTRO_STUDIO'
   | 'INTRO_SQUADBREAK'
   | 'HOME'
+  | 'SPORT_HOME'
   | 'SPORT_MENU'
   | 'SINGLE_PLAYER_MENU'
   | 'SINGLE_PLAYER_CHALLENGES'
@@ -166,6 +168,8 @@ export default function App() {
       : 'INTRO_STUDIO'
   );
   const [selectedSport, setSelectedSport] = useState<PlayableSport>('soccer');
+  /** The sport whose homepage was opened last. */
+  const [homeSport, setHomeSport] = useState<HubSportId | null>(null);
   const [startPracticeRound, setStartPracticeRound] = useState<boolean>(false);
   const [playNonce, setPlayNonce] = useState<number>(0);
   const [spDashboardTab, setSpDashboardTab] = useState<DashboardTab>('OVERVIEW');
@@ -187,7 +191,6 @@ export default function App() {
   const [career, setCareer] = useState<CareerProfile>(() => loadCareerProfile());
   const [spState, setSpState] = useState<SinglePlayerState>(() => loadSinglePlayerState());
   const [hubNotice, setHubNotice] = useState<string | null>(null);
-  const [showCreateSportPicker, setShowCreateSportPicker] = useState<boolean>(false);
 
   useEffect(() => {
     const unsub = subscribeBrowserFullscreen(setIsBrowserFs);
@@ -245,6 +248,7 @@ export default function App() {
   const theme = BACKGROUND_THEMES[settings.backgroundTheme];
   const showPreGameStadiumBg =
     activeView === 'HOME' ||
+    activeView === 'SPORT_HOME' ||
     activeView === 'SPORT_MENU' ||
     activeView === 'SINGLE_PLAYER_MENU' ||
     activeView === 'SINGLE_PLAYER_CHALLENGES' ||
@@ -365,20 +369,20 @@ export default function App() {
     setActiveView('SPORT_MENU');
   };
 
-  const handleCreateMultiplayerRoom = () => {
+  const handleOpenSportHome = (sport: HubSportId) => {
     playCardPlace(settings.soundEnabled);
-    setShowCreateSportPicker(true);
+    setHubNotice(null);
+    setHomeSport(sport);
+    setActiveView('SPORT_HOME');
   };
 
-  const handlePickCreateSport = (sportId: HubSportId) => {
+  /** Opens a room for the sport whose homepage is showing, or for soccer when that sport has no matches yet. */
+  const handleCreateMultiplayerRoom = () => {
     playCardPlace(settings.soundEnabled);
     if (settings.autoFullscreen) {
       tryEnterBrowserFullscreen(true);
     }
-    const mappedSport: PlayableSport =
-      sportId === 'basketball' ? 'nba' : sportId === 'cricket' ? 'cricket' : 'soccer';
-    setShowCreateSportPicker(false);
-    setSelectedSport(mappedSport);
+    setSelectedSport(activeView === 'SPORT_HOME' && homeSport === 'cricket' ? 'cricket' : 'soccer');
     setInitialRoomCode(null);
     setIsMatchPlaying(false);
     setActiveView('MULTIPLAYER');
@@ -418,7 +422,20 @@ export default function App() {
     setStartPracticeRound(false);
     setNbaPracticeMode(false);
     setIsMatchPlaying(false);
-    setActiveView('HOME');
+    setActiveView(homeSport ? 'SPORT_HOME' : 'HOME');
+  };
+
+  const homeTopBar = {
+    managerName: career.managerName,
+    level: rank.level,
+    onOpenTutorial: () => {
+      playCardPlace(settings.soundEnabled);
+      setShowTutorial(true);
+    },
+    onOpenProfile: () => setShowProfile(true),
+    onOpenRulebook: () => setShowRulebook(true),
+    onOpenSettings: () => setShowSettings(true),
+    fullscreen: fullscreenSupported ? { active: isBrowserFs, onToggle: handleToggleGlobalFullscreen } : null,
   };
 
   const isSoccerHub = selectedSport === 'soccer';
@@ -427,7 +444,7 @@ export default function App() {
     isTutorialPlaying || ((activeView === 'PLAY' || activeView === 'NBA' || activeView === 'MULTIPLAYER') &&
       isMatchPlaying)
       ? 'sb-app-root--arena'
-      : activeView === 'HOME' || activeView === 'SPORT_MENU'
+      : activeView === 'HOME' || activeView === 'SPORT_HOME' || activeView === 'SPORT_MENU'
       ? 'sb-app-root--hub sb-app-root--hub-4'
       : activeView === 'SINGLE_PLAYER_MENU'
       ? 'sb-app-root--hub'
@@ -467,27 +484,22 @@ export default function App() {
         />
       )}
 
-      {/* HOME: SquadBreak Multiplayer */}
+      {/* HOME: the four sports, then the chosen sport's own homepage */}
       {MULTIPLAYER_ONLY_LAUNCH && activeView === 'HOME' && !showTutorial && (
+        <SportPickerPage {...homeTopBar} onPickSport={handleOpenSportHome} />
+      )}
+      {activeView === 'SPORT_HOME' && homeSport && !showTutorial && (
         <HomePage
-          managerName={career.managerName}
-          level={rank.level}
+          {...homeTopBar}
+          key={homeSport}
+          sport={getHubSport(homeSport)}
           notice={hubNotice}
           joinCode={joinCodeInput}
           canJoin={extractRoomCodeInput(joinCodeInput).length === 6}
           onJoinCodeChange={setJoinCodeInput}
           onCreateRoom={handleCreateMultiplayerRoom}
           onJoinRoom={() => handleJoinMultiplayerRoom(joinCodeInput)}
-          onOpenTutorial={() => {
-            playCardPlace(settings.soundEnabled);
-            setShowTutorial(true);
-          }}
-          onOpenProfile={() => setShowProfile(true)}
-          onOpenRulebook={() => setShowRulebook(true)}
-          onOpenSettings={() => setShowSettings(true)}
-          fullscreen={
-            fullscreenSupported ? { active: isBrowserFs, onToggle: handleToggleGlobalFullscreen } : null
-          }
+          onOpenSports={handleBackToSports}
         />
       )}
 
@@ -1260,60 +1272,6 @@ export default function App() {
           </Suspense>
         </ArenaShell>
       )}
-
-      {/* Select Sport Modal after clicking Create Room */}
-      <Modal
-        open={showCreateSportPicker}
-        onClose={() => setShowCreateSportPicker(false)}
-        ariaLabel="Select sport"
-        title="Select a Sport"
-        subtitle="Choose Soccer, Cricket, or Basketball"
-        size="lg"
-        bodyClassName="p-4 sm:p-6"
-      >
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          {SPORTS_CATALOG.map((sport) => (
-            <button
-              key={sport.id}
-              type="button"
-              onClick={() => handlePickCreateSport(sport.id)}
-              className={`group relative flex flex-col overflow-hidden rounded-2xl border ${sport.borderClass} bg-[#061538] text-left transition hover:-translate-y-0.5 hover:border-[#FFD23F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD23F] cursor-pointer`}
-            >
-              <div className="relative h-36 w-full overflow-hidden sm:h-44">
-                <img
-                  src={sport.image}
-                  alt={`${sport.name} arena`}
-                  className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#061538] via-[#061538]/75 to-transparent"
-                />
-              </div>
-              <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                <div>
-                  <div
-                    className="font-mono text-[11px] font-bold uppercase tracking-wider"
-                    style={{ color: sport.accentColor }}
-                  >
-                    {sport.statusLabel}
-                  </div>
-                  <div className="mt-1 font-display text-xl font-extrabold text-white">
-                    {sport.name}
-                  </div>
-                  <div className="mt-0.5 text-xs text-[#c3d3f5]">
-                    {sport.kicker}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between border-t border-blue-400/20 pt-2.5 font-display text-sm font-bold text-[#FFD23F]">
-                  <span>Create Room</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </Modal>
 
       {/* Interactive Tutorial */}
       {showTutorial && (

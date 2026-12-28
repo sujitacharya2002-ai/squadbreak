@@ -1,98 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  FC27_DATABASE,
-  LEAGUE_LEGENDS,
-  PlayerCard,
-} from '../data/gddData';
+import { getShowcaseCards } from '../data/showcaseCards';
+import type { HubSportId } from '../data/sportsConfig';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
-
-interface ShowcaseCardEntry {
-  key: string;
-  card: PlayerCard;
-  isHot?: boolean;
-  tierLabel: string;
-}
-
-function findPlayerByName(pool: PlayerCard[], query: string): PlayerCard | undefined {
-  const q = query.toLowerCase();
-  return pool.find((p) => p.name.toLowerCase().includes(q));
-}
-
-function buildShowcaseCards(): ShowcaseCardEntry[] {
-  const allLegends = Object.values(LEAGUE_LEGENDS).flat();
-
-  const haaland =
-    findPlayerByName(FC27_DATABASE, 'erling haaland') ??
-    FC27_DATABASE.find((p) => p.points >= 7) ??
-    FC27_DATABASE[0];
-
-  const yamal =
-    findPlayerByName(FC27_DATABASE, 'lamine yamal') ??
-    FC27_DATABASE.find((p) => p.points === 7 && p.athleteId !== haaland.athleteId) ??
-    FC27_DATABASE[1];
-
-  const ronaldinho =
-    findPlayerByName(allLegends, 'ronaldinho') ??
-    findPlayerByName(allLegends, 'thierry henry') ??
-    allLegends[0] ??
-    FC27_DATABASE[2];
-
-  const karl =
-    findPlayerByName(FC27_DATABASE, 'lennart karl') ??
-    FC27_DATABASE.find((p) => p.tier === 'SILVER') ??
-    FC27_DATABASE[3];
-
-  const abdelkarim =
-    findPlayerByName(FC27_DATABASE, 'hamza abdelkarim') ??
-    findPlayerByName(FC27_DATABASE, 'abdelkarim') ??
-    FC27_DATABASE.find((p) => p.tier === 'BRONZE') ??
-    FC27_DATABASE[4];
-
-  const palmer =
-    findPlayerByName(FC27_DATABASE, 'cole palmer') ??
-    FC27_DATABASE.find((p) => p.points === 5 && p.athleteId !== haaland.athleteId) ??
-    FC27_DATABASE[5];
-
-  // Starts with Erling Haaland (Hot Player) on top, then cycles turn by turn across all 6 tiers.
-  return [
-    {
-      key: 'haaland-hot',
-      card: haaland,
-      isHot: true,
-      tierLabel: 'Hot Player card',
-    },
-    {
-      key: 'yamal-elite',
-      card: yamal,
-      tierLabel: 'Elite card',
-    },
-    {
-      key: 'ronaldinho-legend',
-      card: ronaldinho,
-      tierLabel: 'Legend card',
-    },
-    {
-      key: 'karl-silver',
-      card: karl,
-      tierLabel: 'Silver card',
-    },
-    {
-      key: 'abdelkarim-bronze',
-      card: abdelkarim,
-      tierLabel: 'Bronze card',
-    },
-    {
-      key: 'palmer-gold',
-      card: palmer,
-      tierLabel: 'Gold card',
-    },
-  ];
-}
 
 const TURN_INTERVAL_MS = 2800;
 
-export const HomeCardShowcase: React.FC = () => {
-  const cards = useMemo(() => buildShowcaseCards(), []);
+export const HomeCardShowcase: React.FC<{ sport: HubSportId }> = ({ sport }) => {
+  const cards = useMemo(() => getShowcaseCards(sport), [sport]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -146,7 +60,7 @@ export const HomeCardShowcase: React.FC = () => {
 
         return (
           <button
-            key={entry.key}
+            key={entry.card.athleteId}
             type="button"
             className={`sbp-fan-slot sbp-fan-slot--${slot}`}
             onClick={() => handleCardSelect(index)}
@@ -169,9 +83,9 @@ export const HomeCardShowcase: React.FC = () => {
               >
                 <div className="sbp-fan-face">
                   {entry.isHot ? (
-                    <SpecialHeroCard card={entry.card} fireGlow interactive={false} />
+                    <SpecialHeroCard card={entry.card} kit={entry.kit} fireGlow interactive={false} />
                   ) : (
-                    <PlayerTradingCard card={entry.card} disableInspect />
+                    <PlayerTradingCard card={entry.card} kit={entry.kit} disableInspect />
                   )}
                   <span className="sbp-fan-sheen" aria-hidden="true" />
                 </div>

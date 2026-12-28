@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { CardTier, PlayerCard, Position } from '../data/gddData';
 import { getCricketPlayer } from '../data/cricketMatch';
+import type { CardKit } from '../data/showcaseCards';
 import { CountryFlag } from './CountryFlag';
 import { CricketTradingCard, type CricketCardPlate } from './CricketTradingCard';
 import { DeckCardBack } from './DeckCardBack';
 import { useGameCanvas } from './GameViewport';
+import { KitJersey } from './KitJersey';
 import { usePositionLabel } from './MatchSport';
 import { PlayerInfoPopup } from './PlayerInfoPopup';
 
@@ -657,6 +659,8 @@ const StadiumBustBackdrop: React.FC<{
 
 interface PlayerTradingCardProps {
   card: PlayerCard;
+  /** NBA and NFL cards: the kit to draw in place of the soccer shirt. */
+  kit?: CardKit;
   compact?: boolean;
   pitchSize?: boolean;
   cardAspect?: '5/7' | '5/6';
@@ -681,6 +685,7 @@ interface PlayerTradingCardProps {
 
 const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   card,
+  kit,
   compact = false,
   pitchSize = false,
   cardAspect = '5/7',
@@ -722,7 +727,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const roleLabel = resolveRoleLabel(card, artKey);
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
-  const shirtNumber = resolveShirtNumber(card);
+  const shirtNumber = kit?.number ?? resolveShirtNumber(card);
   const canInspect = !disableInspect;
   const hasPrimaryClick = Boolean(onClick) && !disabled;
   const interactive = hasPrimaryClick || canInspect;
@@ -1070,98 +1075,104 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
 
             {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
             <g mask={`url(#bust-fade-mask-${uid})`}>
-              {!liteChrome && <JerseyShadow />}
-              {/* Dark Inner Collar Opening */}
-              <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
+              {kit ? (
+                <KitJersey shape={kit.shape} uid={uid} cloth={`url(#jersey-${uid})`} trim={spec.jerseyCollarTrim} piping={spec.jerseyCollarPiping} neck={spec.jerseyInnerNeck} />
+              ) : (
+                <>
+                  {!liteChrome && <JerseyShadow />}
+                  {/* Dark Inner Collar Opening */}
+                  <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
 
-              {/* Main Bust Jersey Base */}
-              <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
+                  {/* Main Bust Jersey Base */}
+                  <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
 
-              {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
-              <g clipPath={`url(#clip-jersey-${uid})`}>
-                <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
+                  {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
+                  <g clipPath={`url(#clip-jersey-${uid})`}>
+                    <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
 
-                {/* Diagonal Tonal Athletic Fabric Stripes */}
-                <g fill={spec.jerseyStripeColor} opacity="0.34">
-                  <polygon points="8,162 152,44 170,44 8,180" />
-                  <polygon points="44,196 196,68 214,68 62,196" />
-                  <polygon points="98,196 214,100 228,100 116,196" />
-                </g>
+                    {/* Diagonal Tonal Athletic Fabric Stripes */}
+                    <g fill={spec.jerseyStripeColor} opacity="0.34">
+                      <polygon points="8,162 152,44 170,44 8,180" />
+                      <polygon points="44,196 196,68 214,68 62,196" />
+                      <polygon points="98,196 214,100 228,100 116,196" />
+                    </g>
 
-                {/* Raglan Shoulder Contour Panels */}
-                {spec.jerseySidePanel && (
-                  <>
-                    <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-                    <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-                  </>
-                )}
+                    {/* Raglan Shoulder Contour Panels */}
+                    {spec.jerseySidePanel && (
+                      <>
+                        <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                        <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                      </>
+                    )}
 
-                {/* Elite Shoulder Athletic Stripes */}
-                {spec.jerseyShoulderStripes && (
-                  <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
-                    <line x1="76" y1="74" x2="36" y2="96" />
-                    <line x1="78" y1="79" x2="38" y2="101" />
-                    <line x1="144" y1="74" x2="184" y2="96" />
-                    <line x1="142" y1="79" x2="182" y2="101" />
+                    {/* Elite Shoulder Athletic Stripes */}
+                    {spec.jerseyShoulderStripes && (
+                      <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
+                        <line x1="76" y1="74" x2="36" y2="96" />
+                        <line x1="78" y1="79" x2="38" y2="101" />
+                        <line x1="144" y1="74" x2="184" y2="96" />
+                        <line x1="142" y1="79" x2="182" y2="101" />
+                      </g>
+                    )}
+
+                    {/* Legend Baroque Golden Filigree Swirls */}
+                    {spec.showCrownAndFiligree && spec.filigreeColor && (
+                      <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
+                        <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
+                        <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
+                      </g>
+                    )}
+
+                    {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
+                    <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
+                    <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+                    <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
+                    <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+
+                    {/* 3D Specular & Lateral Fabric Shading */}
+                    <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
+                    <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
+
+                    {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
+                    <path
+                      d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
+                      fill="none"
+                      stroke="#000000"
+                      strokeOpacity="0.22"
+                      strokeWidth="1.4"
+                    />
+                    <path
+                      d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                      fill="none"
+                      stroke="#000000"
+                      strokeOpacity="0.26"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
                   </g>
-                )}
 
-                {/* Legend Baroque Golden Filigree Swirls */}
-                {spec.showCrownAndFiligree && spec.filigreeColor && (
-                  <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
-                    <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
-                    <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
-                  </g>
-                )}
+                  {/* Crisp Outer Upper Jersey Contour Rim */}
+                  <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
 
-                {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
-                <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
-                <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
-                <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
-                <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
-
-                {/* 3D Specular & Lateral Fabric Shading */}
-                <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
-                <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
-
-                {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
-                <path
-                  d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
-                  fill="none"
-                  stroke="#000000"
-                  strokeOpacity="0.22"
-                  strokeWidth="1.4"
-                />
-                <path
-                  d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
-                  fill="none"
-                  stroke="#000000"
-                  strokeOpacity="0.26"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </g>
-
-              {/* Crisp Outer Upper Jersey Contour Rim */}
-              <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
-
-              {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
-              <path
-                d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-                fill="none"
-                stroke={spec.jerseyCollarTrim}
-                strokeWidth="6.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-                fill="none"
-                stroke={spec.jerseyCollarPiping}
-                strokeOpacity="0.90"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
+                  {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
+                  <path
+                    d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
+                    fill="none"
+                    stroke={spec.jerseyCollarTrim}
+                    strokeWidth="6.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
+                    fill="none"
+                    stroke={spec.jerseyCollarPiping}
+                    strokeOpacity="0.90"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
             </g>
 
             {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
@@ -1477,6 +1488,8 @@ export const PositionDeckStack: React.FC<PositionDeckStackProps> = ({
 
 interface SpecialHeroCardProps {
   card: PlayerCard;
+  /** NBA and NFL cards: the kit to draw in place of the soccer shirt. */
+  kit?: CardKit;
   onClick?: () => void;
   fireGlow?: boolean;
   interactive?: boolean;
@@ -1488,6 +1501,7 @@ interface SpecialHeroCardProps {
  */
 const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   card,
+  kit,
   onClick,
   fireGlow = false,
   interactive = true,
@@ -1495,7 +1509,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const uid = useId().replace(/:/g, '');
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
-  const shirtNumber = resolveShirtNumber(card);
+  const shirtNumber = kit?.number ?? resolveShirtNumber(card);
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
   const upperClub = card.club.trim().toUpperCase();
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
@@ -1713,53 +1727,59 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
 
             {/* Zoomed-In Special Hot Player Bust Jersey with Smooth Bottom Fade-Out */}
             <g mask={`url(#sp-bust-fade-mask-${uid})`}>
-              <JerseyShadow />
-              <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
-              <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
+              {kit ? (
+                <KitJersey shape={kit.shape} uid={uid} cloth={`url(#sp-jersey-${uid})`} trim="#1E0536" piping="#FEF08A" neck="#1E0536" />
+              ) : (
+                <>
+                  <JerseyShadow />
+                  <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
+                  <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
 
-              <g clipPath={`url(#sp-clip-jersey-${uid})`}>
-                <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
+                  <g clipPath={`url(#sp-clip-jersey-${uid})`}>
+                    <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
 
-                <g fill="#7F1D1D" opacity="0.28">
-                  <polygon points="8,162 152,44 170,44 8,180" />
-                  <polygon points="44,196 196,68 214,68 62,196" />
-                  <polygon points="98,196 214,100 228,100 116,196" />
-                </g>
+                    <g fill="#7F1D1D" opacity="0.28">
+                      <polygon points="8,162 152,44 170,44 8,180" />
+                      <polygon points="44,196 196,68 214,68 62,196" />
+                      <polygon points="98,196 214,100 228,100 116,196" />
+                    </g>
 
-                {/* Sleeve Cuffs + Gold Piping */}
-                <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
-                <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
-                <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
-                <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+                    {/* Sleeve Cuffs + Gold Piping */}
+                    <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
+                    <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+                    <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
+                    <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
 
-                <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
-                <path
-                  d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
-                  fill="none"
-                  stroke="#000000"
-                  strokeOpacity="0.25"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-              </g>
+                    <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
+                    <path
+                      d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                      fill="none"
+                      stroke="#000000"
+                      strokeOpacity="0.25"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </g>
 
-              <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
-              <path
-                d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-                fill="none"
-                stroke="#1E0536"
-                strokeWidth="6.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-                fill="none"
-                stroke="#FEF08A"
-                strokeOpacity="0.92"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
+                  <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
+                  <path
+                    d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
+                    fill="none"
+                    stroke="#1E0536"
+                    strokeWidth="6.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
+                    fill="none"
+                    stroke="#FEF08A"
+                    strokeOpacity="0.92"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
             </g>
 
             <text
