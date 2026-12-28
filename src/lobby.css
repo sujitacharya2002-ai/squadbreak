@@ -466,6 +466,33 @@ html[data-screen='phone'] .lob-leagues--list .lob-btn {
   border-color: #35a80f;
   background: #14650f;
 }
+.lob-powers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lob-powers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  white-space: nowrap;
+}
+html[data-screen='phone'] .lob-powers {
+  gap: 4px;
+  font-size: 11px;
+}
+html[data-screen='phone'] .lob-powers li {
+  padding: 3px 7px;
+}
 .lob-coins {
   flex: none;
   display: grid;

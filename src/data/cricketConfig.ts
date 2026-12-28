@@ -10,7 +10,16 @@ export type CricketRole = 'WK' | 'BAT' | 'ALL' | 'BOWL';
 
 export type CricketTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
 
-export type CricketPowerCardId = 'ELITE_SQUAD' | 'ASIA' | 'COUNTRYMEN';
+export type CricketPowerCardId =
+  | 'COUNTRYMAN'
+  | 'FRANCHISE'
+  | 'GOLD_DUCK'
+  | 'ELITEMAN'
+  | 'CENTURY'
+  | 'HAT_TRICK'
+  | 'ALL_ROUND_ATTACK'
+  | 'WORLD_XI'
+  | 'STUMPING';
 
 export interface CricketLeagueDef {
   id: CricketLeagueId;
@@ -27,14 +36,18 @@ export interface CricketPowerCardDef {
   id: CricketPowerCardId;
   title: string;
   category: 'BONUS' | 'TRADE';
-  badgeCode: string;
-  activationCondition: string;
-  effectDescription: string;
+  /** The players it asks for. Rank and role must match exactly, so a Legend is never Elite or Gold. */
+  need: {
+    count: number;
+    tier?: CricketTier;
+    role?: CricketRole;
+    /** The players share a country or a franchise, or each come from another country. */
+    from?: 'SAME_COUNTRY' | 'SAME_TEAM' | 'DIFFERENT_COUNTRIES';
+    /** Reads after the count: "3 players from the same country". */
+    text: string;
+  };
   bonusPoints: number;
-  requiredCount: number;
-  maxUsesPerMatch: number;
   accentColor: string;
-  surfaceClass: string;
 }
 
 export interface CricketRoleDef {
@@ -156,53 +169,98 @@ export const CRICKET_LINEUP: readonly CricketLineupRow[] = [
   { role: 'BOWL', count: 4 },
 ];
 
-/**
- * The three Cricket power cards defined for launch design.
- */
-export const CRICKET_POWER_CARDS: readonly CricketPowerCardDef[] = [
-  {
-    id: 'ELITE_SQUAD',
-    title: 'EliteSquad',
-    category: 'BONUS',
-    badgeCode: 'BONUS',
-    activationCondition: '2+ Elite players in XI (Legends excluded)',
-    effectDescription:
-      'Rewards a high-ceiling starting XI when you hold at least 2 Elite-tier cricketers without relying on Legend cards.',
-    bonusPoints: 5,
-    requiredCount: 2,
-    maxUsesPerMatch: 1,
-    accentColor: '#C084FC',
-    surfaceClass: 'from-purple-950/90 via-[#161036] to-[#080d22] border-purple-400/50',
-  },
-  {
-    id: 'ASIA',
-    title: 'Asia',
-    category: 'BONUS',
-    badgeCode: '+10 PTS',
-    activationCondition: '6 players from Asia in your XI',
-    effectDescription:
-      'Field 6 Asian cricketers (India, Pakistan, Sri Lanka, Bangladesh, Afghanistan, Nepal, UAE & more) to earn +10 match points.',
-    bonusPoints: 10,
-    requiredCount: 6,
-    maxUsesPerMatch: 1,
-    accentColor: '#2EE8B5',
-    surfaceClass: 'from-emerald-950/90 via-[#07262d] to-[#050f24] border-emerald-400/50',
-  },
-  {
-    id: 'COUNTRYMEN',
-    title: 'Countrymen',
+/** Every cricket power card. Each can be used once per match, on the manager's own turn. */
+export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPowerCardDef>> = {
+  COUNTRYMAN: {
+    id: 'COUNTRYMAN',
+    title: 'Countryman',
     category: 'TRADE',
-    badgeCode: 'TRADE',
-    activationCondition: 'Same-country teammates in your XI',
-    effectDescription:
-      'Use compatriots from the same nation to trade 1 qualifying player for an available Cricket Legend card.',
+    need: { count: 3, from: 'SAME_COUNTRY', text: 'players from the same country' },
     bonusPoints: 0,
-    requiredCount: 3,
-    maxUsesPerMatch: 3,
-    accentColor: '#FFD23F',
-    surfaceClass: 'from-amber-950/90 via-[#291b09] to-[#090d20] border-amber-400/55',
+    accentColor: '#60A5FA',
   },
-] as const;
+  FRANCHISE: {
+    id: 'FRANCHISE',
+    title: 'Clubside',
+    category: 'TRADE',
+    need: { count: 3, from: 'SAME_TEAM', text: 'players from the same team' },
+    bonusPoints: 0,
+    accentColor: '#60A5FA',
+  },
+  GOLD_DUCK: {
+    id: 'GOLD_DUCK',
+    title: 'Gold Duck',
+    category: 'TRADE',
+    need: { count: 5, tier: 'GOLD', text: 'Gold players' },
+    bonusPoints: 0,
+    accentColor: '#FACC15',
+  },
+  ELITEMAN: {
+    id: 'ELITEMAN',
+    title: 'Eliteman',
+    category: 'BONUS',
+    need: { count: 3, tier: 'ELITE', text: 'Elite players' },
+    bonusPoints: 5,
+    accentColor: '#C084FC',
+  },
+  CENTURY: {
+    id: 'CENTURY',
+    title: 'Century',
+    category: 'BONUS',
+    need: { count: 2, tier: 'ELITE', role: 'BAT', text: 'Elite batsmen' },
+    bonusPoints: 10,
+    accentColor: '#FB923C',
+  },
+  HAT_TRICK: {
+    id: 'HAT_TRICK',
+    title: 'Hat-Trick',
+    category: 'BONUS',
+    need: { count: 2, tier: 'ELITE', role: 'BOWL', text: 'Elite bowlers' },
+    bonusPoints: 10,
+    accentColor: '#FB7185',
+  },
+  ALL_ROUND_ATTACK: {
+    id: 'ALL_ROUND_ATTACK',
+    title: 'All-Round Attack',
+    category: 'BONUS',
+    need: { count: 2, tier: 'ELITE', role: 'ALL', text: 'Elite all-rounders' },
+    bonusPoints: 10,
+    accentColor: '#34D399',
+  },
+  WORLD_XI: {
+    id: 'WORLD_XI',
+    title: 'World XI',
+    category: 'BONUS',
+    need: { count: 7, from: 'DIFFERENT_COUNTRIES', text: 'players from different countries' },
+    bonusPoints: 20,
+    accentColor: '#22D3EE',
+  },
+  STUMPING: {
+    id: 'STUMPING',
+    title: 'Stumping',
+    category: 'BONUS',
+    need: { count: 1, tier: 'ELITE', role: 'WK', text: 'Elite wicketkeeper' },
+    bonusPoints: 5,
+    accentColor: '#A3E635',
+  },
+};
+
+/** The power cards of each competition, in the order they are shown. */
+export const CRICKET_LEAGUE_POWER_CARDS: Readonly<Record<CricketLeagueId, readonly CricketPowerCardId[]>> = {
+  INTERNATIONAL: [
+    'COUNTRYMAN',
+    'GOLD_DUCK',
+    'ELITEMAN',
+    'CENTURY',
+    'HAT_TRICK',
+    'ALL_ROUND_ATTACK',
+    'WORLD_XI',
+    'STUMPING',
+  ],
+  IPL: ['FRANCHISE', 'GOLD_DUCK', 'ELITEMAN', 'CENTURY', 'HAT_TRICK', 'ALL_ROUND_ATTACK', 'STUMPING'],
+};
+
+export const isCricketPowerCardId = (id: string): id is CricketPowerCardId => id in CRICKET_POWER_CARDS;
 
 const ASIAN_CRICKET_COUNTRIES = new Set([
   'india',
@@ -278,7 +336,6 @@ export const CRICKET_CATALOG_PLAYERS: readonly CricketCatalogPlayer[] = [
   ...buildCatalog('IPL'),
 ];
 
-/** An example XI: the best current players of each role, one entry for each spot of CRICKET_LINEUP. */
 /** One player of each rank, lowest first, for the pages that explain what a card is worth. */
 export function getCricketRankSamples(league: CricketLeagueId): CricketCatalogPlayer[] {
   return (['BRONZE', 'SILVER', 'GOLD', 'ELITE', 'LEGEND'] as const).flatMap(
@@ -286,6 +343,7 @@ export function getCricketRankSamples(league: CricketLeagueId): CricketCatalogPl
   );
 }
 
+/** An example XI: the best current players of each role, one entry for each spot of CRICKET_LINEUP. */
 export function buildCricketCatalogXI(league: CricketLeagueId): CricketCatalogPlayer[] {
   const active = CRICKET_CATALOG_PLAYERS.filter((p) => p.league === league && p.tier !== 'LEGEND').sort(
     (a, b) => b.tierPoints - a.tierPoints

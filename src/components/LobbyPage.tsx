@@ -30,7 +30,7 @@ import {
   normalizeAuctionBudget,
   normalizeAuctionRarityPrices,
 } from '../config/auctionConfig';
-import { CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
+import { CRICKET_LEAGUE_POWER_CARDS, CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
@@ -486,19 +486,17 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               {!isAuction && (
                 <>
                   <h2 className="lob-label">Power cards</h2>
-                  <div className="space-y-1.5 text-sm text-[#c3d3f5]">
-                    {CRICKET_POWER_CARDS.map((card) => (
-                      <div
-                        key={card.id}
-                        className="flex items-center justify-between gap-2 rounded-[var(--r)] border border-[var(--line)] bg-[var(--panel)] px-3 py-2"
-                      >
-                        <span className="font-bold text-white">{card.title}</span>
-                        <span className="font-mono text-xs" style={{ color: card.accentColor }}>
-                          {card.id === 'ASIA' ? '6 Asia · +10 PTS' : card.id === 'COUNTRYMEN' ? 'Trade Legends' : card.badgeCode}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <ul className="lob-powers">
+                    {CRICKET_LEAGUE_POWER_CARDS[activeCricketLeague].map((id) => {
+                      const { title, category, bonusPoints, accentColor } = CRICKET_POWER_CARDS[id];
+                      return (
+                        <li key={id}>
+                          {title}
+                          <b style={{ color: accentColor }}>{category === 'TRADE' ? 'Legend' : `+${bonusPoints}`}</b>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </>
               )}
             </>

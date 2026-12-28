@@ -1,7 +1,7 @@
 import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
 import { getLeagueLegends } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
-import { isAsianCricketCountry } from '../data/cricketConfig.ts';
+import { isCricketPowerCardId } from '../data/cricketConfig.ts';
 import {
   MATCH_POWER_CARDS,
   POWER_CARDS_REGISTRY,
@@ -23,11 +23,13 @@ import {
   evaluateSquadMetrics,
   type SquadMetrics,
 } from './objectiveValidators.ts';
+import { getCricketPowerProgress, legendFitsTradeGroup } from './cricketPowerCards.ts';
 import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/testingConfig.ts';
 
 export type PowerRuntimeStatus =
   | 'UNAVAILABLE' // Outside mode's cumulative allowed level list
   | 'ACTIVE' // Bonus power card condition met & automatically active
+  | 'PAUSED' // Turned on by the manager, but the squad no longer meets the condition
   | 'READY' // Conditions met & limits allow activation
   | 'SELECTING' // Trade or confirmation modal open
   | 'USED' // Reached max uses per match (e.g. 1/1)
@@ -46,6 +48,8 @@ export interface PowerCardEvaluation {
   status: PowerRuntimeStatus;
   conditionMet: boolean;
   progressText: string;
+  /** Shown on the card itself. Cricket power cards only. */
+  progress?: { current: number; target: number };
   usesCount: number;
   maxUses: number;
   /** Raw nominal bonus from definition / overrides */
@@ -267,12 +271,19 @@ export function findTradeGroupsForPower(
     return groups;
   }
 
+  if (isCricketPowerCardId(powerId)) {
+    return getCricketPowerProgress(powerId, metrics).groups.map((group) => ({
+      ...group,
+      alreadyUsedThisGroup: usedKeys.has(group.groupKey),
+    }));
+  }
+
   return groups;
 }
 
 export function getMatchingLegendsForReplacement(
   powerId: PowerCardId,
-  _groupKey: string,
+  groupKey: string,
   replacedCard: PlayerCard,
   league: LeagueName,
   pitchCards: PlayerCard[],
@@ -290,6 +301,10 @@ export function getMatchingLegendsForReplacement(
     case 'LEGEND_TRADE':
     case 'COUNTRYMEN':
       return samePos;
+    case 'COUNTRYMAN':
+    case 'FRANCHISE':
+    case 'GOLD_DUCK':
+      return samePos.filter((leg) => legendFitsTradeGroup(powerId, groupKey, leg));
     default:
       return [];
   }
@@ -329,6 +344,7 @@ export function evaluateAllPowerCards(
 
     let conditionMet = false;
     let progressText = '';
+    let progress: PowerCardEvaluation['progress'];
     let nominalBonus = def.baseBonusPoints;
     let tradeGroups: PowerTradeGroup[] = [];
     let eligibleCandidatesCount = 0;
@@ -434,12 +450,6 @@ export function evaluateAllPowerCards(
         progressText = `${metrics.asiaCount}/2 Asia`;
         break;
       }
-      case 'ASIA': {
-        const asianCount = metrics.cards.filter((c) => isAsianCricketCountry(c.nationality)).length;
-        conditionMet = !limits.enforceConditions || asianCount >= 6;
-        progressText = `${asianCount}/6 Asia`;
-        break;
-      }
       case 'VIKINGS': {
         conditionMet = !limits.enforceConditions || metrics.nordicCount >= 3;
         progressText = `${metrics.nordicCount}/3 Nordic`;
@@ -454,11 +464,34 @@ export function evaluateAllPowerCards(
         progressText = `${count} WC (${nominalBonus > 0 ? `+${nominalBonus}` : 'min 1'})`;
         break;
       }
+      default: {
+        if (!isCricketPowerCardId(def.id) || !isAllowedInMode) break;
+        progress = getCricketPowerProgress(def.id, metrics);
+        conditionMet = !limits.enforceConditions || progress.current >= progress.target;
+        progressText = `${progress.current}/${def.activationCondition}`;
+        if (def.category === 'BONUS') break;
+        tradeGroups = findTradeGroupsForPower(def.id, metrics, powerState);
+        if (usesCount >= def.maxUsesPerMatch) break;
+        for (const grp of tradeGroups) {
+          for (const entry of grp.entries) {
+            eligibleCandidatesCount += getMatchingLegendsForReplacement(
+              def.id,
+              grp.groupKey,
+              entry.card,
+              league,
+              metrics.cards,
+              cardLegendOptions
+            ).length;
+          }
+        }
+        break;
+      }
     }
 
     if (def.category === 'BONUS') {
       const remainingAutoBonus = Math.max(0, limits.maxDirectBonus - autoBonusConsumed);
       const bonusEffective = conditionMet ? Math.min(nominalBonus, remainingAutoBonus) : 0;
+      const isTurnedOn = !def.manualActivation || usesCount > 0;
       const bonusTruncated = conditionMet && nominalBonus > 0 && bonusEffective < nominalBonus;
       let bonusStatus: PowerRuntimeStatus = 'UNAVAILABLE';
       let bonusDisabledReason: string | undefined;
@@ -466,12 +499,14 @@ export function evaluateAllPowerCards(
       if (!isAllowedInMode) {
         bonusStatus = 'UNAVAILABLE';
         bonusDisabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
+      } else if (conditionMet && !isTurnedOn) {
+        bonusStatus = 'READY';
       } else if (conditionMet) {
         autoBonusConsumed += bonusEffective;
         bonusStatus = 'ACTIVE';
         bonusDisabledReason = undefined;
       } else {
-        bonusStatus = 'RESTRICTED';
+        bonusStatus = def.manualActivation && isTurnedOn ? 'PAUSED' : 'RESTRICTED';
         bonusDisabledReason = `Requires: ${def.activationCondition}`;
       }
 
@@ -480,12 +515,13 @@ export function evaluateAllPowerCards(
         status: bonusStatus,
         conditionMet,
         progressText,
-        usesCount: conditionMet ? 1 : 0,
+        progress,
+        usesCount: def.manualActivation ? usesCount : conditionMet ? 1 : 0,
         maxUses: def.maxUsesPerMatch,
         nominalBonusPoints: nominalBonus,
         effectiveBonusPoints: bonusEffective,
         wasTruncatedByCap: bonusTruncated,
-        accruedBonusPoints: bonusEffective,
+        accruedBonusPoints: isTurnedOn ? bonusEffective : 0,
         tradeGroups,
         eligibleTradeCandidatesCount: 0,
         disabledReason: bonusDisabledReason,
@@ -530,6 +566,7 @@ export function evaluateAllPowerCards(
       status,
       conditionMet,
       progressText,
+      progress,
       usesCount,
       maxUses: def.maxUsesPerMatch,
       nominalBonusPoints: nominalBonus,
@@ -751,6 +788,15 @@ export function executeLegendaryTradePower(
     return {
       ok: false,
       error: 'Selected slot has no player to trade.',
+      nextPitchSlots: pitchSlots,
+      nextPowerState: powerState,
+    };
+  }
+
+  if (isCricketPowerCardId(powerId) && !targetGroup.entries.some((entry) => entry.slotKey === targetSlotKey)) {
+    return {
+      ok: false,
+      error: `${def.title} needs one of the players that qualified.`,
       nextPitchSlots: pitchSlots,
       nextPowerState: powerState,
     };

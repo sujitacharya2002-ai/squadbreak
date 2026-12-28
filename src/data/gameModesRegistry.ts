@@ -1,6 +1,7 @@
 import { POWER_CARDS_REGISTRY, type PowerCardId } from './powerCardsRegistry.ts';
 import type { LeagueName } from './gddData.ts';
-import { isCricketLeague } from './cricketMatch.ts';
+import { CRICKET_LEAGUE_POWER_CARDS, CRICKET_POWER_CARDS, type CricketLeagueId } from './cricketConfig.ts';
+import { getCricketLeagueId } from './cricketMatch.ts';
 import {
   AUCTION_RULES,
   MODE_SCORING_RULES,
@@ -724,19 +725,27 @@ export const MULTIPLAYER_GAME_MODES: GameModeDefinition[] = [
   TRIVIA_MODE_DEF,
 ];
 
-const CRICKET_POWER_CARD_IDS: PowerCardId[] = ['COUNTRYMEN', 'ELITE_SQUAD', 'ASIA'];
+/** A mode with one competition's own power cards. The bonus limit is what its cards add up to. */
+function withCricketPowerCards(mode: GameModeDefinition, league: CricketLeagueId): GameModeDefinition {
+  const ids = CRICKET_LEAGUE_POWER_CARDS[league];
+  return {
+    ...mode,
+    winningConditionSummary: mode.winningConditionSummary
+      .replace('footballers', 'cricketers')
+      .replace('across clubs', 'across teams'),
+    allowedPowerCards: [...ids],
+    maxDirectBonus: ids.reduce((sum, id) => sum + CRICKET_POWER_CARDS[id].bonusPoints, 0),
+  };
+}
 
-const CRICKET_MODE_DEFS: Partial<Record<GameModeId, GameModeDefinition>> = {
-  'mode-mystery': {
-    ...MYSTERY_MODE_DEF,
-    winningConditionSummary: MYSTERY_MODE_DEF.winningConditionSummary.replace('footballers', 'cricketers'),
-    allowedPowerCards: CRICKET_POWER_CARD_IDS,
-  },
-  'mode-auction': {
-    ...AUCTION_MODE_DEF,
-    winningConditionSummary: AUCTION_MODE_DEF.winningConditionSummary.replace('across clubs', 'across teams'),
-    allowedPowerCards: CRICKET_POWER_CARD_IDS,
-  },
+const cricketModes = (league: CricketLeagueId): Partial<Record<GameModeId, GameModeDefinition>> => ({
+  'mode-mystery': withCricketPowerCards(MYSTERY_MODE_DEF, league),
+  'mode-auction': withCricketPowerCards(AUCTION_MODE_DEF, league),
+});
+
+const CRICKET_MODE_DEFS: Record<CricketLeagueId, Partial<Record<GameModeId, GameModeDefinition>>> = {
+  INTERNATIONAL: cricketModes('INTERNATIONAL'),
+  IPL: cricketModes('IPL'),
 };
 
 /**
@@ -749,7 +758,8 @@ export function getMultiplayerSoccerModeDef(
   modeId?: string | null,
   league?: string | null
 ): GameModeDefinition {
-  const cricketDef = isCricketLeague(league) ? CRICKET_MODE_DEFS[(modeId ?? 'mode-mystery') as GameModeId] : undefined;
+  const cricketLeague = getCricketLeagueId(league);
+  const cricketDef = cricketLeague && CRICKET_MODE_DEFS[cricketLeague][(modeId ?? 'mode-mystery') as GameModeId];
   if (cricketDef) return cricketDef;
   if (modeId === 'mode-auction') {
     return AUCTION_MODE_DEF;

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, Crosshair, Lock } from 'lucide-react';
+import { useIsCricket } from './MatchSport';
 import type { SnatchMatchSnapshotState } from '../types/multiplayer';
 
 interface SnatchButtonProps {
@@ -10,6 +11,7 @@ interface SnatchButtonProps {
 
 /** Bar button beside Hot Rush: locked, collecting bonus power cards, ready, or used (once per match). */
 export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActive, onOpenOverlay }) => {
+  const cricket = useIsCricket();
   const { buttonState, activeBonusPowerCount, requiredBonusPowers } = snatch;
   const canOpen = snatch.canActivate && !hotRushActive;
   const progress = `${Math.min(requiredBonusPowers, activeBonusPowerCount)} of ${requiredBonusPowers}`;
@@ -27,7 +29,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       status: Array.from({ length: requiredBonusPowers }, (_, i) => (
         <i key={i} className={i < activeBonusPowerCount ? 'is-on' : ''} />
       )),
-      title: `Snatch: ${progress} active bonus power cards (Clubside and Countrymen do not count)`,
+      title: `Snatch: ${progress} active bonus power cards (${cricket ? 'trade cards' : 'Clubside and Countrymen'} do not count)`,
     },
     READY: {
       className: 'is-live',

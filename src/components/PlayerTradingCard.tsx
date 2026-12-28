@@ -1553,11 +1553,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
 
       {cricketPlayer ? (
         <div className="relative z-10">
-          <CricketTradingCard
-            player={cricketPlayer}
-            plate={{ label: 'HOT PLAYER', fill: '#F59E0B', color: '#271102' }}
-            highlight="#FEF08A"
-          />
+          <CricketTradingCard player={cricketPlayer} highlight="#FEF08A" hot />
         </div>
       ) : (
         <>

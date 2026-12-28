@@ -2561,7 +2561,7 @@ export class MultiplayerRoomManager {
       initiatorPowerState
     );
     if (activeBonusIds.length < SNATCH_REQUIRED_BONUS_POWERS) {
-      return `Snatch requires at least ${SNATCH_REQUIRED_BONUS_POWERS} active bonus power cards (${activeBonusIds.length}/${SNATCH_REQUIRED_BONUS_POWERS}). Clubside and Countrymen do not count.`;
+      return `Snatch requires at least ${SNATCH_REQUIRED_BONUS_POWERS} active bonus power cards (${activeBonusIds.length}/${SNATCH_REQUIRED_BONUS_POWERS}). ${isCricketLeague(match.league) ? 'Trade cards' : 'Clubside and Countrymen'} do not count.`;
     }
 
     // Consume the manager's single Snatch opportunity regardless of outcome

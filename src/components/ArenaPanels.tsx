@@ -2,7 +2,7 @@ import React from 'react';
 import { CRICKET_ROLES } from '../data/cricketConfig';
 import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
 import type { Position } from '../data/gddData';
-import { getRowTrackFraction } from '../hooks/useAdaptiveArena';
+import { getRowTrackFraction, type FormationVisualRow } from '../hooks/useAdaptiveArena';
 import { getRevealTimes } from '../hooks/useMatchOpening';
 import { DeckCardBack } from './DeckCardBack';
 import { useIsCricket } from './MatchSport';
@@ -91,17 +91,11 @@ export const ArenaIconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElem
 
 const REVEAL_GLOW: Record<Position, string> = { GK: '#facc15', DEF: '#38bdf8', MID: '#e0924f', ATK: '#fb4766' };
 
+type FormationSlot = { pos: Position; index: number };
+
 /** Lines of a formation, with row centres spread evenly so staggered lines can interlock. */
-export const FormationRows = <Row extends { key: string; pos: Position; indices: number[]; track?: number }>({
-  rows,
-  cardWidth,
-  cardHeight,
-  colGap,
-  revealing = false,
-  onLineReveal,
-  renderSlot,
-}: {
-  rows: Row[];
+export const FormationRows: React.FC<{
+  rows: FormationVisualRow[];
   cardWidth: number;
   cardHeight: number;
   colGap: number;
@@ -109,65 +103,79 @@ export const FormationRows = <Row extends { key: string; pos: Position; indices:
   revealing?: boolean;
   /** A line starts to turn over */
   onLineReveal?: () => void;
-  renderSlot: (row: Row, index: number) => React.ReactNode;
-}) => {
+  renderSlot: (slot: FormationSlot, index: number) => React.ReactNode;
+}> = ({ rows, cardWidth, cardHeight, colGap, revealing = false, onLineReveal, renderSlot }) => {
   const cricket = useIsCricket();
+  const lines = rows.map((row, line) => {
+    const slots = row.slots ?? row.indices.map((index) => ({ pos: row.pos, index }));
+    return (
+      <div
+        key={row.key}
+        onAnimationStart={(event) => {
+          if (event.animationName === 'sb-card-reveal' && event.target === event.currentTarget.firstElementChild) {
+            onLineReveal?.();
+          }
+        }}
+        className="h-0 w-full flex items-center justify-evenly"
+        style={{
+          maxWidth: slots.length <= 1 ? cardWidth : `${getRowTrackFraction(slots.length) * 100}%`,
+          columnGap: colGap,
+        }}
+      >
+        {slots.map((slot, i) => {
+          const { dealAt, turnAt } = getRevealTimes(line, rows.length, i);
+          return (
+            <div
+              key={`${slot.pos}-${slot.index}`}
+              data-slot={`${slot.pos}-${slot.index}`}
+              className="relative shrink-0"
+              style={
+                revealing
+                  ? ({
+                      '--deal-at': `${dealAt}ms`,
+                      '--turn-at': `${turnAt}ms`,
+                      '--glow': cricket
+                        ? CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[slot.pos]].accentColor
+                        : REVEAL_GLOW[slot.pos],
+                      // The top line has no room above it
+                      '--lift': line === 0 ? '12%' : '-9%',
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              {renderSlot(slot, slot.index)}
+              {revealing && (
+                <div aria-hidden="true" className="sb-reveal-back">
+                  <DeckCardBack variant={slot.pos} stackDepth={false} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  });
+
+  // Cricket splits the pitch into equal zones with a line of players in the middle of each
+  if (rows[0]?.zoneColor) {
+    return (
+      <div className={`cric-zones ${revealing ? 'sb-cards-reveal' : ''}`}>
+        {rows.map((row, line) => (
+          <div key={row.key} className="cric-zone" style={{ '--zone': row.zoneColor } as React.CSSProperties}>
+            <span>{row.label}</span>
+            {lines[line]}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       className={`absolute inset-x-0 flex flex-col justify-between items-center ${revealing ? 'sb-cards-reveal' : ''}`}
       style={{ top: cardHeight / 2 + 6, bottom: cardHeight / 2 + 6 }}
     >
-      {rows.map((row, line) => (
-        <div
-          key={row.key}
-          onAnimationStart={(event) => {
-            if (event.animationName === 'sb-card-reveal' && event.target === event.currentTarget.firstElementChild) {
-              onLineReveal?.();
-            }
-          }}
-          className="h-0 w-full flex items-center justify-evenly"
-          style={{
-            maxWidth:
-              row.indices.length <= 1
-                ? cardWidth
-                : row.track
-                ? `max(${row.track * 100}%, ${row.indices.length * (cardWidth + colGap)}px)`
-                : `${getRowTrackFraction(row.indices.length) * 100}%`,
-            columnGap: colGap,
-          }}
-        >
-          {row.indices.map((index, i) => {
-            const { dealAt, turnAt } = getRevealTimes(line, rows.length, i);
-            return (
-              <div
-                key={index}
-                data-slot={`${row.pos}-${index}`}
-                className="relative shrink-0"
-                style={
-                  revealing
-                    ? ({
-                        '--deal-at': `${dealAt}ms`,
-                        '--turn-at': `${turnAt}ms`,
-                        '--glow': cricket
-                          ? CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[row.pos]].accentColor
-                          : REVEAL_GLOW[row.pos],
-                        // The top line has no room above it
-                        '--lift': line === 0 ? '12%' : '-9%',
-                      } as React.CSSProperties)
-                    : undefined
-                }
-              >
-                {renderSlot(row, index)}
-                {revealing && (
-                  <div aria-hidden="true" className="sb-reveal-back">
-                    <DeckCardBack variant={row.pos} stackDepth={false} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
+      {lines}
     </div>
   );
 };

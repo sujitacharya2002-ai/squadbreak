@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, Home, RotateCcw, Trophy } from 'lucide-react';
 import { resolveFormation } from '../data/gddData';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { FormationRows } from './ArenaPanels';
 import { CricketGround } from './CricketPitch';
 import { useGameCanvasPortalTarget } from './GameViewport';
@@ -68,7 +68,7 @@ const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fou
   const formation = resolveFormation(row.formationId ?? row.formationCode);
   const rows = getFormationVisualRows(formation, fourLines);
   const size = useFormationCardSize(stageRef, {
-    rowCounts: rows.map((r) => r.indices.length),
+    rowCounts: getRowCounts(rows),
     interlock: true,
     rowHeaderHeight: 0,
     minCardWidth: 26,

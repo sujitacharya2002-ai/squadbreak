@@ -1,4 +1,4 @@
-/* Cricket ground and lineup. The ground is seen from above and stretches to the space it gets;
+/* Cricket ground and lineup. The ground stretches to the space it gets;
  * card sizes come from the ground, so all eleven always fit. */
 .cric .sbp-stage {
   inset: 0;
@@ -84,17 +84,51 @@
   border-radius: 14px;
   background: #0b2a1a;
 }
-.cric-oval {
+.cric-field {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.sb-ft-pitch > .cric-oval {
+.sb-ft-pitch > .cric-field {
   opacity: 1;
 }
-.cric-oval * {
+.cric-field [stroke] {
   vector-effect: non-scaling-stroke;
+}
+
+/* Top, middle and lower order: equal bands, each with its name down the left side */
+.cric-zones {
+  --zone-tab: clamp(17px, calc(1.9 * var(--vw)), 26px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cric-zone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding-left: var(--zone-tab);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--zone) 26%, transparent), color-mix(in srgb, var(--zone) 9%, transparent) 55%);
+}
+.cric-zone + .cric-zone {
+  border-top: 2px dashed rgba(255, 255, 255, 0.6);
+}
+.cric-zone > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center;
+  width: var(--zone-tab);
+  background: var(--zone);
+  color: #06210f;
+  font: 800 clamp(9.5px, calc(1.1 * var(--vw)), 15px) / 1 var(--font-display);
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
 }
 .cric-empty {
   display: grid;

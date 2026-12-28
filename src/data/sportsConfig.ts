@@ -81,7 +81,7 @@ export const SPORTS_CATALOG: readonly SportCatalogDef[] = [
     borderClass: 'border-emerald-400/55',
     surfaceBg: '#072129',
     description:
-      'Same 3 multiplayer modes scoped strictly to International and IPL, featuring EliteSquad, Asia (6 players · +10 PTS), and Countrymen legend trades.',
+      'Same 3 multiplayer modes scoped strictly to International and IPL, each with its own power cards.',
   },
   {
     id: 'basketball',

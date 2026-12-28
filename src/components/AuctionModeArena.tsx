@@ -65,7 +65,7 @@ import {
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
 import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
@@ -80,7 +80,7 @@ import { FormationRows } from './ArenaPanels';
 import { CricketGround } from './CricketPitch';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
-import { AUCTION_POWER_CARD_ART, SpecPowerTradingCard } from './PowerTradingCard';
+import { AUCTION_POWER_CARD_ART, getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import {
   LazyAuctionMarketModal,
@@ -623,7 +623,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   );
 
   const formationRowCounts = useMemo(
-    () => displayedVisualRows.map((row) => row.indices.length),
+    () => getRowCounts(displayedVisualRows),
     [displayedVisualRows]
   );
 
@@ -703,10 +703,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   }, [remainingExchangeLegendsCount, restrictLegendsToLeague, sm.league]);
 
   useEffect(() => {
-    if (!canUsePowerCards && selectingPowerId) {
+    // Cricket's cards also open outside the manager's turn, to show what they need
+    if (!cricket && !canUsePowerCards && selectingPowerId) {
       setSelectingPowerId(null);
     }
-  }, [canUsePowerCards, selectingPowerId]);
+  }, [cricket, canUsePowerCards, selectingPowerId]);
 
   useEffect(() => {
     if (!turnPowerToast) return;
@@ -1919,7 +1920,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     const ev = panelScore.powerEvals[pid];
                     const def = POWER_CARD_BY_ID[pid];
                     const isTradeCard = def.category === 'TRADE';
-                    const isBonusCard = def.category === 'BONUS';
+                    // Cricket's bonus cards are turned on by hand; soccer's come on by themselves
+                    const isManualBonus = Boolean(def.manualActivation);
+                    const isTapCard = isTradeCard || isManualBonus;
+                    const isBonusCard = def.category === 'BONUS' && !isManualBonus;
                     const rawStatus = ev?.status ?? 'UNAVAILABLE';
                     const effectiveStatus = isBonusCard
                       ? rawStatus
@@ -1927,10 +1931,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       ? rawStatus === 'SELECTING'
                         ? 'READY'
                         : rawStatus
-                      : !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
+                      : !cricket && !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
                       ? 'RESTRICTED'
                       : rawStatus;
-                    const isBonusActive = isBonusCard && effectiveStatus === 'ACTIVE';
+                    const isBonusActive = !isTradeCard && effectiveStatus === 'ACTIVE';
                     const isActiveHighlight =
                       isBonusActive || effectiveStatus === 'READY' || effectiveStatus === 'SELECTING';
                     const effectiveTooltip = isBonusCard
@@ -1950,6 +1954,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         key={pid}
                         onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
                         onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                        data-power={pid}
                         className={`sb-auction-power-slot rounded-[13px] transition-all duration-200 ${
                           isBonusActive
                             ? 'ring-2 ring-[#FEF08A] shadow-[0_0_22px_rgba(253,224,71,0.75)]'
@@ -1957,7 +1962,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]'
                             : ''
                         } ${
-                          isTradeCard && !inspectingOther && canUsePowerCards
+                          isTapCard && !inspectingOther && canUsePowerCards
                             ? 'hover:scale-[1.04] hover:z-20'
                             : isBonusActive
                             ? ''
@@ -1967,24 +1972,33 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         <SpecPowerTradingCard
                           powerId={pid}
                           runtimeStatus={effectiveStatus}
+                          chip={getPowerCardChip(ev, canUsePowerCards && !inspectingOther)}
                           progressText={ev?.progressText}
                           tooltip={effectiveTooltip}
                           backgroundImage={AUCTION_POWER_CARD_ART[pid]}
                           matchPlayerAspect
                           onClick={
-                            isTradeCard
+                            isTapCard
                               ? () => {
                                   if (inspectingOther) return;
-                                  if (legendsFinished) {
+                                  if (isTradeCard && legendsFinished) {
                                     const scopeLabel = restrictLegendsToLeague ? sm.league : 'Match';
                                     setLegendsFinishedNotice(
                                       `All ${scopeLabel} Legend cards for exchange are finished! No eligible Legends remain in the trade pool.`
                                     );
                                   }
+                                  if (cricket && effectiveStatus !== 'READY') {
+                                    setSelectingPowerId(pid);
+                                    return;
+                                  }
                                   if (!canUsePowerCards) {
                                     setTurnPowerToast(
                                       'Power Cards can only be used on your turn when choosing a player to bid.'
                                     );
+                                    return;
+                                  }
+                                  if (isManualBonus) {
+                                    handleConfirmBonusPower(pid);
                                     return;
                                   }
                                   setSelectingPowerId(pid);
@@ -2460,7 +2474,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
         {/* POWER CARD ACTIVATION MODAL (Trade Power Cards only) */}
         {selectingPowerId &&
-          POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' &&
+          (POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' ||
+            POWER_CARD_BY_ID[selectingPowerId].manualActivation) &&
           myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =

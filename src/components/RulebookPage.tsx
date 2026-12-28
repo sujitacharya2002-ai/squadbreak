@@ -3,7 +3,7 @@ import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Sta
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
-import { getCricketRankSamples } from '../data/cricketConfig';
+import { CRICKET_POWER_CARDS, getCricketRankSamples } from '../data/cricketConfig';
 import { CRICKET_LEAGUE_NAMES } from '../data/cricketMatch';
 import { MYSTERY_POWER_CARDS, getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
@@ -185,7 +185,12 @@ export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: stri
   VIKINGS: { count: 3, who: 'from the Nordics' },
   EURO_GLORY: { count: 11, who: 'from Europe' },
   AMERICAN_CAPTAIN: { count: 5, who: 'from the Americas' },
-  ASIA: { count: 6, who: 'from Asia' },
+  ...Object.fromEntries(
+    Object.values(CRICKET_POWER_CARDS).map(({ id, need }) => [
+      id,
+      { count: need.count, who: need.text.replace(/^players from (the )?/, '').replace(/^(\w+) players$/, 'rated $1'), limit: 'Once per match' },
+    ])
+  ),
 };
 
 const POWER_GROUPS = [
@@ -193,6 +198,7 @@ const POWER_GROUPS = [
     category: 'TRADE',
     title: 'Trade cards',
     text: 'On your turn, swap one for a Legend.',
+    cricketText: 'On your turn, swap one for a Legend.',
     className: 'sbp-book-trade',
     box: place([48, 112, 356, 572, 19], [20, 66, 238, 312, 13]),
   },
@@ -200,6 +206,7 @@ const POWER_GROUPS = [
     category: 'BONUS',
     title: 'Bonus points',
     text: 'Added for you while your squad has the players. Lose the players and the points go too.',
+    cricketText: 'Tap a ready card on your turn to use it. Lose the players and the points stop until you have them again.',
     className: 'sbp-book-bonus',
     box: place([420, 112, 812, 572, 19], [268, 66, 556, 312, 13]),
   },
@@ -330,7 +337,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
         POWER_GROUPS.map((group) => (
           <section key={group.category} className={`sbp-b sbp-book-panel sbp-book-powers ${group.className}`} style={group.box}>
             <h2>{group.title}</h2>
-            <p>{group.text}</p>
+            <p>{cricketLeague ? group.cricketText : group.text}</p>
             <ul>
               {powerCards.filter((id) => POWER_CARD_BY_ID[id].category === group.category).map((id) => {
                 const need = POWER_NEEDS[id];
@@ -338,7 +345,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
                   <li key={id}>
                     <SpecPowerTradingCard powerId={id} runtimeStatus="READY" glowMode="activated" matchPlayerAspect />
                     <strong>
-                      {need?.count} <small>players</small>
+                      {need?.count} <small>{need?.count === 1 ? 'player' : 'players'}</small>
                     </strong>
                     <span>{need?.who}</span>
                     <em>{group.category === 'TRADE' ? need?.limit : `+${POWER_CARD_BY_ID[id].baseBonusPoints} points`}</em>
@@ -382,11 +389,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
             <h2>Hot Player</h2>
             {eliteSample ? (
               <div className="cric-sample">
-                <CricketTradingCard
-                  player={eliteSample}
-                  plate={{ label: 'HOT PLAYER', fill: '#F59E0B', color: '#271102' }}
-                  highlight="#FEF08A"
-                />
+                <CricketTradingCard player={eliteSample} highlight="#FEF08A" hot />
               </div>
             ) : (
               <img src={`${ART}/card-haaland.webp`} alt="Hot Player card" />

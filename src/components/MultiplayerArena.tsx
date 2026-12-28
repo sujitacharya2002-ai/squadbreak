@@ -79,6 +79,7 @@ import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgres
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
 import {
   getFormationVisualRows,
+  getRowCounts,
   useFormationCardSize,
   usesFourLines,
 } from '../hooks/useAdaptiveArena';
@@ -94,7 +95,7 @@ import {
   VictoryResultsOverlay,
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
-import { SpecPowerTradingCard } from './PowerTradingCard';
+import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { HotRushButton } from './HotRushButton';
 import { HotRushOverlay } from './HotRushOverlay';
 import { SnatchButton } from './SnatchButton';
@@ -402,7 +403,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     [soccerActiveFormation, soccerFourLines]
   );
   const soccerFormationRowCounts = useMemo(
-    () => soccerVisualRows.map((r) => r.indices.length),
+    () => getRowCounts(soccerVisualRows),
     [soccerVisualRows]
   );
 
@@ -1238,7 +1239,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             colGap={soccerPitchCardMetrics.colGap}
             revealing={squadRevealing}
             onLineReveal={() => playCardPlace(settings.soundEnabled)}
-            renderSlot={(row, idx) => renderSoccerCardSlot(row.pos, idx)}
+            renderSlot={({ pos }, idx) => renderSoccerCardSlot(pos, idx)}
           />
         </div>
       </div>
@@ -1592,10 +1593,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       const ev = displayedScore.powerEvals[pid];
                       const def = POWER_CARD_BY_ID[pid];
                       const isTradeCard = def.category === 'TRADE';
-                      const isBonusCard = def.category === 'BONUS';
+                      // Cricket's bonus cards are turned on by hand; soccer's come on by themselves
+                      const isManualBonus = Boolean(def.manualActivation);
+                      const isTapCard = isTradeCard || isManualBonus;
+                      const isBonusCard = def.category === 'BONUS' && !isManualBonus;
                       const rawStatus = ev?.status ?? 'UNAVAILABLE';
                       const status = inspectingOther && rawStatus === 'SELECTING' ? 'READY' : rawStatus;
-                      const isBonusActive = isBonusCard && status === 'ACTIVE';
+                      const isBonusActive = !isTradeCard && status === 'ACTIVE';
                       const isUsable = isBonusActive || status === 'READY' || status === 'SELECTING';
                       const tooltip = isBonusCard
                         ? isBonusActive
@@ -1607,6 +1611,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                           key={pid}
                           onMouseEnter={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
                           onFocusCapture={isTradeCard ? prefetchSpecPowerActivationModal : undefined}
+                          data-power={pid}
                           className={`sb-auction-power-slot rounded-[13px] transition-all duration-200 ${
                             isBonusActive
                               ? 'ring-2 ring-[#FEF08A] shadow-[0_0_22px_rgba(253,224,71,0.75)]'
@@ -1614,7 +1619,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                               ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]'
                               : ''
                           } ${
-                            isTradeCard && !inspectingOther
+                            isTapCard && !inspectingOther
                               ? 'hover:scale-[1.04] hover:z-20'
                               : isBonusActive
                               ? ''
@@ -1624,13 +1629,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                           <SpecPowerTradingCard
                             powerId={pid}
                             runtimeStatus={status}
+                            chip={getPowerCardChip(ev, isMyDraw && !isEnded && !inspectingOther)}
                             progressText={ev?.progressText}
                             tooltip={tooltip}
                             matchPlayerAspect
                             onClick={
-                              isTradeCard
+                              isTapCard
                                 ? () => {
-                                    if (!inspectingOther) setSelectingPowerId(pid);
+                                    if (inspectingOther) return;
+                                    if (isManualBonus && status === 'READY' && isMyDraw && !isEnded) {
+                                      handleConfirmBonusPower(pid);
+                                    } else {
+                                      setSelectingPowerId(pid);
+                                    }
                                   }
                                 : undefined
                             }
@@ -1886,7 +1897,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL (Trade cards only) */}
         {selectingPowerId &&
-          POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' &&
+          (POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' ||
+            POWER_CARD_BY_ID[selectingPowerId].manualActivation) &&
           myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =

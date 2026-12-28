@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import type { PowerCardKind } from '../data/gddData';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
-import type { PowerRuntimeStatus } from '../engine/powerCardEngine';
+import { isCricketPowerCardId, type CricketPowerCardId } from '../data/cricketConfig';
+import type { PowerCardEvaluation, PowerRuntimeStatus } from '../engine/powerCardEngine';
+import { CricketPowerArt } from './CricketPowerArt';
 
 export type { PowerCardKind };
 export type PowerCardState = 'ready' | 'active' | 'locked' | 'showcase';
@@ -1387,7 +1389,7 @@ export interface SpecPowerTheme {
   glowClass: string;
 }
 
-const POWER_THEMES: Record<Exclude<PowerCardId, 'ASIA'>, SpecPowerTheme> = {
+const POWER_THEMES: Record<Exclude<PowerCardId, CricketPowerCardId>, SpecPowerTheme> = {
   LEGEND_TRADE: {
     outerStops: ['#FFF9D6', '#EAB308', '#854D0E'],
     interiorStops: ['#0C1E4E', '#050E29', '#020718'],
@@ -1560,10 +1562,19 @@ const POWER_THEMES: Record<Exclude<PowerCardId, 'ASIA'>, SpecPowerTheme> = {
 
 export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
   ...POWER_THEMES,
-  ASIA: POWER_THEMES.RISING_SUN,
+  COUNTRYMAN: POWER_THEMES.COUNTRYMEN,
+  FRANCHISE: POWER_THEMES.COUNTRYMEN,
+  GOLD_DUCK: { ...POWER_THEMES.GOLDMAN, interiorStops: ['#C2410C', '#5B1D08', '#200802'] },
+  ELITEMAN: { ...POWER_THEMES.ELITE_SQUAD, interiorStops: ['#6D28D9', '#2E1065', '#100326'] },
+  CENTURY: { ...POWER_THEMES.SAVANNAH, interiorStops: ['#D97706', '#7C2D12', '#2A0D04'] },
+  HAT_TRICK: { ...POWER_THEMES.RISING_SUN, interiorStops: ['#475569', '#1E293B', '#0A101C'] },
+  ALL_ROUND_ATTACK: { ...POWER_THEMES.CHEMISTRY, interiorStops: ['#059669', '#064E3B', '#02201A'] },
+  WORLD_XI: { ...POWER_THEMES.TEN_PLUS, interiorStops: ['#0E7490', '#083344', '#03141C'] },
+  STUMPING: { ...POWER_THEMES.VIKINGS, interiorStops: ['#15803D', '#14532D', '#052010'] },
 };
 
-export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
+/** Pictures for soccer's cards. Cricket's are drawn by CricketPowerArt. */
+export const AUCTION_POWER_CARD_ART: Partial<Record<PowerCardId, string>> = {
   LEGEND_TRADE: '/src/assets/images/power_legend_trade_1797570214546.jpg',
   GOLDMAN: '/src/assets/images/power_goldman_art_1797661424201.jpg',
   CHEMISTRY: '/src/assets/images/power_chemistry_art_1797661426456.jpg',
@@ -1574,7 +1585,6 @@ export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   AMERICAN_CAPTAIN: '/src/assets/images/power_panamerica_art_1797661427872.jpg',
   SAVANNAH: '/src/assets/images/power_savannah_1797570217164.jpg',
   RISING_SUN: '/src/assets/images/power_rising_sun_1797570217579.jpg',
-  ASIA: '/src/assets/images/power_rising_sun_1797570217579.jpg',
   VIKINGS: '/src/assets/images/power_vikings_art_1798188952751.jpg',
   WORLD_CHAMPIONS: '/src/assets/images/power_world_champions_art_1797661428257.jpg',
 };
@@ -1655,9 +1665,29 @@ const NAMEPLATE_PATH = 'M10 246H58L73 260H177L192 246H240V330L230 340H20L10 330Z
 /** Uniform font size (in card units) shared across all power card titles so every card matches. */
 const UNIFORM_ENGRAVED_TITLE_SIZE = 28;
 
+/** Bar across the top of a card, by status: background, then text. */
+const CHIP_COLORS: Partial<Record<PowerRuntimeStatus, [string, string]>> = {
+  READY: ['#FDE047', '#271102'],
+  SELECTING: ['#FDE047', '#271102'],
+  ACTIVE: ['#10B981', '#02180F'],
+  PAUSED: ['#B45309', '#FFF7E0'],
+  USED: ['#64748B', '#FFFFFF'],
+};
+
+/** What the bar says: progress, then USE once the card is ready, then its points or USED. */
+export function getPowerCardChip(ev: PowerCardEvaluation | undefined, canUseNow: boolean): string | undefined {
+  if (!ev?.progress) return undefined;
+  if (ev.status === 'USED') return 'USED';
+  if (ev.status === 'ACTIVE') return `+${ev.effectiveBonusPoints}`;
+  if (ev.status === 'READY' && canUseNow) return 'USE';
+  return `${ev.progress.current}/${ev.progress.target}`;
+}
+
 export interface SpecPowerTradingCardProps {
   powerId: PowerCardId;
   runtimeStatus: PowerRuntimeStatus;
+  /** Short text across the top of the card, from getPowerCardChip. */
+  chip?: string;
   progressText?: string;
   bonusBadgeOverride?: string;
   tooltip?: string;
@@ -1672,6 +1702,7 @@ export interface SpecPowerTradingCardProps {
 export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.memo(({
   powerId,
   runtimeStatus,
+  chip,
   progressText,
   bonusBadgeOverride: _bonusBadgeOverride,
   tooltip,
@@ -1699,14 +1730,17 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
   const isUsed = runtimeStatus === 'USED';
   const isUnavailable = runtimeStatus === 'UNAVAILABLE';
   const isNoTrade = runtimeStatus === 'NO_ELIGIBLE_TRADE';
-  const isRestricted = runtimeStatus === 'RESTRICTED';
+  const isRestricted = runtimeStatus === 'RESTRICTED' || runtimeStatus === 'PAUSED';
+  const chipColors = CHIP_COLORS[runtimeStatus] ?? ['#0B1B40', '#FFFFFF'];
+  const isDimmed = isUnavailable || isRestricted || isNoTrade || (isUsed && Boolean(chip));
+  const dimClass = chip ? 'saturate-[0.5] brightness-[0.62]' : 'opacity-50 saturate-[0.45] brightness-[0.72]';
 
   const shouldGlow = isActive || (glowMode === 'activated' ? isUsed : isReady);
 
   const resolvedTooltip =
     tooltip ??
     (isActive
-      ? `${def.title} ACTIVE (+${def.baseBonusPoints} PTS auto-applied): ${def.activationCondition}`
+      ? `${def.title} ACTIVE (+${def.baseBonusPoints} PTS${def.manualActivation ? '' : ' auto-applied'}): ${def.activationCondition}`
       : `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`);
 
   const titleText = def.title.toUpperCase();
@@ -1736,8 +1770,8 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
       } ${
         isActive
           ? 'brightness-[1.16] saturate-[1.22]'
-          : isUnavailable || isRestricted || isNoTrade
-          ? 'opacity-50 saturate-[0.45] brightness-[0.72]'
+          : isDimmed && !chip
+          ? dimClass
           : ''
       } ${isUsed && glowMode !== 'activated' ? 'opacity-85' : ''} ${
         onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
@@ -1770,9 +1804,15 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           isActive
             ? 'shadow-[0_0_22px_rgba(253,224,71,0.75),0_6px_18px_rgba(2,8,28,0.7)]'
             : 'shadow-[0_8px_20px_rgba(2,8,28,0.85)]'
-        }`}
+        } ${isDimmed && chip ? dimClass : ''}`}
       >
-        {resolvedArt && !imgFailed ? (
+        {isCricketPowerCardId(powerId) ? (
+          <CricketPowerArt
+            id={powerId}
+            colors={theme.interiorStops}
+            className="pointer-events-none absolute left-[4%] top-[3%] h-[76%] w-[92%]"
+          />
+        ) : resolvedArt && !imgFailed ? (
           <img
             src={resolvedArt}
             alt=""
@@ -1856,6 +1896,27 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           })}
         </svg>
       </div>
+
+      {/* Progress or state, kept bright while the card behind it is dimmed */}
+      {chip && (
+        <svg
+          viewBox="0 0 230 62"
+          aria-label={chip}
+          className="pointer-events-none absolute left-[4%] top-[3%] z-20 w-[92%]"
+        >
+          <path d="M 10 0 H 220 L 230 10 V 62 H 0 V 10 Z" fill={chipColors[0]} fillOpacity={isDimmed && !isUsed ? 0.92 : 1} />
+          <text
+            x="115"
+            y="33"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={chipColors[1]}
+            style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 53 }}
+          >
+            {chip}
+          </text>
+        </svg>
+      )}
     </div>
   );
 

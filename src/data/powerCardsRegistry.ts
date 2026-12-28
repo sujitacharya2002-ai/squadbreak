@@ -1,4 +1,5 @@
 import type { GameModeId } from './gameModesRegistry';
+import { CRICKET_POWER_CARDS, type CricketPowerCardId } from './cricketConfig.ts';
 
 export type PowerCardId =
   | 'LEGEND_TRADE'
@@ -13,7 +14,7 @@ export type PowerCardId =
   | 'RISING_SUN'
   | 'VIKINGS'
   | 'WORLD_CHAMPIONS'
-  | 'ASIA';
+  | CricketPowerCardId;
 
 export type PowerCardCategory = 'BONUS' | 'TRADE';
 
@@ -36,6 +37,8 @@ export interface PowerCardDefinition {
   /** Activation allowance per match (Countrymen = 1 per country, subject to mode activation limit) */
   maxUsesPerMatch: number;
   oncePerCountry?: boolean;
+  /** A bonus card the manager turns on themselves. Without this, the points come as soon as the condition is met. */
+  manualActivation?: boolean;
   /** Display theme tokens */
   badgeCode: string;
   accentColor: string;
@@ -262,28 +265,35 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
 ];
 
 /** Power cards that only cricket uses. The soccer pages list POWER_CARDS_REGISTRY, so they stay out of it. */
-const CRICKET_ONLY_POWER_CARDS: PowerCardDefinition[] = [
-  {
-    id: 'ASIA',
-    order: 13,
-    title: 'Asia',
-    shortLabel: 'Asia',
-    category: 'BONUS',
-    firstAvailableLevel: 1,
-    unlockSourceModeId: 'STARTER',
-    unlockDescription: 'Available in cricket matches',
-    activationCondition: '6+ players from Asian countries',
-    effectDescription: 'Adds +10 Points to your match score while 6 or more of your players are from Asia.',
-    baseBonusPoints: 10,
-    maxUsesPerMatch: 1,
-    badgeCode: '+10 PTS',
-    accentColor: '#2EE8B5',
-    gradientClass: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/50',
-  },
-];
+const CRICKET_ONLY_POWER_CARDS: PowerCardDefinition[] = Object.values(CRICKET_POWER_CARDS).map((card, index) => ({
+  id: card.id,
+  order: POWER_CARDS_REGISTRY.length + index + 1,
+  title: card.title,
+  shortLabel: card.title,
+  category: card.category,
+  firstAvailableLevel: 1,
+  unlockSourceModeId: 'STARTER',
+  unlockDescription: 'Available in cricket matches',
+  activationCondition: `${card.need.count} ${card.need.text}`,
+  effectDescription:
+    card.category === 'TRADE'
+      ? `Trade one of these players for a Legend${
+          card.need.from === 'SAME_COUNTRY' ? ' from that country' : card.need.from === 'SAME_TEAM' ? ' from that team' : ''
+        }.`
+      : `+${card.bonusPoints} points while your squad has these players.`,
+  baseBonusPoints: card.bonusPoints,
+  maxUsesPerMatch: 1,
+  manualActivation: card.category === 'BONUS',
+  badgeCode: card.category === 'TRADE' ? 'TRADE' : `+${card.bonusPoints} PTS`,
+  accentColor: card.accentColor,
+  gradientClass: 'from-sky-500/20 to-blue-700/10 border-sky-400/50',
+}));
 
 /** Every power card a match can use, soccer and cricket. */
 export const MATCH_POWER_CARDS: PowerCardDefinition[] = [...POWER_CARDS_REGISTRY, ...CRICKET_ONLY_POWER_CARDS];
+
+/** Cards that swap a squad player for a Legend, soccer and cricket. */
+export const TRADE_POWER_CARD_IDS: PowerCardId[] = MATCH_POWER_CARDS.filter((p) => p.category === 'TRADE').map((p) => p.id);
 
 export const POWER_CARD_BY_ID: Record<PowerCardId, PowerCardDefinition> =
   Object.fromEntries(MATCH_POWER_CARDS.map((p) => [p.id, p])) as Record<

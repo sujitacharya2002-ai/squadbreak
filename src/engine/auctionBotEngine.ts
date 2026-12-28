@@ -1,6 +1,6 @@
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
-import type { PowerCardId } from '../data/powerCardsRegistry.ts';
+import { POWER_CARD_BY_ID, TRADE_POWER_CARD_IDS, type PowerCardId } from '../data/powerCardsRegistry.ts';
 import {
   getCardRarityKey,
   isLegendCard,
@@ -20,7 +20,7 @@ import {
   type MatchUnavailablePool,
 } from './powerCardEngine.ts';
 import { extractSlotPositionFromKey } from './objectiveValidators.ts';
-import { scoreSinglePlayerSquad } from './matchEngine.ts';
+import { getReadyBonusPoints, scoreSinglePlayerSquad } from './matchEngine.ts';
 
 export type AuctionBotDecision =
   | { kind: 'CALL_FINAL_WHISTLE' }
@@ -97,8 +97,13 @@ export function chooseAuctionBotRegularTurnAction(params: {
     hotPlayerUnlocked: true,
   });
 
-  if (!skipPowerCards && curScore.canCallFinalWhistle) {
-    return { kind: 'CALL_FINAL_WHISTLE' };
+  if (!skipPowerCards) {
+    // Points that only need turning on come first, even before the final whistle
+    const readyBonusId = mode.allowedPowerCards.find(
+      (id) => POWER_CARD_BY_ID[id].category === 'BONUS' && curScore.powerEvals[id].status === 'READY'
+    );
+    if (readyBonusId) return { kind: 'ACTIVATE_BONUS_POWER', powerId: readyBonusId };
+    if (curScore.canCallFinalWhistle) return { kind: 'CALL_FINAL_WHISTLE' };
   }
 
   const baseEvalValue = evaluateAuctionCandidateSquad({
@@ -112,12 +117,8 @@ export function chooseAuctionBotRegularTurnAction(params: {
 
   if (!skipPowerCards) {
     // Check ready Trade Power Cards first
-    const tradeIds: PowerCardId[] = [
-      'LEGEND_TRADE',
-      'COUNTRYMEN',
-    ];
     let bestTrade: { decision: AuctionBotRegularTurnDecision; value: number } | null = null;
-    for (const tId of tradeIds) {
+    for (const tId of TRADE_POWER_CARD_IDS) {
       const ev = curScore.powerEvals[tId];
       if (!ev || ev.status !== 'READY') continue;
       for (const grp of ev.tradeGroups.filter((g) => !g.alreadyUsedThisGroup)) {
@@ -424,7 +425,7 @@ function evaluateAuctionCandidateSquad(params: {
   if (!score.metrics.isLegalXI) return -100000;
   if (score.canCallFinalWhistle) return 100000 + score.totalMatchPoints * 20;
 
-  let value = score.totalMatchPoints * 18;
+  let value = (score.totalMatchPoints + getReadyBonusPoints(score)) * 18;
 
   // Mandatory 3+ Hot Player teammates + 4th teammate (+10P bonus)
   const tmCount = score.metrics.specialTeammatesCount;

@@ -30,12 +30,12 @@ const TIER_LOOKS: Record<CricketTier, TierLook> = {
     label: '#FFE9D8',
   },
   SILVER: {
-    frame: ['#F4F9FF', '#8FB0D6', '#38577E'],
+    frame: ['#FFFFFF', '#AEB3BA', '#5B6068'],
     edge: '#FFFFFF',
-    glow: 'rgba(147, 190, 240, 0.55)',
-    backdrop: ['#8FC2F5', '#3B71AE', '#10284A'],
-    streak: '#E8F4FF',
-    label: '#FFFFFF',
+    glow: 'rgba(222, 226, 232, 0.5)',
+    backdrop: ['#EEF0F3', '#A3A8B0', '#4A4E55'],
+    streak: '#FFFFFF',
+    label: '#E9ECF0',
   },
   GOLD: {
     frame: ['#FFF3A8', '#E9AE12', '#7D5203'],
@@ -63,6 +63,17 @@ const TIER_LOOKS: Record<CricketTier, TierLook> = {
   },
 };
 
+/** The Hot Player has its own look whatever its rank: violet and gold with a red-hot kit, as in soccer. */
+const HOT_LOOK: TierLook = {
+  frame: ['#FEF08A', '#C084FC', '#7E22CE'],
+  edge: '#FEF08A',
+  glow: 'rgba(168, 85, 247, 0.8)',
+  backdrop: ['#C026D3', '#6D28D9', '#1E0540'],
+  streak: '#FDE047',
+  label: '#FDE047',
+};
+const HOT_KIT: [string, string] = ['#FDBA74', '#DC2626'];
+
 const PANEL_TOP = 184;
 const FRAME_PATH = 'M 24 3 H 196 L 217 24 V 284 Q 217 303 197 304 Q 110 308 23 304 Q 3 303 3 284 V 24 Z';
 const FACE_PATH = 'M 28 12 H 192 L 208 28 V 280 Q 208 293 193 294 Q 110 298 27 294 Q 12 293 12 280 V 28 Z';
@@ -81,15 +92,18 @@ interface CricketTradingCardProps {
   plate?: CricketCardPlate;
   /** Edge colour while a match highlights the card. It replaces the rank's own glow. */
   highlight?: string;
+  /** Draw it as the match's Hot Player instead of by rank. */
+  hot?: boolean;
 }
 
 /** Cricket player card, in the same 5:7 shape as the soccer card. */
-export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, plate, highlight }) => {
+export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, plate, highlight, hot = false }) => {
   const uid = useId().replace(/:/g, '');
-  const look = TIER_LOOKS[player.tier];
+  const look = hot ? HOT_LOOK : TIER_LOOKS[player.tier];
+  const plateText = plate?.label ?? (hot ? 'HOT PLAYER' : player.tier);
   const role = CRICKET_ROLES[player.role];
   const { firstLine, mainLine } = splitCardDisplayName(player.name);
-  const isLegend = player.tier === 'LEGEND';
+  const isLegend = player.tier === 'LEGEND' && !hot;
 
   const team = getCricketTeamLabel(player).toUpperCase();
 
@@ -114,8 +128,12 @@ export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, 
             <stop offset="1" stopColor={look.backdrop[2]} />
           </radialGradient>
           <linearGradient id={`panel-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#17120F" />
-            <stop offset="1" stopColor="#050406" />
+            <stop offset="0" stopColor={hot ? '#4C1D95' : '#17120F'} />
+            <stop offset="1" stopColor={hot ? '#160327' : '#050406'} />
+          </linearGradient>
+          <linearGradient id={`hot-${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#FDE047" />
+            <stop offset="1" stopColor="#F97316" />
           </linearGradient>
           <clipPath id={`face-${uid}`}>
             <path d={FACE_PATH} />
@@ -126,6 +144,13 @@ export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, 
 
         <g clipPath={`url(#face-${uid})`}>
           <rect width="220" height="308" fill={`url(#back-${uid})`} />
+          {hot && (
+            <g fill="#FDE047" opacity="0.42">
+              {[-72, -48, -24, 0, 24, 48, 72].map((angle) => (
+                <path key={angle} d="M 110 190 L 97 -60 H 123 Z" transform={`rotate(${angle} 110 190)`} />
+              ))}
+            </g>
+          )}
           <g fill="none" stroke={look.streak} strokeLinecap="round">
             <path d="M -10 176 Q 90 150 230 52" strokeWidth="13" opacity="0.2" />
             <path d="M -10 128 Q 70 118 150 20" strokeWidth="8" opacity="0.2" />
@@ -137,7 +162,7 @@ export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, 
             role={player.role}
             bottom={PANEL_TOP}
             uid={uid}
-            colors={{ rim: look.edge, line: look.streak, kit: [look.streak, look.frame[1]] }}
+            colors={{ rim: look.edge, line: look.streak, kit: hot ? HOT_KIT : [look.streak, look.frame[1]] }}
           />
           <rect y={PANEL_TOP} width="220" height="130" fill={`url(#panel-${uid})`} />
           <rect y={PANEL_TOP - 1.2} width="220" height="2.6" fill={look.frame[1]} />
@@ -202,7 +227,7 @@ export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, 
         {/* Rank plate */}
         <path
           d="M 50 265 H 170 L 184 284 L 172 303 H 48 L 36 284 Z"
-          fill={plate?.fill ?? '#0B0807'}
+          fill={plate?.fill ?? (hot ? `url(#hot-${uid})` : '#0B0807')}
           stroke={`url(#frame-${uid})`}
           strokeWidth="4"
           strokeLinejoin="round"
@@ -211,10 +236,10 @@ export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, 
           x="110"
           y="291.5"
           textAnchor="middle"
-          fill={plate?.color ?? look.label}
-          style={{ ...TEXT, fontSize: fitCardFontSize(plate?.label ?? player.tier, 22, 118, 0.05), letterSpacing: '0.05em' }}
+          fill={plate?.color ?? (hot ? '#2B0A02' : look.label)}
+          style={{ ...TEXT, fontSize: fitCardFontSize(plateText, 22, 118, 0.05), letterSpacing: '0.05em' }}
         >
-          {plate?.label ?? player.tier}
+          {plateText}
         </text>
       </svg>
       <div

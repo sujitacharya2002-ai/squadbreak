@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Check,
@@ -13,6 +13,7 @@ import {
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData';
 import type { GameModeDefinition } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
+import { legendFitsTradeGroup } from '../engine/cricketPowerCards';
 import {
   getAllEligibleLegendsForPool,
   shouldRestrictLegendsToSelectedLeagueForPower,
@@ -30,7 +31,7 @@ import {
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
 import { POWER_NEEDS } from './RulebookPage';
-import { SpecPowerTradingCard } from './PowerTradingCard';
+import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
@@ -54,6 +55,22 @@ interface SpecPowerActivationModalProps {
     legend: PlayerCard
   ) => void;
   onCancel: () => void;
+}
+
+/** What a cricket card needs, or what it is doing, for a manager who tapped one they cannot use now. */
+function describeCricketPower(powerId: PowerCardId, ev: PowerCardEvaluation): string {
+  const def = POWER_CARD_BY_ID[powerId];
+  const need = def.activationCondition;
+  const reward = `+${def.baseBonusPoints} points`;
+  if (ev.status === 'USED') return 'Used. This card works once per match.';
+  if (ev.status === 'ACTIVE') return `Active. You keep ${reward} while your squad has ${need}.`;
+  if (ev.status === 'PAUSED') return `Get back to ${need} and your ${reward} return.`;
+  if (ev.status === 'NO_ELIGIBLE_TRADE') {
+    return 'You have the players, but no Legend is free in their positions.';
+  }
+  if (ev.conditionMet) return 'Ready. Use it on your turn.';
+  const aim = def.category === 'TRADE' ? `Get ${need}. ${def.effectDescription}` : `Get ${need} for ${reward}.`;
+  return `${aim} You have ${ev.progress?.current ?? 0}.`;
 }
 
 type PositionFilter = 'ALL' | Position;
@@ -102,7 +119,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   );
   const tradeNeed = POWER_NEEDS[powerId];
   const tradeRuleSummary = [
-    `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take a Legend.`,
+    cricket && `Give one of your ${def.activationCondition}. ${def.effectDescription.replace('Trade one of these players for', 'Take')}`,
+    !cricket && `Give one of your ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who} and take a Legend.`,
     tradeNeed?.limit && `${tradeNeed.limit}.`,
   ]
     .filter(Boolean)
@@ -132,6 +150,13 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return out;
   }, [unusedGroups]);
 
+  /** Same position, and the same country or team where the card asks for that. */
+  const canTrade = useCallback(
+    (entry: FlattenedEligibleEntry, legend: PlayerCard) =>
+      entry.card.position === legend.position && legendFitsTradeGroup(powerId, entry.groupKey, legend),
+    [powerId]
+  );
+
   const eligiblePositionsSet = useMemo(() => {
     const set = new Set<Position>();
     for (const e of allEligibleOutgoingEntries) {
@@ -157,8 +182,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
   const allTradableLegends = useMemo(() => {
     if (!isTrade || eligiblePositionsSet.size === 0) return emptyLegendCatalog();
-    return legendCatalog.filter((entry) => eligiblePositionsSet.has(entry.position));
-  }, [isTrade, legendCatalog, eligiblePositionsSet]);
+    return legendCatalog.filter(
+      ({ position, leg }) =>
+        eligiblePositionsSet.has(position) &&
+        allEligibleOutgoingEntries.some((e) => canTrade(e, leg))
+    );
+  }, [isTrade, legendCatalog, eligiblePositionsSet, allEligibleOutgoingEntries, canTrade]);
 
   const [posFilter, setPosFilter] = useState<PositionFilter>('ALL');
   const [clubFilter, setClubFilter] = useState<string>('ALL');
@@ -290,8 +319,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   // Eligible squad players compatible with the chosen Legend (or all eligible players if no Legend chosen yet)
   const compatibleOutgoingEntries = useMemo(() => {
     if (!chosenLegend) return allEligibleOutgoingEntries;
-    return allEligibleOutgoingEntries.filter((e) => e.card.position === chosenLegend.position);
-  }, [allEligibleOutgoingEntries, chosenLegend]);
+    return allEligibleOutgoingEntries.filter((e) => canTrade(e, chosenLegend));
+  }, [allEligibleOutgoingEntries, chosenLegend, canTrade]);
 
   const selectedOutEntry = useMemo(
     () => compatibleOutgoingEntries.find((e) => e.slotKey === selectedSlotKey) ?? null,
@@ -300,9 +329,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
 
   const handleSelectLegend = (leg: PlayerCard) => {
     setSelectedLegendId(leg.athleteId);
-    const matchingEntries = allEligibleOutgoingEntries.filter(
-      (e) => e.card.position === leg.position
-    );
+    const matchingEntries = allEligibleOutgoingEntries.filter((e) => canTrade(e, leg));
     // Keep current slot if still positionally compatible; otherwise auto-pick lowest-point matching player
     if (!matchingEntries.some((e) => e.slotKey === selectedSlotKey)) {
       const sorted = [...matchingEntries].sort(
@@ -319,18 +346,18 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     const entry = allEligibleOutgoingEntries.find((e) => e.slotKey === slotKey);
     if (!entry) return;
     // If chosen legend is incompatible with the newly picked squad player, clear legend & focus that position tab
-    if (chosenLegend && chosenLegend.position !== entry.card.position) {
+    if (chosenLegend && !canTrade(entry, chosenLegend)) {
       setSelectedLegendId('');
       setPosFilter(entry.card.position);
     }
   };
 
-  // Bonus power cards activate automatically when squad conditions are met — never open an activation modal for them.
-  if (!isTrade) {
+  // Soccer's bonus cards come on by themselves, so they never open anything
+  if (!isTrade && !def.manualActivation) {
     return null;
   }
 
-  if (!isModalActivatable || allEligibleOutgoingEntries.length === 0) {
+  if (!isTrade || !isModalActivatable || allEligibleOutgoingEntries.length === 0) {
     const poolIsEmpty =
       getAllEligibleLegendsForPool(league, pitchCards, specialCard ? [specialCard] : [], {
         restrictToSelectedLeague,
@@ -348,10 +375,17 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
         bodyClassName="sb-power-pop"
       >
         <div>
-          <SpecPowerTradingCard powerId={powerId} runtimeStatus="READY" matchPlayerAspect />
+          <SpecPowerTradingCard
+            powerId={powerId}
+            runtimeStatus={cricket ? evaluation.status : 'READY'}
+            chip={getPowerCardChip(evaluation, false)}
+            matchPlayerAspect
+          />
         </div>
         <p>
-          {poolIsEmpty
+          {cricket
+            ? describeCricketPower(powerId, evaluation)
+            : poolIsEmpty
             ? 'Every card you could trade for is already taken.'
             : `You need ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who}.`}
         </p>

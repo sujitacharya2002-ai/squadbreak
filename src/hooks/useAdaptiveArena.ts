@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { getScreen, onScreenChange } from '../lib/screenScale';
-import { CRICKET_XI, getPositionLabel } from '../data/cricketMatch';
+import { CRICKET_XI } from '../data/cricketMatch';
 import type { FormationSpec, Position } from '../data/gddData';
 
 export interface FormationVisualRow {
@@ -8,9 +8,31 @@ export interface FormationVisualRow {
   pos: Position;
   label: string;
   indices: number[];
-  /** How much of the pitch width the line spreads across, when it is not the usual share for its size */
-  track?: number;
+  /** The spots on the line, when they are not all in one position */
+  slots?: { pos: Position; index: number }[];
+  /** Marks the line's part of the pitch with its label in this colour */
+  zoneColor?: string;
 }
+
+const cricketLine = (key: string, label: string, zoneColor: string, spots: [Position, number][]): FormationVisualRow => ({
+  key,
+  pos: spots[0][0],
+  label,
+  zoneColor,
+  indices: spots.map((_, i) => i),
+  slots: spots.map(([pos, index]) => ({ pos, index })),
+});
+
+/** A cricket XI in batting order: three batsmen, then the keeper and all-rounders with the fourth, then the bowlers. */
+const CRICKET_ROWS: FormationVisualRow[] = [
+  cricketLine('TOP', 'Top order', '#FFD23F', [['DEF', 0], ['DEF', 1], ['DEF', 2]]),
+  cricketLine('MIDDLE', 'Middle order', '#7DD3FC', [['DEF', 3], ['GK', 0], ['MID', 0], ['MID', 1]]),
+  cricketLine('LOWER', 'Lower order', '#5EEAD4', [['ATK', 0], ['ATK', 1], ['ATK', 2], ['ATK', 3]]),
+];
+
+/** Players per line, for working out the card size. Cricket's three lines use the size soccer gets with four. */
+export const getRowCounts = (rows: FormationVisualRow[]): number[] =>
+  rows === CRICKET_ROWS ? [1, 4, 2, 4] : rows.map((row) => row.indices.length);
 
 /** Mystery Mode always shows GK, DEF, MID and ATT as four lines, however the formation splits its midfield. */
 export const usesFourLines = (modeId?: string | null): boolean => modeId === 'mode-mystery';
@@ -19,17 +41,7 @@ export function getFormationVisualRows(
   formation: FormationSpec,
   fourLines = false
 ): FormationVisualRow[] {
-  // The wicketkeeper stands at the top of the oval and the bowlers at the bottom
-  if (formation.id === CRICKET_XI.id) {
-    return (['GK', 'DEF', 'MID', 'ATK'] as const).map((pos) => ({
-      key: pos,
-      pos,
-      label: getPositionLabel(pos, true),
-      indices: Array.from({ length: formation.slots[pos] }, (_, i) => i),
-      // The oval narrows towards the bottom, so the bowlers stand closer together
-      track: pos === 'ATK' ? 0.76 : undefined,
-    }));
-  }
+  if (formation.id === CRICKET_XI.id) return CRICKET_ROWS;
 
   const rows: FormationVisualRow[] = [
     {
@@ -201,6 +213,8 @@ export interface FormationSizingConfig {
   maxCardWidth?: number;
   /** Let neighbouring rows interlock when their cards sit in different columns (see FormationRows) */
   interlock?: boolean;
+  /** Width taken by the zone names beside interlocking lines */
+  sideTab?: number;
 }
 
 /** How much of the pitch width a line of 1, 2, 3, 4 or 5 players spreads across */
@@ -272,6 +286,7 @@ export function useFormationCardSize(
     minCardWidth = 38,
     maxCardWidth = 140,
     interlock = false,
+    sideTab = 0,
   } = config;
 
   const [box, setBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -343,7 +358,7 @@ export function useFormationCardSize(
         : maxCardWidth;
 
     const rawWidth = interlock
-      ? largestInterlockingWidth(rowCounts, cw, ch - 12, colGap, cardAspectRatio, dynamicMaxCap)
+      ? largestInterlockingWidth(rowCounts, cw - sideTab, ch - 12, colGap, cardAspectRatio, dynamicMaxCap)
       : Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
     // Never force cards wider than the measured pitch: a min-width floor above
     // available space is what makes slots overlap on short landscape phones.
@@ -375,5 +390,6 @@ export function useFormationCardSize(
     minCardWidth,
     maxCardWidth,
     interlock,
+    sideTab,
   ]);
 }

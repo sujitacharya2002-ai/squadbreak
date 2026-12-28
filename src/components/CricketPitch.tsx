@@ -1,23 +1,49 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useRef } from 'react';
 import { CRICKET_ROLES, type CricketCatalogPlayer } from '../data/cricketConfig';
 import { CRICKET_ROLE_BY_POSITION, CRICKET_XI } from '../data/cricketMatch';
-import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import type { Position } from '../data/gddData';
+import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { FormationRows } from './ArenaPanels';
 import { CricketRoleIcon } from './CricketRoleIcon';
 import { CricketTradingCard } from './CricketTradingCard';
 
-/** The oval ground seen from above: rope, inner circle and pitch. It stretches to fill its parent. */
+/** Three stumps with their bails, seen from the bowler's end. */
+const Wicket: React.FC<{ y: number }> = ({ y }) => (
+  <g fill="#FBE7B2" stroke="#4A2B08" strokeWidth="1">
+    {[-11, 0, 11].map((x) => (
+      <rect key={x} x={397.5 + x} y={y} width="5" height="22" rx="1.5" />
+    ))}
+    <rect x="384" y={y - 3} width="32" height="4" rx="2" />
+  </g>
+);
+
+/** A rectangular ground with mown grass, the boundary and the cricket pitch down the middle. It stretches to fill its parent. */
 export const CricketGround: React.FC = () => (
-  <svg className="cric-oval" viewBox="0 0 340 340" preserveAspectRatio="none" aria-hidden="true">
-    <g fill="none">
-      <ellipse cx="170" cy="170" rx="168" ry="168" fill="#245638" stroke="#85b291" strokeWidth="2" />
-      <ellipse cx="170" cy="170" rx="158" ry="157" stroke="#d3e5ce" strokeWidth="2" />
-      <ellipse cx="170" cy="170" rx="99" ry="105" stroke="#a2c2a2" strokeWidth="1.5" strokeDasharray="6 8" />
-      <rect x="150" y="116" width="40" height="109" rx="2" fill="#bca27a" />
-      <path d="M143 129H197M143 212H197" stroke="#fff" strokeWidth="2" />
+  <svg className="cric-field" viewBox="0 0 800 620" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="800" height="620" fill="#1F6B3D" />
+    <g fill="#267A47">
+      {[0, 2, 4, 6].map((stripe) => (
+        <rect key={stripe} x={stripe * 114.3} width="114.3" height="620" />
+      ))}
+    </g>
+    <g fill="none" stroke="#EAFBF1">
+      <rect x="44" y="14" width="742" height="592" rx="10" strokeWidth="2.4" opacity="0.75" />
+      <rect x="180" y="96" width="470" height="428" rx="120" strokeWidth="2" strokeDasharray="9 9" opacity="0.5" />
+    </g>
+    <rect x="350" y="62" width="130" height="496" rx="4" fill="#C9A874" />
+    <path d="M372 62V558M394 62V558M438 62V558M458 62V558" stroke="#B08E58" strokeWidth="5" opacity="0.35" />
+    <path d="M336 104H494M350 128H480M336 516H494M350 492H480" stroke="#FFFFFF" strokeWidth="2.6" />
+    <path d="M362 82V128M468 82V128M362 492V538M468 492V538" stroke="#FFFFFF" strokeWidth="2.6" />
+    <g transform="translate(15 0)">
+      <Wicket y={78} />
+      <Wicket y={520} />
     </g>
   </svg>
 );
+
+/** Where each position starts in a list of players that runs from the wicketkeeper down. */
+const FIRST_PLAYER: Record<Position, number> = { GK: 0, DEF: 1, MID: 5, ATK: 7 };
+const ROWS = getFormationVisualRows(CRICKET_XI);
 
 interface CricketPitchProps {
   /** Eleven players from the wicketkeeper down. An empty spot shows the role it needs. */
@@ -27,17 +53,10 @@ interface CricketPitchProps {
 /** The ground with an XI on it: 1 wicketkeeper, 4 batsmen, 2 all-rounders and 4 bowlers. */
 export const CricketPitch: React.FC<CricketPitchProps> = ({ players }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const rows = useMemo(() => {
-    let first = 0;
-    return getFormationVisualRows(CRICKET_XI).map((row) => {
-      const start = first;
-      first += row.indices.length;
-      return { ...row, start };
-    });
-  }, []);
   const size = useFormationCardSize(stageRef, {
-    rowCounts: rows.map((row) => row.indices.length),
+    rowCounts: getRowCounts(ROWS),
     interlock: true,
+    sideTab: 26,
     rowHeaderHeight: 0,
     minCardWidth: 26,
     maxCardWidth: 164,
@@ -48,13 +67,13 @@ export const CricketPitch: React.FC<CricketPitchProps> = ({ players }) => {
       <CricketGround />
       <div ref={stageRef} className="absolute inset-0">
         <FormationRows
-          rows={rows}
+          rows={ROWS}
           cardWidth={size.cardWidth}
           cardHeight={size.cardHeight}
           colGap={size.colGap}
-          renderSlot={(row, index) => {
-            const player = players[row.start + index];
-            const roleId = CRICKET_ROLE_BY_POSITION[row.pos];
+          renderSlot={({ pos }, index) => {
+            const player = players[FIRST_PLAYER[pos] + index];
+            const roleId = CRICKET_ROLE_BY_POSITION[pos];
             const role = CRICKET_ROLES[roleId];
             return (
               <div style={{ width: size.cardWidth, '--role': role.accentColor } as React.CSSProperties}>
