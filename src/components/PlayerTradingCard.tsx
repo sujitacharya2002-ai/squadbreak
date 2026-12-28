@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import { CardTier, PlayerCard, Position } from '../data/gddData';
 import { getCricketPlayer } from '../data/cricketMatch';
 import type { CardKit } from '../data/showcaseCards';
@@ -7,6 +7,12 @@ import { CricketTradingCard, type CricketCardPlate } from './CricketTradingCard'
 import { DeckCardBack } from './DeckCardBack';
 import { useGameCanvas } from './GameViewport';
 import { KitJersey } from './KitJersey';
+import {
+  KitCardDesignContext,
+  getKitColourOverrides,
+  type KitCardDesign,
+  type KitCardPart,
+} from '../data/kitCardDesign';
 import { usePositionLabel } from './MatchSport';
 import { PlayerInfoPopup } from './PlayerInfoPopup';
 
@@ -543,22 +549,23 @@ export function fitCardFontSize(
 }
 
 /** Font sizes for the name and club lines, shrunk so that long ones stay inside the card. */
-function getCardTextSizes(firstLine: string, mainLine: string, club: string) {
+function getCardTextSizes(firstLine: string, mainLine: string, club: string, design?: KitCardDesign) {
+  const sizeOf = (part: KitCardPart) => design?.parts[part]?.size ?? 1;
   const mainLen = mainLine.length;
   const wantedMain =
     mainLen <= 6 ? 36 : mainLen <= 8 ? 32.5 : mainLen <= 10 ? 28.5 : mainLen <= 12 ? 25 : 22;
   const main = fitCardFontSize(
     mainLine,
-    firstLine ? wantedMain : Math.min(36, wantedMain + 2),
+    (firstLine ? wantedMain : Math.min(36, wantedMain + 2)) * sizeOf('name'),
     178,
     0.01
   );
   const firstLen = firstLine.length;
   const wantedFirst = firstLen <= 10 ? 19 : firstLen <= 14 ? 17 : 14.5;
-  const first = fitCardFontSize(firstLine, Math.min(wantedFirst, main), 172, 0.05);
+  const first = fitCardFontSize(firstLine, Math.min(wantedFirst, main) * sizeOf('firstName'), 172, 0.05);
   const clubLen = club.length;
   const wantedClub = clubLen <= 11 ? 18.5 : clubLen <= 15 ? 16.5 : clubLen <= 19 ? 14.5 : 13;
-  return { first, main, club: fitCardFontSize(club, wantedClub, 176, 0.04) };
+  return { first, main, club: fitCardFontSize(club, wantedClub * sizeOf('club'), 176, 0.04) };
 }
 
 /**
@@ -694,7 +701,11 @@ interface PlayerTradingCardProps {
 const CONFERENCE_COLOURS = { EAST: '#1D4ED8', WEST: '#C8102E', AFC: '#C8102E', NFC: '#1D4ED8' } as const;
 
 /** NBA and NFL cards: the player's conference on the right, below the position. */
-const ConferenceBadge: React.FC<{ conference: keyof typeof CONFERENCE_COLOURS; right: number }> = ({ conference, right }) => {
+const ConferenceBadge: React.FC<{
+  conference: keyof typeof CONFERENCE_COLOURS;
+  right: number;
+  colour?: string;
+}> = ({ conference, right, colour = CONFERENCE_COLOURS[conference] }) => {
   const width = conference.length === 4 ? 58 : 48;
   return (
     <g>
@@ -704,7 +715,7 @@ const ConferenceBadge: React.FC<{ conference: keyof typeof CONFERENCE_COLOURS; r
         width={width}
         height="23"
         rx="6"
-        fill={CONFERENCE_COLOURS[conference]}
+        fill={colour}
         stroke="#FFFFFF"
         strokeWidth="1.8"
       />
@@ -720,6 +731,38 @@ const ConferenceBadge: React.FC<{ conference: keyof typeof CONFERENCE_COLOURS; r
     </g>
   );
 };
+
+/** Text whose size is already worked out from the design, so that long names stay inside the card. */
+const FITTED_PARTS: readonly KitCardPart[] = ['firstName', 'name', 'club'];
+
+/** One part of the card, put where the NBA or NFL design wants it. `cx` and `cy` stay in place when it is resized. */
+const CardPart: React.FC<{
+  part: KitCardPart;
+  design?: KitCardDesign;
+  cx: number;
+  cy: number;
+  children: React.ReactNode;
+}> = ({ part, design, cx, cy, children }) => {
+  const { x = 0, y = 0, size = 1, hidden = false } = design?.parts[part] ?? {};
+  if (hidden) return null;
+  const scale = FITTED_PARTS.includes(part) ? 1 : size;
+  const moved = x !== 0 || y !== 0 || scale !== 1;
+  return (
+    <g
+      data-card-part={design ? part : undefined}
+      transform={moved ? `translate(${x + cx * (1 - scale)} ${y + cy * (1 - scale)}) scale(${scale})` : undefined}
+    >
+      {children}
+    </g>
+  );
+};
+
+/** The flag is an image over the drawing: 48 by 34.3 card units. */
+function getFlagStyle(design?: KitCardDesign): React.CSSProperties | undefined {
+  const { x = 0, y = 0, size = 1 } = design?.parts.flag ?? {};
+  if (x === 0 && y === 0 && size === 1) return undefined;
+  return { transform: `translate(${(x / 48) * 100}%, ${(y / 34.3) * 100}%) scale(${size})` };
+}
 
 const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   card,
@@ -760,13 +803,17 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
 
   const displayPoints = pointsOverride ?? (isSpecialMatch ? 30 : card.points);
   const liteChrome = pitchSize || compact;
-  const spec = getShieldTierSpec(card.points, card.tier);
+  const kitDesigns = useContext(KitCardDesignContext);
+  const design = kit && kitDesigns[kit.shape];
+  const rankSpec = getShieldTierSpec(card.points, card.tier);
+  const spec = design ? { ...rankSpec, ...getKitColourOverrides(design.colours[rankSpec.key]) } : rankSpec;
   const artKey = resolveActionArtKey(card, card.points, artOverride);
   const roleLabel = resolveRoleLabel(card, artKey);
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
   const shirtNumber = kit?.number ?? resolveShirtNumber(card);
   const shirtText = kit?.label ?? String(shirtNumber);
+  const cornerX = spec.wideCorners ? 197 : 202;
   const canInspect = !disableInspect;
   const hasPrimaryClick = Boolean(onClick) && !disabled;
   const interactive = hasPrimaryClick || canInspect;
@@ -817,7 +864,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   // Spacious, ultra-legible lower typography sizing (unlocked by the bust fade-out!)
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
   const upperClub = card.club.trim().toUpperCase();
-  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
+  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub, design);
 
   const tooltipText = kit?.label
     ? `${card.name} · ${spec.label} · ${positionCode} · ${card.club}${card.nationality && ` · ${card.nationality}`}`
@@ -1099,190 +1146,223 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
 
             {/* Legend Floating Golden Crown Above Collar */}
             {spec.showCrownAndFiligree && (
-              <g transform="translate(110, 48) scale(0.95)">
-                <path
-                  d="M -13 6 L -16 -5 L -6 1 L 0 -8 L 6 1 L 16 -5 L 13 6 Z"
-                  fill="#F5C542"
-                  stroke="#FAF43C"
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                />
-                <rect x="-12.5" y="6" width="25" height="2.6" rx="1" fill="#D49B1A" stroke="#784A04" strokeWidth="0.8" />
-                <circle cx="-16" cy="-6.2" r="1.6" fill="#FEF08A" />
-                <circle cx="0" cy="-9.5" r="2.0" fill="#FEF08A" />
-                <circle cx="16" cy="-6.2" r="1.6" fill="#FEF08A" />
-              </g>
+              <CardPart part="crown" design={design} cx={110} cy={48}>
+                <g transform="translate(110, 48) scale(0.95)">
+                  <path
+                    d="M -13 6 L -16 -5 L -6 1 L 0 -8 L 6 1 L 16 -5 L 13 6 Z"
+                    fill="#F5C542"
+                    stroke="#FAF43C"
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  <rect x="-12.5" y="6" width="25" height="2.6" rx="1" fill="#D49B1A" stroke="#784A04" strokeWidth="0.8" />
+                  <circle cx="-16" cy="-6.2" r="1.6" fill="#FEF08A" />
+                  <circle cx="0" cy="-9.5" r="2.0" fill="#FEF08A" />
+                  <circle cx="16" cy="-6.2" r="1.6" fill="#FEF08A" />
+                </g>
+              </CardPart>
             )}
 
             {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
-            <g mask={`url(#bust-fade-mask-${uid})`}>
-              {kit ? (
-                <KitJersey shape={kit.shape} uid={uid} cloth={`url(#jersey-${uid})`} trim={spec.jerseyCollarTrim} piping={spec.jerseyCollarPiping} neck={spec.jerseyInnerNeck} />
-              ) : (
-                <>
-                  {!liteChrome && <JerseyShadow />}
-                  {/* Dark Inner Collar Opening */}
-                  <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
+            <CardPart part="jersey" design={design} cx={110} cy={122}>
+              <g mask={`url(#bust-fade-mask-${uid})`}>
+                {kit ? (
+                  <KitJersey shape={kit.shape} uid={uid} cloth={`url(#jersey-${uid})`} trim={spec.jerseyCollarTrim} piping={spec.jerseyCollarPiping} neck={spec.jerseyInnerNeck} />
+                ) : (
+                  <>
+                    {!liteChrome && <JerseyShadow />}
+                    {/* Dark Inner Collar Opening */}
+                    <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
 
-                  {/* Main Bust Jersey Base */}
-                  <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
+                    {/* Main Bust Jersey Base */}
+                    <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
 
-                  {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
-                  <g clipPath={`url(#clip-jersey-${uid})`}>
-                    <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
+                    {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
+                    <g clipPath={`url(#clip-jersey-${uid})`}>
+                      <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
 
-                    {/* Diagonal Tonal Athletic Fabric Stripes */}
-                    <g fill={spec.jerseyStripeColor} opacity="0.34">
-                      <polygon points="8,162 152,44 170,44 8,180" />
-                      <polygon points="44,196 196,68 214,68 62,196" />
-                      <polygon points="98,196 214,100 228,100 116,196" />
+                      {/* Diagonal Tonal Athletic Fabric Stripes */}
+                      <g fill={spec.jerseyStripeColor} opacity="0.34">
+                        <polygon points="8,162 152,44 170,44 8,180" />
+                        <polygon points="44,196 196,68 214,68 62,196" />
+                        <polygon points="98,196 214,100 228,100 116,196" />
+                      </g>
+
+                      {/* Raglan Shoulder Contour Panels */}
+                      {spec.jerseySidePanel && (
+                        <>
+                          <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                          <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                        </>
+                      )}
+
+                      {/* Elite Shoulder Athletic Stripes */}
+                      {spec.jerseyShoulderStripes && (
+                        <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
+                          <line x1="76" y1="74" x2="36" y2="96" />
+                          <line x1="78" y1="79" x2="38" y2="101" />
+                          <line x1="144" y1="74" x2="184" y2="96" />
+                          <line x1="142" y1="79" x2="182" y2="101" />
+                        </g>
+                      )}
+
+                      {/* Legend Baroque Golden Filigree Swirls */}
+                      {spec.showCrownAndFiligree && spec.filigreeColor && (
+                        <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
+                          <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
+                          <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
+                        </g>
+                      )}
+
+                      {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
+                      <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
+                      <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+                      <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
+                      <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+
+                      {/* 3D Specular & Lateral Fabric Shading */}
+                      <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
+                      <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
+
+                      {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
+                      <path
+                        d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
+                        fill="none"
+                        stroke="#000000"
+                        strokeOpacity="0.22"
+                        strokeWidth="1.4"
+                      />
+                      <path
+                        d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                        fill="none"
+                        stroke="#000000"
+                        strokeOpacity="0.26"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
                     </g>
 
-                    {/* Raglan Shoulder Contour Panels */}
-                    {spec.jerseySidePanel && (
-                      <>
-                        <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-                        <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-                      </>
-                    )}
+                    {/* Crisp Outer Upper Jersey Contour Rim */}
+                    <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
 
-                    {/* Elite Shoulder Athletic Stripes */}
-                    {spec.jerseyShoulderStripes && (
-                      <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
-                        <line x1="76" y1="74" x2="36" y2="96" />
-                        <line x1="78" y1="79" x2="38" y2="101" />
-                        <line x1="144" y1="74" x2="184" y2="96" />
-                        <line x1="142" y1="79" x2="182" y2="101" />
-                      </g>
-                    )}
-
-                    {/* Legend Baroque Golden Filigree Swirls */}
-                    {spec.showCrownAndFiligree && spec.filigreeColor && (
-                      <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
-                        <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
-                        <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
-                      </g>
-                    )}
-
-                    {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
-                    <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
-                    <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
-                    <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
-                    <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
-
-                    {/* 3D Specular & Lateral Fabric Shading */}
-                    <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
-                    <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
-
-                    {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
+                    {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
                     <path
-                      d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
+                      d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
                       fill="none"
-                      stroke="#000000"
-                      strokeOpacity="0.22"
-                      strokeWidth="1.4"
+                      stroke={spec.jerseyCollarTrim}
+                      strokeWidth="6.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
                     <path
-                      d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                      d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
                       fill="none"
-                      stroke="#000000"
-                      strokeOpacity="0.26"
-                      strokeWidth="2.5"
+                      stroke={spec.jerseyCollarPiping}
+                      strokeOpacity="0.90"
+                      strokeWidth="1.4"
                       strokeLinecap="round"
                     />
-                  </g>
-
-                  {/* Crisp Outer Upper Jersey Contour Rim */}
-                  <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
-
-                  {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
-                  <path
-                    d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-                    fill="none"
-                    stroke={spec.jerseyCollarTrim}
-                    strokeWidth="6.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-                    fill="none"
-                    stroke={spec.jerseyCollarPiping}
-                    strokeOpacity="0.90"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </>
-              )}
-            </g>
+                  </>
+                )}
+              </g>
+            </CardPart>
 
             {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
-            <text
-              x="110"
-              y={spec.jerseyNumberY ?? 153}
-              textAnchor="middle"
-              fill={spec.jerseyNumberFill}
-              stroke={spec.jerseyNumberStroke}
-              strokeWidth="5.6"
-              paintOrder="stroke fill"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 900,
-                fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
-                letterSpacing: '-0.03em',
-              }}
-            >
-              {shirtText}
-            </text>
+            <CardPart part="number" design={design} cx={110} cy={137}>
+              <text
+                x="110"
+                y={spec.jerseyNumberY ?? 153}
+                textAnchor="middle"
+                fill={spec.jerseyNumberFill}
+                stroke={spec.jerseyNumberStroke}
+                strokeWidth="5.6"
+                paintOrder="stroke fill"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 900,
+                  fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {shirtText}
+              </text>
+            </CardPart>
 
             {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
             <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
             {/* Top-Right Clean Bold Position */}
-            <g style={liteChrome ? undefined : TEXT_SHADOW}>
-              <text
-                x={spec.wideCorners ? 197 : 202}
-                y="47.5"
-                textAnchor="end"
-                fill={spec.posColor}
-                // Small cards have no text shadow; gold on gold needs an edge to stay readable.
-                stroke={liteChrome && spec.key === 'LEGEND' ? spec.footerTextColor : undefined}
-                strokeWidth="3"
-                strokeOpacity="0.6"
-                paintOrder="stroke fill"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 900,
-                  fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                {positionCode}
-              </text>
-            </g>
-            {kit?.conference && <ConferenceBadge conference={kit.conference} right={spec.wideCorners ? 197 : 202} />}
+            <CardPart part="position" design={design} cx={cornerX} cy={38}>
+              <g style={liteChrome ? undefined : TEXT_SHADOW}>
+                <text
+                  x={cornerX}
+                  y="47.5"
+                  textAnchor="end"
+                  fill={spec.posColor}
+                  // Small cards have no text shadow; gold on gold needs an edge to stay readable.
+                  stroke={liteChrome && spec.key === 'LEGEND' ? spec.footerTextColor : undefined}
+                  strokeWidth="3"
+                  strokeOpacity="0.6"
+                  paintOrder="stroke fill"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
+                    letterSpacing: '-0.01em',
+                  }}
+                >
+                  {positionCode}
+                </text>
+              </g>
+            </CardPart>
+            {kit?.conference && (
+              <CardPart part="conference" design={design} cx={cornerX} cy={65.5}>
+                <ConferenceBadge conference={kit.conference} right={cornerX} colour={design?.conferences[kit.conference]} />
+              </CardPart>
+            )}
 
             {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
             <g style={liteChrome ? undefined : TEXT_SHADOW}>
               {nameFirstLine ? (
                 <>
+                  <CardPart part="firstName" design={design} cx={110} cy={200}>
+                    <text
+                      x="110"
+                      y="207"
+                      textAnchor="middle"
+                      fill={spec.nameColor}
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 800,
+                        fontSize: `${textSizes.first}px`,
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {nameFirstLine}
+                    </text>
+                  </CardPart>
+                  <CardPart part="name" design={design} cx={110} cy={227}>
+                    <text
+                      x="110"
+                      y="239"
+                      textAnchor="middle"
+                      fill={spec.nameColor}
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 900,
+                        fontSize: `${textSizes.main}px`,
+                        letterSpacing: '0.01em',
+                      }}
+                    >
+                      {nameMainLine}
+                    </text>
+                  </CardPart>
+                </>
+              ) : (
+                <CardPart part="name" design={design} cx={110} cy={218}>
                   <text
                     x="110"
-                    y="207"
-                    textAnchor="middle"
-                    fill={spec.nameColor}
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 800,
-                      fontSize: `${textSizes.first}px`,
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    {nameFirstLine}
-                  </text>
-                  <text
-                    x="110"
-                    y="239"
+                    y="229"
                     textAnchor="middle"
                     fill={spec.nameColor}
                     style={{
@@ -1294,90 +1374,81 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
                   >
                     {nameMainLine}
                   </text>
-                </>
-              ) : (
-                <text
-                  x="110"
-                  y="229"
-                  textAnchor="middle"
-                  fill={spec.nameColor}
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 900,
-                    fontSize: `${textSizes.main}px`,
-                    letterSpacing: '0.01em',
-                  }}
-                >
-                  {nameMainLine}
-                </text>
+                </CardPart>
               )}
             </g>
 
             {/* Glowing Tapered Metallic Horizontal Divider Bar */}
-            <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#divider-${uid})`} />
+            <CardPart part="line" design={design} cx={110} cy={250.4}>
+              <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#divider-${uid})`} />
+            </CardPart>
 
             {/* Bold Uppercase Club Name */}
-            <text
-              x="110"
-              y="273"
-              textAnchor="middle"
-              fill={spec.clubColor}
-              style={{
-                ...(liteChrome ? undefined : TEXT_SHADOW),
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: `${textSizes.club}px`,
-                letterSpacing: '0.04em',
-              }}
-            >
-              {upperClub}
-            </text>
-
-            {/* Iconic Bottom Beveled Metallic Trapezoid Plate + Flanking Shoulder Brackets */}
-            <g>
-              <path
-                d={FOOTER_LEFT_BRACKET_PATH}
-                fill={spec.footerBracketColor}
-                stroke={spec.footerBorderColor}
-                strokeOpacity="0.65"
-                strokeWidth="1"
-              />
-              <path
-                d={FOOTER_RIGHT_BRACKET_PATH}
-                fill={spec.footerBracketColor}
-                stroke={spec.footerBorderColor}
-                strokeOpacity="0.65"
-                strokeWidth="1"
-              />
-              <path
-                d={FOOTER_TRAPEZOID_PATH}
-                fill={footerFill}
-                stroke={spec.footerBorderColor}
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-              <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+            <CardPart part="club" design={design} cx={110} cy={267}>
               <text
                 x="110"
-                y="310.5"
+                y="273"
                 textAnchor="middle"
-                dominantBaseline="central"
-                fill={footerTextFill}
+                fill={spec.clubColor}
                 style={{
+                  ...(liteChrome ? undefined : TEXT_SHADOW),
                   fontFamily: 'var(--font-display)',
-                  fontWeight: 900,
-                  fontSize: footerLabel.length > 9 ? '12.5px' : '14.5px',
-                  letterSpacing: '0.05em',
+                  fontWeight: 800,
+                  fontSize: `${textSizes.club}px`,
+                  letterSpacing: '0.04em',
                 }}
               >
-                {footerLabel}
+                {upperClub}
               </text>
-            </g>
+            </CardPart>
+
+            {/* Iconic Bottom Beveled Metallic Trapezoid Plate + Flanking Shoulder Brackets */}
+            <CardPart part="plate" design={design} cx={110} cy={309}>
+              <g>
+                <path
+                  d={FOOTER_LEFT_BRACKET_PATH}
+                  fill={spec.footerBracketColor}
+                  stroke={spec.footerBorderColor}
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                />
+                <path
+                  d={FOOTER_RIGHT_BRACKET_PATH}
+                  fill={spec.footerBracketColor}
+                  stroke={spec.footerBorderColor}
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                />
+                <path
+                  d={FOOTER_TRAPEZOID_PATH}
+                  fill={footerFill}
+                  stroke={spec.footerBorderColor}
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+                <text
+                  x="110"
+                  y="310.5"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={footerTextFill}
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: footerLabel.length > 9 ? '12.5px' : '14.5px',
+                    letterSpacing: '0.05em',
+                  }}
+                >
+                  {footerLabel}
+                </text>
+              </g>
+            </CardPart>
           </svg>
 
           {/* Top-Left Crisp National Flag */}
-          {card.nationality && (
-            <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
+          {card.nationality && !design?.parts.flag?.hidden && (
+            <div data-card-part={design && 'flag'} style={getFlagStyle(design)} className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
               <CountryFlag
                 nationality={card.nationality}
                 size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
@@ -1551,15 +1622,18 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   interactive = true,
 }) => {
   const uid = useId().replace(/:/g, '');
+  const kitDesigns = useContext(KitCardDesignContext);
+  const design = kit && kitDesigns[kit.shape];
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
   const shirtNumber = kit?.number ?? resolveShirtNumber(card);
   const shirtText = kit?.label ?? String(shirtNumber);
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
   const upperClub = card.club.trim().toUpperCase();
-  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
+  const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub, design);
 
   const cricketPlayer = getCricketPlayer(card);
+  const look = getKitColourOverrides(design?.colours.HOT);
 
   const WrapperTag: 'button' | 'div' = interactive ? 'button' : 'div';
   const wrapperProps = interactive
@@ -1625,37 +1699,37 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
           >
             <defs>
               <linearGradient id={`sp-outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FEF08A" />
-                <stop offset="38%" stopColor="#C084FC" />
-                <stop offset="70%" stopColor="#FDE047" />
-                <stop offset="100%" stopColor="#7E22CE" />
+                <stop offset="0%" stopColor={look.outerStops?.[0] ?? '#FEF08A'} />
+                <stop offset="38%" stopColor={look.outerStops?.[1] ?? '#C084FC'} />
+                <stop offset="70%" stopColor={look.outerStops?.[0] ?? '#FDE047'} />
+                <stop offset="100%" stopColor={look.outerStops?.[2] ?? '#7E22CE'} />
               </linearGradient>
 
               <linearGradient id={`sp-interior-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-                <stop offset="0%" stopColor="#7C3AED" />
-                <stop offset="56%" stopColor="#3B0764" />
-                <stop offset="100%" stopColor="#140328" />
+                <stop offset="0%" stopColor={look.interiorStops?.[0] ?? '#7C3AED'} />
+                <stop offset="56%" stopColor={look.interiorStops?.[1] ?? '#3B0764'} />
+                <stop offset="100%" stopColor={look.interiorStops?.[2] ?? '#140328'} />
               </linearGradient>
 
               <linearGradient id={`lower-base-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-                <stop offset="0%" stopColor="#3B0764" stopOpacity="0.68" />
-                <stop offset="32%" stopColor="#140328" stopOpacity="0.93" />
-                <stop offset="100%" stopColor="#0C021A" stopOpacity="0.99" />
+                <stop offset="0%" stopColor={look.lowerBaseStops?.[0] ?? '#3B0764'} stopOpacity="0.68" />
+                <stop offset="32%" stopColor={look.lowerBaseStops?.[1] ?? '#140328'} stopOpacity="0.93" />
+                <stop offset="100%" stopColor={look.lowerBaseStops?.[1] ?? '#0C021A'} stopOpacity="0.99" />
               </linearGradient>
 
               <radialGradient id={`sp-mist-${uid}`} cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#4C1D95" stopOpacity="0.82" />
-                <stop offset="60%" stopColor="#4C1D95" stopOpacity="0.34" />
-                <stop offset="100%" stopColor="#4C1D95" stopOpacity="0" />
+                <stop offset="0%" stopColor={look.mistColor ?? '#4C1D95'} stopOpacity="0.82" />
+                <stop offset="60%" stopColor={look.mistColor ?? '#4C1D95'} stopOpacity="0.34" />
+                <stop offset="100%" stopColor={look.mistColor ?? '#4C1D95'} stopOpacity="0" />
               </radialGradient>
 
               <linearGradient id={`wing-l-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FDE047" />
-                <stop offset="100%" stopColor="#9333EA" />
+                <stop offset="0%" stopColor={look.lowerWingStops?.[0] ?? '#FDE047'} />
+                <stop offset="100%" stopColor={look.lowerWingStops?.[1] ?? '#9333EA'} />
               </linearGradient>
               <linearGradient id={`wing-r-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#FDE047" />
-                <stop offset="100%" stopColor="#9333EA" />
+                <stop offset="0%" stopColor={look.lowerWingStops?.[0] ?? '#FDE047'} />
+                <stop offset="100%" stopColor={look.lowerWingStops?.[1] ?? '#9333EA'} />
               </linearGradient>
 
               <linearGradient id={`sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1665,10 +1739,10 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               </linearGradient>
 
               <linearGradient id={`sp-jersey-${uid}`} x1="18%" y1="4%" x2="86%" y2="96%">
-                <stop offset="0%" stopColor="#FEF08A" />
-                <stop offset="36%" stopColor="#F97316" />
-                <stop offset="78%" stopColor="#DC2626" />
-                <stop offset="100%" stopColor="#7F1D1D" />
+                <stop offset="0%" stopColor={look.jerseyStops?.[0] ?? '#FEF08A'} />
+                <stop offset="36%" stopColor={look.jerseyStops?.[1] ?? '#F97316'} />
+                <stop offset="78%" stopColor={look.jerseyStops?.[1] ?? '#DC2626'} />
+                <stop offset="100%" stopColor={look.jerseyStops?.[2] ?? '#7F1D1D'} />
               </linearGradient>
 
               <radialGradient id={`sp-jgloss-${uid}`} cx="46%" cy="28%" r="56%">
@@ -1693,16 +1767,16 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               </mask>
 
               <linearGradient id={`sp-footer-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-                <stop offset="0%" stopColor="#FEF08A" />
-                <stop offset="100%" stopColor="#F59E0B" />
+                <stop offset="0%" stopColor={look.footerStops?.[0] ?? '#FEF08A'} />
+                <stop offset="100%" stopColor={look.footerStops?.[1] ?? '#F59E0B'} />
               </linearGradient>
 
               <linearGradient id={`sp-divider-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#FACC15" stopOpacity="0.25" />
-                <stop offset="22%" stopColor="#FDE047" stopOpacity="0.95" />
+                <stop offset="0%" stopColor={look.dividerColor ?? '#FACC15'} stopOpacity="0.25" />
+                <stop offset="22%" stopColor={look.dividerColor ?? '#FDE047'} stopOpacity="0.95" />
                 <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
-                <stop offset="78%" stopColor="#FDE047" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#FACC15" stopOpacity="0.25" />
+                <stop offset="78%" stopColor={look.dividerColor ?? '#FDE047'} stopOpacity="0.95" />
+                <stop offset="100%" stopColor={look.dividerColor ?? '#FACC15'} stopOpacity="0.25" />
               </linearGradient>
 
               <clipPath id={`sp-clip-inner-${uid}`}>
@@ -1722,7 +1796,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               height="326"
               rx="18"
               fill={`url(#sp-outer-${uid})`}
-              stroke="#FEF08A"
+              stroke={look.outerStroke ?? '#FEF08A'}
               strokeWidth="2.2"
             />
 
@@ -1734,7 +1808,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               height="315"
               rx="14"
               fill="none"
-              stroke="#260544"
+              stroke={look.grooveColor ?? '#260544'}
               strokeWidth="2.8"
               strokeOpacity="0.88"
             />
@@ -1746,8 +1820,8 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 uid={uid}
                 glowColor="#FEF08A"
                 facetColor="#FEF9C3"
-                lowerWingStops={['#FDE047', '#9333EA']}
-                borderAccent="#FDE047"
+                lowerWingStops={look.lowerWingStops ?? ['#FDE047', '#9333EA']}
+                borderAccent={look.innerBorderStroke ?? '#FDE047'}
                 showSparkles
                 sparkleColor="#FEF9C3"
               />
@@ -1761,7 +1835,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               height="306"
               rx="11.5"
               fill="none"
-              stroke="#FDE047"
+              stroke={look.innerBorderStroke ?? '#FDE047'}
               strokeWidth="1.6"
               strokeOpacity="0.92"
             />
@@ -1771,125 +1845,156 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
             <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.4" strokeLinecap="round" />
 
             {/* Zoomed-In Special Hot Player Bust Jersey with Smooth Bottom Fade-Out */}
-            <g mask={`url(#sp-bust-fade-mask-${uid})`}>
-              {kit ? (
-                <KitJersey shape={kit.shape} uid={uid} cloth={`url(#sp-jersey-${uid})`} trim="#1E0536" piping="#FEF08A" neck="#1E0536" />
-              ) : (
-                <>
-                  <JerseyShadow />
-                  <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
-                  <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
+            <CardPart part="jersey" design={design} cx={110} cy={122}>
+              <g mask={`url(#sp-bust-fade-mask-${uid})`}>
+                {kit ? (
+                  <KitJersey shape={kit.shape} uid={uid} cloth={`url(#sp-jersey-${uid})`} trim={look.jerseyCollarTrim ?? '#1E0536'} piping={look.jerseyCollarPiping ?? '#FEF08A'} neck={look.jerseyInnerNeck ?? '#1E0536'} />
+                ) : (
+                  <>
+                    <JerseyShadow />
+                    <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
+                    <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
 
-                  <g clipPath={`url(#sp-clip-jersey-${uid})`}>
-                    <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
+                    <g clipPath={`url(#sp-clip-jersey-${uid})`}>
+                      <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
 
-                    <g fill="#7F1D1D" opacity="0.28">
-                      <polygon points="8,162 152,44 170,44 8,180" />
-                      <polygon points="44,196 196,68 214,68 62,196" />
-                      <polygon points="98,196 214,100 228,100 116,196" />
+                      <g fill="#7F1D1D" opacity="0.28">
+                        <polygon points="8,162 152,44 170,44 8,180" />
+                        <polygon points="44,196 196,68 214,68 62,196" />
+                        <polygon points="98,196 214,100 228,100 116,196" />
+                      </g>
+
+                      {/* Sleeve Cuffs + Gold Piping */}
+                      <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
+                      <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+                      <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
+                      <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+
+                      <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
+                      <path
+                        d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                        fill="none"
+                        stroke="#000000"
+                        strokeOpacity="0.25"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                      />
                     </g>
 
-                    {/* Sleeve Cuffs + Gold Piping */}
-                    <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
-                    <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
-                    <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
-                    <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
-
-                    <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
+                    <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
                     <path
-                      d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                      d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
                       fill="none"
-                      stroke="#000000"
-                      strokeOpacity="0.25"
-                      strokeWidth="2.5"
+                      stroke="#1E0536"
+                      strokeWidth="6.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
+                      fill="none"
+                      stroke="#FEF08A"
+                      strokeOpacity="0.92"
+                      strokeWidth="1.4"
                       strokeLinecap="round"
                     />
-                  </g>
+                  </>
+                )}
+              </g>
+            </CardPart>
 
-                  <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
-                  <path
-                    d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-                    fill="none"
-                    stroke="#1E0536"
-                    strokeWidth="6.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-                    fill="none"
-                    stroke="#FEF08A"
-                    strokeOpacity="0.92"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </>
-              )}
-            </g>
-
-            <text
-              x="110"
-              y="153"
-              textAnchor="middle"
-              fill="#FFFFFF"
-              stroke="#1E0536"
-              strokeWidth="5.6"
-              paintOrder="stroke fill"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 900,
-                fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
-                letterSpacing: '-0.03em',
-              }}
-            >
-              {shirtText}
-            </text>
+            <CardPart part="number" design={design} cx={110} cy={137}>
+              <text
+                x="110"
+                y="153"
+                textAnchor="middle"
+                fill={look.jerseyNumberFill ?? '#FFFFFF'}
+                stroke={look.jerseyNumberStroke ?? '#1E0536'}
+                strokeWidth="5.6"
+                paintOrder="stroke fill"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 900,
+                  fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {shirtText}
+              </text>
+            </CardPart>
 
             {/* Soft Mist Blend Over Bottom Bust Fade */}
             <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#sp-mist-${uid})`} />
 
             {/* Top-Right Clean Bold Position */}
-            <g style={TEXT_SHADOW}>
-              <text
-                x="197"
-                y="47.5"
-                textAnchor="end"
-                fill="#FFFFFF"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 900,
-                  fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                {positionCode}
-              </text>
-            </g>
-            {kit?.conference && <ConferenceBadge conference={kit.conference} right={197} />}
+            <CardPart part="position" design={design} cx={197} cy={38}>
+              <g style={TEXT_SHADOW}>
+                <text
+                  x="197"
+                  y="47.5"
+                  textAnchor="end"
+                  fill={look.posColor ?? '#FFFFFF'}
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
+                    letterSpacing: '-0.01em',
+                  }}
+                >
+                  {positionCode}
+                </text>
+              </g>
+            </CardPart>
+            {kit?.conference && (
+              <CardPart part="conference" design={design} cx={197} cy={65.5}>
+                <ConferenceBadge conference={kit.conference} right={197} colour={design?.conferences[kit.conference]} />
+              </CardPart>
+            )}
 
             {/* Spacious, Ultra-Legible Player Name */}
             <g style={TEXT_SHADOW}>
               {nameFirstLine ? (
                 <>
+                  <CardPart part="firstName" design={design} cx={110} cy={200}>
+                    <text
+                      x="110"
+                      y="207"
+                      textAnchor="middle"
+                      fill={look.nameColor ?? '#FFFFFF'}
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 800,
+                        fontSize: `${textSizes.first}px`,
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {nameFirstLine}
+                    </text>
+                  </CardPart>
+                  <CardPart part="name" design={design} cx={110} cy={227}>
+                    <text
+                      x="110"
+                      y="239"
+                      textAnchor="middle"
+                      fill={look.nameColor ?? '#FFFFFF'}
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 900,
+                        fontSize: `${textSizes.main}px`,
+                        letterSpacing: '0.01em',
+                      }}
+                    >
+                      {nameMainLine}
+                    </text>
+                  </CardPart>
+                </>
+              ) : (
+                <CardPart part="name" design={design} cx={110} cy={218}>
                   <text
                     x="110"
-                    y="207"
+                    y="229"
                     textAnchor="middle"
-                    fill="#FFFFFF"
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 800,
-                      fontSize: `${textSizes.first}px`,
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    {nameFirstLine}
-                  </text>
-                  <text
-                    x="110"
-                    y="239"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
+                    fill={look.nameColor ?? '#FFFFFF'}
                     style={{
                       fontFamily: 'var(--font-display)',
                       fontWeight: 900,
@@ -1899,78 +2004,69 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                   >
                     {nameMainLine}
                   </text>
-                </>
-              ) : (
-                <text
-                  x="110"
-                  y="229"
-                  textAnchor="middle"
-                  fill="#FFFFFF"
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 900,
-                    fontSize: `${textSizes.main}px`,
-                    letterSpacing: '0.01em',
-                  }}
-                >
-                  {nameMainLine}
-                </text>
+                </CardPart>
               )}
             </g>
 
             {/* Glowing Horizontal Divider Bar */}
-            <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#sp-divider-${uid})`} />
+            <CardPart part="line" design={design} cx={110} cy={250.4}>
+              <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#sp-divider-${uid})`} />
+            </CardPart>
 
             {/* Club Name */}
-            <text
-              x="110"
-              y="273"
-              textAnchor="middle"
-              fill="#FFFFFF"
-              style={{
-                ...TEXT_SHADOW,
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: `${textSizes.club}px`,
-                letterSpacing: '0.04em',
-              }}
-            >
-              {upperClub}
-            </text>
-
-            {/* Flanked Bottom Golden SPECIAL Trapezoid Plate */}
-            <g>
-              <path d={FOOTER_LEFT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
-              <path d={FOOTER_RIGHT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
-              <path
-                d={FOOTER_TRAPEZOID_PATH}
-                fill={`url(#sp-footer-${uid})`}
-                stroke="#FFFBEB"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-              <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+            <CardPart part="club" design={design} cx={110} cy={267}>
               <text
                 x="110"
-                y="310.5"
+                y="273"
                 textAnchor="middle"
-                dominantBaseline="central"
-                fill="#231002"
+                fill={look.clubColor ?? '#FFFFFF'}
                 style={{
+                  ...TEXT_SHADOW,
                   fontFamily: 'var(--font-display)',
-                  fontWeight: 900,
-                  fontSize: '13.5px',
-                  letterSpacing: '0.06em',
+                  fontWeight: 800,
+                  fontSize: `${textSizes.club}px`,
+                  letterSpacing: '0.04em',
                 }}
               >
-                HOT PLAYER
+                {upperClub}
               </text>
-            </g>
+            </CardPart>
+
+            {/* Flanked Bottom Golden SPECIAL Trapezoid Plate */}
+            <CardPart part="plate" design={design} cx={110} cy={309}>
+              <g>
+                <path d={FOOTER_LEFT_BRACKET_PATH} fill={look.footerBracketColor ?? '#B45309'} stroke={look.footerBorderColor ?? '#FEF08A'} strokeOpacity="0.65" strokeWidth="1" />
+                <path d={FOOTER_RIGHT_BRACKET_PATH} fill={look.footerBracketColor ?? '#B45309'} stroke={look.footerBorderColor ?? '#FEF08A'} strokeOpacity="0.65" strokeWidth="1" />
+                <path
+                  d={FOOTER_TRAPEZOID_PATH}
+                  fill={`url(#sp-footer-${uid})`}
+                  stroke={look.footerBorderColor ?? '#FFFBEB'}
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+                <text
+                  x="110"
+                  y="310.5"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={look.footerTextColor ?? '#231002'}
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: '13.5px',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  HOT PLAYER
+                </text>
+              </g>
+            </CardPart>
           </svg>
 
           {/* Top-Left Crisp National Flag */}
-          {card.nationality && (
-            <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
+          {card.nationality && !design?.parts.flag?.hidden && (
+            <div data-card-part={design && 'flag'} style={getFlagStyle(design)} className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
               <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
             </div>
           )}
