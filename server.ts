@@ -4,6 +4,11 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { WebSocket, WebSocketServer } from 'ws';
 import { MultiplayerRoomManager } from './src/server/multiplayerEngine.ts';
+import {
+  getCricketApiStatus,
+  getCricketPlayers,
+  getCricketSeries,
+} from './src/server/cricketApiService.ts';
 import type { ClientWsMessage, ServerWsMessage } from './src/types/multiplayer.ts';
 
 interface SocketBinding {
@@ -112,15 +117,44 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/api/cricket/status', (_req, res) => {
+  res.json(getCricketApiStatus());
+});
+
+app.get('/api/cricket/players', async (req, res) => {
+  try {
+    const result = await getCricketPlayers({
+      search: req.query.search,
+      offset: req.query.offset,
+      league: req.query.league,
+    });
+    res.json(result);
+  } catch {
+    res.status(502).json({ error: 'Unable to load Cricket player pool right now.' });
+  }
+});
+
+app.get('/api/cricket/series', async (req, res) => {
+  try {
+    const result = await getCricketSeries({ league: req.query.league });
+    res.json(result);
+  } catch {
+    res.status(502).json({ error: 'Unable to load Cricket series right now.' });
+  }
+});
+
 app.post('/api/rooms', (req, res) => {
   try {
     const body = (req.body || {}) as {
       displayName?: string;
       roomName?: string;
-      sport?: 'soccer' | 'nba';
+      sport?: 'soccer' | 'nba' | 'cricket';
       league?: string;
       soccerMode?: string;
       nbaMode?: string;
+      cricketLeague?: string;
+      cricketModeId?: string;
+      basketballModeId?: string;
       auctionBudget?: number;
       auctionPriceOverrides?: Record<string, number>;
     };
@@ -131,6 +165,9 @@ app.post('/api/rooms', (req, res) => {
       league: body.league as any,
       soccerMode: body.soccerMode,
       nbaMode: body.nbaMode as any,
+      cricketLeague: body.cricketLeague as any,
+      cricketModeId: body.cricketModeId as any,
+      basketballModeId: body.basketballModeId as any,
       auctionBudget: body.auctionBudget,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
     });

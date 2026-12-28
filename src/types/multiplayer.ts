@@ -8,6 +8,8 @@ import type {
   TriviaDifficulty,
   TriviaTurnPhase,
 } from '../config/triviaConfig.ts';
+import type { CricketLeagueId } from '../data/cricketConfig.ts';
+import type { SharedSportModeId } from '../data/sportsConfig.ts';
 import type {
   NbaGameModeId,
   NbaPlayerCard,
@@ -15,13 +17,16 @@ import type {
   NbaStartingFiveSlots,
 } from './nba2k.ts';
 
-export type RoomSport = 'soccer' | 'nba';
+export type RoomSport = 'soccer' | 'nba' | 'cricket';
 
 export interface MultiplayerRoomConfig {
   sport: RoomSport;
   league: LeagueName;
   soccerRuleIds: string[];
   nbaMode: NbaGameModeId;
+  cricketLeague?: CricketLeagueId;
+  cricketModeId?: SharedSportModeId;
+  basketballModeId?: SharedSportModeId;
   maxPlayers: number;
   fillWithBots: boolean;
   auctionBudget?: number;

@@ -118,6 +118,11 @@ import type {
   TriviaPublicOutcome,
   TriviaSeatStats,
 } from '../types/multiplayer.ts';
+import type { CricketLeagueId } from '../data/cricketConfig.ts';
+import type { SharedSportModeId } from '../data/sportsConfig.ts';
+
+const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
+const VALID_SHARED_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
 import {
   SNATCH_REQUIRED_BONUS_POWERS,
   findEligibleSnatchCandidates,
@@ -557,6 +562,15 @@ export class MultiplayerRoomManager {
             item.config?.sport === 'soccer'
               ? [resolvedRuleId]
               : item.config?.soccerRuleIds ?? ['mode-mystery'],
+          cricketLeague: VALID_CRICKET_LEAGUES.includes(item.config?.cricketLeague as CricketLeagueId)
+            ? (item.config?.cricketLeague as CricketLeagueId)
+            : 'INTERNATIONAL',
+          cricketModeId: VALID_SHARED_MODES.includes(item.config?.cricketModeId as SharedSportModeId)
+            ? (item.config?.cricketModeId as SharedSportModeId)
+            : 'mode-mystery',
+          basketballModeId: VALID_SHARED_MODES.includes(item.config?.basketballModeId as SharedSportModeId)
+            ? (item.config?.basketballModeId as SharedSportModeId)
+            : 'mode-mystery',
           auctionBudget: normalizeAuctionBudget(item.config?.auctionBudget),
           auctionPriceOverrides: item.config?.auctionPriceOverrides
             ? normalizeAuctionRarityPrices(item.config.auctionPriceOverrides)
@@ -867,12 +881,16 @@ export class MultiplayerRoomManager {
     league?: LeagueName;
     soccerMode?: string;
     nbaMode?: NbaGameModeId;
+    cricketLeague?: CricketLeagueId;
+    cricketModeId?: SharedSportModeId;
+    basketballModeId?: SharedSportModeId;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
   }) {
     this.pruneOldRooms();
     const code = this.generateUniqueCode();
-    const sport: RoomSport = params.sport === 'nba' ? 'nba' : 'soccer';
+    const sport: RoomSport =
+      params.sport === 'nba' ? 'nba' : params.sport === 'cricket' ? 'cricket' : 'soccer';
     const initialSoccerMode = resolveSoccerModeId(params.soccerMode);
     const initialModeDef = getMultiplayerSoccerModeDef(initialSoccerMode);
     const requestedLeague: LeagueName = VALID_LEAGUES.includes(params.league as LeagueName)
@@ -882,6 +900,15 @@ export class MultiplayerRoomManager {
     const nbaMode: NbaGameModeId = VALID_NBA_MODES.includes(params.nbaMode as NbaGameModeId)
       ? (params.nbaMode as NbaGameModeId)
       : 'REGULAR';
+    const cricketLeague: CricketLeagueId = VALID_CRICKET_LEAGUES.includes(params.cricketLeague as CricketLeagueId)
+      ? (params.cricketLeague as CricketLeagueId)
+      : 'INTERNATIONAL';
+    const cricketModeId: SharedSportModeId = VALID_SHARED_MODES.includes(params.cricketModeId as SharedSportModeId)
+      ? (params.cricketModeId as SharedSportModeId)
+      : 'mode-mystery';
+    const basketballModeId: SharedSportModeId = VALID_SHARED_MODES.includes(params.basketballModeId as SharedSportModeId)
+      ? (params.basketballModeId as SharedSportModeId)
+      : 'mode-mystery';
 
     const playerId = `p-${crypto.randomBytes(6).toString('hex')}`;
     const playerToken = crypto.randomBytes(16).toString('hex');
@@ -913,6 +940,9 @@ export class MultiplayerRoomManager {
         league,
         soccerRuleIds: [initialSoccerMode],
         nbaMode,
+        cricketLeague,
+        cricketModeId,
+        basketballModeId,
         maxPlayers: sport === 'nba' ? 4 : 4,
         fillWithBots: true,
         auctionBudget: normalizeAuctionBudget(params.auctionBudget),
@@ -1250,7 +1280,7 @@ export class MultiplayerRoomManager {
       if (!seat.isHost) return 'Only the room host can change match settings.';
       if (room.status !== 'LOBBY') return 'Cannot edit settings during an active match.';
       const patch = msg.patch || {};
-      if (patch.sport === 'soccer' || patch.sport === 'nba') {
+      if (patch.sport === 'soccer' || patch.sport === 'nba' || patch.sport === 'cricket') {
         room.config.sport = patch.sport;
         const cap = patch.sport === 'nba' ? 4 : 5;
         if (room.config.maxPlayers > cap) room.config.maxPlayers = cap;
@@ -1260,6 +1290,15 @@ export class MultiplayerRoomManager {
         const nextModeDef = getMultiplayerSoccerModeDef(nextModeId);
         room.config.soccerRuleIds = [nextModeId];
         room.config.league = coerceLeagueForSoccerMode(nextModeDef, room.config.league);
+      }
+      if (patch.cricketLeague && VALID_CRICKET_LEAGUES.includes(patch.cricketLeague)) {
+        room.config.cricketLeague = patch.cricketLeague;
+      }
+      if (patch.cricketModeId && VALID_SHARED_MODES.includes(patch.cricketModeId)) {
+        room.config.cricketModeId = patch.cricketModeId;
+      }
+      if (patch.basketballModeId && VALID_SHARED_MODES.includes(patch.basketballModeId)) {
+        room.config.basketballModeId = patch.basketballModeId;
       }
       if (typeof patch.auctionBudget === 'number') {
         room.config.auctionBudget = normalizeAuctionBudget(patch.auctionBudget);
@@ -1310,6 +1349,12 @@ export class MultiplayerRoomManager {
     if (msg.type === 'START_MATCH') {
       if (!seat.isHost) return 'Only the host can start the match.';
       if (room.status === 'PLAYING') return 'Match is already running.';
+      if (room.config.sport === 'cricket') {
+        return 'Cricket lobby is ready — match gameplay and power card execution are coming next.';
+      }
+      if (room.config.sport === 'nba') {
+        return 'Basketball lobby is ready — game rules and power cards are coming next.';
+      }
       const humans = room.seats.filter((s) => !s.isBot);
       const canFillWithBots =
         room.config.sport === 'soccer' &&

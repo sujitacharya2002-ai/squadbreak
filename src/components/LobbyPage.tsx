@@ -29,11 +29,12 @@ import {
   normalizeAuctionBudget,
   normalizeAuctionRarityPrices,
 } from '../config/auctionConfig';
+import { CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
+import type { SharedSportModeId } from '../data/sportsConfig';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
-import { NBA_GAME_MODES } from '../types/nba2k';
 import {
   isBrowserFullscreenActive,
   isBrowserFullscreenSupported,
@@ -212,13 +213,21 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const { config, isHost } = room;
   const isSoccer = config.sport === 'soccer';
+  const isCricket = config.sport === 'cricket';
+  const isBasketball = config.sport === 'nba';
   const humans = room.seats.filter((s) => !s.isBot);
   const mySeat = room.seats.find((s) => s.seatIndex === room.mySeatIndex);
   const waitingFor = humans.filter((s) => !s.isHost && !s.ready);
 
-  const mode = getMultiplayerSoccerModeDef(config.soccerRuleIds?.[0]);
-  const isAuction = isSoccer && mode.id === 'mode-auction';
-  const lockedLeagues = mode.lockedLeagues ?? [];
+  const soccerMode = getMultiplayerSoccerModeDef(config.soccerRuleIds?.[0]);
+  const activeModeId: SharedSportModeId = isSoccer
+    ? (soccerMode.id === 'mode-auction' || soccerMode.id === 'mode-trivia' ? soccerMode.id : 'mode-mystery')
+    : isCricket
+    ? (config.cricketModeId ?? 'mode-mystery')
+    : (config.basketballModeId ?? 'mode-mystery');
+  const activeCricketLeague: CricketLeagueId = config.cricketLeague ?? 'INTERNATIONAL';
+  const isAuction = activeModeId === 'mode-auction';
+  const lockedLeagues = isSoccer ? (soccerMode.lockedLeagues ?? []) : [];
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
 
@@ -231,22 +240,44 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const updateConfig = (patch: Partial<MultiplayerRoomConfig>) => sendWs({ type: 'UPDATE_CONFIG', patch });
 
-  const selectMode = (modeId: string) => {
-    if (!isHost || mode.id === modeId) return;
-    const target = getMultiplayerSoccerModeDef(modeId);
-    updateConfig({
-      soccerRuleIds: [target.id],
-      league: (target.lockedLeagues ?? []).includes(config.league) ? target.recommendedLeague : config.league,
-      ...(target.id === 'mode-auction' && !config.auctionBudget
-        ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
-        : {}),
-    });
+  const selectMode = (modeId: SharedSportModeId) => {
+    if (!isHost || activeModeId === modeId) return;
+    if (isSoccer) {
+      const target = getMultiplayerSoccerModeDef(modeId);
+      updateConfig({
+        soccerRuleIds: [target.id],
+        league: (target.lockedLeagues ?? []).includes(config.league) ? target.recommendedLeague : config.league,
+        ...(target.id === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
+      });
+    } else if (isCricket) {
+      updateConfig({
+        cricketModeId: modeId,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
+      });
+    } else {
+      updateConfig({
+        basketballModeId: modeId,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
+      });
+    }
     playCardPlace(settings.soundEnabled);
   };
 
   const selectLeague = (league: LeagueName) => {
     if (!isHost || lockedLeagues.includes(league)) return;
-    updateConfig({ league, soccerRuleIds: [mode.id] });
+    updateConfig({ league, soccerRuleIds: [soccerMode.id] });
+    playCardPlace(settings.soundEnabled);
+  };
+
+  const selectCricketLeague = (cricketLeague: CricketLeagueId) => {
+    if (!isHost || activeCricketLeague === cricketLeague) return;
+    updateConfig({ cricketLeague });
     playCardPlace(settings.soundEnabled);
   };
 
@@ -371,169 +402,212 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
       </header>
 
       <div className="lob-cols">
-        {isSoccer ? (
-          <>
-            <section className="lob-col">
-              <h2 className="lob-label lob-label--modes">Game mode</h2>
-              <div className="lob-modes">
-                {MODE_CARDS.map((card) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    className={`lob-mode lob-mode--${card.accent}`}
-                    aria-pressed={mode.id === card.id}
-                    disabled={!isHost}
-                    onClick={() => selectMode(card.id)}
-                  >
-                    <img src={card.photo} alt="" />
-                    {mode.id === card.id && (
-                      <i aria-hidden="true">
-                        <Check />
-                      </i>
-                    )}
-                    <div className="lob-mode-copy">
-                      <strong>{card.name}</strong>
-                      <small>{card.tagline}</small>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
+        <section className="lob-col">
+          <h2 className="lob-label lob-label--modes">Game mode</h2>
+          <div className="lob-modes">
+            {MODE_CARDS.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                className={`lob-mode lob-mode--${card.accent}`}
+                aria-pressed={activeModeId === card.id}
+                disabled={!isHost}
+                onClick={() => selectMode(card.id)}
+              >
+                <img src={card.photo} alt="" />
+                {activeModeId === card.id && (
+                  <i aria-hidden="true">
+                    <Check />
+                  </i>
+                )}
+                <div className="lob-mode-copy">
+                  <strong>{card.name}</strong>
+                  <small>{card.tagline}</small>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
-            <section className="lob-col">
-              <h2 className="lob-label">League</h2>
+        <section className="lob-col">
+          <h2 className="lob-label">League</h2>
+          {isSoccer && (
+            <div
+              className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+              role="group"
+              aria-label="Select league"
+            >
+              {GAME_MODE_LEAGUES.map((league) => {
+                const locked = lockedLeagues.includes(league.name);
+                return (
+                  <button
+                    key={league.name}
+                    type="button"
+                    className="lob-btn"
+                    aria-pressed={config.league === league.name}
+                    disabled={!isHost || locked}
+                    onClick={() => selectLeague(league.name)}
+                  >
+                    {league.name}
+                    {locked && <Lock aria-label="Locked in this mode" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {isCricket && (
+            <>
               <div
                 className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
                 role="group"
-                aria-label="Select league"
+                aria-label="Select cricket league"
               >
-                {GAME_MODE_LEAGUES.map((league) => {
-                  const locked = lockedLeagues.includes(league.name);
-                  return (
-                    <button
-                      key={league.name}
-                      type="button"
-                      className="lob-btn"
-                      aria-pressed={config.league === league.name}
-                      disabled={!isHost || locked}
-                      onClick={() => selectLeague(league.name)}
-                    >
-                      {league.name}
-                      {locked && <Lock aria-label="Locked in this mode" />}
-                    </button>
-                  );
-                })}
+                {CRICKET_LEAGUES.map((league) => (
+                  <button
+                    key={league.id}
+                    type="button"
+                    className="lob-btn"
+                    aria-pressed={activeCricketLeague === league.id}
+                    disabled={!isHost}
+                    onClick={() => selectCricketLeague(league.id)}
+                  >
+                    {league.name}
+                  </button>
+                ))}
               </div>
-
-              {isAuction && (
+              {!isAuction && (
                 <>
-                  <h2 className="lob-label">Starting coins</h2>
-                  <div className="lob-coins">
-                    <button
-                      type="button"
-                      className="lob-btn"
-                      aria-label={`${DEFAULT_COINS} coins`}
-                      aria-pressed={budget === DEFAULT_COINS}
-                      disabled={!isHost}
-                      onClick={() => updateConfig({ auctionBudget: DEFAULT_COINS })}
-                    >
-                      <b>{DEFAULT_COINS}</b>
-                    </button>
-                    {customCoins ? (
-                      <NumberField
-                        value={budget === DEFAULT_COINS ? null : budget}
-                        min={250}
-                        max={10000}
-                        disabled={!isHost}
-                        label="Custom starting coins"
-                        placeholder="Amount"
-                        className="sbp-field"
-                        onCommit={(auctionBudget) => updateConfig({ auctionBudget })}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        className="lob-btn lob-custom-coins"
-                        aria-label="Custom starting coins, watch an ad"
-                        disabled={!isHost}
-                        onClick={() => setAdFor('coins')}
+                  <h2 className="lob-label">Power cards</h2>
+                  <div className="space-y-1.5 text-sm text-[#c3d3f5]">
+                    {CRICKET_POWER_CARDS.map((card) => (
+                      <div
+                        key={card.id}
+                        className="flex items-center justify-between gap-2 rounded-[var(--r)] border border-[var(--line)] bg-[var(--panel)] px-3 py-2"
                       >
-                        Custom
-                        {watchAd}
-                      </button>
-                    )}
-                  </div>
-
-                  <h2 className="lob-label">Minimum bids</h2>
-                  <div className="lob-bids">
-                    {BID_TIERS.map(({ tier, label, color }) => (
-                      <label key={tier} className="lob-bid" style={{ color }}>
-                        <span>{label}</span>
-                        {customBids ? (
-                          <NumberField
-                            value={prices[tier]}
-                            min={5}
-                            max={5000}
-                            disabled={!isHost}
-                            label={`Minimum bid for ${label} players`}
-                            className="sbp-field"
-                            onCommit={(value) => updateConfig({ auctionPriceOverrides: { ...prices, [tier]: value } })}
-                          />
-                        ) : (
-                          <b>{prices[tier]}</b>
-                        )}
-                      </label>
+                        <span className="font-bold text-white">{card.title}</span>
+                        <span className="font-mono text-xs" style={{ color: card.accentColor }}>
+                          {card.id === 'ASIA' ? '6 Asia · +10 PTS' : card.id === 'COUNTRYMEN' ? 'Trade Legends' : card.badgeCode}
+                        </span>
+                      </div>
                     ))}
                   </div>
-                  {customBids ? (
-                    <button
-                      type="button"
-                      className="lob-btn lob-custom-bids"
-                      disabled={!isHost || bidsAreDefault}
-                      onClick={() => updateConfig({ auctionPriceOverrides: { ...AUCTION_DEFAULT_RARITY_PRICES } })}
-                    >
-                      Reset bids
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="lob-btn lob-custom-bids"
-                      aria-label="Custom minimum bids, watch an ad"
-                      disabled={!isHost}
-                      onClick={() => setAdFor('bids')}
-                    >
-                      Custom bids
-                      {watchAd}
-                    </button>
-                  )}
                 </>
               )}
-            </section>
-          </>
-        ) : (
-          <section className="lob-col lob-col--wide">
-            <h2 className="lob-label">Game mode</h2>
-            <div className="lob-nba">
-              {NBA_GAME_MODES.map((m) => (
+            </>
+          )}
+
+          {isBasketball && (
+            <>
+              <div
+                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                role="group"
+                aria-label="Select basketball league"
+              >
+                <button type="button" className="lob-btn" aria-pressed={true} disabled={!isHost}>
+                  NBA
+                </button>
+              </div>
+              {!isAuction && (
+                <>
+                  <h2 className="lob-label">Rules & power cards</h2>
+                  <p className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--panel)] px-3.5 py-3 text-sm leading-snug text-[#c3d3f5]">
+                    Starting Five game rules and power cards will be added next.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+
+          {isAuction && (
+            <>
+              <h2 className="lob-label">Starting coins</h2>
+              <div className="lob-coins">
                 <button
-                  key={m.id}
                   type="button"
                   className="lob-btn"
-                  aria-pressed={config.nbaMode === m.id}
+                  aria-label={`${DEFAULT_COINS} coins`}
+                  aria-pressed={budget === DEFAULT_COINS}
                   disabled={!isHost}
-                  onClick={() => updateConfig({ nbaMode: m.id })}
+                  onClick={() => updateConfig({ auctionBudget: DEFAULT_COINS })}
                 >
-                  {m.name}
+                  <b>{DEFAULT_COINS}</b>
                 </button>
-              ))}
-            </div>
-          </section>
-        )}
+                {customCoins ? (
+                  <NumberField
+                    value={budget === DEFAULT_COINS ? null : budget}
+                    min={250}
+                    max={10000}
+                    disabled={!isHost}
+                    label="Custom starting coins"
+                    placeholder="Amount"
+                    className="sbp-field"
+                    onCommit={(auctionBudget) => updateConfig({ auctionBudget })}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="lob-btn lob-custom-coins"
+                    aria-label="Custom starting coins, watch an ad"
+                    disabled={!isHost}
+                    onClick={() => setAdFor('coins')}
+                  >
+                    Custom
+                    {watchAd}
+                  </button>
+                )}
+              </div>
+
+              <h2 className="lob-label">Minimum bids</h2>
+              <div className="lob-bids">
+                {BID_TIERS.map(({ tier, label, color }) => (
+                  <label key={tier} className="lob-bid" style={{ color }}>
+                    <span>{label}</span>
+                    {customBids ? (
+                      <NumberField
+                        value={prices[tier]}
+                        min={5}
+                        max={5000}
+                        disabled={!isHost}
+                        label={`Minimum bid for ${label} players`}
+                        className="sbp-field"
+                        onCommit={(value) => updateConfig({ auctionPriceOverrides: { ...prices, [tier]: value } })}
+                      />
+                    ) : (
+                      <b>{prices[tier]}</b>
+                    )}
+                  </label>
+                ))}
+              </div>
+              {customBids ? (
+                <button
+                  type="button"
+                  className="lob-btn lob-custom-bids"
+                  disabled={!isHost || bidsAreDefault}
+                  onClick={() => updateConfig({ auctionPriceOverrides: { ...AUCTION_DEFAULT_RARITY_PRICES } })}
+                >
+                  Reset bids
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="lob-btn lob-custom-bids"
+                  aria-label="Custom minimum bids, watch an ad"
+                  disabled={!isHost}
+                  onClick={() => setAdFor('bids')}
+                >
+                  Custom bids
+                  {watchAd}
+                </button>
+              )}
+            </>
+          )}
+        </section>
 
         <section className="lob-col">
           <h2 className="lob-label">Managers</h2>
           <div className="lob-counts" role="group" aria-label="Player count">
-            {(isSoccer ? [2, 3, 4, 5] : [2, 3, 4]).map((count) => (
+            {(isBasketball ? [2, 3, 4] : [2, 3, 4, 5]).map((count) => (
               <button
                 key={count}
                 type="button"
@@ -625,7 +699,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               {wsConnected && canStart ? (
                 <>
                   <Play fill="currentColor" />
-                  {isSoccer ? 'Kick off' : 'Tip off'}
+                  {isSoccer ? 'Kick off' : isCricket ? 'First ball' : 'Tip off'}
                 </>
               ) : (
                 <span className="lob-wait">{statusLine}</span>
