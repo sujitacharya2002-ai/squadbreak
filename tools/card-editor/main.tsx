@@ -134,11 +134,27 @@ interface SavedStore {
   };
 }
 const SAVED_PATH = 'designs/current';
-let storePromise: Promise<SavedStore | null> | null = null;
-const getStore = () => {
-  const claude = (window as { claude?: { use(name: string): Promise<SavedStore | null> } }).claude;
-  storePromise ??= claude ? claude.use('db').catch(() => null) : Promise.resolve(null);
-  return storePromise;
+const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+/** The page's storage. It can turn up some time after the page has loaded. */
+const getStore = async (): Promise<SavedStore | null> => {
+  for (let tries = 0; tries < 20; tries++) {
+    const { claude } = window as { claude?: { use(name: string): Promise<SavedStore | null> } };
+    if (claude) return claude.use('db');
+    await wait(500);
+  }
+  return null;
+};
+let queue: Promise<unknown> = Promise.resolve();
+/** Saves one after the other, so that an older design never lands on top of a newer one. */
+const store = (designs: KitCardDesigns) => {
+  const run = async () => {
+    const saved = await Promise.race([getStore(), wait(20000)]);
+    if (!saved) throw new Error('storage is not available');
+    await saved.doc(SAVED_PATH).set({ design: JSON.stringify(designs), savedAt: new Date().toISOString() });
+  };
+  const result = queue.then(run, run);
+  queue = result.catch(() => {});
+  return result;
 };
 
 const Editor: React.FC = () => {
@@ -303,19 +319,24 @@ const Editor: React.FC = () => {
     nudge(...moves[e.key]);
   };
 
-  const save = async () => {
+  const save = useCallback(async () => {
     setStatus('Saving');
-    const design = JSON.stringify(designs);
     try {
-      const store = await Promise.race([getStore(), new Promise<null>((done) => setTimeout(() => done(null), 10000))]);
-      if (!store) throw new Error('no store');
-      await store.doc(SAVED_PATH).set({ design, savedAt: new Date().toISOString() });
-      setStatus('Saved. Write "use my cards" in the thread to put this design in the game.');
-    } catch {
-      setCopyText(design);
-      setStatus('Saving did not work here. Copy this text and paste it in the thread.');
+      await store(designs);
+      setStatus('Saved. Write "done" in the thread to put this design in the game.');
+    } catch (error) {
+      setCopyText(JSON.stringify(designs));
+      setStatus(`Saving did not work (${error instanceof Error ? error.message : String(error)}). Copy this text and paste it in the thread.`);
     }
-  };
+  }, [designs]);
+
+  // Every change saves itself, and so does a draft from an earlier visit.
+  useEffect(() => {
+    if (!touched.current) return;
+    const timer = setTimeout(save, 1200);
+    return () => clearTimeout(timer);
+  }, [save]);
+
   const copy = async () => {
     const text = JSON.stringify(designs);
     try {
@@ -345,7 +366,7 @@ const Editor: React.FC = () => {
           <button type="button" onClick={() => step(true)} disabled={!past.length}>Undo</button>
           <button type="button" onClick={() => step(false)} disabled={!future.length}>Redo</button>
           <button type="button" onClick={copy}>Copy</button>
-          <button type="button" className="save" onClick={save}>Save design</button>
+          <button type="button" className="save" onClick={save}>Save now</button>
         </div>
       </header>
       <p className="status" role="status">{status}</p>
