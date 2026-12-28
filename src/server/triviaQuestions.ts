@@ -9,9 +9,18 @@ import {
 } from './cricketTriviaQuestionBank.ts';
 import * as football from './triviaQuestionBank.ts';
 import type { ServerTriviaQuestion } from './triviaQuestionBank.ts';
+export {
+  getNbaTriviaBankStats,
+  getNbaTriviaPool,
+  getNbaTriviaQuestionById,
+  isNbaTriviaAnswerCorrect,
+  pickNbaTriviaQuestion,
+  type NbaTriviaBankStats,
+  type NbaTriviaQuestion,
+} from './nbaTriviaQuestionBank.ts';
 
 /**
- * Server-only. Trivia questions for every league: cricket leagues ask from the cricket bank, the rest from football's.
+ * Server-only. Trivia questions for every league: cricket leagues ask from the cricket bank, NBA helpers live in nbaTriviaQuestionBank, the rest from football's.
  */
 export type { ServerTriviaQuestion };
 
