@@ -384,7 +384,7 @@ function submitAnswer(
 function endIfWon(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[], seatIndex: number): boolean {
   const score = getSquadScore(match, seatIndex);
   if (!score.canFinishMatch) return false;
-  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won with ${score.totalScore} points!`);
+  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won the match!`);
   return true;
 }
 

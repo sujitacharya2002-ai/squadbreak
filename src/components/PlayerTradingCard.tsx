@@ -690,6 +690,37 @@ interface PlayerTradingCardProps {
   deferImages?: boolean;
 }
 
+/** Blue and red, as the two conferences use on their own logos */
+const CONFERENCE_COLOURS = { EAST: '#1D4ED8', WEST: '#C8102E', AFC: '#C8102E', NFC: '#1D4ED8' } as const;
+
+/** NBA and NFL cards: the player's conference on the right, below the position. */
+const ConferenceBadge: React.FC<{ conference: keyof typeof CONFERENCE_COLOURS; right: number }> = ({ conference, right }) => {
+  const width = conference.length === 4 ? 58 : 48;
+  return (
+    <g>
+      <rect
+        x={right - width}
+        y="54"
+        width={width}
+        height="23"
+        rx="6"
+        fill={CONFERENCE_COLOURS[conference]}
+        stroke="#FFFFFF"
+        strokeWidth="1.8"
+      />
+      <text
+        x={right - width / 2}
+        y="72"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '18.5px' }}
+      >
+        {conference}
+      </text>
+    </g>
+  );
+};
+
 const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   card,
   kit = card.kit,
@@ -1229,6 +1260,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
                 {positionCode}
               </text>
             </g>
+            {kit?.conference && <ConferenceBadge conference={kit.conference} right={spec.wideCorners ? 197 : 202} />}
 
             {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
             <g style={liteChrome ? undefined : TEXT_SHADOW}>
@@ -1833,6 +1865,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 {positionCode}
               </text>
             </g>
+            {kit?.conference && <ConferenceBadge conference={kit.conference} right={197} />}
 
             {/* Spacious, Ultra-Legible Player Name */}
             <g style={TEXT_SHADOW}>

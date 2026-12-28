@@ -180,23 +180,54 @@
   color: #2a1702;
 }
 
-/* Shuffle sits where Hot Rush does in soccer */
-.sb-rush-btn.squad-shuffle svg {
-  width: 1.1em;
-  height: 1.1em;
+/* The back of a dealt card, over the card and not over the name of its place */
+.squad-reveal-back {
+  position: absolute;
+  inset: auto 0 0;
 }
 
-.sb-rush-btn.squad-shuffle:disabled {
-  border-color: rgba(96, 165, 250, 0.4);
-  background: #0a225a;
-  color: rgba(219, 234, 254, 0.6);
-  cursor: not-allowed;
+/* The NBA has three decks and the NFL four */
+.sb-mystery-deck-row[data-decks='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* One deck instead of four, as large as the panel allows */
-.squad-deck-fit {
-  width: min(calc(60 * var(--cqw)), calc(92 * var(--cqh) * 5 / 7));
-  flex-shrink: 0;
+/* Transfer Roulette, with its price on a second line when End turn is beside it */
+.squad-turn-row {
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+}
+
+.squad-turn-row > .abl-bar--roulette:not(:only-child) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 5px 8px;
+  padding: 0 4px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.squad-turn-row > .abl-bar--roulette:not(:only-child) > span {
+  grid-area: 1 / 1 / 2 / 3;
+}
+
+.squad-turn-row > .abl-bar--roulette:not(:only-child) > svg {
+  justify-self: end;
+}
+
+.squad-turn-row > .squad-end-turn {
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  font-size: 13px;
+}
+
+.squad-end-turn svg {
+  width: 1.5em;
+  height: 1.5em;
 }
 
 .squad-power-pop {

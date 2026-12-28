@@ -145,8 +145,6 @@ export const SnatchCardBack: React.FC<{ footer?: string }> = ({ footer }) => (
 );
 
 export interface LeavingChoice {
-  /** Drawn in place of the card, for one that is still face down */
-  back?: React.ReactNode;
   slotKey: string;
   card: PlayerCard;
   label: string;
@@ -175,6 +173,9 @@ export const WhoLeaves: React.FC<WhoLeavesProps> = ({
   onSelect,
 }) => {
   const count = Math.max(1, choices.length);
+  // An NBA player can go in most places, so a long list goes on two lines
+  const lines = count > 6 ? 2 : 1;
+  const perLine = Math.ceil(count / lines);
   const layout = (b: Board, laptop: boolean) => {
     const top = laptop ? b.top : 66;
     const height = laptop ? b.height : 258;
@@ -186,8 +187,11 @@ export const WhoLeaves: React.FC<WhoLeavesProps> = ({
     const panelX = arrowX + arrow + (laptop ? 20 : 12);
     const panelW = b.width - b.margin - panelX;
     const label = laptop ? 24 : 14;
-    const gap = count < 4 ? (laptop ? 26 : 16) : laptop ? 18 : 11;
-    const choiceW = Math.min((panelW - 2 * label - (count - 1) * gap) / count, height * 0.72 * CARD_RATIO);
+    const gap = perLine < 4 ? (laptop ? 26 : 16) : laptop ? 18 : 11;
+    const choiceW = Math.min(
+      (panelW - 2 * label - (perLine - 1) * gap) / perLine,
+      (lines === 1 ? height * 0.72 : height / 2 - label * 2.2) * CARD_RATIO
+    );
     const choiceH = choiceW / CARD_RATIO;
     return { top, height, cardH, cardW, cardY, arrow, arrowX, panelX, panelW, label, gap, choiceW, choiceH };
   };
@@ -236,19 +240,22 @@ export const WhoLeaves: React.FC<WhoLeavesProps> = ({
               type="button"
               role="radio"
               aria-checked={selected}
-              aria-label={choice.back ? 'Face-down card' : `${choice.card.name}, ${choice.label}`}
+              aria-label={`${choice.card.name}, ${choice.label}`}
               disabled={disabled || choice.locked}
               className={`sbp-b abl-choice ${choice.locked ? 'is-locked' : ''}`}
               onClick={() => onSelect(choice.slotKey)}
               style={onBoards((b, laptop) => {
                 const l = layout(b, laptop);
-                const left = l.panelX + (l.panelW - count * l.choiceW - (count - 1) * l.gap) / 2;
-                const top = l.top + (l.height - l.choiceH - l.label * 1.7) / 2;
-                return [left + i * (l.choiceW + l.gap), top, l.choiceW, l.choiceH, l.label];
+                const line = Math.floor(i / perLine);
+                const onLine = Math.min(perLine, count - line * perLine);
+                const left = l.panelX + (l.panelW - onLine * l.choiceW - (onLine - 1) * l.gap) / 2;
+                const lineH = l.height / lines;
+                const top = l.top + line * lineH + (lineH - l.choiceH - l.label * 1.7) / 2;
+                return [left + (i % perLine) * (l.choiceW + l.gap), top, l.choiceW, l.choiceH, l.label];
               })}
             >
               <span className="abl-choice-card">
-                {choice.back ?? <PlayerTradingCard card={choice.card} isTeammate={choice.isTeammate} pitchSize disableInspect />}
+                <PlayerTradingCard card={choice.card} isTeammate={choice.isTeammate} pitchSize disableInspect />
               </span>
               {choice.locked && (
                 <span className="abl-lock">

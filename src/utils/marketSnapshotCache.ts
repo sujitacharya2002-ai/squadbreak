@@ -20,12 +20,7 @@ export function applyMarketSnapshot(room: MultiplayerRoomSnapshot): MultiplayerR
     const marketPlayers = latestList(room.code, auction.marketVersion ?? 0, auction.marketUnchanged, auction.marketPlayers);
     return { ...room, match: { ...match, auctionState: { ...auction, marketPlayers, marketUnchanged: false } } };
   }
-  if (match?.kind === 'nba10' && match.auctionState) {
-    const auction = match.auctionState;
-    const marketListings = latestList(room.code, auction.marketVersion, auction.marketUnchanged, auction.marketListings);
-    return { ...room, match: { ...match, auctionState: { ...auction, marketListings, marketUnchanged: false } } };
-  }
-  if (match?.kind === 'nfl11' && match.auctionState) {
+  if ((match?.kind === 'nba10' || match?.kind === 'nfl11') && match.auctionState) {
     const auction = match.auctionState;
     const everyone = latestList(room.code, auction.marketVersion, auction.marketUnchanged, auction.marketListings);
     const taken = new Set(auction.marketTakenIds);

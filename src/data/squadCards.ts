@@ -11,14 +11,15 @@ const cards = new Map<string, SquadTradingCard>();
 
 function toTradingCard(player: SquadPlayer, league: 'NBA' | 'NFL', shape: CardKit['shape']): SquadTradingCard {
   const number = shape === 'football' ? player.jersey_number ?? undefined : undefined;
-  const key = `${league}|${player.player_id}|${player.franchise_abbreviation}|${player.rarity}|${number ?? ''}`;
+  const key = `${league}|${player.player_id}|${player.franchise_abbreviation}|${player.rarity}|${number ?? ''}|${player.conference ?? ''}`;
   const known = cards.get(key);
   if (known) return known;
 
+  const { conference } = player;
   const kit: CardKit =
     number === undefined
-      ? { shape, label: player.is_legend ? league : player.franchise_abbreviation }
-      : { shape, number };
+      ? { shape, conference, label: player.is_legend ? league : player.franchise_abbreviation }
+      : { shape, conference, number };
   const made: SquadTradingCard = {
     kit,
     card: {

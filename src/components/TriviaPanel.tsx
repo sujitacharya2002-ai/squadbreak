@@ -130,6 +130,8 @@ interface TriviaPanelProps {
   pointsTarget: number;
   teammatesTarget: number;
   isMyTurn: boolean;
+  /** Off in a match without time limits */
+  hasClock?: boolean;
   /** This manager's own squad is still being shown */
   revealing: boolean;
   activeName: string;
@@ -154,7 +156,7 @@ interface TriviaPanelProps {
  * main button of the moment in the Final Whistle's place.
  */
 export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
-  const { trivia, isMyTurn, activeName, serverNow, mySeatIndex } = props;
+  const { trivia, isMyTurn, activeName, serverNow, mySeatIndex, hasClock = true } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
   const kickingOff = phase === 'KICKOFF';
@@ -328,9 +330,11 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         <div className="trv-hdr">
           <Brain aria-hidden="true" />
           <span>Trivia</span>
-          <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting} />
+          {hasClock && <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting} />}
         </div>
-        <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting || showingAnswer} bar />
+        {hasClock && (
+          <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting || showingAnswer} bar />
+        )}
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>

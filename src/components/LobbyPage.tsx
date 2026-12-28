@@ -32,7 +32,7 @@ import {
 } from '../config/auctionConfig';
 import { CRICKET_LEAGUE_POWER_CARDS, CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
-import { NBA10_AUCTION_CONFIG, NBA10_DEFAULT_AUCTION_PRICES, NBA10_POWER_CARDS } from '../data/nba10Config';
+import { NBA10_POWER_CARDS } from '../data/nba10Config';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import type { SharedSportModeId } from '../data/sportsConfig';
@@ -235,13 +235,11 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const activeCricketLeague: CricketLeagueId = config.cricketLeague ?? 'INTERNATIONAL';
   const isAuction = activeModeId === 'mode-auction';
   const lockedLeagues = isSoccer ? (soccerMode.lockedLeagues ?? []) : [];
-  const defaultCoins = isBasketball ? NBA10_AUCTION_CONFIG.defaultStartingCoins : AUCTION_DEFAULT_CONFIG.startingCoins;
-  const defaultPrices = isBasketball ? NBA10_DEFAULT_AUCTION_PRICES : AUCTION_DEFAULT_RARITY_PRICES;
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
 
-  const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === defaultPrices[tier]);
-  const customCoins = unlocked.has('coins') || budget !== defaultCoins;
+  const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === AUCTION_DEFAULT_RARITY_PRICES[tier]);
+  const customCoins = unlocked.has('coins') || budget !== AUCTION_DEFAULT_CONFIG.startingCoins;
   const customBids = unlocked.has('bids') || !bidsAreDefault;
 
   const minHumans = config.fillWithBots ? 1 : 2;
@@ -257,14 +255,14 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         soccerRuleIds: [target.id],
         league: (target.lockedLeagues ?? []).includes(config.league) ? target.recommendedLeague : config.league,
         ...(target.id === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: defaultCoins }
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
           : {}),
       });
     } else if (isCricket) {
       updateConfig({
         cricketModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: defaultCoins }
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
           : {}),
       });
     } else if (isNfl) {
@@ -279,7 +277,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
       updateConfig({
         basketballModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: defaultCoins }
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
           : {}),
       });
     }
@@ -580,16 +578,16 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 <button
                   type="button"
                   className="lob-btn"
-                  aria-label={`${defaultCoins} coins`}
-                  aria-pressed={budget === defaultCoins}
+                  aria-label={`${AUCTION_DEFAULT_CONFIG.startingCoins} coins`}
+                  aria-pressed={budget === AUCTION_DEFAULT_CONFIG.startingCoins}
                   disabled={!isHost}
-                  onClick={() => updateConfig({ auctionBudget: defaultCoins })}
+                  onClick={() => updateConfig({ auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins })}
                 >
-                  <b>{defaultCoins}</b>
+                  <b>{AUCTION_DEFAULT_CONFIG.startingCoins}</b>
                 </button>
                 {customCoins ? (
                   <NumberField
-                    value={budget === defaultCoins ? null : budget}
+                    value={budget === AUCTION_DEFAULT_CONFIG.startingCoins ? null : budget}
                     min={250}
                     max={10000}
                     disabled={!isHost}
@@ -638,7 +636,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                   type="button"
                   className="lob-btn lob-custom-bids"
                   disabled={!isHost || bidsAreDefault}
-                  onClick={() => updateConfig({ auctionPriceOverrides: { ...defaultPrices } })}
+                  onClick={() => updateConfig({ auctionPriceOverrides: { ...AUCTION_DEFAULT_RARITY_PRICES } })}
                 >
                   Reset bids
                 </button>

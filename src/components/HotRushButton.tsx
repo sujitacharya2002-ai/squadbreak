@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react';
 import type { HotRushMatchSnapshotState } from '../types/multiplayer';
 
 interface HotRushButtonProps {
-  hotRush: HotRushMatchSnapshotState;
+  hotRush: Pick<HotRushMatchSnapshotState, 'myUsed' | 'canTrigger'> & { activeEvent: unknown };
   hotPlayerRevealed: boolean;
   onTrigger: () => void;
 }

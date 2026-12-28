@@ -32,22 +32,19 @@ const plainName = (row: MatchResultRow) =>
   row.name.replace(/ · ELIMINATED$/, '').replace(/\s*\(you\)$/i, '');
 
 /** Big total plus the lines that add up to it. */
-const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: boolean; cardsOnly: boolean }> = ({
+const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: boolean }> = ({
   row,
   isMe,
   isWinner,
-  cardsOnly,
 }) => {
   const teammates = row.teammateBonusPoints ?? 0;
   const outcome = row.netScore - row.basePoints - teammates - row.powerBonusPts;
   const lines: Array<[string, string, boolean]> = [
     ['Squad', String(row.basePoints), false],
+    ['Teammates', signed(teammates), false],
     ['Power cards', signed(row.powerBonusPts), false],
+    [isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0],
   ];
-  if (!cardsOnly) {
-    lines.splice(1, 0, ['Teammates', signed(teammates), false]);
-    lines.push([isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0]);
-  }
   return (
     <section className="sb-ft-panel sb-ft-points">
       <h2 className="sb-ft-label">{isMe ? 'Your points' : `${plainName(row)}’s points`}</h2>
@@ -202,7 +199,6 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
           row={inspected}
           isMe={inspected.seatIndex === mySeatIndex}
           isWinner={inspected.seatIndex === winnerSeatIndex}
-          cardsOnly={Boolean(renderSquad)}
         />
         {rematchButton}
         <button type="button" className="sb-ft-btn sb-ft-btn--gold" onClick={() => setInspectedSeat(null)}>
@@ -219,7 +215,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         <h1>{isPracticeMode ? 'Full time' : youWon ? 'Victory!' : 'Defeat'}</h1>
         <p>{!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel}</p>
       </header>
-      <PointsPanel row={you} isMe isWinner={youWon} cardsOnly={Boolean(renderSquad)} />
+      <PointsPanel row={you} isMe isWinner={youWon} />
       <div className="sb-ft-actions">
         {leaveButton}
         {rematchButton}

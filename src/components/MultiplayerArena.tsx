@@ -179,7 +179,7 @@ const MYSTERY_OBJECTIVE_LABELS: Record<string, string> = {
 export const MultiplayerArena: React.FC<MultiplayerArenaProps> = (props) => {
   const { match } = props.room;
   return (
-    <MatchSport league={match?.kind === 'soccer' || match?.kind === 'nba10' ? match.league : null}>
+    <MatchSport league={!match || match.kind === 'nba' ? null : match.league}>
       <MatchArena {...props} />
     </MatchSport>
   );
@@ -647,7 +647,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     return (
       <NbaMultiplayerArena
         // A rematch starts with nothing picked or open
-        key={room.match.matchStartedAt}
+        key={`${room.code}-${room.matchNumber}`}
         room={room}
         match={room.match}
         wsConnected={wsConnected}
@@ -692,7 +692,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     return (
       <NflMultiplayerArena
         // A rematch starts with nothing picked or open
-        key={room.match.matchStartedAt}
+        key={`${room.code}-${room.matchNumber}`}
         room={room}
         match={room.match}
         wsConnected={wsConnected}

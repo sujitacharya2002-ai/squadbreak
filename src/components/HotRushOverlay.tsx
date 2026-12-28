@@ -10,8 +10,12 @@ import { useIsCricket } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface HotRushOverlayProps {
-  event: HotRushEventSnapshot;
+  event: Pick<HotRushEventSnapshot, 'eventId' | 'status' | 'myCard'>;
   myPitchSlots: Record<string, PlayerCard | null>;
+  /** The places the card fits in the NBA and NFL. Soccer and cricket read them from the card. */
+  slotKeys?: readonly string[];
+  /** The arena behind the cards, instead of the soccer stadium */
+  image?: string;
   onAssignSlot: (eventId: string, slotKey: string) => void;
   onRejectCard: (eventId: string) => void;
 }
@@ -22,12 +26,22 @@ const POSITION_NAME: Record<Position, string> = {
   MID: 'midfielder',
   ATK: 'attacker',
 };
-const cardCount = (n: number) => ({ '--rush-n': Math.max(1, n) }) as React.CSSProperties;
+/** How many cards stand on a line. An NBA squad can have ten, so more than six go on two lines. */
+const cardLines = (n: number) => {
+  const lines = n > 6 ? 2 : 1;
+  return {
+    '--rush-n': Math.max(1, Math.ceil(n / lines)),
+    '--rush-lines': lines,
+    flexWrap: lines > 1 ? 'wrap' : undefined,
+  } as React.CSSProperties;
+};
 
 /** Full-screen Hot Rush: you are dealt a random Hot Player teammate, then swap it into the squad. */
 export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
   event,
   myPitchSlots,
+  slotKeys,
+  image = '/assets/squadbreak/stadium-night.jpg',
   onAssignSlot,
   onRejectCard,
 }) => {
@@ -42,10 +56,11 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
 
   if (event.status === 'DEALT') {
     const slots = Object.entries(myPitchSlots)
-      .filter(
-        ([slotKey, current]) =>
-          extractSlotPositionFromKey(slotKey) === myCard.position &&
-          fitsOverseasLimit(Object.values(myPitchSlots), current, myCard)
+      .filter(([slotKey, current]) =>
+        slotKeys
+          ? slotKeys.includes(slotKey)
+          : extractSlotPositionFromKey(slotKey) === myCard.position &&
+            fitsOverseasLimit(Object.values(myPitchSlots), current, myCard)
       )
       .sort(([a], [b]) => a.localeCompare(b));
     subtitle = `${splitCardDisplayName(myCard.name).mainLine} is your new teammate`;
@@ -71,9 +86,11 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
         </svg>
         <section className="sb-ft-panel">
           <h2>
-            Tap {myCard.position === 'GK' ? 'your' : /^[aeiou]/.test(positionName) ? 'an' : 'a'} {positionName} to swap
+            {slotKeys
+              ? 'Tap a player to swap'
+              : `Tap ${myCard.position === 'GK' ? 'your' : /^[aeiou]/.test(positionName) ? 'an' : 'a'} ${positionName} to swap`}
           </h2>
-          <ul style={cardCount(slots.length)}>
+          <ul style={cardLines(slots.length)}>
             {slots.map(([slotKey, current]) => (
               <li key={slotKey}>
                 {current ? (
@@ -123,7 +140,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
       aria-modal="true"
       aria-labelledby="sb-rush-heading"
     >
-      <img src="/assets/squadbreak/stadium-night.jpg" alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
+      <img src={image} alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
       <div className="sb-ft-board sb-rush-board">
         <header>
           <h1 id="sb-rush-heading">Hot Rush</h1>

@@ -34,7 +34,7 @@ const SquadPowerCard: React.FC<SquadPowerCardProps> = ({ sport, def, status, can
 interface SquadPowerTrayProps {
   sport: SquadSport;
   statuses: readonly SquadPowerStatus[];
-  canUse: boolean;
+  canUse: (def: SquadPowerDef) => boolean;
   onOpen: (powerId: string) => void;
 }
 
@@ -42,11 +42,11 @@ interface SquadPowerTrayProps {
 export const SquadPowerTray: React.FC<SquadPowerTrayProps> = ({ sport, statuses, canUse, onOpen }) => (
   <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
     <div className="sb-auction-power-row flex flex-nowrap items-center">
-      {sport.powerCards.map((def) => {
+      {sport.rules.powerCards.map((def) => {
         const { id, category } = def;
         const status = statuses.find((s) => s.id === id);
         if (!status) return null;
-        const isLit = (status.state === 'ACTIVATED' && category === 'BONUS') || (status.canActivate && canUse);
+        const isLit = (status.state === 'ACTIVATED' && category === 'BONUS') || (status.canActivate && canUse(def));
         return (
           <div
             key={id}
@@ -55,7 +55,7 @@ export const SquadPowerTray: React.FC<SquadPowerTrayProps> = ({ sport, statuses,
               isLit ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]' : ''
             }`}
           >
-            <SquadPowerCard sport={sport} def={def} status={status} canUse={canUse} onClick={() => onOpen(id)} />
+            <SquadPowerCard sport={sport} def={def} status={status} canUse={canUse(def)} onClick={() => onOpen(id)} />
           </div>
         );
       })}

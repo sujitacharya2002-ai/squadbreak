@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Clock, Gavel, Minus, Plus } from 'lucide-react';
+import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS } from '../../config/auctionConfig';
+import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
 import type { SquadAuction, SquadMatch } from '../../types/squad';
 import { AuctionTimerBar, BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
@@ -9,9 +11,10 @@ interface SquadBiddingPanelProps {
   sport: SquadSport;
   match: SquadMatch;
   auction: SquadAuction;
-  secondsLeft: number;
+  /** Null without a clock */
+  secondsLeft: number | null;
   /** When the bid runs out, on this device's clock */
-  expiresAt: number;
+  expiresAt: number | null;
   isTeammate: boolean;
   onBid: (amount: number) => void;
   onPass: () => void;
@@ -20,6 +23,8 @@ interface SquadBiddingPanelProps {
 const BIDDER_TONES = {
   wait: ['border-[#2563EB]/40 bg-[#020B26]/85 text-[#E0F2FE]', 'text-[#93C5FD]'],
   gold: ['border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]', 'text-[#FDE047]'],
+  out: ['border-rose-400/50 bg-rose-950/70 text-rose-200', 'text-rose-300'],
+  thrower: ['border-slate-500/40 bg-slate-900/75 text-slate-300', 'text-slate-300'],
   passed: ['border-[#FB7185]/35 bg-[#020B26]/70 text-[#FDA4AF]/90', 'text-[#FDA4AF]'],
   leads: ['border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]', 'text-[#6EE7B7]'],
 } as const;
@@ -40,7 +45,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   const lot = auction.activeLot;
   const isLive = lot?.phase === 'BIDDING';
   const minimum = !lot ? 0 : lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
-  const step = lot?.minIncrement ?? 10;
+  const step = lot?.minIncrement ?? AUCTION_BID_INCREMENT;
 
   const [wanted, setWanted] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
@@ -51,12 +56,18 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   const seatName = (seat: number | null | undefined) =>
     match.seatSummaries.find((s) => s.seatIndex === seat)?.displayName ?? 'Rival';
 
+  const isOut = (seat: number) => Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.isOut);
+
   const note = !lot
     ? { tone: '', text: 'NEXT PLAYER', hint: `${seatName(auction.nominatorSeatIndex)} is picking` }
     : lot.phase === 'ASSIGN_SLOT'
     ? lot.winnerSeatIndex === me
       ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap a glowing card' }
       : { tone: '', text: `SOLD ${lot.currentBid}C`, hint: `to ${seatName(lot.winnerSeatIndex)}` }
+    : isOut(me)
+    ? { tone: '', text: 'YOU ARE OUT', hint: 'No coins left' }
+    : lot.excludedSeatIndex === me
+    ? { tone: '', text: 'RIVALS BIDDING', hint: 'You let this player go' }
     : lot.passedSeatIndices.includes(me)
     ? { tone: '', text: 'YOU PASSED', hint: '' }
     : !lot.eligibleSeatIndices.includes(me)
@@ -64,8 +75,10 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     : null;
 
   const bidderStatus = (seat: number): [string, keyof typeof BIDDER_TONES] => {
+    if (isOut(seat)) return ['OUT', 'out'];
     if (!lot) return seat === auction.nominatorSeatIndex ? ['PICKING', 'gold'] : ['WAITING', 'wait'];
     if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) return [`WON ${lot.currentBid}C`, 'gold'];
+    if (lot.excludedSeatIndex === seat) return ['DISCARD', 'thrower'];
     if (lot.passedSeatIndices.includes(seat)) return ['PASSED', 'passed'];
     if (lot.highestBidderSeat === seat) return [`LEADS ${lot.currentBid}C`, 'leads'];
     if (isLive && lot.activeBidderSeatIndex === seat) return [seat === me ? 'YOUR TURN' : 'BIDDING', 'gold'];
@@ -82,7 +95,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
       <div className="sb-auction-bidding-hdr">
         <Gavel aria-hidden="true" />
         <span>LIVE BIDDING</span>
-        {isLive && (
+        {isLive && secondsLeft !== null && (
           <span className="sb-auction-bidding-clock">
             <Clock aria-hidden="true" />
             <span className={secondsLeft <= 3 ? 'text-rose-200 animate-pulse font-black' : ''}>
@@ -91,9 +104,11 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
           </span>
         )}
       </div>
-      <div className="sb-auction-bid-timer">
-        <AuctionTimerBar expiresAt={expiresAt} durationSec={lot?.bidTurnDurationSec ?? 1} active={Boolean(isLive)} />
-      </div>
+      {SQUAD_CLOCKS_ON && (
+        <div className="sb-auction-bid-timer">
+          <AuctionTimerBar expiresAt={expiresAt} durationSec={AUCTION_BID_TURN_SECONDS} active={Boolean(isLive)} />
+        </div>
+      )}
 
       <div className="sb-auction-bidding-body">
         <div className="sb-auction-lot">

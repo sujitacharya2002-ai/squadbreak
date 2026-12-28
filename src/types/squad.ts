@@ -35,6 +35,7 @@ export interface SquadSlotDef {
 export interface SquadDeckDef {
   id: string;
   label: string;
+  shortLabel: string;
   /** Where the players in it play first */
   positions: readonly string[];
 }

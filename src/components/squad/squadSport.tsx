@@ -1,12 +1,11 @@
 import React from 'react';
 import type { SquadTradingCard } from '../../data/squadCards';
+import type { SquadRules } from '../../engine/squadEngine';
 import type { FormationVisualRow } from '../../hooks/useAdaptiveArena';
-import type { SquadPlayer, SquadPowerDef, SquadSlotDef, SquadSlots } from '../../types/squad';
+import type { SquadPlayer, SquadSlotDef } from '../../types/squad';
 import type { DeckBackVariant } from '../DeckCardBack';
 import { PlayerTradingCard } from '../PlayerTradingCard';
 import type { SpecPowerTheme } from '../PowerTradingCard';
-
-type SlotCheck = { ok: true } | { ok: false; reason: string };
 
 export interface SquadFormation {
   /** The part of the surface that the cards fill */
@@ -20,26 +19,20 @@ export interface SquadFormation {
 
 /** Everything that makes the shared arena an NBA or an NFL one. */
 export interface SquadSport {
-  name: 'NBA' | 'NFL';
-  /** Start of this sport's messages to the server */
-  actionPrefix: 'NBA10' | 'NFL11';
+  rules: SquadRules;
   /** Where the squad stands */
   surfaceName: 'court' | 'field';
   surfaceColor: string;
   Surface: React.ComponentType;
   backdrop: string;
   deckVariant: DeckBackVariant;
-  slotIds: readonly string[];
   slotById: Readonly<Record<string, SquadSlotDef>>;
-  /** Lines from top to bottom. Each index is a place in slotIds. */
+  /** Lines from top to bottom. Each index is a place in rules.slotIds. */
   rows: FormationVisualRow[];
   /** A set place for each card instead of even lines */
   formation?: SquadFormation;
-  canPlace: (slots: SquadSlots, player: SquadPlayer, slotId: string) => SlotCheck;
-  canSwap: (slots: SquadSlots, from: string, to: string) => SlotCheck;
   positions: readonly string[];
   toTradingCard: (player: SquadPlayer) => SquadTradingCard;
-  powerCards: readonly SquadPowerDef[];
   powerLooks: Readonly<Record<string, { theme: SpecPowerTheme; art: string }>>;
 }
 

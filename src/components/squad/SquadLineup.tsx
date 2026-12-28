@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useFormationCardSize } from '../../hooks/useAdaptiveArena';
+import { getRevealTimes } from '../../hooks/useMatchOpening';
 import type { SquadPlayer, SquadSlots } from '../../types/squad';
 import { FormationRows } from '../ArenaPanels';
 import { DeckCardBack } from '../DeckCardBack';
@@ -8,18 +9,21 @@ import { SquadCard, type SquadSport } from './squadSport';
 /** Height of a 5:7 card with the name of its place above it, for a width of 5 */
 const PLACE_HEIGHT = 7.95;
 
+/** The light behind each line of a set formation as it turns over, from the top */
+const LINE_GLOW = ['#38bdf8', '#facc15', '#e0924f', '#fb4766'];
+
 interface SquadLineupProps {
   sport: SquadSport;
   slots: SquadSlots;
-  /** Mystery Mode: the places that are face up. Leave out when they all are. */
-  revealedSlotIds?: readonly string[];
   hotTeammateSlotIds?: readonly string[];
   /** A card waiting for a place: drawn, won, from Transfer Roulette or a Legend trade */
   incomingPlayer?: SquadPlayer | null;
   interactive?: boolean;
+  /** The start of a match: the cards are dealt face down, then turned over line by line */
+  revealing?: boolean;
+  onLineReveal?: () => void;
   onSwapSlots?: (fromSlot: string, toSlot: string) => void;
   onPlaceIncoming?: (slotId: string) => void;
-  onRevealSlot?: (slotId: string) => void;
   onInvalidAction?: (message: string) => void;
 }
 
@@ -27,16 +31,17 @@ interface SquadLineupProps {
 export const SquadLineup: React.FC<SquadLineupProps> = ({
   sport,
   slots,
-  revealedSlotIds,
   hotTeammateSlotIds = [],
   incomingPlayer = null,
   interactive = true,
+  revealing = false,
+  onLineReveal,
   onSwapSlots,
   onPlaceIncoming,
-  onRevealSlot,
   onInvalidAction,
 }) => {
-  const { slotIds, slotById, rows, formation, canPlace, canSwap } = sport;
+  const { rules, slotById, rows, formation } = sport;
+  const { slotIds } = rules;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const size = useFormationCardSize(stageRef, {
@@ -60,31 +65,29 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       new Set(
         slotIds.filter((slotId) =>
           incomingPlayer
-            ? canPlace(slots, incomingPlayer, slotId).ok
-            : movingSlot !== null && slotId !== movingSlot && canSwap(slots, movingSlot, slotId).ok
+            ? rules.place(slots, incomingPlayer, slotId).ok
+            : movingSlot !== null && slotId !== movingSlot && rules.swap(slots, movingSlot, slotId).ok
         )
       ),
-    [slots, incomingPlayer, movingSlot, slotIds, canPlace, canSwap]
+    [slots, incomingPlayer, movingSlot, rules]
   );
   const choosing = Boolean(incomingPlayer || movingSlot);
 
   const move = (from: string, to: string) => {
     setSelectedSlot(null);
     if (from === to) return;
-    const check = canSwap(slots, from, to);
+    const check = rules.swap(slots, from, to);
     if (check.ok === true) onSwapSlots?.(from, to);
     else onInvalidAction?.(check.reason);
   };
 
-  const handleTap = (slotId: string, isHidden: boolean) => {
+  const handleTap = (slotId: string) => {
     if (incomingPlayer) {
-      const check = canPlace(slots, incomingPlayer, slotId);
+      const check = rules.place(slots, incomingPlayer, slotId);
       if (check.ok === true) onPlaceIncoming?.(slotId);
       else onInvalidAction?.(check.reason);
     } else if (movingSlot) {
       move(movingSlot, slotId);
-    } else if (isHidden) {
-      onRevealSlot?.(slotId);
     } else if (slots[slotId]) {
       setSelectedSlot(slotId);
     }
@@ -93,7 +96,6 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
   const renderSlot = (slotId: string) => {
     const { label, shortLabel } = slotById[slotId];
     const player = slots[slotId];
-    const isHidden = Boolean(revealedSlotIds && !revealedSlotIds.includes(slotId));
     const isOpen = openSlots.has(slotId);
     const isMoving = movingSlot === slotId;
 
@@ -103,18 +105,6 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
         <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-white/80 bg-[#041236]/70 grid place-items-center font-display text-xs font-bold text-white">
           {shortLabel}
         </div>
-      );
-    } else if (isHidden) {
-      face = (
-        <DeckCardBack
-          variant={sport.deckVariant}
-          code={shortLabel}
-          subtitle={label}
-          subCaption="FACE DOWN"
-          footerText={isOpen ? 'SWAP' : 'REVEAL'}
-          glow={isOpen}
-          stackDepth={false}
-        />
       );
     } else {
       face = (
@@ -150,14 +140,14 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
           {...(interactive && {
             role: 'button',
             tabIndex: 0,
-            'aria-label': `${label}: ${isHidden ? 'face down, tap to reveal' : player?.player_name ?? 'empty'}`,
-            onClick: () => handleTap(slotId, isHidden),
+            'aria-label': `${label}: ${player?.player_name ?? 'empty'}`,
+            onClick: () => handleTap(slotId),
             onKeyDown: (e: React.KeyboardEvent) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
               e.preventDefault();
-              handleTap(slotId, isHidden);
+              handleTap(slotId);
             },
-            draggable: Boolean(player) && !isHidden && !incomingPlayer,
+            draggable: Boolean(player) && !incomingPlayer,
             onDragStart: (e: React.DragEvent) => {
               e.dataTransfer.setData('text/plain', slotId);
               e.dataTransfer.effectAllowed = 'move';
@@ -177,18 +167,57 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
     );
   };
 
+  /** The card back over a dealt card. It lines up with the card, below the name of its place. */
+  const renderBack = (slotId: string) => (
+    <div className="squad-reveal-back">
+      <DeckCardBack variant={sport.deckVariant} code={slotById[slotId].shortLabel} stackDepth={false} />
+    </div>
+  );
+
   if (formation) {
     const room = size.containerHeight - (cardWidth * PLACE_HEIGHT) / 5;
+    const { spots } = formation;
+    const depths = [...new Set(slotIds.map((slotId) => spots[slotId][1]))].sort((a, b) => a - b);
+    const lines = depths.map((depth) =>
+      slotIds.filter((slotId) => spots[slotId][1] === depth).sort((a, b) => spots[a][0] - spots[b][0])
+    );
     return (
-      <div ref={stageRef} className={formation.stageClassName}>
-        {slotIds.map((slotId) => {
-          const [x, y] = formation.spots[slotId];
-          return (
-            <div key={slotId} className="absolute" style={{ left: size.containerWidth * x - cardWidth / 2, top: room * y }}>
-              {renderSlot(slotId)}
-            </div>
-          );
-        })}
+      <div ref={stageRef} className={`${formation.stageClassName} ${revealing ? 'sb-cards-reveal' : ''}`}>
+        <div>
+          {lines.flatMap((line, lineIndex) =>
+            line.map((slotId, i) => {
+              const [x, y] = spots[slotId];
+              const { dealAt, turnAt } = getRevealTimes(lineIndex, lines.length, i);
+              return (
+                <div
+                  key={slotId}
+                  className="absolute"
+                  onAnimationStart={({ animationName, target, currentTarget }) => {
+                    if (i === 0 && animationName === 'sb-card-reveal' && target === currentTarget) onLineReveal?.();
+                  }}
+                  style={
+                    {
+                      left: size.containerWidth * x - cardWidth / 2,
+                      top: room * y,
+                      '--deal-at': `${dealAt}ms`,
+                      '--turn-at': `${turnAt}ms`,
+                      '--glow': LINE_GLOW[lineIndex % LINE_GLOW.length],
+                      // The top line has no room above it
+                      '--lift': lineIndex === 0 ? '12%' : '-9%',
+                    } as React.CSSProperties
+                  }
+                >
+                  {renderSlot(slotId)}
+                  {revealing && (
+                    <div aria-hidden="true" className="sb-reveal-back">
+                      {renderBack(slotId)}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     );
   }
@@ -200,6 +229,9 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
         cardWidth={size.cardWidth}
         cardHeight={size.cardHeight}
         colGap={size.colGap}
+        revealing={revealing}
+        onLineReveal={onLineReveal}
+        renderBack={(index) => renderBack(slotIds[index])}
         renderSlot={(_, index) => renderSlot(slotIds[index])}
       />
     </div>

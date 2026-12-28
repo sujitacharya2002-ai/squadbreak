@@ -40,8 +40,6 @@ interface SnatchOverlayProps {
     isHot: (card: PlayerCard) => boolean;
     points: (card: PlayerCard) => number;
     position: (card: PlayerCard) => string;
-    /** The back of a card its manager has not turned over yet */
-    back: (slotKey: string) => React.ReactNode;
   };
   /** The arena behind the cards, instead of the soccer stadium */
   image?: string;
@@ -207,7 +205,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
     const leaving = myPitchSlots[chosenSlot];
     return (
       <AbilityStage image={image} tone="red" title="WHO LEAVES?">
-        <ChoiceTimer msLeft={pending.msLeft} />
+        {pending.msLeft !== null && <ChoiceTimer msLeft={pending.msLeft} />}
         <WhoLeaves
           incoming={snatchedCard}
           incomingIsTeammate
@@ -223,16 +221,12 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([key, card]) => {
               const locked = !pending.slotKeys.includes(key);
-              const back = cardRules?.back(key);
               return {
-                back,
                 slotKey: key,
                 card,
                 isTeammate: isHot(card),
                 locked,
-                label: back
-                  ? 'FACE DOWN'
-                  : !locked
+                label: !locked
                   ? `${points(card)} PTS`
                   : card.athleteId === specialCard?.athleteId
                   ? 'HOT PLAYER'
@@ -252,7 +246,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
               onConfirmSwap(pending.attemptId, chosenSlot);
             }}
           >
-            SWAP WITH {!leaving ? '' : cardRules?.back(chosenSlot) ? 'FACE-DOWN CARD' : surname(leaving)}
+            SWAP WITH {leaving ? surname(leaving) : ''}
           </ConfirmButton>
         </AbilityActions>
       </AbilityStage>

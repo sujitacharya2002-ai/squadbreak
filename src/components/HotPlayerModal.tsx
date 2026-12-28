@@ -25,11 +25,9 @@ export const PlayerStats: React.FC<{ card: PlayerCard }> = ({ card }) => (
 
 interface HotPlayerModalProps {
   card: PlayerCard;
-  /** NBA cards: what the player wears. */
+  /** NBA and NFL cards: what the player wears. */
   kit?: CardKit;
   teammates: number;
-  /** Teammates needed to win. Extra teammates earn a bonus only in soccer and cricket. */
-  teammatesNeeded?: number;
   title?: string;
   note?: string;
   actionLabel?: string;
@@ -42,7 +40,6 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
   card,
   kit,
   teammates,
-  teammatesNeeded,
   title = 'Hot Player',
   note,
   actionLabel = 'Back to match',
@@ -51,7 +48,6 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
 }) => {
   const { requiredForFinalWhistle, bonusThreshold, bonusPoints, tier2BonusThreshold, tier2BonusPoints } =
     TEAMMATE_SYNERGY_RULES;
-  const needed = teammatesNeeded ?? requiredForFinalWhistle;
 
   return (
     <Modal
@@ -95,20 +91,18 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
         <div className="sb-hot-pop-goal">
           <div>
             <strong>
-              {teammates}/{needed}
+              {teammates}/{requiredForFinalWhistle}
             </strong>
             <span>{card.club} teammates to win</span>
           </div>
-          {teammatesNeeded === undefined && (
-            <ul>
-              <li>
-                <b>+{bonusPoints}</b> {bonusThreshold} teammates
-              </li>
-              <li>
-                <b>+{tier2BonusPoints}</b> {tier2BonusThreshold} or more
-              </li>
-            </ul>
-          )}
+          <ul>
+            <li>
+              <b>+{bonusPoints}</b> {bonusThreshold} teammates
+            </li>
+            <li>
+              <b>+{tier2BonusPoints}</b> {tier2BonusThreshold} or more
+            </li>
+          </ul>
         </div>
         {note && <p className="sb-hot-pop-note">{note}</p>}
       </div>

@@ -3549,6 +3549,7 @@ html[data-screen='phone'] .sb-rush-board {
 .sb-rush-swap ul {
   display: flex;
   flex: 1;
+  align-content: center;
   align-items: center;
   justify-content: center;
   gap: var(--rush-swap-gap);
@@ -3557,8 +3558,11 @@ html[data-screen='phone'] .sb-rush-board {
 
 .sb-rush-swap li {
   width: min(
-    calc((var(--rush-card-h) - var(--rush-label) * 1.2 - var(--rush-inset) * 2.6 - 4px) * 5 / 7),
-    calc((100% - (var(--rush-n) - 1) * var(--rush-swap-gap)) / var(--rush-n))
+    calc(
+      (var(--rush-card-h) - var(--rush-label) * 1.2 - var(--rush-inset) * 2.6 - 4px - (var(--rush-lines) - 1) * var(--rush-swap-gap)) *
+        5 / 7 / var(--rush-lines)
+    ),
+    calc((100% - (var(--rush-n) - 1) * var(--rush-swap-gap)) / var(--rush-n) - 0.5px)
   );
 }
 

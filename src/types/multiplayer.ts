@@ -265,8 +265,8 @@ export interface SnatchPendingSnapshot {
   snatchedCard: PlayerCard;
   /** My squad slots that may be given: same position, equal or higher tier. */
   slotKeys: string[];
-  /** Time left to choose when this snapshot was sent. */
-  msLeft: number;
+  /** Time left to choose when this snapshot was sent, or null without a clock. */
+  msLeft: number | null;
 }
 
 export interface SnatchMatchSnapshotState {

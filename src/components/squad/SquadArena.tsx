@@ -3,6 +3,7 @@ import {
   Brain,
   Check,
   Clock,
+  FastForward,
   Flame,
   Gavel,
   Lock,
@@ -18,8 +19,13 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
+import { MODE_SCORING_RULES } from '../../config/rulesConfig';
+import { getShowcaseCards } from '../../data/showcaseCards';
+import { isHotTeammate } from '../../engine/squadEngine';
+import { useSquadReveal } from '../../hooks/useMatchOpening';
 import type { ClientWsMessage, MultiplayerRoomSnapshot } from '../../types/multiplayer';
-import type { SquadMatch, SquadPlayer } from '../../types/squad';
+import type { SquadClientMessage, SquadMatch, SquadPlayer, SquadPowerDef } from '../../types/squad';
 import { isBrowserFullscreenSupported } from '../../utils/gameSettings';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundFx';
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
@@ -29,10 +35,13 @@ import { DeckCardBack } from '../DeckCardBack';
 import { GameViewport } from '../GameViewport';
 import { GoldenCoinIcon } from '../GoldenCoinIcon';
 import { HotPlayerModal } from '../HotPlayerModal';
+import { HotRushButton } from '../HotRushButton';
+import { HotRushOverlay } from '../HotRushOverlay';
 import { MatchResults, type MatchResultRow } from '../MatchResults';
-import { SpecialHeroCard } from '../PlayerTradingCard';
+import { PlayerTradingCard, SpecialHeroCard } from '../PlayerTradingCard';
 import { SnatchButton } from '../SnatchButton';
 import { SnatchOverlay } from '../SnatchOverlay';
+import { SquadRulesPage } from '../SquadRulesPage';
 import { TransferRouletteButton } from '../TransferRouletteButton';
 import { TriviaPanel } from '../TriviaPanel';
 import { Button } from '../ui';
@@ -44,7 +53,12 @@ import { SquadRoulette } from './SquadRoulette';
 import { SquadCard, squadPositions, type SquadSport } from './squadSport';
 
 const TEXT = 'text-[clamp(12px,calc(1.02*var(--vw)),17px)]';
+const GOLD_TO_REVEAL = MODE_SCORING_RULES.MYSTERY.goldPlusToReveal;
 const MODE_NAMES: Record<SquadMatch['mode'], string> = { MYSTERY: 'Mystery', AUCTION: 'Auction', TRIVIA: 'Trivia' };
+
+const MODE_KEYS = { MYSTERY: 'mystery', AUCTION: 'auction', TRIVIA: 'trivia' } as const;
+/** The homepage's cards, for what each rank is worth */
+const SAMPLE_RANKS = ['Bronze card', 'Silver card', 'Gold card', 'Elite card', 'Legend card'];
 
 export interface SquadArenaProps {
   sport: SquadSport;
@@ -63,8 +77,6 @@ export interface SquadArenaProps {
   children?: React.ReactNode;
 }
 
-const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-
 /** An NBA or NFL match on the arena that soccer and cricket use, with that sport's court or field in the middle. */
 export const SquadArena: React.FC<SquadArenaProps> = ({
   sport,
@@ -81,7 +93,18 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   onLeaveRoom,
   children,
 }) => {
-  const { Surface, slotById } = sport;
+  const { Surface, rules, slotById } = sport;
+  // Every match opens with its rules, then the squad is dealt and turned over
+  const rankSamples = useMemo(() => {
+    const cards = getShowcaseCards(rules.name === 'NBA' ? 'nba' : 'nfl');
+    return SAMPLE_RANKS.flatMap((label) =>
+      cards
+        .filter(({ tierLabel }) => tierLabel === label)
+        .map(({ card, kit }) => <PlayerTradingCard card={card} kit={kit} disableInspect />)
+    );
+  }, [rules]);
+  const [introOpen, setIntroOpen] = useState(match.status === 'PLAYING');
+  const revealing = useSquadReveal(introOpen);
   const [toast, setToast] = useState<string | null>(null);
   const [openPowerId, setOpenPowerId] = useState<string | null>(null);
   const [tradePowerId, setTradePowerId] = useState<string | null>(null);
@@ -98,20 +121,17 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const { mysteryState: mystery, auctionState: auction, triviaState: trivia = null, myScore, mySeatIndex: me } = match;
   const lot = auction?.activeLot ?? null;
   const isEnded = match.status === 'ENDED';
-  const tradePower = sport.powerCards.find((power) => power.id === tradePowerId) ?? null;
+  const tradePower = rules.powerCards.find((power) => power.id === tradePowerId) ?? null;
   const snatch = mystery?.snatch;
 
-  /** Sends one of this sport's own messages: 'MYSTERY_DRAW' goes out as 'NFL11_MYSTERY_DRAW'. */
-  const act = useCallback(
-    (action: string, details: Record<string, unknown> = {}) =>
-      onSendAction({ type: `${sport.actionPrefix}_${action}`, ...details } as unknown as ClientWsMessage),
-    [onSendAction, sport.actionPrefix]
-  );
+  const act = useCallback((msg: SquadClientMessage) => onSendAction(msg), [onSendAction]);
 
+  const lotExpiresAt = lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : null;
   useEffect(() => {
+    if (lotExpiresAt === null) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, []);
+  }, [lotExpiresAt]);
 
   useEffect(() => {
     if (!toast) return;
@@ -128,37 +148,56 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   // Show who the Hot Player is at the moment of the reveal
   const wasRevealed = useRef(match.myHotPlayerRevealed);
   useEffect(() => {
-    if (match.myHotPlayerRevealed && !wasRevealed.current) setShowHotPlayer(true);
+    if (match.myHotPlayerRevealed && !wasRevealed.current) {
+      playCardPlace(soundEnabled);
+      setShowHotPlayer(true);
+    }
     wasRevealed.current = match.myHotPlayerRevealed;
-  }, [match.myHotPlayerRevealed]);
+  }, [match.myHotPlayerRevealed, soundEnabled]);
 
-  // This device's clock can be wrong, so the countdowns follow the server's
+  // Tell the manager who lost a player to a Snatch
+  const lastSnatch = mystery?.snatch.latestResult ?? null;
+  const seenSnatchId = useRef(lastSnatch?.attemptId);
+  useEffect(() => {
+    if (!lastSnatch || lastSnatch.attemptId === seenSnatchId.current) return;
+    seenSnatchId.current = lastSnatch.attemptId;
+    const { success, targetSeatIndex, initiatorName, snatchedPlayer, givenPlayer } = lastSnatch;
+    if (success && targetSeatIndex === me && snatchedPlayer && givenPlayer) {
+      setToast(`${initiatorName} snatched ${snatchedPlayer.player_name}. You got ${givenPlayer.player_name}.`);
+    }
+  }, [lastSnatch, me]);
+
+  // This device's clock can be wrong, so the countdown follows the server's
   const clockOffset = useMemo(() => match.serverNow - Date.now(), [match.serverNow]);
-  const secondsUntil = (serverMs: number) =>
-    Math.max(0, Math.ceil((serverMs - clockOffset - Math.max(nowMs, Date.now() - 500)) / 1000));
-  const matchSeconds =
-    match.matchDurationSec === null ? null : secondsUntil(match.matchStartedAt + match.matchDurationSec * 1000);
-  const turnSeconds = secondsUntil(
-    lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : match.turnStartedAt + match.turnDurationSec * 1000
-  );
+  const turnSeconds =
+    lotExpiresAt === null
+      ? null
+      : Math.max(0, Math.ceil((lotExpiresAt - clockOffset - Math.max(nowMs, Date.now() - 500)) / 1000));
 
-  // Everyone's countdown to the first question starts once every arena is open
+  // The first question waits until every manager has seen their squad
   const kickingOff = !isEnded && trivia?.turnPhase === 'KICKOFF';
   useEffect(() => {
-    if (kickingOff && wsConnected) onSendAction({ type: 'TRIVIA_READY' });
-  }, [kickingOff, wsConnected, onSendAction]);
+    if (kickingOff && wsConnected && !introOpen && !revealing) onSendAction({ type: 'TRIVIA_READY' });
+  }, [kickingOff, wsConnected, introOpen, revealing, onSendAction]);
 
   const isMyTrivia = !isEnded && Boolean(trivia) && !kickingOff && match.activeSeatIndex === me;
-  const canUsePowers =
-    !isEnded && (!trivia || (isMyTrivia && (trivia.turnPhase === 'QUESTION_SELECTION' || trivia.turnPhase === 'DIFFICULTY_SELECTION')));
   const rewards = isMyTrivia ? trivia?.privateRewardOptions ?? null : null;
   // A Hot Rush player is given, not chosen, so only the swap is left to do
   const reward = rewards?.find((player) => rewards.length === 1 || player.player_id === rewardId) ?? null;
 
   const isMyPick = !isEnded && Boolean(auction) && !lot && auction?.nominatorSeatIndex === me;
-  const isMyMysteryTurn = !isEnded && Boolean(mystery) && match.activeSeatIndex === me;
+  // A rival's Hot Rush or Snatch stops the match until they have placed their card
+  const busySeat = mystery?.busySeatIndex ?? null;
+  const isMyMysteryTurn =
+    !isEnded && Boolean(mystery) && match.activeSeatIndex === me && (busySeat === null || busySeat === me);
   const drawn = isMyMysteryTurn ? mystery?.drawnCard ?? null : null;
   const isMyDraw = isMyMysteryTurn && !drawn;
+  const canUsePower = ({ category }: SquadPowerDef) =>
+    trivia
+      ? isMyTrivia && (trivia.turnPhase === 'QUESTION_SELECTION' || trivia.turnPhase === 'DIFFICULTY_SELECTION')
+      : auction
+      ? isMyPick
+      : isMyMysteryTurn && (category === 'BONUS' || !drawn);
   const wonPlayer = lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === me ? lot.player : null;
   const isBiddingArena = Boolean(auction) && !isEnded && !isMyPick;
   const turnSeat = isEnded || kickingOff
@@ -169,7 +208,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       : lot.activeBidderSeatIndex
     : auction
     ? auction.nominatorSeatIndex
-    : match.activeSeatIndex;
+    : busySeat ?? match.activeSeatIndex;
   const turnName = match.seatSummaries.find((s) => s.seatIndex === turnSeat)?.displayName ?? 'Rival';
 
   // A roulette session that the server has closed leaves nothing to place
@@ -177,46 +216,42 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const signing = rouletteOptions ? roulettePick : null;
   const incoming = isEnded ? null : legend ?? signing ?? wonPlayer ?? drawn ?? reward;
 
-  const hotFranchise = match.myHotPlayerRevealed ? match.myHotPlayer?.franchise_abbreviation : undefined;
-  const isTeammate = useCallback(
-    (player: SquadPlayer) =>
-      Boolean(hotFranchise) && player.is_active && player.franchise_abbreviation === hotFranchise,
-    [hotFranchise]
-  );
+  const hotPlayer = match.myHotPlayerRevealed ? match.myHotPlayer : null;
+  const isTeammate = useCallback((player: SquadPlayer) => isHotTeammate(player, hotPlayer), [hotPlayer]);
 
   const placeIncoming = (slotKey: string) => {
     playCardPlace(soundEnabled);
     if (legend && tradePowerId) {
-      act('EXECUTE_TRADE_POWER', { powerId: tradePowerId, slotKey, legendId: legend.player_id });
+      act({ type: 'SQUAD_TRADE_LEGEND', powerId: tradePowerId, slotKey, legendId: legend.player_id });
       setLegend(null);
       setTradePowerId(null);
     } else if (signing && auction?.rouletteSessionId) {
-      act('AUCTION_ROULETTE_CONFIRM', {
+      act({
+        type: 'SQUAD_ROULETTE_SIGN',
         sessionId: auction.rouletteSessionId,
         playerId: signing.player_id,
         slotKey,
       });
       setRoulettePick(null);
     } else if (wonPlayer) {
-      act('AUCTION_ASSIGN_LOT', { slotKey });
+      act({ type: 'SQUAD_ASSIGN_LOT', slotKey });
     } else if (drawn) {
-      act('MYSTERY_PLACE_DRAWN', { slotKey });
+      act({ type: 'SQUAD_PLACE_DRAWN', slotKey });
     } else if (reward) {
       onSendAction({ type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: reward.player_id, slotKey });
       setRewardId(null);
     }
   };
 
-  const openPower = (powerId: string) => setOpenPowerId(powerId);
   const usePower = (powerId: string) => {
     setOpenPowerId(null);
-    if (sport.powerCards.find((power) => power.id === powerId)?.category === 'TRADE') {
+    if (rules.powerCards.find((power) => power.id === powerId)?.category === 'TRADE') {
       setLegend(null);
       setTradePowerId(powerId);
       return;
     }
     playCardPlace(soundEnabled);
-    act('ACTIVATE_BONUS_POWER', { powerId });
+    act({ type: 'SQUAD_USE_POWER', powerId });
   };
 
   const playTrivia = (msg: ClientWsMessage) => {
@@ -227,7 +262,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const nominate = (playerId: string, openingBid: number) => {
     setMarketOpen(false);
     playCardDraw(soundEnabled);
-    act('AUCTION_NOMINATE', { playerId, openingBid });
+    act({ type: 'SQUAD_NOMINATE', playerId, openingBid });
   };
 
   const turnLabel = isEnded
@@ -242,23 +277,26 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       : `LIVE BID · ${turnSeat === me ? 'YOUR TURN' : turnName}`
     : isMyPick
     ? 'YOUR TURN · PICK PLAYER'
+    : mystery && busySeat !== null && busySeat !== me
+    ? `${turnName} IS CHOOSING`
     : drawn
     ? 'TAP A CARD TO SWAP, OR THROW'
     : isMyDraw
-    ? 'YOUR TURN · DRAW OR PICK'
+    ? 'YOUR TURN · PICK A DECK'
     : `${turnName}'S TURN`;
 
   const teammates = `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`;
   const goals = [
     { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
-    { label: 'Lineup', now: myScore.filledCount, target: sport.slotIds.length, done: myScore.isValidLineup },
-    {
-      label: 'Teammates',
-      now: myScore.hotTeammateCount,
-      target: match.requiredHotTeammates,
-      done: myScore.hotRequirementMet,
-      locked: !match.myHotPlayerRevealed,
-    },
+    { label: 'Lineup', now: myScore.filledCount, target: rules.slotIds.length, done: myScore.isValidLineup },
+    mystery && !match.myHotPlayerRevealed
+      ? { label: 'Gold+ cards', now: mystery.goldPlusCount, target: GOLD_TO_REVEAL, done: false }
+      : {
+          label: 'Teammates',
+          now: myScore.hotTeammateCount,
+          target: match.requiredHotTeammates,
+          done: myScore.hotRequirementMet,
+        },
   ];
 
   const mustPlace = Boolean(drawn && mystery?.pickedFromDiscardId === drawn.player_id);
@@ -269,34 +307,21 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       ? undefined
       : () => {
           playCardDiscard(soundEnabled);
-          act('MYSTERY_DISCARD_DRAWN');
+          act({ type: 'SQUAD_THROW_DRAWN' });
         }
     : canPickDiscard
     ? () => {
         playCardDraw(soundEnabled);
-        act('MYSTERY_TAKE_DISCARD');
+        act({ type: 'SQUAD_TAKE_DISCARD' });
       }
     : undefined;
-
-  const shuffleButton = mystery && (
-    <button
-      type="button"
-      className="sb-rush-btn squad-shuffle"
-      disabled={!isMyDraw || mystery.shufflesRemaining <= 0}
-      title="Swap your face-down cards for new ones. This ends your turn."
-      onClick={() => {
-        playCardDraw(soundEnabled);
-        act('MYSTERY_SHUFFLE');
-      }}
-    >
-      <Shuffle strokeWidth={2.8} aria-hidden="true" />
-      {snatch ? `Shuffle ${mystery.shufflesRemaining}` : `Shuffle, ${mystery.shufflesRemaining} left`}
-    </button>
-  );
 
   const discarded = auction?.discardMarket[0] ?? null;
   const poolCount = auction?.deckCount ?? 0;
 
+  const myPitchSlots = Object.fromEntries(
+    Object.entries(match.mySlots).map(([slotId, player]) => [slotId, player && sport.toTradingCard(player).card])
+  );
   const hotCard = match.myHotPlayer ? sport.toTradingCard(match.myHotPlayer) : null;
   const canFinish = myScore.canFinishMatch && !isEnded;
   const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
@@ -330,7 +355,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       disabled={!canFinish}
       onClick={() => {
         playCardPlace(soundEnabled);
-        act('CALL_FINISH');
+        act({ type: 'SQUAD_CALL_FINISH' });
       }}
       title={
         canFinish
@@ -358,22 +383,29 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         }`}
       >
         {canFinish
-          ? 'CALL NOW AND WIN'
+          ? `CALL NOW · +${auction ? MODE_SCORING_RULES.AUCTION.callerBonus : MODE_SCORING_RULES.MYSTERY.callerBonus}P`
           : `${myScore.totalScore}/${match.targetScore} PTS · ${
-              match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : 'HOT PLAYER LOCKED'
+              match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : `${mystery?.goldPlusCount ?? 0}/${GOLD_TO_REVEAL} GOLD+`
             }`}
       </span>
     </button>
   );
 
-  const resultRows: MatchResultRow[] = (match.revealedSquads ?? []).map((squad) => ({
-    seatIndex: squad.seatIndex,
-    name: squad.displayName,
-    formationCode: '',
-    basePoints: squad.score.basePoints,
-    powerBonusPts: squad.score.powerBonusPoints,
-    netScore: squad.score.totalScore,
-  }));
+  const resultRows: MatchResultRow[] = (match.revealedSquads ?? [])
+    .map((squad) => ({
+      seatIndex: squad.seatIndex,
+      name: squad.isOut ? `${squad.displayName} · ELIMINATED` : squad.displayName,
+      formationCode: '',
+      basePoints: squad.score.basePoints,
+      teammateBonusPoints: squad.score.teammateBonusPoints,
+      powerBonusPts: squad.score.powerBonusPoints,
+      netScore: squad.score.totalScore,
+    }))
+    // The winner first, then by points
+    .sort(
+      (a, b) =>
+        Number(b.seatIndex === match.winnerSeatIndex) - Number(a.seatIndex === match.winnerSeatIndex) || b.netScore - a.netScore
+    );
 
   const arenaClass = trivia ? 'sb-auction-arena--pick trv-arena' : !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
   const rightClass = mystery
@@ -404,7 +436,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 {auction ? <Gavel /> : trivia ? <Brain /> : <Shield />}
               </span>
               <span className="font-display text-[clamp(11px,calc(1.1*var(--vw)),17px)] font-extrabold tracking-tight truncate leading-none text-white">
-                {MODE_NAMES[match.mode]} Mode <span className="text-[#FF3B5C]">/ {sport.name}</span>
+                {MODE_NAMES[match.mode]} Mode <span className="text-[#FF3B5C]">/ {rules.name}</span>
               </span>
             </div>
 
@@ -416,7 +448,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               }`}
             >
               <span className="truncate">{turnLabel}</span>
-              {!isEnded && !trivia && (
+              {turnSeconds !== null && (
                 <span className={`tabular-nums shrink-0 ${turnSeconds <= 5 ? 'text-[#FF8A9B]' : 'text-[#FCD34D]'}`}>
                   {turnSeconds}s
                 </span>
@@ -431,15 +463,6 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 >
                   <GoldenCoinIcon className="w-[1em] h-[1em] shrink-0" />
                   {auction.myCoins.toLocaleString()}
-                </span>
-              )}
-              {!isEnded && matchSeconds !== null && (
-                <span
-                  title="Time left in the match"
-                  className={`inline-flex items-center gap-1 font-mono ${TEXT} font-extrabold text-sky-100 tabular-nums leading-none shrink-0`}
-                >
-                  <Clock className="w-[1em] h-[1em] text-[#FCD34D]" />
-                  {clock(matchSeconds)}
                 </span>
               )}
               <span
@@ -482,15 +505,17 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 key={seat.seatIndex}
                 title={`${seat.displayName}: ${seat.totalScore} points, ${seat.hotTeammateCount} Hot teammates${
                   seat.coins === undefined ? '' : `, ${seat.coins} coins`
-                }`}
+                }${seat.isOut ? ', out' : ''}`}
                 className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 ${
                   seat.seatIndex === turnSeat
                     ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
+                    : seat.isOut
+                    ? 'border-rose-400/40 bg-[#1B0A24] text-rose-200/70'
                     : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE]'
                 }`}
               >
                 <span className="truncate">{seat.displayName}</span>
-                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.totalScore}</span>
+                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.isOut ? 'OUT' : seat.totalScore}</span>
               </div>
             ))}
           </div>
@@ -535,16 +560,8 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   key={goal.label}
                   label={goal.label}
                   done={goal.done}
-                  progress={goal.done ? 1 : goal.locked ? 0 : goal.now / goal.target}
-                  value={
-                    goal.locked ? (
-                      <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
-                    ) : goal.done ? (
-                      'DONE'
-                    ) : (
-                      `${goal.now}/${goal.target}`
-                    )
-                  }
+                  progress={goal.done ? 1 : goal.now / goal.target}
+                  value={goal.done ? 'DONE' : `${goal.now}/${goal.target}`}
                 />
               ))}
             </ArenaPanel>
@@ -564,7 +581,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                       variant="HIDDEN"
                       subtitle="HOT PLAYER"
                       footerText="LOCKED"
-                      tooltip="Turn over 3 of your cards, or find a teammate, to see who it is"
+                      tooltip={`Collect ${GOLD_TO_REVEAL} Gold, Elite or Legend cards to see who it is`}
                       stackDepth={false}
                     />
                   )}
@@ -596,7 +613,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 <p className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
                   {match.myHotPlayerRevealed
                     ? `Need ${match.requiredHotTeammates} ${match.myHotPlayer?.franchise_name ?? 'teammates'}`
-                    : 'Turn over 3 of your cards'}
+                    : `Collect ${GOLD_TO_REVEAL} Gold+ cards`}
                 </p>
               )}
             </ArenaPanel>
@@ -641,26 +658,23 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 <SquadLineup
                   sport={sport}
                   slots={match.mySlots}
-                  revealedSlotIds={mystery && !isEnded ? mystery.revealedSlotIds : undefined}
                   hotTeammateSlotIds={match.myHotPlayerRevealed ? myScore.hotTeammateSlotIds : undefined}
                   incomingPlayer={incoming}
-                  interactive={!isEnded}
+                  interactive={!isEnded && !revealing}
+                  revealing={revealing}
+                  onLineReveal={() => playCardDraw(soundEnabled)}
                   onSwapSlots={(fromSlot, toSlot) => {
                     playCardPlace(soundEnabled);
-                    act('SWAP_SLOTS', { fromSlot, toSlot });
+                    act({ type: 'SQUAD_SWAP_SLOTS', fromSlot, toSlot });
                   }}
                   onPlaceIncoming={placeIncoming}
-                  onRevealSlot={(slotKey) => {
-                    playCardPlace(soundEnabled);
-                    act('MYSTERY_REVEAL_SLOT', { slotKey });
-                  }}
                   onInvalidAction={setToast}
                 />
               </div>
             </div>
 
             <div className="h-full min-h-0 min-w-0 rounded-b-xl border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
-              <SquadPowerTray sport={sport} statuses={match.myPowerStatuses} canUse={canUsePowers} onOpen={openPower} />
+              <SquadPowerTray sport={sport} statuses={match.myPowerStatuses} canUse={canUsePower} onOpen={setOpenPowerId} />
             </div>
           </section>
 
@@ -679,7 +693,8 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 pointsTarget={match.targetScore}
                 teammatesTarget={match.requiredHotTeammates}
                 isMyTurn={!isEnded && match.activeSeatIndex === me}
-                revealing={false}
+                revealing={introOpen || revealing}
+                hasClock={SQUAD_CLOCKS_ON}
                 activeName={match.seatSummaries.find((s) => s.seatIndex === match.activeSeatIndex)?.displayName ?? 'Rival'}
                 rewards={
                   rewards?.map((player) => ({
@@ -718,47 +733,72 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           {/* Right: Mystery deck and discard */}
           {mystery && (
             <aside className={`sb-auction-right sb-dock-stage ${rightClass}`}>
-              {!isEnded &&
-                (snatch ? (
-                  <div className="sb-mystery-ability-row">
-                    {shuffleButton}
-                    <SnatchButton
-                      snatch={snatch}
-                      tradeCards={sport.powerCards
-                        .filter((power) => power.category === 'TRADE')
-                        .map((power) => power.name)
-                        .join(' and ')}
-                      hotRushActive={false}
-                      onOpenOverlay={() => {
-                        playCardPlace(soundEnabled);
-                        setSnatchOpen(true);
-                      }}
-                    />
-                  </div>
-                ) : (
-                  shuffleButton
-                ))}
+              {!isEnded && (
+                <div className="sb-mystery-ability-row">
+                  <HotRushButton
+                    hotRush={{
+                      myUsed: mystery.hotRush.used,
+                      canTrigger: mystery.hotRush.canTrigger,
+                      activeEvent: busySeat !== null && busySeat !== me,
+                    }}
+                    hotPlayerRevealed={match.myHotPlayerRevealed}
+                    onTrigger={() => {
+                      playCardPlace(soundEnabled);
+                      act({ type: 'SQUAD_HOT_RUSH' });
+                    }}
+                  />
+                  <SnatchButton
+                    snatch={mystery.snatch}
+                    tradeCards={rules.powerCards
+                      .filter((power) => power.category === 'TRADE')
+                      .map((power) => power.name)
+                      .join(' and ')}
+                    hotRushActive={busySeat !== null}
+                    onOpenOverlay={() => {
+                      playCardPlace(soundEnabled);
+                      setSnatchOpen(true);
+                    }}
+                  />
+                </div>
+              )}
               <ArenaPanel
                 title="PLAYER'S DECK"
-                meta={isEnded ? 'ENDED' : isMyDraw ? 'YOUR TURN' : drawn ? 'SWAP OR THROW' : `WAIT · ${turnName}`}
+                meta={isEnded ? 'ENDED' : isMyDraw ? 'PICK A DECK' : drawn ? 'SWAP OR THROW' : `WAIT · ${turnName}`}
                 className="h-full"
                 bodyClassName="px-[clamp(5px,calc(0.5*var(--vw)),8px)] py-[clamp(4px,calc(0.45*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] overflow-hidden"
               >
                 <div className="sb-auction-card-stage">
-                  <div className="squad-deck-fit">
-                    <DeckCardBack
-                      variant={sport.deckVariant}
-                      count={mystery.deckCount}
-                      footerText={mystery.deckCount === 0 ? 'EMPTY' : isMyDraw ? 'DRAW' : drawn ? 'SWAP' : 'WAIT'}
-                      glow={isMyDraw}
-                      dimmed={!isMyDraw}
-                      disabled={!isMyDraw}
-                      tooltip={isMyDraw ? `Draw a card (${mystery.deckCount} left)` : `${mystery.deckCount} cards left`}
-                      onClick={() => {
-                        playCardDraw(soundEnabled);
-                        act('MYSTERY_DRAW');
-                      }}
-                    />
+                  <div
+                    className="sb-mystery-deck-row"
+                    data-decks={rules.decks.length}
+                    role="group"
+                    aria-label="Position Decks"
+                  >
+                    {rules.decks.map((deck) => {
+                      const count = mystery.deckCounts[deck.id] ?? 0;
+                      const canDraw = isMyDraw && count > 0;
+                      return (
+                        <div key={deck.id} className="sb-mystery-deck-card-slot">
+                          <DeckCardBack
+                            variant={sport.deckVariant}
+                            code={deck.shortLabel}
+                            subtitle={deck.label.toUpperCase()}
+                            count={count}
+                            footerText={count === 0 ? 'EMPTY' : isMyDraw ? 'DRAW' : drawn ? 'SWAP' : 'WAIT'}
+                            stackDepth={false}
+                            interactive={canDraw}
+                            glow={canDraw}
+                            dimmed={!canDraw}
+                            disabled={!canDraw}
+                            tooltip={`${deck.label} (${deck.positions.join(', ')}): ${count} cards left`}
+                            onClick={() => {
+                              playCardDraw(soundEnabled);
+                              act({ type: 'SQUAD_DRAW', deckId: deck.id });
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </ArenaPanel>
@@ -809,26 +849,42 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           {auction && (
             <aside className={`sb-auction-right sb-dock-stage ${rightClass}`}>
               {!isEnded && (!isBiddingArena || rouletteOptions) && (
-                <TransferRouletteButton
-                  transferRoulette={{
-                    cost: auction.rouletteCost,
-                    myUsed: auction.rouletteUsed,
-                    insufficientCoins: auction.myCoins < auction.rouletteCost,
-                    poolTooSmall: auction.deckCount < 3,
-                    canActivate:
-                      !auction.rouletteUsed && auction.myCoins >= auction.rouletteCost && auction.deckCount >= 3,
-                    hasActiveSession: Boolean(rouletteOptions),
-                  }}
-                  onActivate={() => {
-                    playCardDraw(soundEnabled);
-                    setRouletteMinimized(false);
-                    act('AUCTION_ROULETTE_ACTIVATE');
-                  }}
-                  onResumeActive={() => {
-                    setRoulettePick(null);
-                    setRouletteMinimized(false);
-                  }}
-                />
+                <div className="squad-turn-row">
+                  <TransferRouletteButton
+                    transferRoulette={{
+                      cost: auction.rouletteCost,
+                      myUsed: auction.rouletteUsed,
+                      insufficientCoins: auction.myCoins < auction.rouletteCost,
+                      poolTooSmall: auction.deckCount < 3,
+                      canActivate:
+                        !auction.rouletteUsed && auction.myCoins >= auction.rouletteCost && auction.deckCount >= 3,
+                      hasActiveSession: Boolean(rouletteOptions),
+                    }}
+                    onActivate={() => {
+                      playCardDraw(soundEnabled);
+                      setRouletteMinimized(false);
+                      act({ type: 'SQUAD_ROULETTE' });
+                    }}
+                    onResumeActive={() => {
+                      setRoulettePick(null);
+                      setRouletteMinimized(false);
+                    }}
+                  />
+                  {isMyPick && !rouletteOptions && (
+                    <button
+                      type="button"
+                      className="sb-auction-bid-btn sb-auction-bid-pass squad-end-turn"
+                      title="End your turn without putting a player up for auction"
+                      onClick={() => {
+                        playCardDiscard(soundEnabled);
+                        act({ type: 'SQUAD_PASS' });
+                      }}
+                    >
+                      <FastForward aria-hidden="true" />
+                      End turn
+                    </button>
+                  )}
+                </div>
               )}
 
               {isBiddingArena ? (
@@ -839,15 +895,15 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   match={match}
                   auction={auction}
                   secondsLeft={turnSeconds}
-                  expiresAt={(lot?.bidTurnExpiresAt ?? 0) - clockOffset}
+                  expiresAt={lotExpiresAt === null ? null : lotExpiresAt - clockOffset}
                   isTeammate={Boolean(lot && isTeammate(lot.player))}
                   onBid={(amount) => {
                     playCardPlace(soundEnabled);
-                    act('AUCTION_PLACE_BID', { amount });
+                    act({ type: 'SQUAD_BID', amount });
                   }}
                   onPass={() => {
                     playCardDiscard(soundEnabled);
-                    act('AUCTION_PASS_BID');
+                    act({ type: 'SQUAD_PASS' });
                   }}
                 />
               ) : (
@@ -939,7 +995,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   onClick={() => {
                     setMarketOpen(false);
                     playCardDraw(soundEnabled);
-                    act('AUCTION_PICK_DECK');
+                    act({ type: 'SQUAD_PICK_RANDOM' });
                   }}
                 >
                   Random player
@@ -983,12 +1039,31 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           />
         )}
 
+        {mystery?.hotRush.card && !isEnded && (
+          <HotRushOverlay
+            event={{
+              eventId: mystery.hotRush.card.player_id,
+              status: 'DEALT',
+              myCard: sport.toTradingCard(mystery.hotRush.card).card,
+            }}
+            myPitchSlots={myPitchSlots}
+            slotKeys={rules.findSlots(match.mySlots, mystery.hotRush.card)}
+            image={sport.backdrop}
+            onAssignSlot={(_, slotKey) => {
+              playCardPlace(soundEnabled);
+              act({ type: 'SQUAD_HOT_RUSH_PLACE', slotKey });
+            }}
+            onRejectCard={() => {
+              playCardDiscard(soundEnabled);
+              act({ type: 'SQUAD_HOT_RUSH_RETURN' });
+            }}
+          />
+        )}
+
         {snatch && !isEnded && (snatchOpen || snatch.pending) && (
           <SnatchOverlay
             opponents={match.seatSummaries.filter((seat) => seat.seatIndex !== me)}
-            myPitchSlots={Object.fromEntries(
-              Object.entries(match.mySlots).map(([slotId, player]) => [slotId, player && sport.toTradingCard(player).card])
-            )}
+            myPitchSlots={myPitchSlots}
             specialCard={hotCard?.card ?? null}
             pending={
               snatch.pending && {
@@ -997,43 +1072,33 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 targetName: snatch.pending.targetName,
                 snatchedCard: sport.toTradingCard(snatch.pending.snatchedPlayer).card,
                 slotKeys: snatch.pending.compatibleGiveSlotIds,
-                msLeft: Math.max(0, snatch.pending.expiresAt - match.serverNow),
+                msLeft: snatch.pending.expiresAt && Math.max(0, snatch.pending.expiresAt - match.serverNow),
               }
             }
             myLastResult={
-              snatch.latestResult?.initiatorSeatIndex === me
+              lastSnatch?.initiatorSeatIndex === me
                 ? {
-                    ...snatch.latestResult,
-                    snatchedCard: snatch.latestResult.snatchedPlayer && sport.toTradingCard(snatch.latestResult.snatchedPlayer).card,
-                    givenCard: snatch.latestResult.givenPlayer && sport.toTradingCard(snatch.latestResult.givenPlayer).card,
+                    ...lastSnatch,
+                    snatchedCard: lastSnatch.snatchedPlayer && sport.toTradingCard(lastSnatch.snatchedPlayer).card,
+                    givenCard: lastSnatch.givenPlayer && sport.toTradingCard(lastSnatch.givenPlayer).card,
                   }
                 : null
             }
             serverError={toast}
             cardRules={{
-              isHot: (card) => match.myHotPlayerRevealed && card.club === match.myHotPlayer?.franchise_name,
+              isHot: (card) => Boolean(hotPlayer) && card.club === hotPlayer?.franchise_name,
               // The shared card starts at 2 points, where Bronze cards here are worth 1
               points: (card) => (card.points === 2 ? 1 : card.points),
               position: (card) => card.fc27Position,
-              back: (slotId) =>
-                mystery?.revealedSlotIds.includes(slotId) ? null : (
-                  <DeckCardBack
-                    variant={sport.deckVariant}
-                    code={slotById[slotId]?.shortLabel}
-                    subtitle={slotById[slotId]?.label}
-                    subCaption="FACE DOWN"
-                    stackDepth={false}
-                  />
-                ),
             }}
             image={sport.backdrop}
             onAttemptSnatch={(targetSeatIndex) => {
               setSnatchOpen(true);
-              act('MYSTERY_SNATCH_ATTEMPT', { targetSeatIndex });
+              act({ type: 'SQUAD_SNATCH', targetSeatIndex });
             }}
             onConfirmSwap={(attemptId, slotKey) => {
               setSnatchOpen(true);
-              act('MYSTERY_SNATCH_CONFIRM', { attemptId, slotKey });
+              act({ type: 'SQUAD_SNATCH_SWAP', attemptId, slotKey });
             }}
             onClose={() => setSnatchOpen(false)}
           />
@@ -1042,23 +1107,25 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         {openPowerId &&
           match.myPowerStatuses
             .filter((status) => status.id === openPowerId)
-            .map((status) => (
-              <SquadPowerModal
-                key={status.id}
-                sport={sport}
-                def={sport.powerCards.find((power) => power.id === status.id)!}
-                status={status}
-                canUse={canUsePowers}
-                onUse={() => usePower(status.id)}
-                onClose={() => setOpenPowerId(null)}
-              />
-            ))}
+            .map((status) => {
+              const def = rules.powerCards.find((power) => power.id === status.id)!;
+              return (
+                <SquadPowerModal
+                  key={status.id}
+                  sport={sport}
+                  def={def}
+                  status={status}
+                  canUse={canUsePower(def)}
+                  onUse={() => usePower(status.id)}
+                  onClose={() => setOpenPowerId(null)}
+                />
+              );
+            })}
 
         {showHotPlayer && match.myHotPlayerRevealed && hotCard && !isEnded && (
           <HotPlayerModal
             {...hotCard}
             teammates={myScore.hotTeammateCount}
-            teammatesNeeded={match.requiredHotTeammates}
             note={`Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
             onClose={() => setShowHotPlayer(false)}
           />
@@ -1103,6 +1170,19 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   )}
                 </section>
               );
+            }}
+          />
+        )}
+
+        {introOpen && !isEnded && (
+          <SquadRulesPage
+            mode={MODE_KEYS[match.mode]}
+            league={rules.name}
+            targetPoints={match.targetScore}
+            squadSport={{ image: sport.backdrop, samples: rankSamples, hasClock: SQUAD_CLOCKS_ON }}
+            onKickoff={() => {
+              playCardPlace(soundEnabled);
+              setIntroOpen(false);
             }}
           />
         )}

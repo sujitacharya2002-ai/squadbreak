@@ -94,10 +94,10 @@ export const NFL11_SPECIAL_SLOT: Nfl11SlotId = 'K';
 
 /** The piles of Mystery Mode, by where a player plays first. */
 export const NFL11_DECKS: readonly SquadDeckDef[] = [
-  { id: 'BACKFIELD', label: 'Backfield', positions: ['QB', 'RB'] },
-  { id: 'RECEIVER', label: 'Receiver', positions: ['WR', 'TE'] },
-  { id: 'DEFENSE', label: 'Defense', positions: ['DL', 'LB', 'CB', 'S'] },
-  { id: 'KICKER', label: 'Kicker', positions: ['K'] },
+  { id: 'BACKFIELD', label: 'Backfield', shortLabel: 'QB RB', positions: ['QB', 'RB'] },
+  { id: 'RECEIVER', label: 'Receiver', shortLabel: 'WR TE', positions: ['WR', 'TE'] },
+  { id: 'DEFENSE', label: 'Defense', shortLabel: 'DEF', positions: ['DL', 'LB', 'CB', 'S'] },
+  { id: 'KICKER', label: 'Kicker', shortLabel: 'K', positions: ['K'] },
 ];
 
 /**

@@ -24,13 +24,13 @@ interface RuleStep {
   text: string;
 }
 
-function auctionSteps(targetPoints: number, teamWord: string): RuleStep[] {
+function auctionSteps(targetPoints: number, teamWord: string, hasClock: boolean): RuleStep[] {
   return [
     { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
     {
       icon: <Zap color="#38BDF8" />,
       title: 'Bid or pass',
-      text: `You get ${AUCTION_BID_TURN_SECONDS} seconds. Win the bid and the player joins you.`,
+      text: `${hasClock ? `You get ${AUCTION_BID_TURN_SECONDS} seconds. ` : ''}Win the bid and the player joins you.`,
     },
     {
       icon: <Star color="#C9A2FF" />,
@@ -46,8 +46,8 @@ function auctionSteps(targetPoints: number, teamWord: string): RuleStep[] {
 }
 
 const MYSTERY = MODE_SCORING_RULES.MYSTERY;
-const mysterySteps = (teamWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: 'Swap it into your eleven, or throw it on the discard pile.' },
+const mysterySteps = (teamWord: string, squadWord: string): RuleStep[] => [
+  { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: `Swap it into your ${squadWord}, or throw it on the discard pile.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Reveal the Hot Player',
@@ -66,12 +66,12 @@ const mysterySteps = (teamWord: string): RuleStep[] => [
 ];
 
 const TRIVIA = MODE_SCORING_RULES.TRIVIA;
-const triviaSteps = (teamWord: string): RuleStep[] => [
+const triviaSteps = (teamWord: string, squadWord: string, hasClock: boolean): RuleStep[] => [
   { icon: <Brain color="#FFD23F" />, title: 'Pick a question', text: 'Easy, Medium or Hard. Harder questions win better players.' },
   {
     icon: <Zap color="#38BDF8" />,
-    title: `Answer in ${TRIVIA_RULES.turnDurationSec} seconds`,
-    text: 'Get it right, then choose a player for your eleven.',
+    title: hasClock ? `Answer in ${TRIVIA_RULES.turnDurationSec} seconds` : 'Answer it',
+    text: `Get it right, then choose a player for your ${squadWord}.`,
   },
   {
     icon: <Star color="#C9A2FF" />,
@@ -99,6 +99,8 @@ interface SquadRulesPageProps {
   mode: keyof typeof MODE_NAMES;
   league: string;
   targetPoints?: number;
+  /** What an NBA or NFL match changes on this page: the picture, and its own cards, Bronze to Legend */
+  squadSport?: { image: string; samples: readonly React.ReactNode[]; hasClock: boolean };
   onKickoff: () => void;
 }
 
@@ -107,19 +109,24 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   mode,
   league,
   targetPoints = MODE_SCORING_RULES.AUCTION.winningPointsTarget,
+  squadSport,
   onKickoff,
 }) => {
   const teamWord = useTeamWord();
   const cricketLeague = useCricketLeague();
-  const samples = cricketLeague ? getCricketRankSamples(cricketLeague) : null;
+  const samples = cricketLeague
+    ? getCricketRankSamples(cricketLeague).map((player) => <CricketTradingCard player={player} />)
+    : squadSport?.samples;
+  const squadWord = squadSport ? 'squad' : 'eleven';
+  const hasClock = squadSport?.hasClock ?? true;
   const steps =
     mode === 'auction'
-      ? auctionSteps(targetPoints, teamWord)
+      ? auctionSteps(targetPoints, teamWord, hasClock)
       : mode === 'trivia'
-      ? triviaSteps(teamWord)
-      : mysterySteps(teamWord);
+      ? triviaSteps(teamWord, squadWord, hasClock)
+      : mysterySteps(teamWord, squadWord);
   return (
-    <Stage overlay label="Squad rules" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
+    <Stage overlay label="Squad rules" image={squadSport?.image ?? `${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
       <p className="sbp-b sbp-kicker" style={place([64, 196, 500, undefined, 24], [24, 110, 300, undefined, 13])}>
         {MODE_NAMES[mode]}, {league}
       </p>
@@ -136,7 +143,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
         onClick={onKickoff}
       >
         <Play fill="currentColor" />
-        {cricketLeague ? 'START MATCH' : 'KICKOFF'}
+        {samples ? 'START MATCH' : 'KICKOFF'}
       </button>
 
       <div aria-hidden="true" className="sbp-b sbp-panel sbp-rules" style={place([576, 56, 640, 608], [332, 14, 496, 362])} />
@@ -157,9 +164,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
         {CARD_VALUES.map((card, i) => (
           <div key={card.img}>
             {samples ? (
-              <div className="cric-sample">
-                <CricketTradingCard player={samples[i]} />
-              </div>
+              <div className="cric-sample">{samples[i]}</div>
             ) : (
               <img src={`${ART}/${card.img}.webp`} alt={card.label} />
             )}

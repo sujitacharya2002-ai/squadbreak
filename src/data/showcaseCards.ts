@@ -1,5 +1,8 @@
 import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS } from './cricketMatch';
 import { FC27_DATABASE, LEAGUE_LEGENDS, type CardTier, type PlayerCard } from './gddData';
+import { NBA10_FRANCHISES } from './nba10Config';
+import { NFL11_FRANCHISES } from './nfl11Config';
+import type { SquadPlayer } from '../types/squad';
 import type { HubSportId } from './sportsConfig';
 
 /** What the player on the card wears. Soccer and cricket cards draw their own. */
@@ -8,6 +11,8 @@ export interface CardKit {
   number?: number;
   /** Short team name on the chest when the player's number isn't known. */
   label?: string;
+  /** On the right of the card, below the position */
+  conference?: SquadPlayer['conference'];
 }
 
 export interface ShowcaseCard {
@@ -58,7 +63,9 @@ function kitCard(shape: CardKit['shape'], [name, position, number, team, country
     era: '',
     statTag: '',
   };
-  return { card, kit: { shape, number } };
+  const franchises = shape === 'basketball' ? NBA10_FRANCHISES : NFL11_FRANCHISES;
+  const conference = franchises.find((franchise) => franchise.franchise_name === team)?.conference;
+  return { card, kit: { shape, number, conference } };
 }
 
 /** Teams as of December 2026. Legends have all retired. */

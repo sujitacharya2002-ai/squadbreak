@@ -301,7 +301,7 @@ function endIfKnockout(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
   const score = getSquadScore(match, seatIndex);
   const isKnockout = score.isValidLineup && score.totalScore >= MODE_SCORING_RULES.MYSTERY.koThreshold;
   if (!isKnockout && !score.canFinishMatch) return false;
-  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won with ${score.totalScore} points!`);
+  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won the match!`);
   return true;
 }
 
@@ -968,7 +968,7 @@ export function handleSquadAction(
     if (!score.canFinishMatch) {
       return `You need ${SQUAD_TARGET_SCORE} points and ${SQUAD_TEAMMATES_REQUIRED} Hot Player teammates to finish.`;
     }
-    endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won with ${score.totalScore} points!`);
+    endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won the match!`);
     return null;
   }
   if (match.mode === 'MYSTERY') return handleMystery(match, seats, seatIndex, msg);

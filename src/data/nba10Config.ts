@@ -87,9 +87,9 @@ export const NBA10_ROW_3_SLOTS: readonly Nba10SlotId[] = ['C', 'UTIL1', 'UTIL2',
 
 /** The piles of Mystery Mode, by where a player plays first. */
 export const NBA10_DECKS: readonly SquadDeckDef[] = [
-  { id: 'GUARD', label: 'Guard', positions: ['PG', 'SG'] },
-  { id: 'FORWARD', label: 'Forward', positions: ['SF', 'PF'] },
-  { id: 'CENTER', label: 'Center', positions: ['C'] },
+  { id: 'GUARD', label: 'Guard', shortLabel: 'G', positions: ['PG', 'SG'] },
+  { id: 'FORWARD', label: 'Forward', shortLabel: 'F', positions: ['SF', 'PF'] },
+  { id: 'CENTER', label: 'Center', shortLabel: 'C', positions: ['C'] },
 ];
 
 /**
