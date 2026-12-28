@@ -230,7 +230,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
     : isCricket
     ? (config.cricketModeId ?? 'mode-mystery')
     : isNfl
-    ? (config.nflModeId === 'mode-auction' ? 'mode-auction' : 'mode-mystery')
+    ? (config.nflModeId ?? 'mode-mystery')
     : (config.basketballModeId ?? 'mode-mystery');
   const activeCricketLeague: CricketLeagueId = config.cricketLeague ?? 'INTERNATIONAL';
   const isAuction = activeModeId === 'mode-auction';
@@ -266,7 +266,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           : {}),
       });
     } else if (isNfl) {
-      if (modeId !== 'mode-auction' && modeId !== 'mode-mystery') return;
       updateConfig({
         nflModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
@@ -421,7 +420,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <section className="lob-col">
           <h2 className="lob-label lob-label--modes">Game mode</h2>
           <div className="lob-modes">
-            {MODE_CARDS.filter((card) => !isNfl || card.id !== 'mode-trivia').map((card) => (
+            {MODE_CARDS.map((card) => (
               <button
                 key={card.id}
                 type="button"

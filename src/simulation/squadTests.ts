@@ -10,6 +10,7 @@ import { getNfl11ActivePlayers, setNfl11LiveActivePlayers } from '../data/nfl11D
 import { deckOf, isHotTeammate, SQUAD_RULES } from '../engine/squadEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import { getNbaTriviaPool, getNbaTriviaQuestionById, isNbaTriviaAnswerCorrect } from '../server/nbaTriviaQuestionBank.ts';
+import { getNflTriviaQuestionById } from '../server/nflTriviaQuestionBank.ts';
 import {
   buildSquadSnapshot,
   createSquadMatch,
@@ -374,7 +375,10 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
     }
     if (trivia.privateQuestion && trivia.turnPhase === 'QUESTION_ACTIVE') {
       assert.equal(trivia.privateQuestion.correctAnswer, null);
-      const question = getNbaTriviaQuestionById(trivia.privateQuestion.questionId)!;
+      const question =
+        match.kind === 'nfl11'
+          ? getNflTriviaQuestionById(trivia.privateQuestion.questionId)!
+          : getNbaTriviaQuestionById(trivia.privateQuestion.questionId)!;
       if (trivia.privateQuestion.hotRushAvailable) send({ type: 'TRIVIA_SET_HOT_RUSH', on: true });
       return send({ type: 'TRIVIA_SUBMIT_ANSWER', answer: match.turnNumber % 4 ? question.correctAnswer : 'nobody' });
     }
@@ -505,7 +509,6 @@ mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 for (const kind of KINDS) {
   testWaiting(kind);
   for (const mode of ['MYSTERY', 'AUCTION', 'TRIVIA'] as const) {
-    if (mode === 'TRIVIA' && kind === 'nfl11') continue;
     for (const managers of [2, 3, 5]) {
       testFullMatch(kind, mode, managers, false);
       testFullMatch(kind, mode, managers, true);

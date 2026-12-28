@@ -293,7 +293,7 @@ export interface TriviaLiveQuestion {
 
 export interface TriviaPrivateQuestionState {
   questionId: string;
-  league: LeagueName | 'NBA';
+  league: LeagueName | 'NBA' | 'NFL';
   category: string;
   difficulty: TriviaDifficulty;
   answerKind: TriviaAnswerKind;

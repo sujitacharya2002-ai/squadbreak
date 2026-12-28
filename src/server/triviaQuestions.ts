@@ -9,6 +9,11 @@ import {
 } from './cricketTriviaQuestionBank.ts';
 import * as football from './triviaQuestionBank.ts';
 import type { ServerTriviaQuestion } from './triviaQuestionBank.ts';
+import {
+  getWorldCupTriviaPool,
+  isWorldCupTriviaAnswerCorrect,
+  pickWorldCupTriviaQuestion,
+} from './worldCupTriviaQuestionBank.ts';
 export {
   getNbaTriviaBankStats,
   getNbaTriviaPool,
@@ -18,9 +23,19 @@ export {
   type NbaTriviaBankStats,
   type NbaTriviaQuestion,
 } from './nbaTriviaQuestionBank.ts';
+export {
+  getNflTriviaBankStats,
+  getNflTriviaPool,
+  getNflTriviaQuestionById,
+  isNflTriviaAnswerCorrect,
+  pickNflTriviaQuestion,
+  warmNflTriviaBank,
+  type NflTriviaBankStats,
+  type NflTriviaQuestion,
+} from './nflTriviaQuestionBank.ts';
 
 /**
- * Server-only. Trivia questions for every league: cricket leagues ask from the cricket bank, NBA helpers live in nbaTriviaQuestionBank, the rest from football's.
+ * Server-only. Trivia questions for every league: cricket leagues ask from the cricket bank, World Cup from worldCupTriviaQuestionBank, NBA and NFL helpers live in their own banks, the rest from football's.
  */
 export type { ServerTriviaQuestion };
 
@@ -74,6 +89,7 @@ function getCricketBank(id: CricketLeagueId): CricketBank {
 }
 
 export function getTriviaQuestionPool(league: LeagueName, difficulty: TriviaDifficulty): ServerTriviaQuestion[] {
+  if (league === 'World Cup') return getWorldCupTriviaPool(difficulty);
   const cricket = getCricketLeagueId(league);
   return cricket ? getCricketBank(cricket).pools[difficulty] : football.getTriviaQuestionPool(league, difficulty);
 }
@@ -118,6 +134,7 @@ export function pickTriviaQuestion(
   matchUsedIds: Set<string>,
   seatUsedIds: Set<string>
 ): ServerTriviaQuestion | null {
+  if (league === 'World Cup') return pickWorldCupTriviaQuestion(difficulty, matchUsedIds, seatUsedIds);
   const cricket = getCricketLeagueId(league);
   return cricket
     ? pickCricketQuestion(getCricketBank(cricket), difficulty, matchUsedIds, seatUsedIds)
@@ -126,6 +143,7 @@ export function pickTriviaQuestion(
 
 /** Checks a typed answer. Spelling mistakes are fine, as long as they don't spell another player or team. */
 export function isTriviaAnswerCorrect(submittedRaw: string, question: ServerTriviaQuestion): boolean {
+  if (question.league === 'World Cup') return isWorldCupTriviaAnswerCorrect(submittedRaw, question);
   const cricket = getCricketLeagueId(question.league);
   if (!cricket) return football.isTriviaAnswerCorrect(submittedRaw, question);
 

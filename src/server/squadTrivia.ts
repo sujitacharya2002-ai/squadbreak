@@ -10,6 +10,7 @@ import { isHotTeammate } from '../engine/squadEngine.ts';
 import type { ClientWsMessage, TriviaMatchSnapshotState, TriviaPublicOutcome, TriviaSeatStats } from '../types/multiplayer.ts';
 import type { SquadPlayer, SquadRarity } from '../types/squad.ts';
 import { isNbaTriviaAnswerCorrect, pickNbaTriviaQuestion, type NbaTriviaQuestion } from './nbaTriviaQuestionBank.ts';
+import { isNflTriviaAnswerCorrect, pickNflTriviaQuestion, type NflTriviaQuestion } from './nflTriviaQuestionBank.ts';
 import {
   createSquadMatch,
   endSquadMatch,
@@ -28,10 +29,20 @@ import {
 import { chooseTriviaBotDifficulty, computeTriviaBotResponseDelayMs, rollTriviaBotAnswerCorrect } from './triviaHelpers.ts';
 
 /**
- * Server-only. Trivia for NBA squads: the same questions, lifelines and turns as in soccer and cricket, with NBA players
- * as the prize. Without clocks, a question waits for its answer and a missed one waits for every rival to intercept or
- * pass. Only the time to read an answer still runs.
+ * Server-only. Trivia for NBA and NFL squads: the same questions, lifelines and turns as in soccer and cricket,
+ * with NBA or NFL players as the prize. Without clocks, a question waits for its answer and a missed one waits for
+ * every rival to intercept or pass. Only the time to read an answer still runs.
  */
+
+type SquadTriviaQuestion = NbaTriviaQuestion | NflTriviaQuestion;
+const isQuestionCorrect = (answer: string, question: SquadTriviaQuestion) =>
+  question.league === 'NFL'
+    ? isNflTriviaAnswerCorrect(answer, question)
+    : isNbaTriviaAnswerCorrect(answer, question);
+const pickQuestionFor = (kind: InternalSquadMatch['kind'], difficulty: TriviaDifficulty, usedIds: Set<string>) =>
+  kind === 'nfl11'
+    ? pickNflTriviaQuestion(difficulty, usedIds)
+    : pickNbaTriviaQuestion(difficulty, usedIds);
 
 const DIFFICULTIES: readonly TriviaDifficulty[] = ['EASY', 'MEDIUM', 'HARD'];
 /** Rounds without anyone signing a player before the match ends: the players left help nobody. */
@@ -40,7 +51,7 @@ const IDLE_ROUNDS = 10;
 const BOT_MISS = '__BOT_INCORRECT__';
 
 interface ActiveQuestion {
-  question: NbaTriviaQuestion;
+  question: SquadTriviaQuestion;
   hintUsed: boolean;
   doubleChanceOn: boolean;
   onSecondTry: boolean;
@@ -79,8 +90,11 @@ export const isSquadTrivia = (match: InternalSquadMatch): match is SquadTriviaMa
 type TriviaMsg = Extract<ClientWsMessage, { type: `TRIVIA_${string}` }>;
 const isTriviaMsg = (msg: ClientWsMessage): msg is TriviaMsg => msg.type.startsWith('TRIVIA_');
 
-export function createSquadTriviaMatch(seats: readonly SquadSeatMeta[]): SquadTriviaMatch {
-  const match = createSquadMatch({ kind: 'nba10', mode: 'TRIVIA', seats });
+export function createSquadTriviaMatch(
+  seats: readonly SquadSeatMeta[],
+  kind: 'nba10' | 'nfl11' = 'nba10'
+): SquadTriviaMatch {
+  const match = createSquadMatch({ kind, mode: 'TRIVIA', seats });
   const turnOrder = shuffle(seats.map((s) => s.seatIndex));
   match.activeSeatIndex = turnOrder[0];
   const seatStats: Record<number, TriviaSeatStats> = {};
@@ -160,7 +174,8 @@ function announce(
   outcome: Omit<TriviaPublicOutcome, 'id' | 'timestamp'>
 ) {
   const timestamp = Date.now();
-  match.trivia.lastOutcome = { ...outcome, id: `nba-trv-${match.turnNumber}-${outcome.kind}-${timestamp}`, timestamp };
+  const prefix = match.kind === 'nfl11' ? 'nfl' : 'nba';
+  match.trivia.lastOutcome = { ...outcome, id: `${prefix}-trv-${match.turnNumber}-${outcome.kind}-${timestamp}`, timestamp };
   log(match, outcome.message);
 }
 
@@ -228,7 +243,7 @@ function advanceTurn(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[]) {
   }
 }
 
-function startQuestion(trv: InternalSquadTrivia, question: NbaTriviaQuestion, interceptedFrom: string | null) {
+function startQuestion(trv: InternalSquadTrivia, question: SquadTriviaQuestion, interceptedFrom: string | null) {
   trv.active = {
     question,
     hintUsed: false,
@@ -339,7 +354,7 @@ function submitAnswer(
   const text = answer.trim().slice(0, 120);
   if (!text) return 'Type an answer before submitting.';
   const missedOnPurpose = isBot && text === BOT_MISS;
-  if (missedOnPurpose || !isNbaTriviaAnswerCorrect(text, active.question)) {
+  if (missedOnPurpose || !isQuestionCorrect(text, active.question)) {
     if (active.doubleChanceOn && !active.onSecondTry) {
       active.onSecondTry = true;
       if (trv.expiresAt && trv.expiresAt - Date.now() < TRIVIA_RULES.secondTryMinSec * 1000) startClock(trv, TRIVIA_RULES.secondTryMinSec);
@@ -509,7 +524,7 @@ export function handleSquadTriviaAction(
     if (!DIFFICULTIES.includes(msg.difficulty)) return 'Invalid trivia difficulty.';
     const level = getAvailability(match)[msg.difficulty];
     if (!level.available) return level.reason ?? 'This level is unavailable right now.';
-    const question = pickNbaTriviaQuestion(msg.difficulty, new Set(trv.usedQuestionIds));
+    const question = pickQuestionFor(match.kind, msg.difficulty, new Set(trv.usedQuestionIds));
     if (!question) return 'No questions are left at this level.';
     trv.usedQuestionIds.push(question.id);
     startQuestion(trv, question, null);
@@ -558,7 +573,8 @@ export function handleSquadTriviaAction(
   return 'Unsupported Trivia action.';
 }
 
-const botSkill = (seats: readonly SquadSeatMeta[], seatIndex: number) => getTriviaBotSkill(nameOf(seats, seatIndex), 'NBA');
+const botSkill = (seats: readonly SquadSeatMeta[], seatIndex: number, kind: InternalSquadMatch['kind']) =>
+  getTriviaBotSkill(nameOf(seats, seatIndex), kind === 'nfl11' ? 'NFL' : 'NBA');
 
 /** Which bot acts next and after how long, or null while the match waits for a person or a clock. */
 export function getSquadTriviaBotTurn(
@@ -588,7 +604,7 @@ export function getSquadTriviaBotTurn(
     seatIndex,
     delayMs: trv.active.hintUsed
       ? Math.min(Math.max(800, leftMs - 2500), 1400 + Math.random() * 800)
-      : computeTriviaBotResponseDelayMs(botSkill(seats, seatIndex), trv.active.question.difficulty, leftMs),
+      : computeTriviaBotResponseDelayMs(botSkill(seats, seatIndex, match.kind), trv.active.question.difficulty, leftMs),
   };
 }
 
@@ -597,7 +613,7 @@ export function executeSquadTriviaBotStep(match: SquadTriviaMatch, seats: readon
   const seat = match.seatStates[seatIndex];
   if (match.status !== 'PLAYING' || !seat) return;
   const act = (msg: ClientWsMessage) => handleSquadTriviaAction(match, seats, seatIndex, msg);
-  const skill = botSkill(seats, seatIndex);
+  const skill = botSkill(seats, seatIndex, match.kind);
 
   if (trv.turnPhase === 'INTERCEPT_WINDOW') {
     act({ type: Math.random() < TRIVIA_BOT_INTERCEPT_CHANCE[skill] ? 'TRIVIA_INTERCEPT' : 'TRIVIA_PASS_INTERCEPT' });
@@ -703,7 +719,7 @@ export function buildSquadTriviaState(
       isMine && active
         ? {
             questionId: active.question.id,
-            league: 'NBA',
+            league: active.question.league,
             category: active.question.category,
             difficulty: active.question.difficulty,
             answerKind: active.question.answerKind,

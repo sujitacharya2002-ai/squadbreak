@@ -138,7 +138,7 @@ import type { SharedSportModeId } from '../data/sportsConfig.ts';
 
 const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
 const VALID_SHARED_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
-const VALID_NFL_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery'];
+const VALID_NFL_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
 import {
   SNATCH_REQUIRED_BONUS_POWERS,
   findEligibleSnatchCandidates,
@@ -1592,13 +1592,16 @@ export class MultiplayerRoomManager {
     room.status = 'PLAYING';
 
     if (room.config.sport === 'nfl') {
-      room.match = createSquadMatch({
-        kind: 'nfl11',
-        mode: room.config.nflModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY',
-        seats: finalSeats,
-        startingCoins: room.config.auctionBudget,
-        prices: room.config.auctionPriceOverrides,
-      });
+      room.match =
+        room.config.nflModeId === 'mode-trivia'
+          ? createSquadTriviaMatch(finalSeats, 'nfl11')
+          : createSquadMatch({
+              kind: 'nfl11',
+              mode: room.config.nflModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY',
+              seats: finalSeats,
+              startingCoins: room.config.auctionBudget,
+              prices: room.config.auctionPriceOverrides,
+            });
       return;
     }
 
