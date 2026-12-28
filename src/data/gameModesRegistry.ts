@@ -732,6 +732,7 @@ function withCricketPowerCards(mode: GameModeDefinition, league: CricketLeagueId
     ...mode,
     winningConditionSummary: mode.winningConditionSummary
       .replace('footballers', 'cricketers')
+      .replace('football trivia', 'cricket trivia')
       .replace('across clubs', 'across teams'),
     allowedPowerCards: [...ids],
     maxDirectBonus: ids.reduce((sum, id) => sum + CRICKET_POWER_CARDS[id].bonusPoints, 0),
@@ -741,6 +742,7 @@ function withCricketPowerCards(mode: GameModeDefinition, league: CricketLeagueId
 const cricketModes = (league: CricketLeagueId): Partial<Record<GameModeId, GameModeDefinition>> => ({
   'mode-mystery': withCricketPowerCards(MYSTERY_MODE_DEF, league),
   'mode-auction': withCricketPowerCards(AUCTION_MODE_DEF, league),
+  'mode-trivia': withCricketPowerCards(TRIVIA_MODE_DEF, league),
 });
 
 const CRICKET_MODE_DEFS: Record<CricketLeagueId, Partial<Record<GameModeId, GameModeDefinition>>> = {

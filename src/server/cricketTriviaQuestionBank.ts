@@ -175,8 +175,9 @@ function orderPair<T extends { name: string }>(
   return flip ? [loser, winner] : [winner, loser];
 }
 
+/** The role with its article, such as "an all-rounder". */
 function formatRolePhrase(role: CricketRole): string {
-  return ROLE_LABELS[role];
+  return `${role === 'ALL' ? 'an' : 'a'} ${ROLE_LABELS[role]}`;
 }
 
 function buildInternationalCuratedQuestions(
@@ -1022,11 +1023,11 @@ function buildInternationalBank(): CricketTriviaQuestion[] {
           category: 'Player Roles',
           difficulty: 'EASY',
           answerKind: 'PLAYER',
-          prompt: `Between ${first.name} and ${second.name}, who is primarily classified as a ${formatRolePhrase(winner.role)}?`,
+          prompt: `Between ${first.name} and ${second.name}, who is primarily classified as ${formatRolePhrase(winner.role)}?`,
           correctAnswer: winner.name,
           acceptedAliases: getSafePairAliases(winner, loser, surnameCounts),
-          hint: `The other cricketer is primarily a ${formatRolePhrase(loser.role)}.`,
-          explanation: `${winner.name} (${winner.country}) is a ${formatRolePhrase(winner.role)}, while ${loser.name} is a ${formatRolePhrase(loser.role)}.`,
+          hint: `The other cricketer is primarily ${formatRolePhrase(loser.role)}.`,
+          explanation: `${winner.name} (${winner.country}) is ${formatRolePhrase(winner.role)}, while ${loser.name} is ${formatRolePhrase(loser.role)}.`,
         });
       }
 
@@ -1322,11 +1323,11 @@ function buildIplBank(): CricketTriviaQuestion[] {
           category: 'Player Roles',
           difficulty: 'EASY',
           answerKind: 'PLAYER',
-          prompt: `Between ${first.name} and ${second.name}, who is primarily used as a ${formatRolePhrase(winner.role)}?`,
+          prompt: `Between ${first.name} and ${second.name}, who is primarily used as ${formatRolePhrase(winner.role)}?`,
           correctAnswer: winner.name,
           acceptedAliases: getSafePairAliases(winner, loser, surnameCounts),
-          hint: `The other player is primarily a ${formatRolePhrase(loser.role)}.`,
-          explanation: `${winner.name} is a ${formatRolePhrase(winner.role)}, while ${loser.name} is a ${formatRolePhrase(loser.role)}.`,
+          hint: `The other player is primarily ${formatRolePhrase(loser.role)}.`,
+          explanation: `${winner.name} is ${formatRolePhrase(winner.role)}, while ${loser.name} is ${formatRolePhrase(loser.role)}.`,
         });
       }
 

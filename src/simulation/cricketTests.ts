@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { CRICKET_LEAGUES, CRICKET_LINEUP, CRICKET_MODE_IDS, type CricketCatalogPlayer } from '../data/cricketConfig.ts';
 import {
   CRICKET_LEAGUE_NAMES,
@@ -22,7 +23,9 @@ import {
   getMatchingLegendsForReplacement,
 } from '../engine/powerCardEngine.ts';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
+import { getCricketTriviaPool, getCricketTriviaQuestionById } from '../server/cricketTriviaQuestionBank.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
+import { isTriviaAnswerCorrect, pickTriviaQuestion } from '../server/triviaQuestions.ts';
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
 const MAX_MANAGERS = 5;
@@ -56,10 +59,6 @@ function testMatchStart() {
         const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: id, cricketModeId: modeId });
         mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers, fillWithBots: true } });
         const error = mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' });
-        if (modeId === 'mode-trivia') {
-          assert.match(String(error), /not ready/);
-          continue;
-        }
         assert.equal(error, null);
         const seen = new Set<string>();
         for (let seat = 0; seat < maxPlayers; seat++) {
@@ -298,7 +297,98 @@ function testAuctionEndsWhenNobodyBuys() {
   assert.equal(read().status, 'ENDED');
 }
 
+function testTriviaAnswers() {
+  const ask = (league: 'INTERNATIONAL' | 'IPL', test: (prompt: string) => boolean) => {
+    const question = getCricketTriviaPool(league).find((q) => test(q.prompt));
+    assert.ok(question, 'Question not found');
+    return { ...question, league: CRICKET_LEAGUE_NAMES[league] };
+  };
+  const windies = ask('INTERNATIONAL', (p) => p.includes('won the 1975 ICC'));
+  for (const right of ['West Indies', 'windies', 'west indes']) assert.ok(isTriviaAnswerCorrect(right, windies), right);
+  for (const wrong of ['India', 'Australia', 'x']) assert.ok(!isTriviaAnswerCorrect(wrong, windies), wrong);
+  const captain = ask('IPL', (p) => p.startsWith('Who captained Chennai Super Kings to win the 2018'));
+  for (const right of ['MS Dhoni', 'dhoni', 'Doni', 'thala']) assert.ok(isTriviaAnswerCorrect(right, captain), right);
+  assert.ok(!isTriviaAnswerCorrect('Rohit Sharma', captain));
+
+  // The other player of a two-name question is never right, whatever part of the name is typed
+  for (const { id } of CRICKET_LEAGUES) {
+    const league = CRICKET_LEAGUE_NAMES[id];
+    getCricketTriviaPool(id).forEach((raw, i) => {
+      const names = i % 7 === 0 ? /^Between (.+?) and (.+?), /.exec(raw.prompt)?.slice(1) : undefined;
+      if (!names) return;
+      const other = names.find((name) => name !== raw.correctAnswer)!;
+      assert.ok(isTriviaAnswerCorrect(raw.correctAnswer, { ...raw, league }), raw.prompt);
+      assert.ok(!isTriviaAnswerCorrect(other, { ...raw, league }), `${other}: ${raw.prompt}`);
+    });
+    const used = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const question = pickTriviaQuestion(league, 'HARD', used, new Set());
+      assert.ok(question && !used.has(question.id), 'A question came back in the same match');
+      used.add(question.id);
+    }
+  }
+}
+
+/** Full matches on a fast clock: two people who mostly know the answers, and three bots. */
+function testTriviaMatches() {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  for (const { id } of CRICKET_LEAGUES) {
+    for (let game = 0; game < 4; game++) {
+      const mgr = new MultiplayerRoomManager(() => {}, () => {});
+      const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: id, cricketModeId: 'mode-trivia' });
+      mgr.joinRoom(room.code, { displayName: 'Guest' });
+      mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: MAX_MANAGERS, fillWithBots: true } });
+      mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
+      assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
+      const send = (seat: number, msg: Parameters<typeof mgr.handleWsMessage>[2]) =>
+        assert.equal(mgr.handleWsMessage(room.code, seat, msg), null, msg.type);
+      send(0, { type: 'TRIVIA_READY' });
+      send(1, { type: 'TRIVIA_READY' });
+
+      let steps = 0;
+      for (; mgr.getSnapshotForSeat(room.code, 0)?.status === 'PLAYING'; steps++) {
+        assert.ok(steps < 20_000, 'The match never ends');
+        for (const seat of [0, 1]) {
+          const match = mgr.getSnapshotForSeat(room.code, seat)?.match;
+          assert.ok(match?.kind === 'soccer' && match.triviaState);
+          const { triviaState: trivia, myPitchSlots: slots } = match;
+          assert.ok(Object.values(slots).filter(isOverseasPlayer).length <= MAX_OVERSEAS_PLAYERS);
+          if (match.activeSeatIndex !== seat) {
+            assert.equal(trivia.privateQuestion, null);
+            assert.equal(trivia.privateRewardOptions, null);
+            if (trivia.canIntercept) send(seat, { type: 'TRIVIA_PASS_INTERCEPT' });
+            continue;
+          }
+          if (trivia.turnPhase === 'QUESTION_SELECTION') {
+            const difficulty = (['HARD', 'MEDIUM', 'EASY'] as const).find((d) => trivia.difficultyAvailability[d].available);
+            assert.ok(difficulty, 'No question to pick');
+            send(seat, { type: 'TRIVIA_SELECT_DIFFICULTY', difficulty });
+          } else if (trivia.turnPhase === 'QUESTION_ACTIVE' && trivia.privateQuestion) {
+            const question = getCricketTriviaQuestionById(trivia.privateQuestion.questionId);
+            assert.equal(question?.league, id);
+            send(seat, { type: 'TRIVIA_SUBMIT_ANSWER', answer: steps % 4 === 0 ? 'nobody' : question!.correctAnswer });
+          } else if (trivia.turnPhase === 'REWARD_SELECTION' && trivia.privateRewardOptions) {
+            const swap = trivia.privateRewardOptions
+              .flatMap((card) => Object.entries(slots).map(([slotKey, current]) => ({ card, slotKey, current })))
+              .filter(({ card, slotKey, current }) => slotKey.startsWith(card.position) && fitsOverseasLimit(Object.values(slots), current, card))
+              .sort((a, b) => b.card.points - (b.current?.points ?? 0) - a.card.points + (a.current?.points ?? 0))[0];
+            assert.ok(swap, 'A reward that fits nowhere');
+            send(seat, { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: swap.card.athleteId, slotKey: swap.slotKey });
+          }
+        }
+        mock.timers.tick(500);
+      }
+      const end = mgr.getSnapshotForSeat(room.code, 0)?.match;
+      assert.ok(end?.kind === 'soccer' && end.winnerSeat !== null);
+      console.log(`  ${id} trivia: ${end.finishReason}, ${end.turnNumber} turns, ${Math.round(steps / 120)} minutes`);
+    }
+  }
+  mock.timers.reset();
+}
+
 testPlayerList();
+testTriviaAnswers();
+testTriviaMatches();
 testAuctionEndsWhenNobodyBuys();
 testOverseasLimit();
 testMatchStart();

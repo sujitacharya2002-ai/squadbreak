@@ -1,7 +1,8 @@
 import React from 'react';
-import { Gavel, Layers, Play, Star, Zap } from 'lucide-react';
+import { Brain, Gavel, Layers, Play, Star, Zap } from 'lucide-react';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { TRIVIA_RULES } from '../config/triviaConfig';
 import { getCricketRankSamples } from '../data/cricketConfig';
 import { CricketTradingCard } from './CricketTradingCard';
 import { useCricketLeague, useTeamWord } from './MatchSport';
@@ -64,6 +65,28 @@ const mysterySteps = (teamWord: string): RuleStep[] => [
   },
 ];
 
+const TRIVIA = MODE_SCORING_RULES.TRIVIA;
+const triviaSteps = (teamWord: string): RuleStep[] => [
+  { icon: <Brain color="#FFD23F" />, title: 'Pick a question', text: 'Easy, Medium or Hard. Harder questions win better players.' },
+  {
+    icon: <Zap color="#38BDF8" />,
+    title: `Answer in ${TRIVIA_RULES.turnDurationSec} seconds`,
+    text: 'Get it right, then choose a player for your eleven.',
+  },
+  {
+    icon: <Star color="#C9A2FF" />,
+    title: `Collect ${TEAMMATES} teammates`,
+    text: `They must play for the same ${teamWord} as the Hot Player.`,
+  },
+  {
+    icon: <WhistleIcon color="#2EE8B5" />,
+    title: 'Get there first',
+    text: `The first with ${TRIVIA.winningPointsTarget} points and ${TEAMMATES} teammates wins.`,
+  },
+];
+
+const MODE_NAMES = { auction: 'Auction Mode', mystery: 'Mystery Mode', trivia: 'Trivia Mode' } as const;
+
 const CARD_VALUES = [
   { img: 'card-bronze', label: 'Bronze card', points: CARD_TIER_RULES.BRONZE.points, color: '#F0A06A' },
   { img: 'card-ngumoha', label: 'Silver card', points: CARD_TIER_RULES.SILVER.points, color: '#D3DCEB' },
@@ -73,7 +96,7 @@ const CARD_VALUES = [
 ];
 
 interface SquadRulesPageProps {
-  mode: 'auction' | 'mystery';
+  mode: keyof typeof MODE_NAMES;
   league: string;
   targetPoints?: number;
   onKickoff: () => void;
@@ -89,11 +112,16 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   const teamWord = useTeamWord();
   const cricketLeague = useCricketLeague();
   const samples = cricketLeague ? getCricketRankSamples(cricketLeague) : null;
-  const steps = mode === 'auction' ? auctionSteps(targetPoints, teamWord) : mysterySteps(teamWord);
+  const steps =
+    mode === 'auction'
+      ? auctionSteps(targetPoints, teamWord)
+      : mode === 'trivia'
+      ? triviaSteps(teamWord)
+      : mysterySteps(teamWord);
   return (
     <Stage overlay label="Squad rules" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
       <p className="sbp-b sbp-kicker" style={place([64, 196, 500, undefined, 24], [24, 110, 300, undefined, 13])}>
-        {mode === 'auction' ? 'Auction Mode' : 'Mystery Mode'}, {league}
+        {MODE_NAMES[mode]}, {league}
       </p>
       <h1 className="sbp-b sbp-title !leading-none" style={place([64, 230, 500, undefined, 112], [24, 132, 300, undefined, 56])}>
         SQUAD

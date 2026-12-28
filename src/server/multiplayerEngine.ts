@@ -15,7 +15,6 @@ import {
   GAME_MODE_BY_ID,
   MYSTERY_MODE_DEF,
   AUCTION_MODE_DEF,
-  TRIVIA_MODE_DEF,
   getMultiplayerSoccerModeDef,
   type GameModeDefinition,
   type GameModeId,
@@ -150,7 +149,7 @@ import {
   isTriviaAnswerCorrect,
   pickTriviaQuestion,
   type ServerTriviaQuestion,
-} from './triviaQuestionBank.ts';
+} from './triviaQuestions.ts';
 import {
   chooseTriviaBotDifficulty,
   chooseTriviaBotRewardReplacement,
@@ -1363,9 +1362,6 @@ export class MultiplayerRoomManager {
     if (msg.type === 'START_MATCH') {
       if (!seat.isHost) return 'Only the host can start the match.';
       if (room.status === 'PLAYING') return 'Match is already running.';
-      if (room.config.sport === 'cricket' && room.config.cricketModeId === 'mode-trivia') {
-        return 'Cricket Trivia is not ready yet. Pick Auction or Mystery.';
-      }
       if (room.config.sport === 'nba') {
         return 'Basketball lobby is ready — game rules and power cards are coming next.';
       }
@@ -1746,7 +1742,7 @@ export class MultiplayerRoomManager {
         const triviaMatch: InternalSoccerMatch = {
           kind: 'soccer',
           league: effectiveLeague,
-          ruleIds: [TRIVIA_MODE_DEF.id],
+          ruleIds: [modeDef.id],
           turnNumber: 1,
           maxTurns: MAX_SOCCER_TURNS,
           activeSeatIndex: firstSeatIndex,
@@ -5691,6 +5687,7 @@ export class MultiplayerRoomManager {
         league: match.league,
         availablePool: trv.availablePool,
         formation: nextFrm,
+        pitchSlots: nextSm.pitchSlots,
         seatUsedQuestionIds: nextUsed,
       });
       const anyDiff = avail.EASY.available || avail.MEDIUM.available || avail.HARD.available;
@@ -5703,7 +5700,7 @@ export class MultiplayerRoomManager {
           const sc = scoreSinglePlayerSquad({
             pitchSlots: sm.pitchSlots,
             formation: resolveFormation(sm.formationId),
-            mode: TRIVIA_MODE_DEF,
+            mode: getSoccerModeDef(match.ruleIds, match.league),
             league: match.league,
             specialCard: match.specialCard,
             powerState: this.ensureSeatPowerState(sm),
@@ -5789,6 +5786,7 @@ export class MultiplayerRoomManager {
           league: match.league,
           availablePool: trv.availablePool,
           formation: resolveFormation(sm.formationId),
+          pitchSlots: sm.pitchSlots,
           seatUsedQuestionIds: new Set<string>(),
         })[difficulty].available;
       });
@@ -6015,6 +6013,7 @@ export class MultiplayerRoomManager {
         league: match.league,
         availablePool: trv.availablePool,
         formation: frm,
+        pitchSlots: sm.pitchSlots,
         seatUsedQuestionIds: seatUsed,
       });
       if (!availability[diff]?.available) {
@@ -6097,7 +6096,7 @@ export class MultiplayerRoomManager {
         if (trv.activeQuestion.question.difficulty !== 'HARD') {
           return 'Hot Rush is only for Hard questions.';
         }
-        if (getTriviaHotRushPool(trv.availablePool, frm, match.specialCard).length === 0) {
+        if (getTriviaHotRushPool(trv.availablePool, frm, match.specialCard, sm.pitchSlots).length === 0) {
           return 'No hot teammates left to win.';
         }
       }
@@ -6168,6 +6167,7 @@ export class MultiplayerRoomManager {
         ? drawTriviaHotRushPlayer({
             availablePool: trv.availablePool,
             formation: frm,
+            pitchSlots: sm.pitchSlots,
             specialCard: match.specialCard,
           })
         : null;
@@ -6183,6 +6183,7 @@ export class MultiplayerRoomManager {
           availablePool: trv.availablePool,
           difficulty: q.difficulty,
           formation: frm,
+          pitchSlots: sm.pitchSlots,
           specialCard: match.specialCard,
           currentHotTeammatesCount: currentMetrics.specialTeammatesCount,
         });
@@ -6223,8 +6224,9 @@ export class MultiplayerRoomManager {
         return 'Invalid pitch slot selected.';
       }
       const slotPos = extractTriviaSlotPosition(msg.slotKey);
+      const chosenLabel = getPositionLabel(chosen.position, isCricketLeague(match.league));
       if (slotPos !== chosen.position) {
-        return `${chosen.name} (${chosen.position}) can only replace a ${chosen.position} slot.`;
+        return `${chosen.name} can only replace a player in the same position (${chosenLabel}).`;
       }
       const duplicateInSquad = Object.entries(sm.pitchSlots).some(
         ([k, existing]) =>
@@ -6238,6 +6240,7 @@ export class MultiplayerRoomManager {
       }
 
       const displaced = sm.pitchSlots[msg.slotKey];
+      if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, chosen)) return OVERSEAS_LIMIT_MESSAGE;
       sm.pitchSlots[msg.slotKey] = chosen;
 
       // Return the 2 unselected rewards and the displaced non-Legend player back to the available pool
@@ -6259,11 +6262,11 @@ export class MultiplayerRoomManager {
         kind: 'TRANSFER',
         incomingName: chosen.name,
         outgoingName: displaced?.name ?? null,
-        message: `${actorName} signed ${chosen.name} (${chosen.position}) replacing ${displaced?.name ?? msg.slotKey}!`,
+        message: `${actorName} signed ${chosen.name} (${chosenLabel}) replacing ${displaced?.name ?? msg.slotKey}!`,
         timestamp: Date.now(),
       };
       match.logs.unshift(
-        `⚡ ${actorName} signed ${chosen.name} (${chosen.position}) for ${displaced?.name ?? msg.slotKey}!`
+        `⚡ ${actorName} signed ${chosen.name} (${chosenLabel}) for ${displaced?.name ?? msg.slotKey}!`
       );
       match.logs = match.logs.slice(0, 14);
 
@@ -6321,7 +6324,7 @@ export class MultiplayerRoomManager {
     const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true, true);
     const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
     const evalsMap = evaluateAllPowerCards(
-      TRIVIA_MODE_DEF,
+      getSoccerModeDef(match.ruleIds, match.league),
       match.league,
       metrics,
       powerState,
@@ -6352,7 +6355,7 @@ export class MultiplayerRoomManager {
         continue;
       }
       const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
-        TRIVIA_MODE_DEF,
+        getSoccerModeDef(match.ruleIds, match.league),
         match.league,
         ev.id
       );
@@ -6443,7 +6446,7 @@ export class MultiplayerRoomManager {
       const sc = scoreSinglePlayerSquad({
         pitchSlots: sm.pitchSlots,
         formation: frm,
-        mode: TRIVIA_MODE_DEF,
+        mode: getSoccerModeDef(match.ruleIds, match.league),
         league: match.league,
         specialCard: match.specialCard,
         powerState: this.ensureSeatPowerState(sm),
@@ -6457,6 +6460,7 @@ export class MultiplayerRoomManager {
         league: match.league,
         availablePool: trv.availablePool,
         formation: frm,
+        pitchSlots: sm.pitchSlots,
         seatUsedQuestionIds: new Set(trv.seatUsedQuestionIds[seatIndex] ?? []),
       });
       const chosenDiff = chooseTriviaBotDifficulty({
@@ -6481,7 +6485,7 @@ export class MultiplayerRoomManager {
       const sc = scoreSinglePlayerSquad({
         pitchSlots: sm.pitchSlots,
         formation: frm,
-        mode: TRIVIA_MODE_DEF,
+        mode: getSoccerModeDef(match.ruleIds, match.league),
         league: match.league,
         specialCard: match.specialCard,
         powerState: this.ensureSeatPowerState(sm),
@@ -6495,6 +6499,7 @@ export class MultiplayerRoomManager {
         league: match.league,
         availablePool: trv.availablePool,
         formation: frm,
+        pitchSlots: sm.pitchSlots,
         seatUsedQuestionIds: new Set(trv.seatUsedQuestionIds[seatIndex] ?? []),
       });
       const chosenDiff = chooseTriviaBotDifficulty({
@@ -7744,6 +7749,7 @@ export class MultiplayerRoomManager {
                   league: m.league,
                   availablePool: trv.availablePool,
                   formation: myFrm,
+                  pitchSlots: mySm.pitchSlots,
                   seatUsedQuestionIds: myUsedSet,
                 });
 
@@ -7773,7 +7779,7 @@ export class MultiplayerRoomManager {
                         hotRushOn: trv.activeQuestion.hotRushOn === true,
                         hotRushAvailable:
                           trv.activeQuestion.question.difficulty === 'HARD' &&
-                          getTriviaHotRushPool(trv.availablePool, myFrm, m.specialCard).length > 0,
+                          getTriviaHotRushPool(trv.availablePool, myFrm, m.specialCard, mySm.pitchSlots).length > 0,
                         hintText: trv.activeQuestion.hintUsedThisTurn
                           ? trv.activeQuestion.question.hint
                           : null,

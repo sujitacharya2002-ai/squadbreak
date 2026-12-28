@@ -41,7 +41,7 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'cricket',
     name: 'Cricket',
-    tagline: '2 game modes',
+    tagline: '3 game modes',
     photo: `${ART}/sport-cricket.webp`,
     backdrop: `${ART}/cricket-night.jpg`,
     accentColor: '#2EE8B5',

@@ -15,7 +15,7 @@ import {
   resolveFormation,
 } from '../data/gddData';
 import {
-  MYSTERY_POWER_CARDS,
+  getMultiplayerSoccerModeDef,
   TRIVIA_MODE_DEF,
 } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
@@ -28,6 +28,7 @@ import {
   TRIVIA_RULES,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
+import { fitsOverseasLimit } from '../data/cricketMatch';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import {
@@ -48,12 +49,15 @@ import {
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
+import { getFormationVisualRows, getRowCounts, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
 import { useFormationDraw, useSquadReveal } from '../hooks/useMatchOpening';
 import { GameViewport } from './GameViewport';
-import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
+import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
+import { CricketGround } from './CricketPitch';
+import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
+import { SquadRulesPage } from './SquadRulesPage';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
-import { AUCTION_POWER_CARD_ART, SpecPowerTradingCard } from './PowerTradingCard';
+import { AUCTION_POWER_CARD_ART, getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
@@ -64,7 +68,7 @@ import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { MatchResults, type MatchResultRow } from './MatchResults';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
-import { TriviaPanel, triviaPositionLabel } from './TriviaPanel';
+import { TriviaPanel } from './TriviaPanel';
 
 const ARENA_TEXT = 'text-[clamp(12px,calc(1.02*var(--vw)),17px)]';
 
@@ -100,6 +104,10 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   browserFs,
 }) => {
   const trivia = sm.triviaState;
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
+  const teamWord = useTeamWord();
+  const modeDef = getMultiplayerSoccerModeDef('mode-trivia', sm.league);
   const isEnded = room.status === 'ENDED';
   const isMyTurn = !isEnded && sm.activeSeatIndex === sm.mySeatIndex;
   const myRematchVoted = room.rematchVotes.includes(sm.mySeatIndex);
@@ -146,7 +154,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     wasRevealing.current = squadRevealing;
   }, [squadRevealing, kickingOff, sendWs]);
 
-  // Each match opens with the manager's formation, face down
+  // Each match opens with the manager's formation, face down, or cricket's rules
   const resetFormationDraw = formationDraw.reset;
   useEffect(() => {
     resetFormationDraw();
@@ -168,7 +176,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     [myFormationSpec]
   );
   const formationRowCounts = useMemo(
-    () => visualRows.map((row) => row.indices.length),
+    () => getRowCounts(visualRows),
     [visualRows]
   );
 
@@ -204,7 +212,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
       scoreSinglePlayerSquad({
         pitchSlots: sm.myPitchSlots,
         formation: myFormationSpec,
-        mode: TRIVIA_MODE_DEF,
+        mode: modeDef,
         league: sm.league,
         specialCard: sm.specialCard,
         powerState: myPowerState,
@@ -212,7 +220,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
         unavailablePool: matchUnavailablePool,
         hotPlayerUnlocked: true,
       }),
-    [sm.myPitchSlots, myFormationSpec, sm.league, sm.specialCard, myPowerState, matchUnavailablePool]
+    [sm.myPitchSlots, myFormationSpec, modeDef, sm.league, sm.specialCard, myPowerState, matchUnavailablePool]
   );
 
   const squadPoints = myLiveScore.totalMatchPoints;
@@ -275,6 +283,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     }
     const slotPos = extractSlotPositionFromKey(slotKey);
     if (slotPos !== selectedRewardCard.position) return;
+    if (!fitsOverseasLimit(Object.values(sm.myPitchSlots), sm.myPitchSlots[slotKey], selectedRewardCard)) return;
     playCardPlace(settings.soundEnabled);
     sendWs({
       type: 'TRIVIA_SELECT_REWARD_AND_REPLACE',
@@ -288,7 +297,8 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     const ev = myLiveScore.powerEvals[powerId];
     if (!ev) return;
     const def = POWER_CARD_BY_ID[powerId];
-    if (def.category === 'BONUS') {
+    // Cricket's bonus points are added by themselves, so its cards only open to show what they need
+    if (def.category === 'BONUS' && !cricket) {
       if (!canUsePowerCards || ev.status !== 'READY') return;
       playCardPlace(settings.soundEnabled);
       sendWs({ type: 'SOCCER_ACTIVATE_BONUS_POWER', powerId });
@@ -518,7 +528,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 </div>
               ) : (
                 <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
-                  Need 3 {sm.specialCard?.club ?? 'Hot Club'} teammates
+                  Need 3 {sm.specialCard?.club ?? `Hot ${teamWord}`} teammates
                 </div>
               )}
             </ArenaPanel>
@@ -533,27 +543,29 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                   : 'border-[#2563EB]/75 shadow-[0_12px_36px_rgba(2,10,36,0.75)]'
               }`}
             >
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-                <img
-                  src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
-                  alt=""
-                  className="w-full h-full object-cover object-[50%_72%] brightness-[1.06] contrast-[1.12] saturate-[1.24]"
-                />
-                <svg viewBox="0 0 800 620" preserveAspectRatio="none" className="absolute inset-0 w-full h-full opacity-35">
-                  <g fill="none" stroke="#EAFBF1" strokeWidth="1.8">
-                    <rect x="18" y="16" width="764" height="588" />
-                    <line x1="18" y1="310" x2="782" y2="310" />
-                    <circle cx="400" cy="310" r="68" />
-                    <rect x="235" y="16" width="330" height="92" />
-                    <rect x="235" y="512" width="330" height="92" />
-                  </g>
-                </svg>
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
-              </div>
+              {cricket ? (
+                <CricketGround />
+              ) : (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+                  <img
+                    src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
+                    alt=""
+                    className="w-full h-full object-cover object-[50%_72%] brightness-[1.06] contrast-[1.12] saturate-[1.24]"
+                  />
+                  <svg viewBox="0 0 800 620" preserveAspectRatio="none" className="absolute inset-0 w-full h-full opacity-35">
+                    <g fill="none" stroke="#EAFBF1" strokeWidth="1.8">
+                      <rect x="18" y="16" width="764" height="588" />
+                      <line x1="18" y1="310" x2="782" y2="310" />
+                      <circle cx="400" cy="310" r="68" />
+                      <rect x="235" y="16" width="330" height="92" />
+                      <rect x="235" y="512" width="330" height="92" />
+                    </g>
+                  </svg>
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
+                </div>
+              )}
 
-              <div aria-label={`Formation ${myFormationSpec.code}`} className="sb-auction-formation-tag">
-                {myFormationSpec.code}
-              </div>
+              <SquadTag league={sm.league} formationCode={myFormationSpec.code} squad={sm.myPitchSlots} />
 
               <div ref={pitchContainerRef} className="relative z-10 flex-1 min-h-0 w-full overflow-hidden">
                 <FormationRows
@@ -566,7 +578,9 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                   renderSlot={(row, index) => {
                     const slotKey = `${row.pos}-${index}`;
                     const card = sm.myPitchSlots[slotKey];
-                    const target = selectingSlot?.position === row.pos;
+                    const target =
+                      selectingSlot?.position === row.pos &&
+                      fitsOverseasLimit(Object.values(sm.myPitchSlots), card, selectingSlot);
                     return (
                       <div
                         key={slotKey}
@@ -601,7 +615,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                           />
                         ) : (
                           <div className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/50 bg-[#041236]/80 flex items-center justify-center font-mono text-xs font-bold text-sky-200">
-                            {triviaPositionLabel(row.pos)}
+                            {positionLabel(row.pos)}
                           </div>
                         )}
                         {target && (
@@ -619,7 +633,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             <div className="h-full min-h-0 min-w-0 rounded-b-xl border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                 <div className="sb-auction-power-row flex flex-nowrap items-center">
-                  {MYSTERY_POWER_CARDS.map((powerId) => {
+                  {modeDef.allowedPowerCards.map((powerId) => {
                     const evaluation = myLiveScore.powerEvals[powerId];
                     const raw = evaluation?.status ?? 'UNAVAILABLE';
                     const usable = raw === 'READY' || raw === 'SELECTING';
@@ -635,6 +649,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                         <SpecPowerTradingCard
                           powerId={powerId}
                           runtimeStatus={status}
+                          chip={cricket ? getPowerCardChip(evaluation, canUsePowerCards) : undefined}
                           progressText={evaluation?.progressText}
                           tooltip={evaluation?.disabledReason ?? POWER_CARD_BY_ID[powerId]?.title}
                           backgroundImage={AUCTION_POWER_CARD_ART[powerId]}
@@ -712,7 +727,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
                 <LazySpecPowerActivationModal
                   powerId={selectingPowerId}
                   evaluation={effectiveEval}
-                  mode={TRIVIA_MODE_DEF}
+                  mode={modeDef}
                   league={sm.league}
                   pitchSlots={sm.myPitchSlots}
                   formation={myFormationSpec}
@@ -741,8 +756,18 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
           />
         )}
 
-        {/* DRAW YOUR FORMATION, BEFORE THE MATCH */}
-        {showFormation && (
+        {/* BEFORE THE MATCH: draw your formation. Every cricket squad has the same shape, so it shows the rules instead */}
+        {showFormation && cricket && (
+          <SquadRulesPage
+            mode="trivia"
+            league={sm.league}
+            onKickoff={() => {
+              playCardPlace(settings.soundEnabled);
+              setShowFormation(false);
+            }}
+          />
+        )}
+        {showFormation && !cricket && (
           <FormationRevealStage
             asOverlay
             league={sm.league}

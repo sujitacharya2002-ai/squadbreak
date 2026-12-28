@@ -243,8 +243,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
   const [mode, setMode] = useState<RulebookMode>(initialMode);
   const teamWord = useTeamWord();
   const cricketLeague = useCricketLeague();
-  // Cricket is played in Auction and Mystery, with its own power cards
-  const modes = (Object.keys(MODES) as RulebookMode[]).filter((id) => !cricketLeague || id !== 'trivia');
+  const modes = Object.keys(MODES) as RulebookMode[];
   const powerCards = cricketLeague
     ? getMultiplayerSoccerModeDef('mode-mystery', CRICKET_LEAGUE_NAMES[cricketLeague]).allowedPowerCards
     : MYSTERY_POWER_CARDS;

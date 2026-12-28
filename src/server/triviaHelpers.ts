@@ -18,7 +18,8 @@ import {
   type TriviaBotSkill,
   type TriviaDifficulty,
 } from '../config/triviaConfig.ts';
-import { getTriviaQuestionPool } from './triviaQuestionBank.ts';
+import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch.ts';
+import { getTriviaQuestionPool } from './triviaQuestions.ts';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -52,7 +53,8 @@ export function getFormationPositionsSet(formation: FormationSpec): Set<Position
 export function canSatisfyTriviaRewardPool(
   availablePool: PlayerCard[],
   difficulty: TriviaDifficulty,
-  formation: FormationSpec
+  formation: FormationSpec,
+  pitchSlots: Record<string, PlayerCard | null>
 ): boolean {
   const required = TRIVIA_REWARD_DISTRIBUTIONS[difficulty];
   const validPositions = getFormationPositionsSet(formation);
@@ -65,7 +67,7 @@ export function canSatisfyTriviaRewardPool(
   };
   for (const card of availablePool) {
     if (isLegendCard(card)) continue;
-    if (!validPositions.has(card.position)) continue;
+    if (!validPositions.has(card.position) || !hasPlaceForPlayer(pitchSlots, card)) continue;
     const rarity = getCardRarityKey(card);
     counts[rarity] = (counts[rarity] ?? 0) + 1;
   }
@@ -83,6 +85,7 @@ export function computeTriviaDifficultyAvailability(params: {
   league: LeagueName;
   availablePool: PlayerCard[];
   formation: FormationSpec;
+  pitchSlots: Record<string, PlayerCard | null>;
   seatUsedQuestionIds: Set<string>;
 }): Record<TriviaDifficulty, { available: boolean; reason?: string }> {
   const out = {} as Record<TriviaDifficulty, { available: boolean; reason?: string }>;
@@ -93,7 +96,7 @@ export function computeTriviaDifficultyAvailability(params: {
       out[diff] = { available: false, reason: 'No unused questions remain' };
       continue;
     }
-    const hasRewards = canSatisfyTriviaRewardPool(params.availablePool, diff, params.formation);
+    const hasRewards = canSatisfyTriviaRewardPool(params.availablePool, diff, params.formation, params.pitchSlots);
     if (!hasRewards) {
       out[diff] = { available: false, reason: 'Required rarity pool exhausted' };
       continue;
@@ -113,13 +116,16 @@ export function drawTriviaRewardPlayers(params: {
   availablePool: PlayerCard[];
   difficulty: TriviaDifficulty;
   formation: FormationSpec;
+  pitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   currentHotTeammatesCount: number;
 }): { options: PlayerCard[]; remainingPool: PlayerCard[] } | null {
   const required = [...TRIVIA_REWARD_DISTRIBUTIONS[params.difficulty]];
   const validPositions = getFormationPositionsSet(params.formation);
   const eligible = shuffle(
-    params.availablePool.filter((c) => !isLegendCard(c) && validPositions.has(c.position))
+    params.availablePool.filter(
+      (c) => !isLegendCard(c) && validPositions.has(c.position) && hasPlaceForPlayer(params.pitchSlots, c)
+    )
   );
 
   const chosen: PlayerCard[] = [];
@@ -190,12 +196,17 @@ export function drawTriviaRewardPlayers(params: {
 export function getTriviaHotRushPool(
   availablePool: PlayerCard[],
   formation: FormationSpec,
-  specialCard: PlayerCard | null
+  specialCard: PlayerCard | null,
+  pitchSlots: Record<string, PlayerCard | null>
 ): PlayerCard[] {
   if (!specialCard) return [];
   const validPositions = getFormationPositionsSet(formation);
   return availablePool.filter(
-    (c) => !isLegendCard(c) && validPositions.has(c.position) && isSpecialPlayerTeammate(c, specialCard)
+    (c) =>
+      !isLegendCard(c) &&
+      validPositions.has(c.position) &&
+      isSpecialPlayerTeammate(c, specialCard) &&
+      hasPlaceForPlayer(pitchSlots, c)
   );
 }
 
@@ -204,8 +215,11 @@ export function drawTriviaHotRushPlayer(params: {
   availablePool: PlayerCard[];
   formation: FormationSpec;
   specialCard: PlayerCard | null;
+  pitchSlots: Record<string, PlayerCard | null>;
 }): { options: PlayerCard[]; remainingPool: PlayerCard[] } | null {
-  const [card] = shuffle(getTriviaHotRushPool(params.availablePool, params.formation, params.specialCard));
+  const [card] = shuffle(
+    getTriviaHotRushPool(params.availablePool, params.formation, params.specialCard, params.pitchSlots)
+  );
   if (!card) return null;
   return { options: [card], remainingPool: params.availablePool.filter((c) => c.athleteId !== card.athleteId) };
 }
@@ -292,6 +306,7 @@ export function chooseTriviaBotRewardReplacement(params: {
     const candidateIsTm = isSpecialPlayerTeammate(candidate, params.specialCard);
     for (const [slotKey, existing] of Object.entries(params.pitchSlots)) {
       if (extractTriviaSlotPosition(slotKey) !== candidate.position) continue;
+      if (!fitsOverseasLimit(Object.values(params.pitchSlots), existing, candidate)) continue;
       if (!existing) {
         const gain = candidate.points + (candidateIsTm && needTeammates ? 40 : 0);
         if (!best || gain > best.gain) {

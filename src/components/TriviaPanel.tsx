@@ -14,11 +14,10 @@ import type {
   TriviaPrivateQuestionState,
   TriviaPublicOutcome,
 } from '../types/multiplayer';
+import { usePositionLabel, useTeamWord } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 
 const DIFFICULTIES: readonly TriviaDifficulty[] = ['EASY', 'MEDIUM', 'HARD'];
-
-export const triviaPositionLabel = (position: string) => (position === 'ATK' ? 'ATT' : position);
 
 /** Milliseconds left on the server's clock, refreshed only inside the clock so the pitch doesn't redraw. */
 function useTimeLeft(expiresAt: number, serverNow: number | undefined, active: boolean) {
@@ -140,6 +139,7 @@ interface TriviaPanelProps {
  */
 export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const { sm, trivia, isMyTurn, activeName } = props;
+  const positionLabel = usePositionLabel();
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
   const kickingOff = phase === 'KICKOFF';
@@ -270,7 +270,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
           </span>
         </div>
         <TriviaTitle>
-          {chosen ? `Tap a glowing ${triviaPositionLabel(chosen.position)}` : 'Pick your player'}
+          {chosen ? `Tap a glowing ${positionLabel(chosen.position)}` : 'Pick your player'}
         </TriviaTitle>
         {hotRush ? (
           <div className="trv-hot-card">
@@ -297,7 +297,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
                   <span className="trv-reward-text">
                     <strong>{card.name}</strong>
                     <span>
-                      {triviaPositionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
+                      {positionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
                     </span>
                     {teammate && <em>Hot teammate</em>}
                   </span>
@@ -420,6 +420,7 @@ const TriviaQuestion: React.FC<{
   interceptedFrom: string | null;
   onSubmit: () => void;
 }> = ({ question, draft, onDraft, lifelines, interceptedFrom, onSubmit }) => {
+  const teamWord = useTeamWord();
   const team = question.answerKind === 'TEAM';
   return (
     <form
@@ -470,8 +471,8 @@ const TriviaQuestion: React.FC<{
         maxLength={120}
         value={draft}
         onChange={(event) => onDraft(event.target.value)}
-        placeholder={team ? 'Type the club' : 'Type the player'}
-        aria-label={team ? 'Club name' : 'Player name'}
+        placeholder={team ? `Type the ${teamWord}` : 'Type the player'}
+        aria-label={team ? `${teamWord[0].toUpperCase()}${teamWord.slice(1)} name` : 'Player name'}
       />
       {lifelines}
     </form>
