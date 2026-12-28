@@ -1,10 +1,8 @@
 import {
   NFL11_DEFENSIVE_POSITIONS,
   NFL11_DESIGNATED_PRO_BOWL_SEASON,
-  NFL11_HOT_TEAMMATES_REQUIRED,
   NFL11_LINEUP_SIZE,
   NFL11_POWER_CARDS,
-  NFL11_POWER_CARD_BY_ID,
   NFL11_SLOT_BY_ID,
   NFL11_SLOT_IDS,
 } from '../data/nfl11Config.ts';
@@ -13,7 +11,6 @@ import type {
   Nfl11Player,
   Nfl11PowerCardId,
   Nfl11PowerCardStatus,
-  Nfl11ScoreBreakdown,
   Nfl11SlotId,
 } from '../types/nfl11.ts';
 
@@ -458,75 +455,4 @@ export function evaluateNfl11PowerCards(
       }
     }
   });
-}
-
-export function calculateNfl11Score(
-  slots: Nfl11LineupSlots,
-  activatedPowerIds: readonly Nfl11PowerCardId[],
-  hotPlayer: Nfl11Player | null,
-  targetScore: number,
-  extraBonusPoints = 0
-): Nfl11ScoreBreakdown {
-  const validation = validateNfl11Lineup(slots);
-  const seenIds = new Set<string>();
-  let basePoints = 0;
-
-  const hotTeammateSlotIds: Nfl11SlotId[] = [];
-  const hotFranchiseId = hotPlayer?.franchise_id ?? null;
-
-  for (const slotId of NFL11_SLOT_IDS) {
-    const p = slots[slotId];
-    if (!p) continue;
-    if (!seenIds.has(p.player_id)) {
-      seenIds.add(p.player_id);
-      basePoints += p.base_points;
-    }
-    if (
-      hotPlayer &&
-      hotFranchiseId &&
-      p.is_active &&
-      !p.is_legend &&
-      p.player_id !== hotPlayer.player_id &&
-      p.franchise_id === hotFranchiseId
-    ) {
-      hotTeammateSlotIds.push(slotId);
-    }
-  }
-
-  const uniqueActivated = Array.from(new Set(activatedPowerIds));
-  const activatedBonusPowerIds: Nfl11PowerCardId[] = [];
-  const activatedTradePowerIds: Nfl11PowerCardId[] = [];
-  let powerBonusPoints = 0;
-
-  for (const pid of uniqueActivated) {
-    const def = NFL11_POWER_CARD_BY_ID[pid];
-    if (!def) continue;
-    if (def.category === 'BONUS') {
-      activatedBonusPowerIds.push(pid);
-      powerBonusPoints += def.bonusPoints;
-    } else {
-      activatedTradePowerIds.push(pid);
-    }
-  }
-
-  const totalScore = basePoints + powerBonusPoints + extraBonusPoints;
-  const hotTeammateCount = hotTeammateSlotIds.length;
-  const hotRequirementMet = hotTeammateCount >= NFL11_HOT_TEAMMATES_REQUIRED;
-  const canFinishMatch = validation.isValid && totalScore >= targetScore && hotRequirementMet;
-
-  return {
-    basePoints,
-    powerBonusPoints,
-    extraBonusPoints,
-    totalScore,
-    filledCount: validation.filledCount,
-    isValidLineup: validation.isValid,
-    hasDuplicates: validation.hasDuplicates,
-    hotTeammateCount,
-    hotTeammateSlotIds,
-    hotRequirementMet,
-    canFinishMatch,
-    activatedBonusPowerIds,
-    activatedTradePowerIds,
-  };
 }

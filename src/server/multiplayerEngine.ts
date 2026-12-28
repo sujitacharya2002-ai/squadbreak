@@ -128,18 +128,6 @@ import {
   OVERSEAS_LIMIT_MESSAGE,
 } from '../data/cricketMatch.ts';
 import type { SharedSportModeId } from '../data/sportsConfig.ts';
-import type { Nfl11MatchSnapshot } from '../types/nfl11.ts';
-import {
-  buildNfl11MatchSnapshot,
-  endNfl11Match,
-  getNfl11MarketVersion,
-  getNfl11TurnExpiresAt,
-  handleNfl11TurnTimeout,
-  createNfl11Match,
-  executeNfl11BotStep,
-  handleNfl11Action,
-  type InternalNfl11Match,
-} from './nfl11MatchManager.ts';
 
 const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
 const VALID_SHARED_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
@@ -162,31 +150,33 @@ import {
   pickTriviaQuestion,
   type ServerTriviaQuestion,
 } from './triviaQuestions.ts';
+import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
+import type { SquadMatch } from '../types/squad.ts';
 import {
-  buildNba10MatchSnapshot,
-  getNba10MarketVersion,
-  getNba10MatchEndsAt,
-  createNba10Match,
-  endNba10Match,
-  executeNba10BotStep,
-  getNba10TurnExpiresAt,
-  handleNba10Action,
-  handleNba10TurnTimeout,
-  type InternalNba10Match,
-} from './nba10MatchManager.ts';
+  buildSquadSnapshot,
+  createSquadMatch,
+  executeSquadBotStep,
+  getSquadExpiresAt,
+  getSquadMarketVersion,
+  getSquadScore,
+  getWaitingSeat,
+  handleSquadAction,
+  skipSquadManager,
+  type InternalSquadMatch,
+} from './squadMatchManager.ts';
 import {
-  buildNba10TriviaState,
-  createNba10TriviaMatch,
-  executeNba10TriviaBotStep,
-  getNba10TriviaBotTurn,
-  getNba10TriviaExpiresAt,
-  handleNba10TriviaAction,
-  handleNba10TriviaTimeout,
-  isNba10Trivia,
-} from './nba10Trivia.ts';
-import { calculateNba10Score } from '../engine/nba10Engine.ts';
-import { NBA10_AUCTION_CONFIG, NBA10_DEFAULT_AUCTION_PRICES, NBA10_MAX_PLAYERS } from '../data/nba10Config.ts';
-import type { Nba10MatchSnapshot } from '../types/nba10.ts';
+  buildSquadTriviaState,
+  createSquadTriviaMatch,
+  executeSquadTriviaBotStep,
+  getSquadTriviaBotTurn,
+  getSquadTriviaExpiresAt,
+  getTriviaWaitingSeats,
+  handleSquadTriviaAction,
+  handleSquadTriviaTimeout,
+  isSquadTrivia,
+  skipTriviaManager,
+} from './squadTrivia.ts';
+import { NBA10_MAX_PLAYERS } from '../data/nba10Config.ts';
 import {
   chooseTriviaBotDifficulty,
   chooseTriviaBotRewardReplacement,
@@ -203,6 +193,10 @@ import {
 const HOT_RUSH_RESULT_MS = 1_800;
 /** How long a rival manager takes to place its Hot Rush teammate. */
 const HOT_RUSH_BOT_MS = 1_800;
+/** How long a rival thinks in NBA and NFL matches. */
+const SQUAD_BOT_MS = 1_000;
+/** A short pause before the turn of a manager who has been gone for a while is skipped. */
+const SKIP_ABSENT_MANAGER_MS = 1_500;
 const SNATCH_BUSY_MESSAGE = 'A Snatch swap is being decided. Try again in a moment.';
 /** How long a manager has to choose who leaves after a Snatch before the game chooses. */
 const SNATCH_CHOICE_MS = 30_000;
@@ -363,6 +357,8 @@ interface InternalSeat {
   isBot: boolean;
   ready: boolean;
   connected: boolean;
+  /** When a person left the match, while they are away */
+  disconnectedAt?: number;
   formationId: string;
 }
 
@@ -550,7 +546,7 @@ interface InternalRoom {
   leaderboard: RoomLeaderboardEntry[];
   config: MultiplayerRoomConfig;
   seats: InternalSeat[];
-  match: InternalSoccerMatch | InternalNbaMatch | InternalNba10Match | InternalNfl11Match | null;
+  match: InternalSoccerMatch | InternalNbaMatch | InternalSquadMatch | null;
   createdAt: number;
   updatedAt: number;
   botTimer: ReturnType<typeof setTimeout> | null;
@@ -649,6 +645,12 @@ export class MultiplayerRoomManager {
           hotRushCloseTimer: null,
           snatchTimer: null,
         };
+        const squadMatch = room.match?.kind === 'nba10' || room.match?.kind === 'nfl11' ? room.match : null;
+        if (squadMatch && !squadMatch.hotPlayer) {
+          // Saved before NBA and NFL matches got the rules of the soccer modes
+          room.match = null;
+          room.status = 'LOBBY';
+        }
         if (room.match && room.match.kind === 'soccer') {
           const smMap = room.match.seatMatches || {};
           for (const key of Object.keys(smMap)) {
@@ -827,11 +829,8 @@ export class MultiplayerRoomManager {
 
   public getAuctionMarketVersion(code: string): number | null {
     const room = this.rooms.get(code);
-    if (room?.match?.kind === 'nba10') {
-      return room.match.mode === 'AUCTION' ? getNba10MarketVersion(room.match) : null;
-    }
-    if (room?.match?.kind === 'nfl11') {
-      return room.match.mode === 'AUCTION' ? getNfl11MarketVersion(room.match) : null;
+    if (room?.match?.kind === 'nba10' || room?.match?.kind === 'nfl11') {
+      return room.match.mode === 'AUCTION' ? getSquadMarketVersion(room.match) : null;
     }
     if (!room?.match || room.match.kind !== 'soccer' || !room.match.auctionData) return null;
     return this.getAuctionMarketListings(room.match).version;
@@ -1015,14 +1014,10 @@ export class MultiplayerRoomManager {
         nflModeId,
         maxPlayers: 4,
         fillWithBots: true,
-        auctionBudget: normalizeAuctionBudget(
-          params.auctionBudget ?? (sport === 'nba' ? NBA10_AUCTION_CONFIG.defaultStartingCoins : undefined)
-        ),
+        auctionBudget: normalizeAuctionBudget(params.auctionBudget),
         auctionPriceOverrides: params.auctionPriceOverrides
           ? normalizeAuctionRarityPrices(params.auctionPriceOverrides)
-          : sport === 'nba'
-            ? { ...NBA10_DEFAULT_AUCTION_PRICES }
-            : undefined,
+          : undefined,
       },
       seats: [hostSeat],
       match: null,
@@ -1170,6 +1165,7 @@ export class MultiplayerRoomManager {
     const seat = room.seats.find((s) => !s.isBot && s.playerToken === playerToken);
     if (!seat) return null;
     seat.connected = true;
+    delete seat.disconnectedAt;
     room.updatedAt = Date.now();
     if (room.status === 'PLAYING') {
       this.ensureHotRushTimers(room);
@@ -1197,14 +1193,22 @@ export class MultiplayerRoomManager {
     };
   }
 
+  /** A person has left a match, and may come back. */
+  private leaveSeat(room: InternalRoom, seat: InternalSeat) {
+    seat.connected = false;
+    seat.disconnectedAt = Date.now();
+    room.updatedAt = Date.now();
+    this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
+    const kind = room.match?.kind;
+    if (room.status === 'PLAYING' && (kind === 'nba10' || kind === 'nfl11')) this.scheduleTurnTimerIfNeeded(room);
+  }
+
   public markDisconnected(code: string, seatIndex: number) {
     const room = this.rooms.get(code);
     if (!room) return;
     const seat = room.seats.find((s) => s.seatIndex === seatIndex && !s.isBot);
     if (!seat) return;
-    seat.connected = false;
-    room.updatedAt = Date.now();
-    this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
+    this.leaveSeat(room, seat);
     this.onRoomChanged(code);
   }
 
@@ -1213,9 +1217,7 @@ export class MultiplayerRoomManager {
     if (!room) return;
     const seat = room.seats.find((s) => s.playerId === playerId && !s.isBot);
     if (!seat || !seat.connected) return;
-    seat.connected = false;
-    room.updatedAt = Date.now();
-    this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
+    this.leaveSeat(room, seat);
     this.onRoomChanged(code);
   }
 
@@ -1226,9 +1228,7 @@ export class MultiplayerRoomManager {
     if (!seat) return;
 
     if (room.status !== 'LOBBY') {
-      seat.connected = false;
-      room.updatedAt = Date.now();
-      this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
+      this.leaveSeat(room, seat);
       this.onRoomChanged(code);
       return;
     }
@@ -1518,70 +1518,21 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       this.scheduleTurnTimerIfNeeded(room);
       return null;
-    } else if (room.match.kind === 'nba10') {
-      const err = isNba10Trivia(room.match)
-        ? handleNba10TriviaAction(room.match, room.seats, seatIndex, msg)
-        : handleNba10Action(room.match, room.seats, seatIndex, msg);
-      if (err) return err;
-      this.afterNba10Step(room, room.match);
-      return null;
-    } else if (room.match.kind === 'nfl11') {
-      const err = handleNfl11Action(room.match, room.seats, seatIndex, msg);
-      if (err) return err;
-      this.afterNfl11Step(room, room.match);
-      return null;
-    } else {
+    } else if (room.match.kind === 'nba') {
       const err = this.handleNbaAction(room, room.match, seatIndex, msg);
       if (err) return err;
       if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(code);
       this.scheduleBotIfNeeded(room);
       return null;
+    } else {
+      const err = isSquadTrivia(room.match)
+        ? handleSquadTriviaAction(room.match, room.seats, seatIndex, msg)
+        : handleSquadAction(room.match, room.seats, seatIndex, msg);
+      if (err) return err;
+      this.afterSquadStep(room, room.match);
+      return null;
     }
-  }
-
-  private afterNfl11Step(room: InternalRoom, match: InternalNfl11Match) {
-    const ended = this.syncNfl11FinishState(room, match);
-    this.schedulePersistRooms(ended);
-    this.onRoomChanged(room.code);
-    this.scheduleBotIfNeeded(room);
-    this.scheduleTurnTimerIfNeeded(room);
-  }
-
-  private scheduleNfl11Timer(room: InternalRoom, match: InternalNfl11Match) {
-    const matchEndsAt = match.matchStartedAt + match.matchDurationSec * 1000;
-    const wakeAt = Math.min(matchEndsAt, getNfl11TurnExpiresAt(match));
-    room.turnTimer = setTimeout(() => {
-      room.turnTimer = null;
-      if (room.status !== 'PLAYING' || room.match !== match) return;
-      if (Date.now() >= matchEndsAt) {
-        endNfl11Match(match, room.seats, null, 'Time is up! Final standings locked.');
-      } else if (Date.now() >= getNfl11TurnExpiresAt(match)) {
-        handleNfl11TurnTimeout(match, room.seats);
-      }
-      this.afterNfl11Step(room, match);
-    }, Math.max(50, wakeAt - Date.now()));
-  }
-
-  private syncNfl11FinishState(room: InternalRoom, match: InternalNfl11Match): boolean {
-    if (match.status !== 'ENDED') return false;
-    room.status = 'ENDED';
-    if (!match.leaderboardRecorded) {
-      match.leaderboardRecorded = true;
-      const snap = buildNfl11MatchSnapshot(match, room.seats, room.seats[0]?.seatIndex ?? 0);
-      this.recordRoomLeaderboard(
-        room,
-        room.seats.map((s) => {
-          const sum = snap.seatSummaries.find((x) => x.seatIndex === s.seatIndex);
-          return {
-            seat: s,
-            score: sum?.totalScore ?? 0,
-            won: match.winnerSeatIndex === s.seatIndex,
-          };
-        })
-      );
-    }
-    return true;
   }
 
   private startMatchInternal(room: InternalRoom) {
@@ -1617,12 +1568,12 @@ export class MultiplayerRoomManager {
     room.status = 'PLAYING';
 
     if (room.config.sport === 'nfl') {
-      const mode = room.config.nflModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY';
-      room.match = createNfl11Match({
-        mode,
+      room.match = createSquadMatch({
+        kind: 'nfl11',
+        mode: room.config.nflModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY',
         seats: finalSeats,
-        auctionBudget: room.config.auctionBudget,
-        auctionPriceOverrides: room.config.auctionPriceOverrides,
+        startingCoins: room.config.auctionBudget,
+        prices: room.config.auctionPriceOverrides,
       });
       return;
     }
@@ -2114,63 +2065,69 @@ export class MultiplayerRoomManager {
         };
       }
     } else if (room.config.basketballModeId === 'mode-trivia') {
-      room.match = createNba10TriviaMatch(finalSeats);
+      room.match = createSquadTriviaMatch(finalSeats);
     } else {
-      room.match = createNba10Match({
+      room.match = createSquadMatch({
+        kind: 'nba10',
         mode: room.config.basketballModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY',
         seats: finalSeats,
-        auctionBudget: room.config.auctionBudget,
-        auctionPriceOverrides: room.config.auctionPriceOverrides,
+        startingCoins: room.config.auctionBudget,
+        prices: room.config.auctionPriceOverrides,
       });
     }
   }
 
-  /** After anything happens in an NBA match: close it if it ended, then tell everyone and set up what comes next. */
-  private afterNba10Step(room: InternalRoom, match: InternalNba10Match) {
-    if (match.status === 'ENDED') this.finishNba10Room(room, match);
+  private afterSquadStep(room: InternalRoom, match: InternalSquadMatch) {
+    if (match.status === 'ENDED') this.finishSquadRoom(room, match);
     else this.schedulePersistRooms();
     this.onRoomChanged(room.code);
     this.scheduleBotIfNeeded(room);
     this.scheduleTurnTimerIfNeeded(room);
   }
 
-  private finishNba10Room(room: InternalRoom, match: InternalNba10Match) {
+  private finishSquadRoom(room: InternalRoom, match: InternalSquadMatch) {
     room.status = 'ENDED';
     this.clearRoomTimers(room);
     if (!match.leaderboardRecorded) {
       match.leaderboardRecorded = true;
       this.recordRoomLeaderboard(
         room,
-        room.seats.map((seat) => {
-          const { slots, activatedPowerIds, hotPlayer } = match.seatStates[seat.seatIndex];
-          return {
-            seat,
-            score: calculateNba10Score(slots, activatedPowerIds, hotPlayer, match.targetScore).totalScore,
-            won: seat.seatIndex === match.winnerSeatIndex,
-          };
-        })
+        room.seats.map((seat) => ({
+          seat,
+          score: getSquadScore(match, seat.seatIndex).totalScore,
+          won: seat.seatIndex === match.winnerSeatIndex,
+        }))
       );
     }
     this.schedulePersistRooms(true);
   }
 
-  /** Waits for whichever comes first in an NBA match: the end of the turn or the end of the match. */
-  private scheduleNba10Timer(room: InternalRoom, match: InternalNba10Match) {
-    const matchEndsAt = getNba10MatchEndsAt(match) ?? Infinity;
-    const getTurnEndsAt = () =>
-      isNba10Trivia(match) ? (getNba10TriviaExpiresAt(match) ?? Infinity) : getNba10TurnExpiresAt(match);
-    const wakeAt = Math.min(matchEndsAt, getTurnEndsAt());
+  /** Waits for the end of the running clock, if there is one, and for a manager who has left while others still play. */
+  private scheduleSquadTimer(room: InternalRoom, match: InternalSquadMatch) {
+    const clockEndsAt = (isSquadTrivia(match) ? getSquadTriviaExpiresAt(match) : getSquadExpiresAt(match)) ?? Infinity;
+    const waitingFor = isSquadTrivia(match) ? getTriviaWaitingSeats(match) : [getWaitingSeat(match)];
+    const people = room.seats.filter((seat) => !seat.isBot);
+    const absent = people.some((seat) => seat.connected)
+      ? people.find((seat) => !seat.connected && waitingFor.includes(seat.seatIndex))
+      : undefined;
+    let skipAt = Infinity;
+    if (absent) {
+      absent.disconnectedAt ??= Date.now();
+      skipAt = Math.max(absent.disconnectedAt + SQUAD_ABSENT_MANAGER_SEC * 1000, Date.now() + SKIP_ABSENT_MANAGER_MS);
+    }
+    const wakeAt = Math.min(clockEndsAt, skipAt);
     if (wakeAt === Infinity) return;
     room.turnTimer = setTimeout(() => {
       room.turnTimer = null;
       if (room.status !== 'PLAYING' || room.match !== match) return;
-      if (Date.now() >= matchEndsAt) {
-        endNba10Match(match, room.seats, null, 'Time is up! Final standings locked.');
-      } else if (Date.now() >= getTurnEndsAt()) {
-        if (isNba10Trivia(match)) handleNba10TriviaTimeout(match, room.seats);
-        else handleNba10TurnTimeout(match, room.seats);
+      if (clockEndsAt <= skipAt) {
+        if (isSquadTrivia(match)) handleSquadTriviaTimeout(match, room.seats);
+        else skipSquadManager(match, room.seats);
+      } else if (absent && !absent.connected) {
+        if (isSquadTrivia(match)) skipTriviaManager(match, room.seats, absent.seatIndex);
+        else skipSquadManager(match, room.seats);
       }
-      this.afterNba10Step(room, match);
+      this.afterSquadStep(room, match);
     }, Math.max(50, wakeAt - Date.now()));
   }
 
@@ -2978,12 +2935,8 @@ export class MultiplayerRoomManager {
       room.turnTimer = null;
     }
     if (room.status !== 'PLAYING' || !room.match) return;
-    if (room.match.kind === 'nba10') {
-      this.scheduleNba10Timer(room, room.match);
-      return;
-    }
-    if (room.match.kind === 'nfl11') {
-      this.scheduleNfl11Timer(room, room.match);
+    if (room.match.kind === 'nba10' || room.match.kind === 'nfl11') {
+      this.scheduleSquadTimer(room, room.match);
       return;
     }
     if (room.match.kind !== 'soccer') return;
@@ -6790,47 +6743,23 @@ export class MultiplayerRoomManager {
   private scheduleBotIfNeeded(room: InternalRoom) {
     if (room.status !== 'PLAYING' || !room.match) return;
 
-    if (room.match.kind === 'nfl11') {
-      const nfl = room.match;
-      if (nfl.pendingSnatch) {
-        // The other managers wait while someone chooses who leaves in a Snatch
-        if (room.botTimer) clearTimeout(room.botTimer);
-        room.botTimer = null;
-        return;
-      }
-      const actorSeatIndex =
-        nfl.mode === 'AUCTION' && nfl.auctionActiveLot
-          ? nfl.auctionActiveLot.phase === 'BIDDING'
-            ? nfl.auctionActiveLot.activeBidderSeatIndex
-            : nfl.auctionActiveLot.winnerSeatIndex
-          : nfl.mode === 'AUCTION'
-            ? nfl.auctionNominatorSeatIndex
-            : nfl.activeSeatIndex;
-      const actorSeat =
-        actorSeatIndex !== null ? room.seats.find((s) => s.seatIndex === actorSeatIndex) : undefined;
-      if (!actorSeat || !actorSeat.isBot) return;
-      if (room.botTimer) clearTimeout(room.botTimer);
-      const delayMs = nfl.mode === 'AUCTION' ? 950 : 1050;
-      room.botTimer = setTimeout(() => {
-        room.botTimer = null;
-        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'nfl11') return;
-        executeNfl11BotStep(room.match, room.seats, actorSeat.seatIndex);
-        this.afterNfl11Step(room, room.match);
-      }, delayMs);
-      return;
-    }
-
-    if (room.match.kind === 'nba10' && isNba10Trivia(room.match)) {
+    if (room.match.kind === 'nba10' || room.match.kind === 'nfl11') {
       const match = room.match;
-      const next = getNba10TriviaBotTurn(match, room.seats);
       if (room.botTimer) clearTimeout(room.botTimer);
       room.botTimer = null;
+      const waitingSeat = getWaitingSeat(match);
+      const next = isSquadTrivia(match)
+        ? getSquadTriviaBotTurn(match, room.seats)
+        : room.seats.some((s) => s.isBot && s.seatIndex === waitingSeat)
+          ? { seatIndex: waitingSeat, delayMs: SQUAD_BOT_MS }
+          : null;
       if (!next) return;
       room.botTimer = setTimeout(() => {
         room.botTimer = null;
         if (room.status !== 'PLAYING' || room.match !== match) return;
-        executeNba10TriviaBotStep(match, room.seats, next.seatIndex);
-        this.afterNba10Step(room, match);
+        if (isSquadTrivia(match)) executeSquadTriviaBotStep(match, room.seats, next.seatIndex);
+        else executeSquadBotStep(match, room.seats, next.seatIndex);
+        this.afterSquadStep(room, match);
       }, next.delayMs);
       return;
     }
@@ -7005,11 +6934,6 @@ export class MultiplayerRoomManager {
     room.botTimer = setTimeout(() => {
       room.botTimer = null;
       if (room.status !== 'PLAYING' || !room.match) return;
-      if (room.match.kind === 'nba10') {
-        executeNba10BotStep(room.match, room.seats, activeSeat.seatIndex);
-        this.afterNba10Step(room, room.match);
-        return;
-      }
       if (room.match.kind === 'soccer') {
         this.executeSoccerBotTurn(room, room.match, activeSeat.seatIndex);
       } else if (room.match.kind === 'nba') {
@@ -7019,7 +6943,7 @@ export class MultiplayerRoomManager {
       this.onRoomChanged(room.code);
       this.scheduleBotIfNeeded(room);
       this.scheduleTurnTimerIfNeeded(room);
-    }, room.match.kind === 'nba10' ? 1100 : 650);
+    }, 650);
   }
 
   private executeSoccerBotTurn(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number) {
@@ -7561,7 +7485,7 @@ export class MultiplayerRoomManager {
       formationId: s.formationId,
     }));
 
-    let serializedMatch: SoccerMatchSnapshot | NbaMatchSnapshot | Nba10MatchSnapshot | Nfl11MatchSnapshot | null = null;
+    let serializedMatch: SoccerMatchSnapshot | NbaMatchSnapshot | SquadMatch | null = null;
     if (room.match && room.match.kind === 'soccer' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
       const modeDef = getSoccerModeDef(m.ruleIds, m.league);
@@ -8058,15 +7982,10 @@ export class MultiplayerRoomManager {
             : null,
         logs: m.logs,
       };
-    } else if (room.match?.kind === 'nba10') {
-      serializedMatch = buildNba10MatchSnapshot(
-        room.match,
-        room.seats,
-        resolvedSeatIndex,
-        options?.includeMarket !== false
-      );
-      if (isNba10Trivia(room.match)) {
-        serializedMatch.triviaState = buildNba10TriviaState(room.match, room.seats, resolvedSeatIndex);
+    } else if (room.match?.kind === 'nba10' || room.match?.kind === 'nfl11') {
+      serializedMatch = buildSquadSnapshot(room.match, room.seats, resolvedSeatIndex, options?.includeMarket !== false);
+      if (isSquadTrivia(room.match)) {
+        serializedMatch.triviaState = buildSquadTriviaState(room.match, room.seats, resolvedSeatIndex);
       }
     } else if (room.match && room.match.kind === 'nba' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
@@ -8150,13 +8069,6 @@ export class MultiplayerRoomManager {
         revealedLineups,
         logs: m.logs,
       };
-    } else if (room.match && room.match.kind === 'nfl11') {
-      serializedMatch = buildNfl11MatchSnapshot(
-        room.match,
-        room.seats,
-        resolvedSeatIndex,
-        options?.includeMarket !== false
-      );
     }
 
     return {

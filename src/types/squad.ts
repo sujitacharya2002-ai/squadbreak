@@ -1,14 +1,21 @@
-import type { TriviaMatchSnapshotState } from './multiplayer';
+import type { TriviaMatchSnapshotState } from './multiplayer.ts';
 
-/** What the shared match arena needs to know about a player, whatever the sport. */
+export type SquadRarity = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
+export type SquadMode = 'MYSTERY' | 'AUCTION' | 'TRIVIA';
+
+/** What NBA and NFL matches need to know about a player, whatever the sport. */
 export interface SquadPlayer {
   player_id: string;
   player_name: string;
+  primary_position: string;
   eligible_positions: readonly string[];
+  /** Null for retired Legends, like the conference */
+  franchise_id: string | null;
   franchise_name: string | null;
   franchise_abbreviation: string;
+  conference: 'EAST' | 'WEST' | 'AFC' | 'NFC' | null;
   nationality: string;
-  rarity: 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
+  rarity: SquadRarity;
   base_points: 1 | 3 | 5 | 7 | 10;
   overall: number;
   is_active: boolean;
@@ -22,6 +29,14 @@ export interface SquadSlotDef {
   id: string;
   label: string;
   shortLabel: string;
+}
+
+/** One of the piles that Mystery Mode draws from. */
+export interface SquadDeckDef {
+  id: string;
+  label: string;
+  /** Where the players in it play first */
+  positions: readonly string[];
 }
 
 export interface SquadPowerDef {
@@ -46,6 +61,10 @@ export interface SquadPowerStatus {
 export interface SquadScore {
   basePoints: number;
   powerBonusPoints: number;
+  /** For four or more Hot Player teammates */
+  teammateBonusPoints: number;
+  /** What ending the match gave or took */
+  finishPoints: number;
   totalScore: number;
   filledCount: number;
   isValidLineup: boolean;
@@ -61,6 +80,8 @@ export interface SquadSeat {
   totalScore: number;
   hotTeammateCount: number;
   coins?: number;
+  /** Out of the auction: no coins left, and no way to win */
+  isOut: boolean;
 }
 
 export interface SquadListing {
@@ -70,17 +91,20 @@ export interface SquadListing {
 
 export interface SquadLot {
   lotId: string;
+  source: 'DECK' | 'DISCARD';
   phase: 'BIDDING' | 'ASSIGN_SLOT';
   player: SquadPlayer;
   basePrice: number;
   minIncrement: number;
   currentBid: number;
   highestBidderSeat: number | null;
+  /** The manager who just let this player go, and so can't bid */
+  excludedSeatIndex: number | null;
   eligibleSeatIndices: number[];
   passedSeatIndices: number[];
   activeBidderSeatIndex: number | null;
-  bidTurnExpiresAt: number;
-  bidTurnDurationSec: number;
+  /** Null while matches are played without a clock */
+  bidTurnExpiresAt: number | null;
   winnerSeatIndex: number | null;
 }
 
@@ -88,13 +112,31 @@ export interface SquadAuction {
   myCoins: number;
   activeLot: SquadLot | null;
   nominatorSeatIndex: number;
+  marketVersion: number;
+  /** The full list was sent before, so marketListings is empty */
+  marketUnchanged: boolean;
   marketListings: SquadListing[];
+  /** Players of the full list who can't be picked any more */
+  marketTakenIds: string[];
   discardMarket: SquadListing[];
   deckCount: number;
   rouletteUsed: boolean;
   rouletteCost: number;
   rouletteOptions: SquadPlayer[] | null;
   rouletteSessionId: string | null;
+}
+
+export interface SquadSnatchResult {
+  attemptId: string;
+  initiatorSeatIndex: number;
+  initiatorName: string;
+  targetSeatIndex: number;
+  targetName: string;
+  success: boolean;
+  timestamp: number;
+  /** The cards that changed hands, for the two managers in the Snatch */
+  snatchedPlayer?: SquadPlayer;
+  givenPlayer?: SquadPlayer;
 }
 
 export interface SquadSnatch {
@@ -108,44 +150,40 @@ export interface SquadSnatch {
     targetName: string;
     snatchedPlayer: SquadPlayer;
     compatibleGiveSlotIds: string[];
-    expiresAt: number;
+    expiresAt: number | null;
   } | null;
-  latestResult: {
-    attemptId: string;
-    initiatorSeatIndex: number;
-    initiatorName: string;
-    targetSeatIndex: number;
-    targetName: string;
-    success: boolean;
-    timestamp: number;
-    message: string;
-    snatchedPlayer?: SquadPlayer;
-    givenPlayer?: SquadPlayer;
-  } | null;
+  latestResult: SquadSnatchResult | null;
 }
 
 export interface SquadMystery {
-  revealedSlotIds: string[];
+  deckCounts: Record<string, number>;
   drawnCard: SquadPlayer | null;
   pickedFromDiscardId: string | null;
   topDiscard: SquadPlayer | null;
-  deckCount: number;
-  shufflesRemaining: number;
-  /** Only in sports that have Snatch */
-  snatch?: SquadSnatch;
+  goldPlusCount: number;
+  /** Everyone waits while this manager finishes a Hot Rush or a Snatch */
+  busySeatIndex: number | null;
+  hotRush: {
+    used: boolean;
+    /** Teammates are left in the decks, and nobody else is busy */
+    canTrigger: boolean;
+    /** The teammate this manager was dealt */
+    card: SquadPlayer | null;
+  };
+  snatch: SquadSnatch;
 }
 
-/** The part of an NBA or NFL match that the shared arena draws. */
-export interface SquadMatch {
-  mode: 'MYSTERY' | 'AUCTION' | 'TRIVIA';
+/** An NBA or NFL match, as one manager sees it. */
+export type SquadMatch = SquadMatchOf<'nba10'> | SquadMatchOf<'nfl11'>;
+
+interface SquadMatchOf<Kind extends string> {
+  kind: Kind;
+  league: 'NBA' | 'NFL';
+  mode: SquadMode;
   targetScore: number;
   requiredHotTeammates: number;
-  matchStartedAt: number;
-  /** Null for a match without a clock */
-  matchDurationSec: number | null;
-  turnStartedAt: number;
-  turnDurationSec: number;
   serverNow: number;
+  turnNumber: number;
   activeSeatIndex: number;
   status: 'PLAYING' | 'ENDED';
   finishReason: string | null;
@@ -160,12 +198,36 @@ export interface SquadMatch {
   seatSummaries: SquadSeat[];
   mysteryState: SquadMystery | null;
   auctionState: SquadAuction | null;
-  /** Only in sports that have Trivia */
-  triviaState?: TriviaMatchSnapshotState<SquadPlayer> | null;
+  triviaState: TriviaMatchSnapshotState<SquadPlayer> | null;
   revealedSquads: Array<{
     seatIndex: number;
     displayName: string;
     slots: SquadSlots;
     score: SquadScore;
+    isOut: boolean;
   }> | null;
+  logs: string[];
 }
+
+/** What a manager can do in an NBA or NFL match. Trivia adds the TRIVIA_ messages that every sport uses. */
+export type SquadClientMessage =
+  | { type: 'SQUAD_SWAP_SLOTS'; fromSlot: string; toSlot: string }
+  | { type: 'SQUAD_USE_POWER'; powerId: string }
+  | { type: 'SQUAD_TRADE_LEGEND'; powerId: string; slotKey: string; legendId: string }
+  | { type: 'SQUAD_CALL_FINISH' }
+  | { type: 'SQUAD_DRAW'; deckId: string }
+  | { type: 'SQUAD_TAKE_DISCARD' }
+  | { type: 'SQUAD_PLACE_DRAWN'; slotKey: string }
+  | { type: 'SQUAD_THROW_DRAWN' }
+  | { type: 'SQUAD_HOT_RUSH' }
+  | { type: 'SQUAD_HOT_RUSH_PLACE'; slotKey: string }
+  | { type: 'SQUAD_HOT_RUSH_RETURN' }
+  | { type: 'SQUAD_SNATCH'; targetSeatIndex: number }
+  | { type: 'SQUAD_SNATCH_SWAP'; attemptId: string; slotKey: string }
+  | { type: 'SQUAD_PICK_RANDOM' }
+  | { type: 'SQUAD_NOMINATE'; playerId: string; openingBid?: number }
+  | { type: 'SQUAD_BID'; amount: number }
+  | { type: 'SQUAD_PASS' }
+  | { type: 'SQUAD_ASSIGN_LOT'; slotKey: string }
+  | { type: 'SQUAD_ROULETTE' }
+  | { type: 'SQUAD_ROULETTE_SIGN'; sessionId: string; playerId: string; slotKey: string };

@@ -9,6 +9,7 @@ import type {
   Nba10SlotDef,
   Nba10SlotId,
 } from '../types/nba10.ts';
+import type { SquadDeckDef } from '../types/squad.ts';
 
 /**
  * Centralized NBA 10-Slot Basketball Configuration.
@@ -19,36 +20,7 @@ export const NBA10_LEAGUE = 'NBA' as const;
 export const NBA10_MIN_PLAYERS = 2;
 export const NBA10_MAX_PLAYERS = 5;
 export const NBA10_LINEUP_SIZE = 10;
-export const NBA10_HOT_TEAMMATES_REQUIRED = 2;
 export const NBA10_DESIGNATED_ALL_STAR_SEASON = 2025;
-
-export const NBA10_MYSTERY_CONFIG = {
-  targetScore: 85,
-  requiredHotTeammates: 2,
-  matchDurationSec: 15 * 60,
-  turnDurationSec: 35,
-  shufflesPerPlayer: 2,
-} as const;
-
-export const NBA10_AUCTION_CONFIG = {
-  targetScore: 100,
-  requiredHotTeammates: 2,
-  matchDurationSec: 20 * 60,
-  turnDurationSec: 35,
-  bidTurnDurationSec: 18,
-  minBidIncrement: 10,
-  defaultStartingCoins: 1000,
-  rouletteCost: 200,
-  rouletteOptionCount: 3,
-} as const;
-
-/** Only the questions are timed, with the clocks in TRIVIA_RULES. */
-export const NBA10_TRIVIA_CONFIG = {
-  targetScore: 85,
-  requiredHotTeammates: 2,
-  matchDurationSec: null,
-  turnDurationSec: 0,
-} as const;
 
 export const NBA10_MODE_NAMES: Record<Nba10MatchMode, string> = {
   MYSTERY: 'Mystery',
@@ -70,14 +42,6 @@ export const NBA10_RARITY_LABELS: Record<Nba10Rarity, string> = {
   GOLD: 'Gold',
   ELITE: 'Elite',
   LEGEND: 'Legend',
-};
-
-export const NBA10_DEFAULT_AUCTION_PRICES: Record<Nba10Rarity, number> = {
-  BRONZE: 40,
-  SILVER: 80,
-  GOLD: 140,
-  ELITE: 220,
-  LEGEND: 0,
 };
 
 export const NBA10_POSITION_AVATAR: Record<Nba10Position, Nba10AvatarType> = {
@@ -120,6 +84,13 @@ export const NBA10_SLOT_BY_ID: Record<Nba10SlotId, Nba10SlotDef> = NBA10_SLOTS.r
 export const NBA10_ROW_1_SLOTS: readonly Nba10SlotId[] = ['PG', 'SG', 'G'];
 export const NBA10_ROW_2_SLOTS: readonly Nba10SlotId[] = ['SF', 'PF', 'F'];
 export const NBA10_ROW_3_SLOTS: readonly Nba10SlotId[] = ['C', 'UTIL1', 'UTIL2', 'UTIL3'];
+
+/** The piles of Mystery Mode, by where a player plays first. */
+export const NBA10_DECKS: readonly SquadDeckDef[] = [
+  { id: 'GUARD', label: 'Guard', positions: ['PG', 'SG'] },
+  { id: 'FORWARD', label: 'Forward', positions: ['SF', 'PF'] },
+  { id: 'CENTER', label: 'Center', positions: ['C'] },
+];
 
 /**
  * All 30 NBA Franchises with consistent franchise_id, abbreviation, and conference.

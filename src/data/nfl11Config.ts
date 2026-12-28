@@ -8,6 +8,7 @@ import type {
   Nfl11SlotDef,
   Nfl11SlotId,
 } from '../types/nfl11.ts';
+import type { SquadDeckDef } from '../types/squad.ts';
 
 /**
  * Centralized NFL Starting 11 (6-4-1) Configuration.
@@ -18,9 +19,7 @@ export const NFL11_LEAGUE = 'NFL' as const;
 export const NFL11_MIN_PLAYERS = 2;
 export const NFL11_MAX_PLAYERS = 5;
 export const NFL11_LINEUP_SIZE = 11;
-export const NFL11_HOT_TEAMMATES_REQUIRED = 2;
 export const NFL11_DESIGNATED_PRO_BOWL_SEASON = 2025;
-export const NFL11_SNATCH_REQUIRED_BONUS_POWERS = 2;
 
 export const NFL11_DEFENSIVE_POSITIONS: ReadonlySet<Nfl11Position> = new Set([
   'DL',
@@ -28,27 +27,6 @@ export const NFL11_DEFENSIVE_POSITIONS: ReadonlySet<Nfl11Position> = new Set([
   'CB',
   'S',
 ]);
-
-export const NFL11_MYSTERY_CONFIG = {
-  targetScore: 85,
-  requiredHotTeammates: 2,
-  matchDurationSec: 15 * 60,
-  turnDurationSec: 35,
-  shufflesPerPlayer: 2,
-  snatchWindowSec: 25,
-} as const;
-
-export const NFL11_AUCTION_CONFIG = {
-  targetScore: 100,
-  requiredHotTeammates: 2,
-  matchDurationSec: 20 * 60,
-  turnDurationSec: 35,
-  bidTurnDurationSec: 18,
-  minBidIncrement: 10,
-  defaultStartingCoins: 1000,
-  rouletteCost: 200,
-  rouletteOptionCount: 3,
-} as const;
 
 export const NFL11_RARITY_POINTS: Record<Nfl11Rarity, 1 | 3 | 5 | 7 | 10> = {
   BRONZE: 1,
@@ -64,14 +42,6 @@ export const NFL11_RARITY_LABELS: Record<Nfl11Rarity, string> = {
   GOLD: 'Gold',
   ELITE: 'Elite',
   LEGEND: 'Legend',
-};
-
-export const NFL11_DEFAULT_AUCTION_PRICES: Record<Nfl11Rarity, number> = {
-  BRONZE: 40,
-  SILVER: 80,
-  GOLD: 140,
-  ELITE: 220,
-  LEGEND: 0,
 };
 
 export const NFL11_POSITION_AVATAR: Record<Nfl11Position, Nfl11AvatarType> = {
@@ -121,6 +91,14 @@ export const NFL11_OFFENSE_ROW_2: readonly Nfl11SlotId[] = ['RB1', 'RB2'];
 export const NFL11_OFFENSE_ROW_3: readonly Nfl11SlotId[] = ['WR1', 'TE', 'WR2'];
 export const NFL11_DEFENSE_ROW_4: readonly Nfl11SlotId[] = ['DL', 'LB', 'CB', 'S'];
 export const NFL11_SPECIAL_SLOT: Nfl11SlotId = 'K';
+
+/** The piles of Mystery Mode, by where a player plays first. */
+export const NFL11_DECKS: readonly SquadDeckDef[] = [
+  { id: 'BACKFIELD', label: 'Backfield', positions: ['QB', 'RB'] },
+  { id: 'RECEIVER', label: 'Receiver', positions: ['WR', 'TE'] },
+  { id: 'DEFENSE', label: 'Defense', positions: ['DL', 'LB', 'CB', 'S'] },
+  { id: 'KICKER', label: 'Kicker', positions: ['K'] },
+];
 
 /**
  * All 32 NFL Franchises with exact AFC/NFC conference & division metadata.

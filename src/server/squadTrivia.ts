@@ -5,28 +5,37 @@ import {
   TRIVIA_RULES,
   type TriviaDifficulty,
 } from '../config/triviaConfig.ts';
-import { NBA10_HOT_TEAMMATES_REQUIRED, NBA10_SLOT_IDS } from '../data/nba10Config.ts';
-import { calculateNba10Score, findReplaceableSlotIds, tryReplaceOrInsertInSlot } from '../engine/nba10Engine.ts';
+import { SQUAD_CLOCKS_ON } from '../config/squadConfig.ts';
+import { isHotTeammate } from '../engine/squadEngine.ts';
 import type { ClientWsMessage, TriviaMatchSnapshotState, TriviaPublicOutcome, TriviaSeatStats } from '../types/multiplayer.ts';
-import type { Nba10Player, Nba10Rarity, Nba10SlotId } from '../types/nba10.ts';
-import {
-  createNba10Match,
-  endNba10Match,
-  handleNba10Action,
-  useReadyNba10Powers,
-  type InternalNba10Match,
-  type InternalNba10SeatState,
-  type Nba10SeatMeta,
-} from './nba10MatchManager.ts';
+import type { SquadPlayer, SquadRarity } from '../types/squad.ts';
 import { isNbaTriviaAnswerCorrect, pickNbaTriviaQuestion, type NbaTriviaQuestion } from './nbaTriviaQuestionBank.ts';
+import {
+  createSquadMatch,
+  endSquadMatch,
+  findBestSigning,
+  getHotRushPool,
+  getSquadScore,
+  handleSquadAction,
+  log,
+  nameOf,
+  rulesOf,
+  shuffle,
+  useReadyPowers,
+  type InternalSquadMatch,
+  type SquadSeatMeta,
+} from './squadMatchManager.ts';
 import { chooseTriviaBotDifficulty, computeTriviaBotResponseDelayMs, rollTriviaBotAnswerCorrect } from './triviaHelpers.ts';
 
 /**
- * Server-only. Trivia for the NBA's ten: the same questions, lifelines and turns as in soccer and cricket, with NBA
- * players as the prize. The question clock is the only clock of the match.
+ * Server-only. Trivia for NBA squads: the same questions, lifelines and turns as in soccer and cricket, with NBA players
+ * as the prize. Without clocks, a question waits for its answer and a missed one waits for every rival to intercept or
+ * pass. Only the time to read an answer still runs.
  */
 
 const DIFFICULTIES: readonly TriviaDifficulty[] = ['EASY', 'MEDIUM', 'HARD'];
+/** Rounds without anyone signing a player before the match ends: the players left help nobody. */
+const IDLE_ROUNDS = 10;
 /** What a bot sends to miss on purpose. Never the text of an answer. */
 const BOT_MISS = '__BOT_INCORRECT__';
 
@@ -41,7 +50,7 @@ interface ActiveQuestion {
   interceptedFrom: string | null;
 }
 
-export interface InternalNba10Trivia {
+export interface InternalSquadTrivia {
   turnOrder: number[];
   turnOrderCursor: number;
   turnPhase: TriviaMatchSnapshotState['turnPhase'];
@@ -54,31 +63,24 @@ export interface InternalNba10Trivia {
   expiresAt: number;
   durationSec: number;
   active: ActiveQuestion | null;
-  rewards: Nba10Player[] | null;
+  rewards: SquadPlayer[] | null;
   shownAnswer: { text: string; until: number } | null;
   usedQuestionIds: string[];
+  /** Turns in a row in which nobody signed a player */
+  idleTurns: number;
   seatStats: Record<number, TriviaSeatStats>;
   lastOutcome: TriviaPublicOutcome | null;
 }
 
-export type Nba10TriviaMatch = InternalNba10Match & { trivia: InternalNba10Trivia };
+export type SquadTriviaMatch = InternalSquadMatch & { trivia: InternalSquadTrivia };
 
-export const isNba10Trivia = (match: InternalNba10Match): match is Nba10TriviaMatch => match.mode === 'TRIVIA';
+export const isSquadTrivia = (match: InternalSquadMatch): match is SquadTriviaMatch => match.mode === 'TRIVIA';
 
 type TriviaMsg = Extract<ClientWsMessage, { type: `TRIVIA_${string}` }>;
 const isTriviaMsg = (msg: ClientWsMessage): msg is TriviaMsg => msg.type.startsWith('TRIVIA_');
 
-function shuffle<T>(items: readonly T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-export function createNba10TriviaMatch(seats: readonly Nba10SeatMeta[]): Nba10TriviaMatch {
-  const match = createNba10Match({ mode: 'TRIVIA', seats });
+export function createSquadTriviaMatch(seats: readonly SquadSeatMeta[]): SquadTriviaMatch {
+  const match = createSquadMatch({ kind: 'nba10', mode: 'TRIVIA', seats });
   const turnOrder = shuffle(seats.map((s) => s.seatIndex));
   match.activeSeatIndex = turnOrder[0];
   const seatStats: Record<number, TriviaSeatStats> = {};
@@ -99,7 +101,7 @@ export function createNba10TriviaMatch(seats: readonly Nba10SeatMeta[]): Nba10Tr
       powerCardsActivated: 0,
     };
   }
-  const trivia: InternalNba10Trivia = {
+  const trivia: InternalSquadTrivia = {
     turnOrder,
     turnOrderCursor: 0,
     turnPhase: 'KICKOFF',
@@ -112,42 +114,49 @@ export function createNba10TriviaMatch(seats: readonly Nba10SeatMeta[]): Nba10Tr
     rewards: null,
     shownAnswer: null,
     usedQuestionIds: [],
+    idleTurns: 0,
     seatStats,
     lastOutcome: null,
   };
-  startClock(trivia, TRIVIA_RULES.kickoffWaitMaxSec);
+  startTurnClock(trivia, TRIVIA_RULES.kickoffWaitMaxSec);
   return Object.assign(match, { trivia });
 }
 
-function startClock(trv: InternalNba10Trivia, seconds: number) {
+/** The clock of a manager who has to act: it only runs while NBA matches are played with clocks. */
+function startTurnClock(trv: InternalSquadTrivia, seconds: number) {
+  if (SQUAD_CLOCKS_ON) startClock(trv, seconds);
+  else stopClock(trv);
+}
+
+function startClock(trv: InternalSquadTrivia, seconds: number) {
   trv.phaseStartedAt = Date.now();
   trv.durationSec = seconds;
   trv.expiresAt = trv.phaseStartedAt + seconds * 1000;
 }
 
-function stopClock(trv: InternalNba10Trivia) {
+function stopClock(trv: InternalSquadTrivia) {
   trv.phaseStartedAt = Date.now();
   trv.expiresAt = 0;
 }
 
+function startFirstTurn(trv: InternalSquadTrivia) {
+  trv.turnPhase = 'QUESTION_SELECTION';
+  stopClock(trv);
+}
+
+/** Everyone has seen their squad: a countdown with clocks, or the first turn right away without them. */
+function startKickoff(trv: InternalSquadTrivia) {
+  if (SQUAD_CLOCKS_ON) startClock(trv, TRIVIA_RULES.kickoffCountdownSec);
+  else startFirstTurn(trv);
+}
+
 /** When the running clock ends, or null while it is stopped. */
-export function getNba10TriviaExpiresAt(match: Nba10TriviaMatch): number | null {
+export function getSquadTriviaExpiresAt(match: SquadTriviaMatch): number | null {
   return match.trivia.expiresAt || null;
 }
 
-const nameOf = (seats: readonly Nba10SeatMeta[], seatIndex: number) =>
-  seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? `Manager ${seatIndex + 1}`;
-
-const scoreOf = (match: InternalNba10Match, seat: InternalNba10SeatState) =>
-  calculateNba10Score(seat.slots, seat.activatedPowerIds, seat.hotPlayer, match.targetScore);
-
-function log(match: InternalNba10Match, message: string) {
-  match.logs.unshift(message);
-  match.logs.length = Math.min(match.logs.length, 40);
-}
-
 function announce(
-  match: Nba10TriviaMatch,
+  match: SquadTriviaMatch,
   outcome: Omit<TriviaPublicOutcome, 'id' | 'timestamp'>
 ) {
   const timestamp = Date.now();
@@ -155,15 +164,9 @@ function announce(
   log(match, outcome.message);
 }
 
-const isTeammate = (player: Nba10Player, hot: Nba10Player | null) =>
-  Boolean(hot?.franchise_id) && player.franchise_id === hot?.franchise_id && player.player_id !== hot?.player_id;
-
-const hotRushPool = (match: InternalNba10Match, seat: InternalNba10SeatState) =>
-  match.deck.filter((p) => isTeammate(p, seat.hotPlayer));
-
 /** A level is open while the deck still holds the three players it promises. Anyone fits one of the utility places. */
-function getAvailability(match: InternalNba10Match): TriviaMatchSnapshotState['difficultyAvailability'] {
-  const left: Partial<Record<Nba10Rarity, number>> = {};
+function getAvailability(match: InternalSquadMatch): TriviaMatchSnapshotState['difficultyAvailability'] {
+  const left: Partial<Record<SquadRarity, number>> = {};
   for (const { rarity } of match.deck) left[rarity] = (left[rarity] ?? 0) + 1;
   const check = (difficulty: TriviaDifficulty) => {
     const needed = TRIVIA_REWARD_DISTRIBUTIONS[difficulty];
@@ -174,16 +177,16 @@ function getAvailability(match: InternalNba10Match): TriviaMatchSnapshotState['d
 }
 
 /** Takes the offered players out of the deck: three of the level's ranks, or one hot teammate in a Hot Rush. */
-function drawRewards(match: InternalNba10Match, seat: InternalNba10SeatState, active: ActiveQuestion): Nba10Player[] | null {
-  let options: Nba10Player[] = active.hotRushOn ? shuffle(hotRushPool(match, seat)).slice(0, 1) : [];
+function drawRewards(match: InternalSquadMatch, seatIndex: number, active: ActiveQuestion): SquadPlayer[] | null {
+  let options: SquadPlayer[] = active.hotRushOn ? shuffle(getHotRushPool(match)).slice(0, 1) : [];
   if (options.length === 0) {
     const ranks = shuffle(TRIVIA_REWARD_DISTRIBUTIONS[active.question.difficulty]);
     const deck = shuffle(match.deck);
     const wantsTeammate =
-      scoreOf(match, seat).hotTeammateCount < match.requiredHotTeammates &&
+      !getSquadScore(match, seatIndex).hotRequirementMet &&
       Math.random() < TRIVIA_RULES.hotTeammateRewardProbability;
     const teammate = wantsTeammate
-      ? deck.find((p) => isTeammate(p, seat.hotPlayer) && (ranks as readonly string[]).includes(p.rarity))
+      ? deck.find((p) => isHotTeammate(p, match.hotPlayer) && (ranks as readonly string[]).includes(p.rarity))
       : undefined;
     if (teammate) options.push(teammate);
     for (const rank of TRIVIA_REWARD_DISTRIBUTIONS[active.question.difficulty]) {
@@ -199,12 +202,12 @@ function drawRewards(match: InternalNba10Match, seat: InternalNba10SeatState, ac
   return options;
 }
 
-function returnRewards(match: Nba10TriviaMatch, except?: Nba10Player) {
+function returnRewards(match: SquadTriviaMatch, except?: SquadPlayer) {
   match.deck.push(...(match.trivia.rewards ?? []).filter((p) => p !== except));
   match.trivia.rewards = null;
 }
 
-function advanceTurn(match: Nba10TriviaMatch, seats: readonly Nba10SeatMeta[]) {
+function advanceTurn(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[]) {
   const trv = match.trivia;
   returnRewards(match);
   trv.active = null;
@@ -212,16 +215,20 @@ function advanceTurn(match: Nba10TriviaMatch, seats: readonly Nba10SeatMeta[]) {
   trv.turnOrderCursor = (trv.turnOrderCursor + 1) % trv.turnOrder.length;
   match.activeSeatIndex = trv.turnOrder[trv.turnOrderCursor];
   match.turnNumber += 1;
-  match.turnStartedAt = Date.now();
   trv.turnPhase = 'QUESTION_SELECTION';
   stopClock(trv);
   const levels = getAvailability(match);
   if (!DIFFICULTIES.some((d) => levels[d].available)) {
-    endNba10Match(match, seats, null, 'No players are left to win. Final standings locked.');
+    endSquadMatch(match, seats, null, 'No players are left to win. The best squad wins.');
+    return;
+  }
+  trv.idleTurns += 1;
+  if (trv.idleTurns >= seats.length * IDLE_ROUNDS) {
+    endSquadMatch(match, seats, null, 'Nobody is signing players. The best squad wins.');
   }
 }
 
-function startQuestion(trv: InternalNba10Trivia, question: NbaTriviaQuestion, interceptedFrom: string | null) {
+function startQuestion(trv: InternalSquadTrivia, question: NbaTriviaQuestion, interceptedFrom: string | null) {
   trv.active = {
     question,
     hintUsed: false,
@@ -233,11 +240,11 @@ function startQuestion(trv: InternalNba10Trivia, question: NbaTriviaQuestion, in
     interceptedFrom,
   };
   trv.turnPhase = 'QUESTION_ACTIVE';
-  startClock(trv, interceptedFrom === null ? TRIVIA_RULES.turnDurationSec : TRIVIA_RULES.interceptAnswerSec);
+  startTurnClock(trv, interceptedFrom === null ? TRIVIA_RULES.turnDurationSec : TRIVIA_RULES.interceptAnswerSec);
 }
 
 /** Nobody can answer the missed question any more: everyone sees its answer, then play moves on. */
-function revealAnswer(trv: InternalNba10Trivia, active: ActiveQuestion) {
+function revealAnswer(trv: InternalSquadTrivia, active: ActiveQuestion) {
   trv.interceptWaiting = [];
   trv.turnPhase = 'ANSWER_REVEAL';
   startClock(trv, TRIVIA_RULES.answerRevealSec);
@@ -245,8 +252,8 @@ function revealAnswer(trv: InternalNba10Trivia, active: ActiveQuestion) {
 }
 
 function missQuestion(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   active: ActiveQuestion,
   submittedAnswer: string | null
 ) {
@@ -282,12 +289,12 @@ function missQuestion(
     return;
   }
   trv.turnPhase = 'INTERCEPT_WINDOW';
-  startClock(trv, TRIVIA_RULES.interceptWindowSec);
+  startTurnClock(trv, TRIVIA_RULES.interceptWindowSec);
 }
 
 function handleIntercept(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   seatIndex: number,
   take: boolean
 ): string | null {
@@ -321,8 +328,8 @@ function handleIntercept(
 }
 
 function submitAnswer(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   active: ActiveQuestion,
   answer: string,
   isBot: boolean
@@ -335,7 +342,7 @@ function submitAnswer(
   if (missedOnPurpose || !isNbaTriviaAnswerCorrect(text, active.question)) {
     if (active.doubleChanceOn && !active.onSecondTry) {
       active.onSecondTry = true;
-      if (trv.expiresAt - Date.now() < TRIVIA_RULES.secondTryMinSec * 1000) startClock(trv, TRIVIA_RULES.secondTryMinSec);
+      if (trv.expiresAt && trv.expiresAt - Date.now() < TRIVIA_RULES.secondTryMinSec * 1000) startClock(trv, TRIVIA_RULES.secondTryMinSec);
       return null;
     }
     missQuestion(match, seats, active, missedOnPurpose ? '(Missed)' : text);
@@ -363,7 +370,7 @@ function submitAnswer(
     category,
     message: `${actorName} answered a ${difficulty} question correctly!`,
   });
-  trv.rewards = drawRewards(match, match.seatStates[seatIndex], active);
+  trv.rewards = drawRewards(match, seatIndex, active);
   if (!trv.rewards) {
     advanceTurn(match, seats);
     return null;
@@ -374,16 +381,16 @@ function submitAnswer(
 }
 
 /** The first manager with the points and the teammates wins on the spot. */
-function endIfWon(match: Nba10TriviaMatch, seats: readonly Nba10SeatMeta[], seatIndex: number): boolean {
-  const score = scoreOf(match, match.seatStates[seatIndex]);
+function endIfWon(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[], seatIndex: number): boolean {
+  const score = getSquadScore(match, seatIndex);
   if (!score.canFinishMatch) return false;
-  endNba10Match(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won NBA Trivia with ${score.totalScore} pts!`);
+  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won with ${score.totalScore} points!`);
   return true;
 }
 
 function signReward(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   playerId: string,
   slotKey: string
 ): string | null {
@@ -392,16 +399,14 @@ function signReward(
   const seat = match.seatStates[seatIndex];
   const chosen = trv.rewards?.find((p) => p.player_id === playerId);
   if (!chosen) return 'Selected reward player is invalid.';
-  const slotId = NBA10_SLOT_IDS.find((id) => id === slotKey);
-  if (!slotId) return 'Invalid lineup slot.';
-  const placed = tryReplaceOrInsertInSlot(seat.slots, chosen, slotId);
+  const placed = rulesOf(match).place(seat.slots, chosen, slotKey);
   if (!placed.ok) return placed.reason;
 
   seat.slots = placed.nextSlots;
   returnRewards(match, chosen);
   const { displaced } = placed;
-  match.ownedPlayerIds = [...match.ownedPlayerIds.filter((id) => id !== displaced?.player_id), chosen.player_id];
-  if (displaced?.is_active) match.deck.push(displaced);
+  if (displaced && !displaced.is_legend) match.deck.push(displaced);
+  trv.idleTurns = 0;
   trv.seatStats[seatIndex].transfersCompleted += 1;
   const actorName = nameOf(seats, seatIndex);
   announce(match, {
@@ -416,17 +421,34 @@ function signReward(
   return null;
 }
 
+/** Who the match is waiting for. */
+export function getTriviaWaitingSeats(match: SquadTriviaMatch): number[] {
+  const trv = match.trivia;
+  if (trv.turnPhase === 'KICKOFF') return trv.kickoffWaiting;
+  if (trv.turnPhase === 'INTERCEPT_WINDOW') return trv.interceptWaiting;
+  return trv.turnPhase === 'ANSWER_REVEAL' ? [] : [match.activeSeatIndex];
+}
+
+/** Moves the match on without a manager who has left it. */
+export function skipTriviaManager(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[], seatIndex: number) {
+  const trv = match.trivia;
+  if (match.status !== 'PLAYING' || !getTriviaWaitingSeats(match).includes(seatIndex)) return;
+  if (trv.turnPhase === 'KICKOFF') handleSquadTriviaAction(match, seats, seatIndex, { type: 'TRIVIA_READY' });
+  else if (trv.turnPhase === 'INTERCEPT_WINDOW') handleIntercept(match, seats, seatIndex, false);
+  else if (trv.turnPhase === 'QUESTION_ACTIVE' && trv.active) missQuestion(match, seats, trv.active, null);
+  else advanceTurn(match, seats);
+}
+
 /** Moves the match on when the running clock ends. */
-export function handleNba10TriviaTimeout(match: Nba10TriviaMatch, seats: readonly Nba10SeatMeta[]) {
+export function handleSquadTriviaTimeout(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[]) {
   const trv = match.trivia;
   if (match.status !== 'PLAYING' || !trv.expiresAt) return;
   if (trv.turnPhase === 'KICKOFF') {
     if (trv.kickoffWaiting.length > 0) {
       trv.kickoffWaiting = [];
-      startClock(trv, TRIVIA_RULES.kickoffCountdownSec);
+      startKickoff(trv);
     } else {
-      trv.turnPhase = 'QUESTION_SELECTION';
-      stopClock(trv);
+      startFirstTurn(trv);
     }
   } else if (trv.turnPhase === 'INTERCEPT_WINDOW' && trv.active) {
     revealAnswer(trv, trv.active);
@@ -437,9 +459,9 @@ export function handleNba10TriviaTimeout(match: Nba10TriviaMatch, seats: readonl
   }
 }
 
-export function handleNba10TriviaAction(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+export function handleSquadTriviaAction(
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   seatIndex: number,
   msg: ClientWsMessage
 ): string | null {
@@ -451,11 +473,11 @@ export function handleNba10TriviaAction(
 
   if (!isTriviaMsg(msg)) {
     // Players can change places at any time. Power cards wait for the start of the manager's own turn
-    const isPower = msg.type === 'NBA10_ACTIVATE_BONUS_POWER' || msg.type === 'NBA10_EXECUTE_TRADE_POWER';
-    if (!isPower) return handleNba10Action(match, seats, seatIndex, msg);
+    const isPower = msg.type === 'SQUAD_USE_POWER' || msg.type === 'SQUAD_TRADE_LEGEND';
+    if (!isPower) return handleSquadAction(match, seats, seatIndex, msg);
     if (match.activeSeatIndex !== seatIndex || !choosing) return 'Use power cards on your turn, before you pick a question.';
     const used = seat.activatedPowerIds.length;
-    const err = handleNba10Action(match, seats, seatIndex, msg);
+    const err = handleSquadAction(match, seats, seatIndex, msg);
     if (err) return err;
     trv.seatStats[seatIndex].powerCardsActivated += seat.activatedPowerIds.length - used;
     endIfWon(match, seats, seatIndex);
@@ -465,14 +487,14 @@ export function handleNba10TriviaAction(
   if (msg.type === 'TRIVIA_READY') {
     if (trv.turnPhase !== 'KICKOFF' || !trv.kickoffWaiting.includes(seatIndex)) return null;
     trv.kickoffWaiting = trv.kickoffWaiting.filter((s) => s !== seatIndex);
-    if (trv.kickoffWaiting.length === 0) startClock(trv, TRIVIA_RULES.kickoffCountdownSec);
+    if (trv.kickoffWaiting.length === 0) startKickoff(trv);
     return null;
   }
   const isIntercept = msg.type === 'TRIVIA_INTERCEPT' || msg.type === 'TRIVIA_PASS_INTERCEPT';
   if (!isIntercept && match.activeSeatIndex !== seatIndex) return 'Wait for your turn.';
   if (trv.expiresAt && Date.now() >= trv.expiresAt) {
     // Not an error: the match moved on, so everyone must be told and the next clock started
-    handleNba10TriviaTimeout(match, seats);
+    handleSquadTriviaTimeout(match, seats);
     return null;
   }
   if (isIntercept) return handleIntercept(match, seats, seatIndex, msg.type === 'TRIVIA_INTERCEPT');
@@ -525,7 +547,7 @@ export function handleNba10TriviaAction(
   if (msg.type === 'TRIVIA_SET_HOT_RUSH') {
     const on = msg.on === true;
     if (on && active.question.difficulty !== 'HARD') return 'Hot Rush is only for Hard questions.';
-    if (on && hotRushPool(match, seat).length === 0) return 'No hot teammates left to win.';
+    if (on && getHotRushPool(match).length === 0) return 'No hot teammates left to win.';
     active.hotRushOn = on;
     return null;
   }
@@ -536,12 +558,12 @@ export function handleNba10TriviaAction(
   return 'Unsupported Trivia action.';
 }
 
-const botSkill = (seats: readonly Nba10SeatMeta[], seatIndex: number) => getTriviaBotSkill(nameOf(seats, seatIndex), 'NBA');
+const botSkill = (seats: readonly SquadSeatMeta[], seatIndex: number) => getTriviaBotSkill(nameOf(seats, seatIndex), 'NBA');
 
 /** Which bot acts next and after how long, or null while the match waits for a person or a clock. */
-export function getNba10TriviaBotTurn(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[]
+export function getSquadTriviaBotTurn(
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[]
 ): { seatIndex: number; delayMs: number } | null {
   const trv = match.trivia;
   if (trv.turnPhase === 'KICKOFF' || trv.turnPhase === 'ANSWER_REVEAL') return null;
@@ -561,7 +583,7 @@ export function getNba10TriviaBotTurn(
   const seatIndex = match.activeSeatIndex;
   if (!seats.some((s) => s.seatIndex === seatIndex && s.isBot)) return null;
   if (trv.turnPhase !== 'QUESTION_ACTIVE' || !trv.active) return { seatIndex, delayMs: 800 + Math.random() * 600 };
-  const leftMs = Math.max(400, trv.expiresAt - Date.now());
+  const leftMs = trv.expiresAt ? Math.max(400, trv.expiresAt - Date.now()) : TRIVIA_RULES.turnDurationSec * 1000;
   return {
     seatIndex,
     delayMs: trv.active.hintUsed
@@ -570,32 +592,11 @@ export function getNba10TriviaBotTurn(
   };
 }
 
-/** The best swap for a bot: teammates while it needs them, then points. Null when nobody makes the squad better. */
-function chooseBotReward(
-  match: Nba10TriviaMatch,
-  seat: InternalNba10SeatState
-): { player: Nba10Player; slotId: Nba10SlotId } | null {
-  const teammates = scoreOf(match, seat).hotTeammateCount;
-  let best: { player: Nba10Player; slotId: Nba10SlotId; gain: number } | null = null;
-  for (const player of match.trivia.rewards ?? []) {
-    const joins = isTeammate(player, seat.hotPlayer);
-    for (const slotId of findReplaceableSlotIds(seat.slots, player)) {
-      const current = seat.slots[slotId];
-      const leaves = current !== null && isTeammate(current, seat.hotPlayer);
-      let gain = (player.base_points - (current?.base_points ?? 0)) * 5;
-      if (joins && !leaves) gain += teammates < match.requiredHotTeammates ? 45 : 14;
-      else if (!joins && leaves) gain -= teammates <= match.requiredHotTeammates ? 55 : 16;
-      if (gain > 0 && (!best || gain > best.gain)) best = { player, slotId, gain };
-    }
-  }
-  return best;
-}
-
-export function executeNba10TriviaBotStep(match: Nba10TriviaMatch, seats: readonly Nba10SeatMeta[], seatIndex: number) {
+export function executeSquadTriviaBotStep(match: SquadTriviaMatch, seats: readonly SquadSeatMeta[], seatIndex: number) {
   const trv = match.trivia;
   const seat = match.seatStates[seatIndex];
   if (match.status !== 'PLAYING' || !seat) return;
-  const act = (msg: ClientWsMessage) => handleNba10TriviaAction(match, seats, seatIndex, msg);
+  const act = (msg: ClientWsMessage) => handleSquadTriviaAction(match, seats, seatIndex, msg);
   const skill = botSkill(seats, seatIndex);
 
   if (trv.turnPhase === 'INTERCEPT_WINDOW') {
@@ -605,23 +606,23 @@ export function executeNba10TriviaBotStep(match: Nba10TriviaMatch, seats: readon
   if (match.activeSeatIndex !== seatIndex) return;
 
   if (trv.turnPhase === 'QUESTION_SELECTION' || trv.turnPhase === 'DIFFICULTY_SELECTION') {
-    useReadyNba10Powers(match, seats, seatIndex);
+    useReadyPowers(match, seatIndex, act);
     if (endIfWon(match, seats, seatIndex)) return;
-    const score = scoreOf(match, seat);
+    const score = getSquadScore(match, seatIndex);
     const difficulty = chooseTriviaBotDifficulty({
       skill,
       availability: getAvailability(match),
       currentScore: score.totalScore,
       hotTeammatesCount: score.hotTeammateCount,
-      teammatesNeeded: NBA10_HOT_TEAMMATES_REQUIRED,
-      bronzeCount: NBA10_SLOT_IDS.filter((id) => seat.slots[id]?.rarity === 'BRONZE').length,
+      teammatesNeeded: TRIVIA_RULES.minHotTeammates,
+      bronzeCount: Object.values(seat.slots).filter((player) => player?.rarity === 'BRONZE').length,
     });
     if (difficulty) act({ type: 'TRIVIA_SELECT_DIFFICULTY', difficulty });
     return;
   }
 
   if (trv.turnPhase === 'REWARD_SELECTION') {
-    const choice = chooseBotReward(match, seat);
+    const choice = findBestSigning(match, seatIndex, trv.rewards ?? []);
     act(
       choice
         ? { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: choice.player.player_id, slotKey: choice.slotId }
@@ -637,7 +638,7 @@ export function executeNba10TriviaBotStep(match: Nba10TriviaMatch, seats: readon
   if (
     !active.hintUsed &&
     trv.seatStats[seatIndex].hintsRemaining > 0 &&
-    trv.expiresAt - Date.now() > 4500 &&
+    (!trv.expiresAt || trv.expiresAt - Date.now() > 4500) &&
     Math.random() < hintChance
   ) {
     act({ type: 'TRIVIA_USE_HINT' });
@@ -645,7 +646,7 @@ export function executeNba10TriviaBotStep(match: Nba10TriviaMatch, seats: readon
   }
   if (
     difficulty === 'HARD' &&
-    scoreOf(match, seat).hotTeammateCount < match.requiredHotTeammates &&
+    !getSquadScore(match, seatIndex).hotRequirementMet &&
     Math.random() < TRIVIA_RULES.botHotRushChance
   ) {
     act({ type: 'TRIVIA_SET_HOT_RUSH', on: true });
@@ -658,11 +659,11 @@ export function executeNba10TriviaBotStep(match: Nba10TriviaMatch, seats: readon
 }
 
 /** What one manager may see. A rival's hint, answer and rewards never leave the server. */
-export function buildNba10TriviaState(
-  match: Nba10TriviaMatch,
-  seats: readonly Nba10SeatMeta[],
+export function buildSquadTriviaState(
+  match: SquadTriviaMatch,
+  seats: readonly SquadSeatMeta[],
   viewerSeatIndex: number
-): TriviaMatchSnapshotState<Nba10Player> {
+): TriviaMatchSnapshotState<SquadPlayer> {
   const trv = match.trivia;
   const { active } = trv;
   const isPlaying = match.status === 'PLAYING';
@@ -711,7 +712,7 @@ export function buildNba10TriviaState(
             doubleChanceOn: active.doubleChanceOn,
             onSecondTry: active.onSecondTry,
             hotRushOn: active.hotRushOn,
-            hotRushAvailable: active.question.difficulty === 'HARD' && hotRushPool(match, seat).length > 0,
+            hotRushAvailable: active.question.difficulty === 'HARD' && getHotRushPool(match).length > 0,
             hintText: active.hintUsed ? active.question.hint : null,
             submittedAnswer: active.submittedAnswer,
             isCorrect: active.isCorrect,

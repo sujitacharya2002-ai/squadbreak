@@ -1,0 +1,517 @@
+import assert from 'node:assert/strict';
+import { mock } from 'node:test';
+import { SQUAD_ABSENT_MANAGER_SEC, SQUAD_CLOCKS_ON } from '../config/squadConfig.ts';
+import { AUCTION_RULES, MODE_SCORING_RULES } from '../config/rulesConfig.ts';
+import { NBA10_FRANCHISES } from '../data/nba10Config.ts';
+import { setNba10LiveActivePlayers } from '../data/nba10Database.ts';
+import { getNbaNationality } from '../data/nba10Nationalities.ts';
+import { NFL11_FRANCHISES } from '../data/nfl11Config.ts';
+import { getNfl11ActivePlayers, setNfl11LiveActivePlayers } from '../data/nfl11Database.ts';
+import { deckOf, isHotTeammate, SQUAD_RULES } from '../engine/squadEngine.ts';
+import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
+import { getNbaTriviaPool, getNbaTriviaQuestionById, isNbaTriviaAnswerCorrect } from '../server/nbaTriviaQuestionBank.ts';
+import {
+  buildSquadSnapshot,
+  createSquadMatch,
+  getAvailableLegends,
+  getSquadScore,
+  handleSquadAction,
+  skipSquadManager,
+  type InternalSquadMatch,
+} from '../server/squadMatchManager.ts';
+import { isSquadTrivia } from '../server/squadTrivia.ts';
+import type { SquadClientMessage, SquadMatch, SquadMode, SquadPlayer } from '../types/squad.ts';
+
+/** NBA and NFL matches: the rules of the soccer modes, and full matches of every mode on a fast clock. */
+
+type Kind = SquadMatch['kind'];
+type Message = Parameters<MultiplayerRoomManager['handleWsMessage']>[2];
+
+const KINDS: readonly Kind[] = ['nba10', 'nfl11'];
+const MODES = { AUCTION: 'mode-auction', MYSTERY: 'mode-mystery', TRIVIA: 'mode-trivia' } as const;
+const STEP_MS = 500;
+const SEATS = [0, 1, 2].map((seatIndex) => ({ seatIndex, displayName: `Manager ${seatIndex}`, isBot: false }));
+
+/** The real rosters come from live APIs, so the tests use made-up ones of about the same size and strength. */
+function useTestRosters() {
+  const spots = ['PG', 'SG', 'SF', 'PF', 'C'];
+  const nbaRows = NBA10_FRANCHISES.flatMap(({ franchise_id: team, franchise_name }, t) =>
+    Array.from({ length: 17 }, (_, i) => ({
+      id: `${team}-${i}`,
+      name: `${team} Player ${i}`,
+      team: franchise_name,
+      overall: 90 - i * 2 + (t % 5),
+      positions: [spots[(i + t) % 5], spots[(i + t + 1) % 5]],
+      nationalityHint: '',
+    }))
+  );
+  setNba10LiveActivePlayers(nbaRows, { source: 'cache', syncedAt: new Date(0).toISOString(), gameVersion: null });
+  const positions = ['QB', 'RB', 'RB', 'WR', 'WR', 'WR', 'TE', 'DE', 'DT', 'LB', 'LB', 'CB', 'CB', 'S', 'S', 'K'];
+  const rows = NFL11_FRANCHISES.flatMap(({ franchise_id: team }) =>
+    positions.map((position, i) => ({
+      player_id: `${team}-${i}`,
+      player_name: `${team} Player ${i}`,
+      team,
+      position,
+      jersey_number: i + 1,
+      status: 'ACT',
+      years_exp: i % 9,
+    }))
+  );
+  setNfl11LiveActivePlayers(rows, { source: 'cache', season: 2026, syncedAt: new Date(0).toISOString() });
+  assert.ok(getNfl11ActivePlayers().length > 400);
+}
+
+/** Every card is in one place only: a squad, a hand, the decks, a discard pile, the auction or the free legends. */
+function assertNoCardTwice(match: InternalSquadMatch) {
+  const ids = [
+    match.hotPlayer,
+    ...match.deck,
+    ...match.discardPile,
+    ...getAvailableLegends(match),
+    ...(match.auction?.discardMarket ?? []),
+    ...(match.auction?.discardQueue.map((d) => d.player) ?? []),
+    ...(match.auction?.activeLot ? [match.auction.activeLot.player] : []),
+    ...(isSquadTrivia(match) ? (match.trivia.rewards ?? []) : []),
+    ...Object.values(match.seatStates).flatMap((s) => [
+      ...Object.values(s.slots),
+      s.drawnCard,
+      s.hotRushCard,
+      ...(s.roulette?.options ?? []),
+    ]),
+  ].flatMap((card) => (card ? [card.player_id] : []));
+  assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), [], 'A card is in two places');
+}
+
+const setUp = (kind: Kind, mode: SquadMode, coins?: number) => {
+  const match = createSquadMatch({ kind, mode, seats: SEATS, startingCoins: coins });
+  const act = (seat: number, msg: SquadClientMessage) => handleSquadAction(match, SEATS, seat, msg);
+  const ok = (seat: number, msg: SquadClientMessage) => assert.equal(act(seat, msg), null, msg.type);
+  const refused = (seat: number, msg: SquadClientMessage) => assert.notEqual(act(seat, msg), null, msg.type);
+  const placeFor = (seat: number, player: SquadPlayer) =>
+    SQUAD_RULES[kind].findSlots(match.seatStates[seat].slots, player)[0];
+  return { match, ok, refused, placeFor };
+};
+
+/** Makes the first players of a squad teammates of the Hot Player, and nobody else in it. */
+function setTeammates(match: InternalSquadMatch, seat: number, count: number) {
+  const { franchise_id: hotTeam } = match.hotPlayer;
+  const otherTeam = hotTeam === 'DEN' ? 'DAL' : 'DEN';
+  Object.values(match.seatStates[seat].slots).forEach((player, i) => {
+    player!.franchise_id = i < count ? hotTeam : otherTeam;
+  });
+}
+
+/** Gives the first players of a squad 5 points, like Gold cards, and the others 3. */
+function setGold(match: InternalSquadMatch, seat: number, count: number) {
+  Object.values(match.seatStates[seat].slots).forEach((player, i) => {
+    player!.base_points = i < count ? 5 : 3;
+  });
+}
+
+function testAuctionRules(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'AUCTION');
+  const auction = match.auction!;
+  assert.equal(match.seatStates[0].coins, AUCTION_RULES.startingCoins);
+  assert.deepEqual(
+    [0, 1, 2].map((seat) => buildSquadSnapshot(match, SEATS, seat).myHotPlayer?.player_id),
+    [0, 1, 2].map(() => match.hotPlayer.player_id),
+    'Everyone has the same Hot Player'
+  );
+
+  // The list goes out in full once, then only who has left it
+  const listed = () => {
+    const taken = new Set(buildSquadSnapshot(match, SEATS, 0, false).auctionState!.marketTakenIds);
+    return buildSquadSnapshot(match, SEATS, 0).auctionState!.marketListings.filter((l) => !taken.has(l.player.player_id));
+  };
+  assert.equal(buildSquadSnapshot(match, SEATS, 0, false).auctionState!.marketListings.length, 0);
+  assert.equal(listed().length, match.deck.length);
+
+  const { player, minPrice } = listed().find((l) => l.player.rarity === 'GOLD')!;
+  assert.equal(minPrice, AUCTION_RULES.rarityPrices.GOLD);
+  refused(1, { type: 'SQUAD_NOMINATE', playerId: player.player_id });
+  ok(0, { type: 'SQUAD_NOMINATE', playerId: player.player_id });
+  assert.ok(!listed().some((l) => l.player === player));
+  refused(1, { type: 'SQUAD_BID', amount: minPrice });
+  ok(1, { type: 'SQUAD_BID', amount: minPrice + AUCTION_RULES.minBidIncrement });
+  ok(2, { type: 'SQUAD_PASS' });
+  ok(0, { type: 'SQUAD_PASS' });
+  assert.equal(match.seatStates[1].coins, AUCTION_RULES.startingCoins - minPrice - AUCTION_RULES.minBidIncrement);
+
+  // The player who makes room is sold next, to anyone but the manager who let them go
+  const slotKey = placeFor(1, player);
+  const displaced = match.seatStates[1].slots[slotKey]!;
+  ok(1, { type: 'SQUAD_ASSIGN_LOT', slotKey });
+  assert.equal(auction.activeLot?.player, displaced);
+  assert.deepEqual(auction.activeLot?.eligibleSeatIndices, [0, 2]);
+  assertNoCardTwice(match);
+  ok(2, { type: 'SQUAD_PASS' });
+  ok(0, { type: 'SQUAD_PASS' });
+  assert.deepEqual(auction.discardMarket, [displaced]);
+  assert.equal(auction.nominatorSeatIndex, 1, 'Selling a discarded player uses up no turn');
+
+  // A random player: the manager who drew them bids first, and they leave the match if nobody wants them
+  ok(1, { type: 'SQUAD_PICK_RANDOM' });
+  assert.equal(auction.activeLot?.activeBidderSeatIndex, 1);
+  const random = auction.activeLot!.player;
+  for (const seat of [1, 2, 0]) ok(seat, { type: 'SQUAD_PASS' });
+  assert.ok(!match.deck.includes(random) && !auction.discardMarket.includes(random));
+  assert.equal(auction.nominatorSeatIndex, 2);
+  ok(2, { type: 'SQUAD_PASS' });
+  assert.equal(auction.nominatorSeatIndex, 0, 'A turn can be ended without buying');
+  assertNoCardTwice(match);
+}
+
+function testOutOfCoins(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'AUCTION', 100);
+  match.auction!.prices = { BRONZE: 100, SILVER: 100, GOLD: 100, ELITE: 100, LEGEND: 0 };
+  for (const seat of [0, 1, 2]) setTeammates(match, seat, 0);
+  const buy = (seat: number) => {
+    const player = match.deck[0];
+    ok(seat, { type: 'SQUAD_NOMINATE', playerId: player.player_id });
+    ok(seat, { type: 'SQUAD_ASSIGN_LOT', slotKey: placeFor(seat, player) });
+  };
+  // Nobody can outbid 100, so the first manager wins and is out of coins
+  buy(0);
+  while (match.auction?.activeLot) ok(match.activeSeatIndex, { type: 'SQUAD_PASS' });
+  assert.ok(match.seatStates[0].isOut);
+  refused(0, { type: 'SQUAD_ROULETTE' });
+  buy(1);
+  assert.equal(match.status, 'ENDED');
+  assert.equal(match.winnerSeatIndex, 2, 'The last manager standing wins');
+}
+
+function testNobodyBuys(kind: Kind) {
+  const { match, ok } = setUp(kind, 'AUCTION');
+  for (let i = 0; match.status === 'PLAYING'; i++) {
+    assert.ok(i < 9);
+    ok(match.activeSeatIndex, { type: 'SQUAD_PASS' });
+  }
+  assert.equal(match.turnNumber, 9);
+}
+
+function testRoulette(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'AUCTION');
+  const before = match.deck.length;
+  ok(1, { type: 'SQUAD_ROULETTE' });
+  assertNoCardTwice(match);
+  const { options, sessionId } = match.seatStates[1].roulette!;
+  assert.equal(match.deck.length, before - 3);
+  ok(1, { type: 'SQUAD_ROULETTE_SIGN', sessionId, playerId: options[0].player_id, slotKey: placeFor(1, options[0]) });
+  assert.equal(match.deck.length, before);
+  assertNoCardTwice(match);
+  refused(1, { type: 'SQUAD_ROULETTE' });
+}
+
+function testFinish(kind: Kind) {
+  const { match, ok, refused } = setUp(kind, 'AUCTION');
+  refused(0, { type: 'SQUAD_CALL_FINISH' });
+  setTeammates(match, 0, 5);
+  match.seatStates[0].activatedPowerIds = SQUAD_RULES[kind].powerCards.map((p) => p.id);
+  const before = [0, 1].map((seat) => getSquadScore(match, seat).totalScore);
+  assert.equal(getSquadScore(match, 0).teammateBonusPoints, 20);
+  ok(0, { type: 'SQUAD_CALL_FINISH' });
+  assert.equal(match.winnerSeatIndex, 0);
+  const { callerBonus, defeatPenalty } = MODE_SCORING_RULES.AUCTION;
+  assert.deepEqual(
+    [0, 1].map((seat) => getSquadScore(match, seat).totalScore),
+    [before[0] + callerBonus, before[1] - defeatPenalty]
+  );
+}
+
+function testReveal(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'MYSTERY');
+  const isGold = (p: SquadPlayer) => p.base_points >= 5;
+  assert.equal(match.discardPile.length, 1);
+  setGold(match, 0, 4);
+  match.seatStates[0].hotPlayerRevealed = false;
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).myHotPlayer, null);
+  refused(0, { type: 'SQUAD_HOT_RUSH' });
+
+  const rules = SQUAD_RULES[kind];
+  const weak = (slotId: string) => !isGold(match.seatStates[0].slots[slotId]!);
+  const fifth = match.deck.find((p) => isGold(p) && rules.findSlots(match.seatStates[0].slots, p).some(weak))!;
+  match.deck = [fifth, ...match.deck.filter((p) => p !== fifth)];
+  refused(1, { type: 'SQUAD_DRAW', deckId: deckOf(rules, fifth) });
+  ok(0, { type: 'SQUAD_DRAW', deckId: deckOf(rules, fifth) });
+  assert.equal(match.seatStates[0].drawnCard, fifth);
+  ok(0, { type: 'SQUAD_PLACE_DRAWN', slotKey: rules.findSlots(match.seatStates[0].slots, fifth).find(weak)! });
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).myHotPlayer, match.hotPlayer);
+  assert.equal(match.activeSeatIndex, 1);
+
+  // A card from the discard pile has to be used
+  ok(1, { type: 'SQUAD_TAKE_DISCARD' });
+  refused(1, { type: 'SQUAD_THROW_DRAWN' });
+  ok(1, { type: 'SQUAD_PLACE_DRAWN', slotKey: placeFor(1, match.seatStates[1].drawnCard!) });
+  assertNoCardTwice(match);
+}
+
+function testHotRush(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'MYSTERY');
+  match.seatStates[1].hotPlayerRevealed = true;
+  ok(1, { type: 'SQUAD_HOT_RUSH' });
+  const card = match.seatStates[1].hotRushCard!;
+  assert.ok(isHotTeammate(card, match.hotPlayer));
+  const deckId = deckOf(SQUAD_RULES[kind], match.deck[0]);
+  refused(0, { type: 'SQUAD_DRAW', deckId });
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).mysteryState!.hotRush.card, null);
+  assertNoCardTwice(match);
+  ok(1, { type: 'SQUAD_HOT_RUSH_PLACE', slotKey: placeFor(1, card) });
+  refused(1, { type: 'SQUAD_HOT_RUSH' });
+  ok(0, { type: 'SQUAD_DRAW', deckId });
+  assertNoCardTwice(match);
+}
+
+function testSnatch(kind: Kind) {
+  const rules = SQUAD_RULES[kind];
+  const start = (mySquad: 'weaker' | 'equal') => {
+    const game = setUp(kind, 'MYSTERY');
+    const { match, ok, refused } = game;
+    const mine = match.seatStates[0];
+    setTeammates(match, 1, 1);
+    const wantedSlot = rules.slotIds.find((id) => isHotTeammate(match.seatStates[1].slots[id]!, match.hotPlayer))!;
+    const wanted = match.seatStates[1].slots[wantedSlot]!;
+    wanted.base_points = 5;
+    setGold(match, 0, mySquad === 'weaker' ? 0 : rules.slotIds.length);
+    refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
+    mine.hotPlayerRevealed = true;
+    mine.activatedPowerIds = rules.powerCards.filter((p) => p.category === 'BONUS').slice(0, 2).map((p) => p.id);
+    ok(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
+    return { ...game, wanted, wantedSlot };
+  };
+
+  const missed = start('weaker');
+  assert.equal(missed.match.pendingSnatch, null, 'A weaker player cannot be given');
+  assert.equal(missed.match.latestSnatchResult?.success, false);
+  missed.refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
+
+  const { match, ok, wanted } = start('equal');
+  const pending = match.pendingSnatch!;
+  const seenBy = (seat: number) => buildSquadSnapshot(match, SEATS, seat).mysteryState!.snatch;
+  assert.equal(seenBy(1).pending, null, 'Only the manager who chooses sees the choice');
+  assert.equal(pending.snatchedPlayer, wanted);
+  const [slotKey] = pending.giveSlotIds;
+  const given = match.seatStates[0].slots[slotKey]!;
+  ok(0, { type: 'SQUAD_SNATCH_SWAP', attemptId: pending.attemptId, slotKey });
+  assert.ok(Object.values(match.seatStates[0].slots).includes(wanted));
+  assert.ok(Object.values(match.seatStates[1].slots).includes(given));
+  assert.equal(seenBy(1).latestResult?.givenPlayer, given);
+  assert.equal(seenBy(2).latestResult?.givenPlayer, undefined);
+  assertNoCardTwice(match);
+
+  const late = start('equal');
+  skipSquadManager(late.match, SEATS);
+  assert.equal(late.match.pendingSnatch, null);
+  assertNoCardTwice(late.match);
+}
+
+function testKnockout(kind: Kind) {
+  const { match, ok } = setUp(kind, 'MYSTERY');
+  match.seatStates[0].hotPlayerRevealed = true;
+  setTeammates(match, 0, 4);
+  match.seatStates[0].activatedPowerIds = SQUAD_RULES[kind].powerCards.map((p) => p.id);
+  assert.ok(getSquadScore(match, 0).canFinishMatch);
+  ok(0, { type: 'SQUAD_HOT_RUSH' });
+  const card = match.seatStates[0].hotRushCard!;
+  const slotKey = SQUAD_RULES[kind]
+    .findSlots(match.seatStates[0].slots, card)
+    .sort((a, b) => match.seatStates[0].slots[a]!.base_points - match.seatStates[0].slots[b]!.base_points)[0];
+  ok(0, { type: 'SQUAD_HOT_RUSH_PLACE', slotKey });
+  assert.equal(match.status, 'ENDED');
+  assert.equal(match.winnerSeatIndex, 0);
+}
+
+/** Plays one step the way a careful person would, using only what their screen shows. */
+function playStep(match: SquadMatch, send: (message: Message) => void) {
+  const { mySlots: slots, mySeatIndex: me, mysteryState: mystery, auctionState: auction, triviaState: trivia } = match;
+  const rules = SQUAD_RULES[match.kind];
+  const points = (slotId: string) =>
+    (slots[slotId]?.base_points ?? 0) + (match.myScore.hotTeammateSlotIds.includes(slotId) ? 5 : 0);
+  const worth = (card: SquadPlayer) => card.base_points + (isHotTeammate(card, match.myHotPlayer) ? 5 : 0);
+  const weakest = (card: SquadPlayer) => rules.findSlots(slots, card).sort((a, b) => points(a) - points(b))[0];
+  const helps = (card: SquadPlayer) => worth(card) > points(weakest(card));
+
+  if (mystery?.hotRush.card) return send({ type: 'SQUAD_HOT_RUSH_PLACE', slotKey: weakest(mystery.hotRush.card) });
+  if (mystery?.snatch.pending) {
+    const { attemptId, compatibleGiveSlotIds } = mystery.snatch.pending;
+    return send({ type: 'SQUAD_SNATCH_SWAP', attemptId, slotKey: compatibleGiveSlotIds[0] });
+  }
+  if (typeof mystery?.busySeatIndex === 'number') return;
+  if (trivia?.canIntercept) return send({ type: match.turnNumber % 3 ? 'TRIVIA_INTERCEPT' : 'TRIVIA_PASS_INTERCEPT' });
+  if (match.seatSummaries.find((s) => s.seatIndex === me)?.isOut) return;
+  if (auction && match.myScore.canFinishMatch) return send({ type: 'SQUAD_CALL_FINISH' });
+  if (match.activeSeatIndex !== me) {
+    assert.ok(!trivia?.privateQuestion && !trivia?.privateRewardOptions);
+    return;
+  }
+
+  const canUsePowers = trivia ? trivia.turnPhase === 'QUESTION_SELECTION' : !auction?.activeLot;
+  const bonus = match.myPowerStatuses.find(
+    (s) => s.canActivate && rules.powerCards.some((p) => p.id === s.id && p.category === 'BONUS')
+  );
+  if (bonus && canUsePowers) return send({ type: 'SQUAD_USE_POWER', powerId: bonus.id });
+
+  if (mystery) {
+    if (mystery.drawnCard) {
+      const card = mystery.drawnCard;
+      return send(helps(card) ? { type: 'SQUAD_PLACE_DRAWN', slotKey: weakest(card) } : { type: 'SQUAD_THROW_DRAWN' });
+    }
+    if (mystery.hotRush.canTrigger) return send({ type: 'SQUAD_HOT_RUSH' });
+    if (mystery.snatch.canActivate) {
+      const rival = match.seatSummaries.find((s) => s.seatIndex !== me)!;
+      return send({ type: 'SQUAD_SNATCH', targetSeatIndex: rival.seatIndex });
+    }
+    const [deckId] = Object.entries(mystery.deckCounts).find(([, count]) => count > 0)!;
+    return send({ type: 'SQUAD_DRAW', deckId });
+  }
+
+  if (trivia) {
+    if (trivia.turnPhase === 'KICKOFF') return;
+    if (trivia.turnPhase === 'QUESTION_SELECTION') {
+      const difficulty = (['HARD', 'MEDIUM', 'EASY'] as const).find((d) => trivia.difficultyAvailability[d].available);
+      assert.ok(difficulty, 'No question to pick');
+      return send({ type: 'TRIVIA_SELECT_DIFFICULTY', difficulty });
+    }
+    if (trivia.privateQuestion && trivia.turnPhase === 'QUESTION_ACTIVE') {
+      assert.equal(trivia.privateQuestion.correctAnswer, null);
+      const question = getNbaTriviaQuestionById(trivia.privateQuestion.questionId)!;
+      if (trivia.privateQuestion.hotRushAvailable) send({ type: 'TRIVIA_SET_HOT_RUSH', on: true });
+      return send({ type: 'TRIVIA_SUBMIT_ANSWER', answer: match.turnNumber % 4 ? question.correctAnswer : 'nobody' });
+    }
+    const [best] = [...(trivia.privateRewardOptions ?? [])].sort((a, b) => worth(b) - worth(a));
+    if (!best) return;
+    return send(
+      helps(best)
+        ? { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: best.player_id, slotKey: weakest(best) }
+        : { type: 'TRIVIA_SKIP_REWARD' }
+    );
+  }
+
+  assert.ok(auction);
+  const lot = auction.activeLot;
+  if (!lot) {
+    const isFine = (l: { player: SquadPlayer; minPrice: number }) => l.minPrice <= auction.myCoins && helps(l.player);
+    const taken = new Set(auction.marketTakenIds);
+    const pick = auction.marketListings.find((l) => !taken.has(l.player.player_id) && isFine(l));
+    return send(pick ? { type: 'SQUAD_NOMINATE', playerId: pick.player.player_id } : { type: 'SQUAD_PASS' });
+  }
+  if (lot.phase === 'ASSIGN_SLOT') return send({ type: 'SQUAD_ASSIGN_LOT', slotKey: weakest(lot.player) });
+  const amount = lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
+  send(helps(lot.player) && amount <= Math.min(auction.myCoins, 250) ? { type: 'SQUAD_BID', amount } : { type: 'SQUAD_PASS' });
+}
+
+function startRoom(kind: Kind, mode: SquadMode, managers: number) {
+  const mgr = new MultiplayerRoomManager(() => {}, () => {});
+  const { room, playerToken } = mgr.createRoom({
+    displayName: 'Host',
+    sport: kind === 'nba10' ? 'nba' : 'nfl',
+    basketballModeId: MODES[mode],
+    nflModeId: MODES[mode],
+  } as Parameters<MultiplayerRoomManager['createRoom']>[0]);
+  const guest = mgr.joinRoom(room.code, { displayName: 'Guest' });
+  assert.ok(!('error' in guest));
+  for (const token of [playerToken, guest.playerToken]) assert.ok(mgr.authenticateSocket(room.code, token));
+  mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: managers, fillWithBots: true } });
+  mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
+  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
+  const live = () => {
+    const match = mgr['rooms'].get(room.code)?.match;
+    assert.ok(match?.kind === 'nba10' || match?.kind === 'nfl11');
+    return match;
+  };
+  const send = (seat: number, msg: Message) => assert.equal(mgr.handleWsMessage(room.code, seat, msg), null, msg.type);
+  return { mgr, code: room.code, live, send };
+}
+
+/** A full match with two people, bots in the other seats, and maybe a guest who leaves right away. */
+function testFullMatch(kind: Kind, mode: SquadMode, managers: number, guestLeaves: boolean) {
+  const { mgr, code, live, send } = startRoom(kind, mode, managers);
+  assert.ok(mode !== 'AUCTION' || live().seatStates[0].coins === AUCTION_RULES.startingCoins);
+  if (mode === 'TRIVIA') send(0, { type: 'TRIVIA_READY' });
+  if (guestLeaves) mgr.markDisconnected(code, 1);
+  else if (mode === 'TRIVIA') send(1, { type: 'TRIVIA_READY' });
+
+  let steps = 0;
+  for (; mgr.getSnapshotForSeat(code, 0)?.status === 'PLAYING'; steps++) {
+    assert.ok(steps < 20_000, 'The match never ends');
+    for (const seat of guestLeaves ? [0] : [0, 1]) {
+      const match = mgr.getSnapshotForSeat(code, seat)?.match;
+      assert.ok(match?.kind === 'nba10' || match?.kind === 'nfl11');
+      if (match.status === 'PLAYING') playStep(match, (message) => send(seat, message));
+    }
+    if (steps % 5 === 0) assertNoCardTwice(live());
+    assert.ok(Object.values(live().seatStates).every((s) => s.coins >= 0));
+    mock.timers.tick(STEP_MS);
+  }
+  const end = mgr.getSnapshotForSeat(code, 0)!;
+  const { finishReason, turnNumber, winnerSeatIndex } = live();
+  assert.notEqual(winnerSeatIndex, null);
+  assert.equal(end.leaderboard.length, managers);
+  const guest = guestLeaves ? ', one gone' : '';
+  console.log(`  ${kind} ${mode} ${managers}P${guest}: ${finishReason} ${turnNumber} turns, ${Math.round((steps * STEP_MS) / 60_000)} minutes`);
+  assert.equal(mgr.handleWsMessage(code, 0, { type: 'REMATCH' }), null);
+}
+
+/** Without clocks a match waits for a person who is there, however long they take, but not for one who has left. */
+function testWaiting(kind: Kind) {
+  if (SQUAD_CLOCKS_ON) return;
+  const { mgr, code, live } = startRoom(kind, 'MYSTERY', 2);
+  mock.timers.tick(60 * 60_000);
+  assert.equal(live().activeSeatIndex, 0);
+  mgr.markDisconnected(code, 0);
+  mock.timers.tick(SQUAD_ABSENT_MANAGER_SEC * 1000 - 100);
+  assert.equal(live().activeSeatIndex, 0);
+  mock.timers.tick(200);
+  assert.equal(live().activeSeatIndex, 1);
+  // Nobody is left to play on for
+  mgr.markDisconnected(code, 1);
+  mock.timers.tick(60 * 60_000);
+  assert.equal(live().turnNumber, 2);
+}
+
+/** The API spells names its own way and sends no country. */
+function testNationalities() {
+  assert.equal(getNbaNationality('Luka Dončić'), 'Slovenia');
+  assert.equal(getNbaNationality('Jimmy Butler'), 'USA');
+  assert.equal(getNbaNationality('Nobody Known'), '');
+}
+
+/** With both names in the question, one part of the right name is enough, unless both players share it. */
+function testTriviaAnswers() {
+  const pairs = getNbaTriviaPool('MEDIUM').filter((q) => q.prompt.startsWith('Between Jamal Murray and '));
+  const won = pairs.find((q) => q.correctAnswer === 'Jamal Murray' && !q.prompt.includes('Dejounte'));
+  const lost = pairs.find((q) => q.correctAnswer !== 'Jamal Murray' && !q.prompt.includes('Dejounte'));
+  assert.ok(won && lost);
+  assert.ok(isNbaTriviaAnswerCorrect('Murray', won));
+  assert.ok(!isNbaTriviaAnswerCorrect('Murray', lost));
+  assert.ok(!isNbaTriviaAnswerCorrect('Jamal Murray', lost));
+}
+
+useTestRosters();
+testNationalities();
+testTriviaAnswers();
+for (const kind of KINDS) {
+  testAuctionRules(kind);
+  testOutOfCoins(kind);
+  testNobodyBuys(kind);
+  testRoulette(kind);
+  testFinish(kind);
+  testReveal(kind);
+  testHotRush(kind);
+  testSnatch(kind);
+  testKnockout(kind);
+}
+mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+for (const kind of KINDS) {
+  testWaiting(kind);
+  for (const mode of ['MYSTERY', 'AUCTION', 'TRIVIA'] as const) {
+    if (mode === 'TRIVIA' && kind === 'nfl11') continue;
+    for (const managers of [2, 3, 5]) {
+      testFullMatch(kind, mode, managers, false);
+      testFullMatch(kind, mode, managers, true);
+    }
+  }
+}
+mock.timers.reset();
+console.log('NBA and NFL tests passed.');
+process.exit(0);

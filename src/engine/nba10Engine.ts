@@ -1,9 +1,7 @@
 import {
   NBA10_DESIGNATED_ALL_STAR_SEASON,
-  NBA10_HOT_TEAMMATES_REQUIRED,
   NBA10_LINEUP_SIZE,
   NBA10_POWER_CARDS,
-  NBA10_POWER_CARD_BY_ID,
   NBA10_SLOT_BY_ID,
   NBA10_SLOT_IDS,
 } from '../data/nba10Config.ts';
@@ -12,7 +10,6 @@ import type {
   Nba10Player,
   Nba10PowerCardId,
   Nba10PowerCardStatus,
-  Nba10ScoreBreakdown,
   Nba10SlotId,
 } from '../types/nba10.ts';
 
@@ -557,81 +554,4 @@ export function evaluateNba10PowerCards(
       }
     }
   });
-}
-
-/**
- * Computes exact squad score breakdown:
- * Total = Base Points (each unique player once) + Activated Bonus Power Cards + Extra Match Bonuses.
- */
-export function calculateNba10Score(
-  slots: Nba10LineupSlots,
-  activatedPowerIds: readonly Nba10PowerCardId[],
-  hotPlayer: Nba10Player | null,
-  targetScore: number,
-  extraBonusPoints = 0
-): Nba10ScoreBreakdown {
-  const validation = validateNba10Lineup(slots);
-  const seenIds = new Set<string>();
-  let basePoints = 0;
-
-  const hotTeammateSlotIds: Nba10SlotId[] = [];
-  const hotFranchiseId = hotPlayer?.franchise_id ?? null;
-
-  for (const slotId of NBA10_SLOT_IDS) {
-    const p = slots[slotId];
-    if (!p) continue;
-    // Never double-count base points for a duplicate ID.
-    if (!seenIds.has(p.player_id)) {
-      seenIds.add(p.player_id);
-      basePoints += p.base_points;
-    }
-    // Hot Player does NOT count toward their own teammate requirement.
-    if (
-      hotPlayer &&
-      hotFranchiseId &&
-      p.is_active &&
-      !p.is_legend &&
-      p.player_id !== hotPlayer.player_id &&
-      p.franchise_id === hotFranchiseId
-    ) {
-      hotTeammateSlotIds.push(slotId);
-    }
-  }
-
-  const uniqueActivated = Array.from(new Set(activatedPowerIds));
-  const activatedBonusPowerIds: Nba10PowerCardId[] = [];
-  const activatedTradePowerIds: Nba10PowerCardId[] = [];
-  let powerBonusPoints = 0;
-
-  for (const pid of uniqueActivated) {
-    const def = NBA10_POWER_CARD_BY_ID[pid];
-    if (!def) continue;
-    if (def.category === 'BONUS') {
-      activatedBonusPowerIds.push(pid);
-      powerBonusPoints += def.bonusPoints;
-    } else {
-      activatedTradePowerIds.push(pid);
-    }
-  }
-
-  const totalScore = basePoints + powerBonusPoints + extraBonusPoints;
-  const hotTeammateCount = hotTeammateSlotIds.length;
-  const hotRequirementMet = hotTeammateCount >= NBA10_HOT_TEAMMATES_REQUIRED;
-  const canFinishMatch = validation.isValid && totalScore >= targetScore && hotRequirementMet;
-
-  return {
-    basePoints,
-    powerBonusPoints,
-    extraBonusPoints,
-    totalScore,
-    filledCount: validation.filledCount,
-    isValidLineup: validation.isValid,
-    hasDuplicates: validation.hasDuplicates,
-    hotTeammateCount,
-    hotTeammateSlotIds,
-    hotRequirementMet,
-    canFinishMatch,
-    activatedBonusPowerIds,
-    activatedTradePowerIds,
-  };
 }
