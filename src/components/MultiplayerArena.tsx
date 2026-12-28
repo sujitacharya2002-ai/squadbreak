@@ -47,6 +47,7 @@ import {
   type PowerCardId,
 } from '../data/powerCardsRegistry';
 import {
+  getHotTeammateGroupLabel,
   getSinglePlayerCardBasePoints,
   isLegendCard,
   isSpecialPlayerTeammate,
@@ -1205,7 +1206,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
               ? 'Need 5 Gold+ cards'
-              : `Need 3 ${effectiveSpecialCard?.club ?? `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
+              : `Need 3 ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
           </div>
         )}
       </ArenaPanel>

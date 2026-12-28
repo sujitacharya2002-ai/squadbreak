@@ -11,7 +11,12 @@ import {
 } from '../data/gddData';
 import { AUCTION_MODE_DEF } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID } from '../data/powerCardsRegistry';
-import { getCardRarityKey, isLegendCard } from '../data/playerMetadata';
+import {
+  getCardRarityKey,
+  getHotTeammateGroupKey,
+  getHotTeammateGroupLabel,
+  isLegendCard,
+} from '../data/playerMetadata';
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
@@ -283,10 +288,14 @@ function createInitialLocalAuctionState(
     formationId: seatFormations[idx].id,
   }));
 
-  const leagueCatalog = getLeagueCatalog(league, false);
-  const clubFreq = new Map<string, number>();
-  leagueCatalog.forEach((c) => clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1));
-  const eligibleSpecial = leagueCatalog.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+  const leagueCatalog = getLeagueCatalog(league, false).filter((c) => !isLegendCard(c));
+  const groupFreq = new Map<string, number>();
+  leagueCatalog.forEach((c) => {
+    const gKey = getHotTeammateGroupKey(c);
+    groupFreq.set(gKey, (groupFreq.get(gKey) ?? 0) + 1);
+  });
+  const minGroupSize = league === 'World Cup' ? 8 : 4;
+  const eligibleSpecial = leagueCatalog.filter((c) => (groupFreq.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
   const specialPool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueCatalog;
   const specialCard =
     specialPool.length > 0
@@ -360,7 +369,7 @@ function createInitialLocalAuctionState(
     purchaseHistory: [],
     eliminatedSeats: [],
     logs: [
-      `Auction Mode${isDevUiEnabled() ? ' (Single Player Test)' : ''} started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${specialCard?.club ?? ''}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
+      `Auction Mode${isDevUiEnabled() ? ' (Single Player Test)' : ''} started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
     ],
   };
 }

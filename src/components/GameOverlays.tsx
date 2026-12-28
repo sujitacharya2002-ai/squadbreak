@@ -22,6 +22,11 @@ import {
   XpLeaderboardEntry,
   getRuleDisplay,
 } from '../data/gddData';
+import {
+  getHotTeammateGroupLabel,
+  getHotTeammateGroupNoun,
+  isWorldCupLeague,
+} from '../data/playerMetadata';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
@@ -161,13 +166,13 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                     {specialCard.name}
                   </div>
                   <div className="text-lg text-sky-200 font-bold">
-                    {specialCard.club}
+                    {getHotTeammateGroupLabel(specialCard)}
                   </div>
                 </div>
 
                 <div className="space-y-1.5 border-t border-white/10 pt-3 text-sm sm:text-base font-mono text-slate-200">
                   <div>
-                    {specialCard.nationality} ·{' '}
+                    {isWorldCupLeague(specialCard.league) ? specialCard.club : specialCard.nationality} ·{' '}
                     {specialCard.fc27Position === 'ATK' ? 'ATT' : specialCard.fc27Position} (
                     {specialCard.position === 'ATK' ? 'ATT' : specialCard.position})
                   </div>
@@ -203,8 +208,11 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
             )}
 
             <div className="rounded-xl border border-red-400/35 bg-[#C8102E]/15 px-5 py-3.5 text-sm sm:text-base text-slate-100 leading-relaxed">
-              <span className="font-bold text-amber-300">Club Teammates:</span> Collect{' '}
-              <span className="font-bold text-white">{scoringSummary.teammateRequired} {specialCard.club} teammates</span> to complete the mandatory teammate objective, plus{' '}
+              <span className="font-bold text-amber-300">
+                {getHotTeammateGroupNoun(specialCard) === 'country' ? 'Country Teammates:' : 'Club Teammates:'}
+              </span>{' '}
+              Collect{' '}
+              <span className="font-bold text-white">{scoringSummary.teammateRequired} {getHotTeammateGroupLabel(specialCard)} teammates</span> to complete the mandatory teammate objective, plus{' '}
               <span className="font-bold text-blue-300">{scoringSummary.teammateBonusThreshold}+ for +{scoringSummary.teammateBonusPoints} PTS</span> or{' '}
               <span className="font-bold text-amber-300">{scoringSummary.teammateTier2BonusThreshold}+ for +{scoringSummary.teammateTier2BonusPoints} PTS</span>. The Hot Player cannot be drafted into any XI.
             </div>
@@ -624,7 +632,7 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
                     Universal Match Finish Rule
                   </div>
                   <p className="text-[11.5px] text-slate-200 leading-snug">
-                    Hold at least <span className="font-bold text-amber-300">3 players from {specialCard ? specialCard.club : 'the Hot Player club'}</span> to call Final Whistle. <span className="text-amber-200 font-semibold">No player can be repeated, even Legends.</span>
+                    Hold at least <span className="font-bold text-amber-300">3 players from {specialCard ? getHotTeammateGroupLabel(specialCard) : league === 'World Cup' ? 'the Hot Player country' : 'the Hot Player club'}</span> to call Final Whistle. <span className="text-amber-200 font-semibold">No player can be repeated, even Legends.</span>
                   </p>
                 </div>
 

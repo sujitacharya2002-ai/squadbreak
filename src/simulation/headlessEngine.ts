@@ -9,7 +9,11 @@ import {
   type PlayerCard,
   type Position,
 } from '../data/gddData';
-import { getAllAvailableLegendsWithExtended } from '../data/playerMetadata';
+import {
+  getAllAvailableLegendsWithExtended,
+  getHotTeammateGroupKey,
+  isLegendCard,
+} from '../data/playerMetadata';
 import type { PowerCardId } from '../data/powerCardsRegistry';
 import {
   activateBonusPowerCard,
@@ -301,12 +305,14 @@ export function runHeadlessMatch(config: SimulationMatchConfig): SimulationMatch
 
   try {
     // 1. Pick Special Player identically to production TacticalSandbox.tsx
-    const leagueBase = getCachedLeagueCatalog(league, false);
-    const clubFreq = new Map<string, number>();
+    const leagueBase = getCachedLeagueCatalog(league, false).filter((c) => !isLegendCard(c));
+    const groupFreq = new Map<string, number>();
     for (const c of leagueBase) {
-      clubFreq.set(c.club, (clubFreq.get(c.club) ?? 0) + 1);
+      const gKey = getHotTeammateGroupKey(c);
+      groupFreq.set(gKey, (groupFreq.get(gKey) ?? 0) + 1);
     }
-    const eligibleSpecial = leagueBase.filter((c) => (clubFreq.get(c.club) ?? 0) >= 4);
+    const minGroupSize = league === 'World Cup' ? 8 : 4;
+    const eligibleSpecial = leagueBase.filter((c) => (groupFreq.get(getHotTeammateGroupKey(c)) ?? 0) >= minGroupSize);
     const specialPool = eligibleSpecial.length > 0 ? eligibleSpecial : leagueBase;
     specialCard = specialPool[Math.floor(rng() * specialPool.length)] ?? leagueBase[0];
 
