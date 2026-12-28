@@ -9,7 +9,16 @@ export type CricketRole = 'WK' | 'BAT' | 'ALL' | 'BOWL';
 
 export type CricketTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
 
-export type CricketPowerCardId = 'ELITE_SQUAD' | 'ASIA' | 'COUNTRYMEN';
+export type CricketPowerCardId =
+  | 'COUNTRYMAN'
+  | 'CLUBSIDE'
+  | 'GOLD_DUCK'
+  | 'ELITEMAN'
+  | 'CENTURY'
+  | 'HAT_TRICK'
+  | 'ALL_ROUND_ATTACK'
+  | 'WORLD_XI'
+  | 'STUMPING';
 
 export interface CricketLeagueDef {
   id: CricketLeagueId;
@@ -27,10 +36,15 @@ export interface CricketPowerCardDef {
   title: string;
   category: 'BONUS' | 'TRADE';
   badgeCode: string;
+  rewardLabel: string;
+  eligibleLeagues: readonly CricketLeagueId[];
   activationCondition: string;
   effectDescription: string;
   bonusPoints: number;
   requiredCount: number;
+  requiredRole?: CricketRole;
+  requiredTier?: CricketTier;
+  distinctCountries?: boolean;
   maxUsesPerMatch: number;
   accentColor: string;
   surfaceClass: string;
@@ -118,52 +132,286 @@ export const CRICKET_LINEUP_BLUEPRINT: readonly CricketLineupSlotSpec[] = [
 ] as const;
 
 /**
- * The three Cricket power cards defined for launch design.
+ * Final 8 Power Cards eligible strictly for Cricket — International.
  */
-export const CRICKET_POWER_CARDS: readonly CricketPowerCardDef[] = [
+export const CRICKET_INTERNATIONAL_POWER_CARDS: readonly CricketPowerCardDef[] = [
   {
-    id: 'ELITE_SQUAD',
-    title: 'EliteSquad',
-    category: 'BONUS',
-    badgeCode: 'BONUS',
-    activationCondition: '2+ Elite players in XI (Legends excluded)',
-    effectDescription:
-      'Rewards a high-ceiling starting XI when you hold at least 2 Elite-tier cricketers without relying on Legend cards.',
-    bonusPoints: 5,
-    requiredCount: 2,
-    maxUsesPerMatch: 1,
-    accentColor: '#C084FC',
-    surfaceClass: 'from-purple-950/90 via-[#161036] to-[#080d22] border-purple-400/50',
-  },
-  {
-    id: 'ASIA',
-    title: 'Asia',
-    category: 'BONUS',
-    badgeCode: '+10 PTS',
-    activationCondition: '6 players from Asia in your XI',
-    effectDescription:
-      'Field 6 Asian cricketers (India, Pakistan, Sri Lanka, Bangladesh, Afghanistan, Nepal, UAE & more) to earn +10 match points.',
-    bonusPoints: 10,
-    requiredCount: 6,
-    maxUsesPerMatch: 1,
-    accentColor: '#2EE8B5',
-    surfaceClass: 'from-emerald-950/90 via-[#07262d] to-[#050f24] border-emerald-400/50',
-  },
-  {
-    id: 'COUNTRYMEN',
-    title: 'Countrymen',
+    id: 'COUNTRYMAN',
+    title: 'Countryman',
     category: 'TRADE',
     badgeCode: 'TRADE',
-    activationCondition: 'Same-country teammates in your XI',
+    rewardLabel: 'Legend Trade',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '3 players from the same country',
     effectDescription:
-      'Use compatriots from the same nation to trade 1 qualifying player for an available Cricket Legend card.',
+      'Field 3 players from the same country to trade 1 qualifying player for an available Legend.',
     bonusPoints: 0,
     requiredCount: 3,
     maxUsesPerMatch: 3,
     accentColor: '#FFD23F',
     surfaceClass: 'from-amber-950/90 via-[#291b09] to-[#090d20] border-amber-400/55',
   },
+  {
+    id: 'GOLD_DUCK',
+    title: 'Gold Duck',
+    category: 'TRADE',
+    badgeCode: 'TRADE',
+    rewardLabel: 'Legend Trade',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '5 Gold players',
+    effectDescription:
+      'Field 5 Gold-tier players in your XI to unlock a Legend Trade.',
+    bonusPoints: 0,
+    requiredCount: 5,
+    requiredTier: 'GOLD',
+    maxUsesPerMatch: 1,
+    accentColor: '#F59E0B',
+    surfaceClass: 'from-yellow-950/90 via-[#2a1f08] to-[#090d20] border-yellow-400/50',
+  },
+  {
+    id: 'ELITEMAN',
+    title: 'Eliteman',
+    category: 'BONUS',
+    badgeCode: '+5 PTS',
+    rewardLabel: '+5 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '3 Elite players',
+    effectDescription:
+      'Field 3 Elite-tier players in your XI to earn +5 points.',
+    bonusPoints: 5,
+    requiredCount: 3,
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#C084FC',
+    surfaceClass: 'from-purple-950/90 via-[#161036] to-[#080d22] border-purple-400/50',
+  },
+  {
+    id: 'CENTURY',
+    title: 'Century',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '2 Elite batsmen',
+    effectDescription:
+      'Field 2 Elite-tier batsmen in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'BAT',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#38BDF8',
+    surfaceClass: 'from-sky-950/90 via-[#0a223b] to-[#050f24] border-sky-400/50',
+  },
+  {
+    id: 'HAT_TRICK',
+    title: 'Hat-Trick',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '2 Elite bowlers',
+    effectDescription:
+      'Field 2 Elite-tier bowlers in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'BOWL',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#FB7185',
+    surfaceClass: 'from-rose-950/90 via-[#2a0f1f] to-[#090d20] border-rose-400/50',
+  },
+  {
+    id: 'ALL_ROUND_ATTACK',
+    title: 'All-Round Attack',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '2 Elite all-rounders',
+    effectDescription:
+      'Field 2 Elite-tier all-rounders in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'ALL',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#2EE8B5',
+    surfaceClass: 'from-emerald-950/90 via-[#07262d] to-[#050f24] border-emerald-400/50',
+  },
+  {
+    id: 'WORLD_XI',
+    title: 'World XI',
+    category: 'BONUS',
+    badgeCode: '+20 PTS',
+    rewardLabel: '+20 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '7 different countries',
+    effectDescription:
+      'Represent 7 different countries in your XI to earn +20 points.',
+    bonusPoints: 20,
+    requiredCount: 7,
+    distinctCountries: true,
+    maxUsesPerMatch: 1,
+    accentColor: '#60A5FA',
+    surfaceClass: 'from-blue-950/90 via-[#0a1d45] to-[#050f24] border-blue-400/55',
+  },
+  {
+    id: 'STUMPING',
+    title: 'Stumping',
+    category: 'BONUS',
+    badgeCode: '+5 PTS',
+    rewardLabel: '+5 points',
+    eligibleLeagues: ['INTERNATIONAL'],
+    activationCondition: '1 Elite wicketkeeper',
+    effectDescription:
+      'Field 1 Elite-tier wicketkeeper in your XI to earn +5 points.',
+    bonusPoints: 5,
+    requiredCount: 1,
+    requiredRole: 'WK',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#34D399',
+    surfaceClass: 'from-teal-950/90 via-[#072529] to-[#050f24] border-teal-400/50',
+  },
 ] as const;
+
+/**
+ * Final 7 Power Cards eligible strictly for Cricket — IPL.
+ */
+export const CRICKET_IPL_POWER_CARDS: readonly CricketPowerCardDef[] = [
+  {
+    id: 'CLUBSIDE',
+    title: 'Clubside',
+    category: 'TRADE',
+    badgeCode: 'TRADE',
+    rewardLabel: 'IPL Legend Trade',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '3 players from the same IPL franchise',
+    effectDescription:
+      'Field 3 players from the same IPL franchise to trade 1 qualifying player for an available IPL Legend.',
+    bonusPoints: 0,
+    requiredCount: 3,
+    maxUsesPerMatch: 3,
+    accentColor: '#FFD23F',
+    surfaceClass: 'from-amber-950/90 via-[#291b09] to-[#090d20] border-amber-400/55',
+  },
+  {
+    id: 'GOLD_DUCK',
+    title: 'Gold Duck',
+    category: 'TRADE',
+    badgeCode: 'TRADE',
+    rewardLabel: 'IPL Legend Trade',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '5 Gold players',
+    effectDescription:
+      'Field 5 Gold-tier players in your XI to unlock an IPL Legend Trade.',
+    bonusPoints: 0,
+    requiredCount: 5,
+    requiredTier: 'GOLD',
+    maxUsesPerMatch: 1,
+    accentColor: '#F59E0B',
+    surfaceClass: 'from-yellow-950/90 via-[#2a1f08] to-[#090d20] border-yellow-400/50',
+  },
+  {
+    id: 'ELITEMAN',
+    title: 'Eliteman',
+    category: 'BONUS',
+    badgeCode: '+5 PTS',
+    rewardLabel: '+5 points',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '3 Elite players',
+    effectDescription:
+      'Field 3 Elite-tier players in your XI to earn +5 points.',
+    bonusPoints: 5,
+    requiredCount: 3,
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#C084FC',
+    surfaceClass: 'from-purple-950/90 via-[#161036] to-[#080d22] border-purple-400/50',
+  },
+  {
+    id: 'CENTURY',
+    title: 'Century',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '2 Elite batsmen',
+    effectDescription:
+      'Field 2 Elite-tier batsmen in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'BAT',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#38BDF8',
+    surfaceClass: 'from-sky-950/90 via-[#0a223b] to-[#050f24] border-sky-400/50',
+  },
+  {
+    id: 'HAT_TRICK',
+    title: 'Hat-Trick',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '2 Elite bowlers',
+    effectDescription:
+      'Field 2 Elite-tier bowlers in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'BOWL',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#FB7185',
+    surfaceClass: 'from-rose-950/90 via-[#2a0f1f] to-[#090d20] border-rose-400/50',
+  },
+  {
+    id: 'ALL_ROUND_ATTACK',
+    title: 'All-Round Attack',
+    category: 'BONUS',
+    badgeCode: '+10 PTS',
+    rewardLabel: '+10 points',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '2 Elite all-rounders',
+    effectDescription:
+      'Field 2 Elite-tier all-rounders in your XI to earn +10 points.',
+    bonusPoints: 10,
+    requiredCount: 2,
+    requiredRole: 'ALL',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#2EE8B5',
+    surfaceClass: 'from-emerald-950/90 via-[#07262d] to-[#050f24] border-emerald-400/50',
+  },
+  {
+    id: 'STUMPING',
+    title: 'Stumping',
+    category: 'BONUS',
+    badgeCode: '+5 PTS',
+    rewardLabel: '+5 points',
+    eligibleLeagues: ['IPL'],
+    activationCondition: '1 Elite wicketkeeper',
+    effectDescription:
+      'Field 1 Elite-tier wicketkeeper in your XI to earn +5 points.',
+    bonusPoints: 5,
+    requiredCount: 1,
+    requiredRole: 'WK',
+    requiredTier: 'ELITE',
+    maxUsesPerMatch: 1,
+    accentColor: '#34D399',
+    surfaceClass: 'from-teal-950/90 via-[#072529] to-[#050f24] border-teal-400/50',
+  },
+] as const;
+
+export const CRICKET_POWER_CARDS: readonly CricketPowerCardDef[] = [
+  ...CRICKET_INTERNATIONAL_POWER_CARDS,
+  ...CRICKET_IPL_POWER_CARDS,
+] as const;
+
+export function getCricketPowerCardsForLeague(league: CricketLeagueId): readonly CricketPowerCardDef[] {
+  return league === 'INTERNATIONAL' ? CRICKET_INTERNATIONAL_POWER_CARDS : CRICKET_IPL_POWER_CARDS;
+}
 
 const ASIAN_CRICKET_COUNTRIES = new Set([
   'india',
@@ -176,6 +424,7 @@ const ASIAN_CRICKET_COUNTRIES = new Set([
   'uae',
   'oman',
   'hong kong',
+  'hong kong, china',
   'singapore',
   'malaysia',
   'thailand',
@@ -216,6 +465,27 @@ export const CRICKET_CATALOG_PLAYERS: readonly CricketCatalogPlayer[] = [
   { id: 'cric-intl-14', name: 'Shakib Al Hasan', country: 'Bangladesh', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
   { id: 'cric-intl-15', name: 'Jos Buttler', country: 'England', isAsian: false, league: 'INTERNATIONAL', role: 'WK', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
   { id: 'cric-intl-16', name: 'Travis Head', country: 'Australia', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
+  { id: 'cric-intl-17', name: 'Nicholas Pooran', country: 'West Indies', isAsian: false, league: 'INTERNATIONAL', role: 'WK', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
+  { id: 'cric-intl-18', name: 'Paul Stirling', country: 'Ireland', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
+  { id: 'cric-intl-19', name: 'Sikandar Raza', country: 'Zimbabwe', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
+  { id: 'cric-intl-20', name: 'Bas de Leede', country: 'Netherlands', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
+  { id: 'cric-intl-21', name: 'Richie Berrington', country: 'Scotland', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-22', name: 'Gerhard Erasmus', country: 'Namibia', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-23', name: 'Monank Patel', country: 'United States of America', isAsian: false, league: 'INTERNATIONAL', role: 'WK', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-24', name: 'Sandeep Lamichhane', country: 'Nepal', isAsian: true, league: 'INTERNATIONAL', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
+  { id: 'cric-intl-25', name: 'Zeeshan Maqsood', country: 'Oman', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-26', name: 'Muhammad Waseem', country: 'United Arab Emirates', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-27', name: 'Saad Bin Zafar', country: 'Canada', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
+  { id: 'cric-intl-28', name: 'Brian Masaba', country: 'Uganda', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-29', name: 'Assad Vala', country: 'Papua New Guinea', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-30', name: 'Nizakat Khan', country: 'Hong Kong, China', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-31', name: 'Collins Obuya', country: 'Kenya', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-32', name: 'Delray Rawlins', country: 'Bermuda', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-33', name: 'Virandeep Singh', country: 'Malaysia', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-34', name: 'Surendran Chandramohan', country: 'Singapore', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-35', name: 'Charles Perchard', country: 'Jersey', isAsian: false, league: 'INTERNATIONAL', role: 'BOWL', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-36', name: 'Wayne Madsen', country: 'Italy', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
+  { id: 'cric-intl-37', name: 'Ravija Sandaruwan', country: 'Kuwait', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'BRONZE', tierPoints: 1, source: 'catalog' },
   { id: 'cric-ipl-1', name: 'MS Dhoni', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Chennai Super Kings', role: 'WK', tier: 'LEGEND', tierPoints: 10, source: 'catalog' },
   { id: 'cric-ipl-2', name: 'Hardik Pandya', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Mumbai Indians', role: 'ALL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
   { id: 'cric-ipl-3', name: 'Suryakumar Yadav', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Mumbai Indians', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
