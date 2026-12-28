@@ -126,6 +126,7 @@ const FLAG_REGISTRY: Record<string, FlagSpec> = {
   'DR Congo': { type: 'congo' },
   Mozambique: { type: 'h3', colors: ['#007168', '#111827', '#FCE100'] },
   Chile: { type: 'czech' },
+  'West Indies': { type: 'h3', colors: ['#7B0041', '#7B0041', '#7B0041'], emblem: 'sun', emblemColor: '#F5C542' },
 };
 
 function getFallbackPalette(name: string): [string, string, string] {

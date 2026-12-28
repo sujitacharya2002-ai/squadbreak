@@ -517,7 +517,7 @@ const CARD_GLYPH_WIDTHS: Record<string, number> = {
 };
 
 /** The wanted font size, or the largest smaller one at which `text` fits in `maxWidth`. */
-function fitCardFontSize(
+export function fitCardFontSize(
   text: string,
   wanted: number,
   maxWidth: number,

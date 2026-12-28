@@ -19,6 +19,7 @@ import {
   User,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
@@ -44,6 +45,7 @@ import {
   type GameSettings,
 } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
+import { CricketLineupPage } from './CricketLineupPage';
 import { RewardedAdDialog } from './RewardedAdDialog';
 import { Modal, Stage } from './ui';
 
@@ -185,6 +187,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const [adFor, setAdFor] = useState<CustomSetting | null>(null);
   const [unlocked, setUnlocked] = useState<ReadonlySet<CustomSetting>>(() => new Set());
   const [showStandings, setShowStandings] = useState(false);
+  const [showLineup, setShowLineup] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [fullscreen, setFullscreen] = useState(() => isBrowserFullscreenActive());
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -476,6 +479,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                   </button>
                 ))}
               </div>
+              <button type="button" className="lob-btn lob-lineup" onClick={() => setShowLineup(true)}>
+                <Users />
+                Pitch and lineup
+              </button>
               {!isAuction && (
                 <>
                   <h2 className="lob-label">Power cards</h2>
@@ -750,6 +757,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           }}
           onClose={() => setAdFor(null)}
         />
+      )}
+
+      {showLineup && isCricket && (
+        <CricketLineupPage league={activeCricketLeague} onClose={() => setShowLineup(false)} />
       )}
 
       <Modal

@@ -460,6 +460,12 @@ html[data-screen='wide'] .lob-leagues--list .lob-btn {
 html[data-screen='phone'] .lob-leagues--list .lob-btn {
   font-size: 14px;
 }
+.lob-lineup {
+  flex: none;
+  height: var(--row-h);
+  border-color: #35a80f;
+  background: #14650f;
+}
 .lob-coins {
   flex: none;
   display: grid;
