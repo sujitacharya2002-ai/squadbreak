@@ -66,8 +66,8 @@ const NBA_PLAYERS: KitPlayer[] = [
   ['Victor Wembanyama', 'C', 1, 'San Antonio Spurs', 'France', 'ELITE'],
   ['Luka Doncic', 'PG', 77, 'Los Angeles Lakers', 'Slovenia', 'ELITE'],
   ['Michael Jordan', 'SG', 23, 'Chicago Bulls', 'USA', 'LEGEND'],
-  ['Derrick White', 'PG', 9, 'Boston Celtics', 'USA', 'SILVER'],
-  ['Draymond Green', 'PF', 23, 'Golden State Warriors', 'USA', 'BRONZE'],
+  ['Draymond Green', 'PF', 23, 'Golden State Warriors', 'USA', 'SILVER'],
+  ['Gary Payton II', 'SF', 0, 'Golden State Warriors', 'USA', 'BRONZE'],
   ['Chet Holmgren', 'PF', 7, 'Oklahoma City Thunder', 'USA', 'GOLD'],
 ];
 

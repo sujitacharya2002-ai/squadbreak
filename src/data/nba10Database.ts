@@ -70,9 +70,9 @@ function normalizePositions(raw: string[]): Nba10Position[] {
 }
 
 function resolveRarityFromOverall(overall: number): Nba10Rarity {
-  if (overall >= 90) return 'ELITE';
-  if (overall >= 84) return 'GOLD';
-  if (overall >= 81) return 'SILVER';
+  if (overall >= 88) return 'ELITE';
+  if (overall >= 80) return 'GOLD';
+  if (overall >= 75) return 'SILVER';
   return 'BRONZE';
 }
 
