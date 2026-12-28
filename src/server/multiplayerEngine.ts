@@ -119,7 +119,16 @@ import type {
   TriviaSeatStats,
 } from '../types/multiplayer.ts';
 import type { CricketLeagueId } from '../data/cricketConfig.ts';
-import { CRICKET_LEAGUE_NAMES, CRICKET_XI, getPositionLabel, isCricketLeague } from '../data/cricketMatch.ts';
+import {
+  CRICKET_LEAGUE_NAMES,
+  CRICKET_XI,
+  fitsOverseasLimit,
+  getPositionLabel,
+  hasPlaceForPlayer,
+  isCricketLeague,
+  isOverseasPlayer,
+  OVERSEAS_LIMIT_MESSAGE,
+} from '../data/cricketMatch.ts';
 import type { SharedSportModeId } from '../data/sportsConfig.ts';
 
 const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
@@ -1854,7 +1863,8 @@ export class MultiplayerRoomManager {
               const validIdx = q.findIndex(
                 (c) =>
                   !globalDealtIds.has(c.athleteId) &&
-                  !globalDealtNames.has(c.name.trim().toLowerCase())
+                  !globalDealtNames.has(c.name.trim().toLowerCase()) &&
+                  fitsOverseasLimit(Object.values(pitchSlots), null, c)
               );
               const chosen = validIdx >= 0 ? q.splice(validIdx, 1)[0] : q.pop() ?? null;
               if (chosen) {
@@ -2242,7 +2252,9 @@ export class MultiplayerRoomManager {
       return 'Hot Rush is unavailable for this match.';
     }
 
-    const eligibleRefs = this.getAvailableHotRushTeammates(room, match);
+    const eligibleRefs = this.getAvailableHotRushTeammates(room, match).filter(({ card }) =>
+      hasPlaceForPlayer(sm.pitchSlots, card)
+    );
     if (eligibleRefs.length === 0) {
       return 'No eligible Hot Player teammates remain in the shared deck.';
     }
@@ -2305,7 +2317,9 @@ export class MultiplayerRoomManager {
       // Bot evaluates whether to slot the revealed teammate into its weakest matching-position slot
       const botSm = room.match.seatMatches[botSeat.seatIndex];
       const matchingSlots = Object.entries(botSm.pitchSlots).filter(
-        ([slotKey]) => extractSlotPositionFromKey(slotKey) === active.card.position
+        ([slotKey, current]) =>
+          extractSlotPositionFromKey(slotKey) === active.card.position &&
+          fitsOverseasLimit(Object.values(botSm.pitchSlots), current, active.card)
       );
       let bestSlotKey: string | null = null;
       let lowestScore = Infinity;
@@ -2457,6 +2471,7 @@ export class MultiplayerRoomManager {
       if (dupOwn) return `${card.name} is already in your squad.`;
 
       const displaced = sm.pitchSlots[msg.slotKey];
+      if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, card)) return OVERSEAS_LIMIT_MESSAGE;
       sm.pitchSlots[msg.slotKey] = card;
       if (displaced) {
         match.discardPile.push(displaced);
@@ -3094,7 +3109,9 @@ export class MultiplayerRoomManager {
         : `You need ${AUCTION_TRANSFER_ROULETTE_COST} coins to activate Transfer Roulette.`;
     }
 
-    const pool = this.getAvailableTransferRoulettePool(room, match, auc);
+    const pool = this.getAvailableTransferRoulettePool(room, match, auc).filter((c) =>
+      hasPlaceForPlayer(sm.pitchSlots, c)
+    );
     if (pool.length < AUCTION_TRANSFER_ROULETTE_OPTIONS) {
       return 'Not enough available players remain in the league pool for Transfer Roulette.';
     }
@@ -3108,6 +3125,11 @@ export class MultiplayerRoomManager {
       mutablePool[swapIdx] = tmp;
     }
     const pickedOptions = mutablePool.slice(0, AUCTION_TRANSFER_ROULETTE_OPTIONS);
+    // The squad can still change before the pick, so one option must fit whatever happens
+    const homePlayer = mutablePool.slice(AUCTION_TRANSFER_ROULETTE_OPTIONS).find((c) => !isOverseasPlayer(c));
+    if (homePlayer && pickedOptions.every(isOverseasPlayer)) {
+      pickedOptions[crypto.randomInt(pickedOptions.length)] = homePlayer;
+    }
 
     // Deduct 200 coins immediately and mark once-per-match allowance consumed
     sm.coins = Math.max(0, (sm.coins ?? 0) - AUCTION_TRANSFER_ROULETTE_COST);
@@ -3179,6 +3201,15 @@ export class MultiplayerRoomManager {
     );
     if (!applied.ok || !applied.nextPitchSlots || !applied.displacedCard) {
       return applied.error ?? 'Could not complete Transfer Roulette signing.';
+    }
+
+    const lot = auc.activeLot;
+    if (
+      lot &&
+      (lot.highestBidderSeat === seatIndex || lot.winnerSeatIndex === seatIndex) &&
+      !hasPlaceForPlayer(applied.nextPitchSlots, lot.player)
+    ) {
+      return `${OVERSEAS_LIMIT_MESSAGE} You need that place for ${lot.player.name}.`;
     }
 
     const displaced = applied.displacedCard;
@@ -3573,6 +3604,12 @@ export class MultiplayerRoomManager {
     }
   }
 
+  /** Whether a manager has the coins for a bid, and a place in the squad for the player. */
+  private canSeatBid(match: InternalSoccerMatch, seatIndex: number, card: PlayerCard, price: number): boolean {
+    const sm = match.seatMatches[seatIndex];
+    return Boolean(sm) && (sm.coins ?? 0) >= price && hasPlaceForPlayer(sm.pitchSlots, card);
+  }
+
   private hasAnyAffordableAuctionDeckCard(
     room: InternalRoom,
     match: InternalSoccerMatch,
@@ -3584,12 +3621,12 @@ export class MultiplayerRoomManager {
         if (isLegendCard(candidate)) return false;
         if (this.isAuctionCardRetiredOrOwned(auc, match, candidate)) return false;
         const price = getPlayerMarketPrice(candidate, auc.config);
-        return activeSeatIndices.some((idx) => (match.seatMatches[idx]?.coins ?? 0) >= price);
+        return activeSeatIndices.some((idx) => this.canSeatBid(match, idx, candidate, price));
       })
     );
     if (hasDeckOption) return true;
     return auc.discardMarket.some((d) =>
-      activeSeatIndices.some((idx) => (match.seatMatches[idx]?.coins ?? 0) >= d.minPrice)
+      activeSeatIndices.some((idx) => this.canSeatBid(match, idx, d.player, d.minPrice))
     );
   }
 
@@ -3641,20 +3678,20 @@ export class MultiplayerRoomManager {
         const excludedSeatName =
           room.seats.find((s) => s.seatIndex === excludedSeatIndex)?.displayName ?? 'Manager';
         const eligibleSeatIndices = activeSeatIndices.filter((idx) => idx !== excludedSeatIndex);
-        const affordableEligible = eligibleSeatIndices.filter(
-          (idx) => (match.seatMatches[idx]?.coins ?? 0) >= discardBasePrice
+        const affordableEligible = eligibleSeatIndices.filter((idx) =>
+          this.canSeatBid(match, idx, card, discardBasePrice)
         );
         if (affordableEligible.length === 0) {
           this.addToSharedOpenDiscard(auc, nextDiscard);
           match.logs.unshift(
-            `Open Discard: ${card.name} moved to Shared Open Discard (${discardBasePrice}C — no opponent could afford the minimum bid).`
+            `Open Discard: ${card.name} moved to Shared Open Discard (${discardBasePrice}C — no opponent could make the minimum bid).`
           );
           match.logs = match.logs.slice(0, 14);
           continue;
         }
 
         const autoPassed = eligibleSeatIndices.filter(
-          (idx) => (match.seatMatches[idx]?.coins ?? 0) < discardBasePrice
+          (idx) => !this.canSeatBid(match, idx, card, discardBasePrice)
         );
         auc.lotCounter += 1;
         const now = Date.now();
@@ -3861,11 +3898,11 @@ export class MultiplayerRoomManager {
     const nextMinBid =
       lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
 
-    // Auto-pass any eligible non-leading manager who cannot afford the next minimum bid
+    // Auto-pass any eligible non-leading manager who cannot make the next minimum bid
     for (const sIdx of lot.eligibleSeatIndices) {
       if (sIdx === lot.highestBidderSeat) continue;
       if (lot.passedSeatIndices.includes(sIdx)) continue;
-      if ((match.seatMatches[sIdx]?.coins ?? 0) < nextMinBid) {
+      if (!this.canSeatBid(match, sIdx, lot.player, nextMinBid)) {
         lot.passedSeatIndices.push(sIdx);
       }
     }
@@ -4013,6 +4050,7 @@ export class MultiplayerRoomManager {
     const actorName = room.seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
     const incoming = lot.player;
     const displaced = sm.pitchSlots[slotKey];
+    if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, incoming)) return OVERSEAS_LIMIT_MESSAGE;
 
     sm.pitchSlots[slotKey] = incoming;
     auc.ownershipByAthleteId[incoming.athleteId] = seatIndex;
@@ -4650,6 +4688,7 @@ export class MultiplayerRoomManager {
         if (isLegendCard(chosenCard)) {
           return 'Legends are strictly trade-only via Power Cards and cannot be auctioned.';
         }
+        if (!hasPlaceForPlayer(sm.pitchSlots, chosenCard)) return OVERSEAS_LIMIT_MESSAGE;
         if (fromDiscardIdx >= 0) {
           if (chosenCard.athleteId in auc.ownershipByAthleteId) {
             auc.discardMarket.splice(fromDiscardIdx, 1);
@@ -4785,6 +4824,7 @@ export class MultiplayerRoomManager {
         if (isLegendCard(chosenCard)) {
           return 'Legends are not available for Direct Purchase.';
         }
+        if (!hasPlaceForPlayer(sm.pitchSlots, chosenCard)) return OVERSEAS_LIMIT_MESSAGE;
 
         const directPrice = getPlayerDirectPurchasePrice(chosenCard);
         if (directPrice === null) {
@@ -4872,7 +4912,9 @@ export class MultiplayerRoomManager {
         if (seatObj?.isBot) {
           const bestSlot =
             Object.keys(sm.pitchSlots).find(
-              (k) => extractSlotPositionFromKey(k) === chosenCard!.position
+              (k) =>
+                extractSlotPositionFromKey(k) === chosenCard!.position &&
+                fitsOverseasLimit(Object.values(sm.pitchSlots), sm.pitchSlots[k], chosenCard!)
             ) ?? null;
           if (bestSlot) {
             this.completeWonAuctionSlotAssignment(room, match, seatIndex, bestSlot);
@@ -4906,8 +4948,8 @@ export class MultiplayerRoomManager {
           if (isLegendCard(candidate)) continue;
           if (this.isAuctionCardRetiredOrOwned(auc, match, candidate)) continue;
           const candidateBase = getPlayerMarketPrice(candidate, auc.config);
-          const anyCanAfford = activeSeatIndices.some(
-            (idx) => (match.seatMatches[idx]?.coins ?? 0) >= candidateBase
+          const anyCanAfford = activeSeatIndices.some((idx) =>
+            this.canSeatBid(match, idx, candidate, candidateBase)
           );
           if (!anyCanAfford) {
             this.retireAuctionCard(auc, candidate);
@@ -4932,9 +4974,8 @@ export class MultiplayerRoomManager {
         );
 
         const basePrice = getPlayerMarketPrice(nextCard, auc.config);
-        const autoPassed = activeSeatIndices.filter(
-          (idx) => (match.seatMatches[idx]?.coins ?? 0) < basePrice
-        );
+        const lotCard = nextCard;
+        const autoPassed = activeSeatIndices.filter((idx) => !this.canSeatBid(match, idx, lotCard, basePrice));
         auc.lotCounter += 1;
         const now = Date.now();
         const firstBidder = autoPassed.includes(seatIndex)
@@ -5168,6 +5209,8 @@ export class MultiplayerRoomManager {
       if (isCardInUnavailablePool(top, otherSquadsPool)) {
         return `${top.name} cannot be claimed because that player is unavailable in this match.`;
       }
+      // A claimed card has to go into the squad
+      if (!hasPlaceForPlayer(sm.pitchSlots, top)) return OVERSEAS_LIMIT_MESSAGE;
       match.discardPile.pop();
       sm.drawnCard = top;
       sm.pickedFromDiscardId = top.variantId;
@@ -5210,6 +5253,7 @@ export class MultiplayerRoomManager {
 
       const incoming = sm.drawnCard;
       const displaced = sm.pitchSlots[msg.slotKey];
+      if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, incoming)) return OVERSEAS_LIMIT_MESSAGE;
       sm.pitchSlots[msg.slotKey] = incoming;
       if (displaced) match.discardPile.push(displaced);
       this.recordSoccerTelemetry(room, match, seatIndex, 'SWAP_SLOT', {
@@ -5240,7 +5284,7 @@ export class MultiplayerRoomManager {
 
     if (msg.type === 'SOCCER_THROW_DRAWN') {
       if (match.phase !== 'SWAP_OR_THROW' || !sm.drawnCard) return 'No drawn card to throw.';
-      if (sm.pickedFromDiscardId === sm.drawnCard.variantId) {
+      if (sm.pickedFromDiscardId === sm.drawnCard.variantId && hasPlaceForPlayer(sm.pitchSlots, sm.drawnCard)) {
         return 'Cannot throw back the exact card you just claimed from Discard.';
       }
       this.recordSoccerTelemetry(room, match, seatIndex, 'THROW_CARD', {

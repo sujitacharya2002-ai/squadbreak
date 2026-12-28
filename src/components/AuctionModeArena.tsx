@@ -76,8 +76,9 @@ import {
   VictoryResultsOverlay,
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
-import { FormationRows } from './ArenaPanels';
+import { FormationRows, SquadTag } from './ArenaPanels';
 import { CricketGround } from './CricketPitch';
+import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { AUCTION_POWER_CARD_ART, getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
@@ -1747,15 +1748,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
               )}
 
-              {/* Formation, tucked into the corner of the pitch markings */}
-              {!cricket && (
-                <div
-                  aria-label={`Formation ${displayedFormation.code}`}
-                  className="sb-auction-formation-tag"
-                >
-                  {displayedFormation.code}
-                </div>
-              )}
+              {/* Tucked into the corner of the pitch markings */}
+              <SquadTag league={sm.league} formationCode={displayedFormation.code} squad={displayedSlots} />
 
               {/* Floating Top-Right Pill (Only When Inspecting Rival XI or Out-of-Pos Warning) */}
               {(inspectedRevealed || outOfPosCount > 0) && (
@@ -1794,7 +1788,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     const isEligibleSwapSlot =
                       isWaitingForMySlot &&
                       activeLot !== null &&
-                      activeLot.player.position === pos;
+                      activeLot.player.position === pos &&
+                      fitsOverseasLimit(Object.values(sm.myPitchSlots), card, activeLot.player);
                     const swapPreview = isEligibleSwapSlot
                       ? swapPreviewForSlot?.[slotKey] ?? null
                       : null;
@@ -1920,10 +1915,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     const ev = panelScore.powerEvals[pid];
                     const def = POWER_CARD_BY_ID[pid];
                     const isTradeCard = def.category === 'TRADE';
-                    // Cricket's bonus cards are turned on by hand; soccer's come on by themselves
-                    const isManualBonus = Boolean(def.manualActivation);
-                    const isTapCard = isTradeCard || isManualBonus;
-                    const isBonusCard = def.category === 'BONUS' && !isManualBonus;
+                    const isBonusCard = def.category === 'BONUS';
+                    // Cricket's bonus cards open too, to show what they need
+                    const isTapCard = isTradeCard || cricket;
                     const rawStatus = ev?.status ?? 'UNAVAILABLE';
                     const effectiveStatus = isBonusCard
                       ? rawStatus
@@ -1934,7 +1928,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       : !cricket && !canUsePowerCards && (rawStatus === 'READY' || rawStatus === 'SELECTING')
                       ? 'RESTRICTED'
                       : rawStatus;
-                    const isBonusActive = !isTradeCard && effectiveStatus === 'ACTIVE';
+                    const isBonusActive = isBonusCard && effectiveStatus === 'ACTIVE';
                     const isActiveHighlight =
                       isBonusActive || effectiveStatus === 'READY' || effectiveStatus === 'SELECTING';
                     const effectiveTooltip = isBonusCard
@@ -1995,10 +1989,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                                     setTurnPowerToast(
                                       'Power Cards can only be used on your turn when choosing a player to bid.'
                                     );
-                                    return;
-                                  }
-                                  if (isManualBonus) {
-                                    handleConfirmBonusPower(pid);
                                     return;
                                   }
                                   setSelectingPowerId(pid);
@@ -2140,6 +2130,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
                 : isExcludedThrower
                 ? { tone: '', text: 'RIVALS BIDDING' }
+                : hasPassedLot && !hasPlaceForPlayer(sm.myPitchSlots, activeLot.player)
+                ? { tone: '', text: 'NO PLACE', hint: 'You have 4 overseas players' }
                 : hasPassedLot
                 ? { tone: '', text: 'YOU PASSED' }
                 : null;
@@ -2474,8 +2466,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
         {/* POWER CARD ACTIVATION MODAL (Trade Power Cards only) */}
         {selectingPowerId &&
-          (POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' ||
-            POWER_CARD_BY_ID[selectingPowerId].manualActivation) &&
+          (cricket || POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE') &&
           myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =

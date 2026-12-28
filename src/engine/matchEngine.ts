@@ -1,7 +1,7 @@
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData.ts';
 import { buildSingleLeagueMatchPool } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
-import { isCricketLeague } from '../data/cricketMatch.ts';
+import { fitsOverseasLimit, isCricketLeague } from '../data/cricketMatch.ts';
 import {
   MATCH_POWER_CARDS,
   POWER_CARD_BY_ID,
@@ -179,7 +179,7 @@ export function scoreSinglePlayerSquad(params: {
     for (const def of MATCH_POWER_CARDS) {
       if (def.category === 'BONUS') {
         const ev = powerEvals[def.id];
-        if (ev?.status === 'ACTIVE') {
+        if (ev && ev.conditionMet && ev.status !== 'UNAVAILABLE') {
           automaticDirectBonus += ev.nominalBonusPoints;
         }
       }
@@ -616,13 +616,6 @@ export function getBotProfileForSeat(seatIndex: number): BotTacticalProfile {
  * exact rarity overflow/deficit tracking, Special teammate thresholds, club pairs/triples
  * for Legend Trade, and 85-Point Knockout / Final Whistle proximity.
  */
-/** Bonus points the squad could still add by turning on the power cards it has earned. */
-export function getReadyBonusPoints(score: SinglePlayerSquadScore): number {
-  return Object.values(score.powerEvals)
-    .filter((ev) => ev.status === 'READY')
-    .reduce((sum, ev) => sum + ev.effectiveBonusPoints, 0);
-}
-
 export function evaluateBotSquadState(params: {
   pitchSlots: Record<string, PlayerCard | null>;
   formation: FormationSpec;
@@ -674,8 +667,7 @@ export function evaluateBotSquadState(params: {
     return 30000 + score.totalMatchPoints * 30;
   }
 
-  // Points from a card that is ready but not turned on yet are as good as won
-  let value = (score.totalMatchPoints + getReadyBonusPoints(score)) * w.pointMultiplier;
+  let value = score.totalMatchPoints * w.pointMultiplier;
 
   // Mild tie-breaker for card quality / rating
   const avgRating =
@@ -981,7 +973,6 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       visibleSpecialForBot
     );
 
-
     let best: {
       powerId: PowerCardId;
       groupKey: string;
@@ -1108,8 +1099,9 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       hotPlayerUnlocked,
     });
 
-    const compatibleKeys = Object.keys(currentPitch).filter((k) =>
-      k.startsWith(`${candidate.position}-`)
+    const squad = Object.values(currentPitch);
+    const compatibleKeys = Object.keys(currentPitch).filter(
+      (k) => k.startsWith(`${candidate.position}-`) && fitsOverseasLimit(squad, currentPitch[k], candidate)
     );
     if (compatibleKeys.length === 0) return null;
 
@@ -1335,11 +1327,28 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     visibleSpecialForBot
   );
 
-  // First turn on every Bonus Power Card that is ready. Soccer's come on by themselves.
-  for (const id of mode.allowedPowerCards) {
-    if (evalsAfterSwap[id].status !== 'READY' || POWER_CARD_BY_ID[id].category !== 'BONUS') continue;
+  // First check beneficial Bonus Power Cards (for modes that have them)
+  const readyBonus = (
+    [
+      'WORLD_CHAMPIONS',
+      'GOLDMAN',
+      'EURO_GLORY',
+      'AMERICAN_CAPTAIN',
+      'SAVANNAH',
+      'RISING_SUN',
+      'VIKINGS',
+      'CHEMISTRY',
+      'TEN_PLUS',
+      'ELITE_SQUAD',
+    ] as PowerCardId[]
+  )
+    .map((id) => evalsAfterSwap[id])
+    .filter((e) => e && e.status === 'READY' && e.effectiveBonusPoints > 0)
+    .sort((a, b) => b.effectiveBonusPoints - a.effectiveBonusPoints)[0];
+
+  if (readyBonus) {
     const res = activateBonusPowerCard(
-      id,
+      readyBonus.id,
       mode,
       league,
       pitchSlots,
@@ -1350,76 +1359,76 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     );
     if (res.ok) {
       powerState = res.nextPowerState;
-      logs.push(`${botName} activated ${POWER_CARD_BY_ID[id].title} (+${res.awardedBonus} PTS)!`);
+      logs.push(`${botName} activated ${readyBonus.id} (+${res.awardedBonus} PTS)!`);
     }
-  }
+  } else {
+    // Check optimal Trade power card (Legend Trade, etc.) — allow chaining up to 2 distinct clubs
+    // if multiple unused clubs are ready and profitable!
+    for (let tradeAttempt = 0; tradeAttempt < 2; tradeAttempt++) {
+      tradeUnavailablePool = buildTradeUnavailablePool(decks, discardPile);
+      const bestTrade = findBestTradeOption(pitchSlots, powerState, tradeUnavailablePool);
+      if (!bestTrade) break;
 
-  // Check optimal Trade power card (Legend Trade, etc.) — allow chaining up to 2 distinct clubs
-  // if multiple unused clubs are ready and profitable!
-  for (let tradeAttempt = 0; tradeAttempt < 2; tradeAttempt++) {
-    tradeUnavailablePool = buildTradeUnavailablePool(decks, discardPile);
-    const bestTrade = findBestTradeOption(pitchSlots, powerState, tradeUnavailablePool);
-    if (!bestTrade) break;
-
-    const tradeRes = executeLegendaryTradePower(
-      bestTrade.powerId,
-      bestTrade.groupKey,
-      bestTrade.slotKey,
-      bestTrade.legend,
-      mode,
-      league,
-      pitchSlots,
-      botFormation,
-      visibleSpecialForBot,
-      powerState,
-      turnNumber,
-      tradeUnavailablePool
-    );
-    if (!tradeRes.ok) break;
-
-    const claimedNorm = bestTrade.legend.name.trim().toLowerCase();
-    for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
-      decks[pos] = decks[pos].filter(
-        (c) =>
-          c.athleteId !== bestTrade.legend.athleteId &&
-          c.name.trim().toLowerCase() !== claimedNorm
+      const tradeRes = executeLegendaryTradePower(
+        bestTrade.powerId,
+        bestTrade.groupKey,
+        bestTrade.slotKey,
+        bestTrade.legend,
+        mode,
+        league,
+        pitchSlots,
+        botFormation,
+        visibleSpecialForBot,
+        powerState,
+        turnNumber,
+        tradeUnavailablePool
       );
-    }
-    if (tradeRes.displacedCard) discardPile.push(tradeRes.displacedCard);
-    pitchSlots = tradeRes.nextPitchSlots;
-    powerState = tradeRes.nextPowerState;
-    logs.push(
-      `${botName} activated ${POWER_CARD_BY_ID[bestTrade.powerId].title}: traded ${tradeRes.displacedCard?.name ?? 'player'} → ${bestTrade.legend.name}!`
-    );
+      if (!tradeRes.ok) break;
 
-    // In Mystery Mode, if a Legend Trade just unlocked Objective 1 (5+ Gold+), immediately reveal & end turn!
-    const midMetrics = evaluateSquadMetrics(pitchSlots, botFormation, visibleSpecialForBot);
-    if (isMysteryMode && hotPlayerUnlocked === false && midMetrics.goldOrHigherCount >= 5) {
-      return {
-        botPitchSlots: pitchSlots,
-        botPowerState: powerState,
-        decks,
-        discardPile,
-        logs: [...logs, `${botName} unlocked & revealed the Hot Player (turn ended)!`],
-        endedByEmptyDeck: false,
-        victoryTriggered: null,
-        revealedHotPlayerThisTurn: true,
-      };
-    }
+      const claimedNorm = bestTrade.legend.name.trim().toLowerCase();
+      for (const pos of ['GK', 'DEF', 'MID', 'ATK'] as Position[]) {
+        decks[pos] = decks[pos].filter(
+          (c) =>
+            c.athleteId !== bestTrade.legend.athleteId &&
+            c.name.trim().toLowerCase() !== claimedNorm
+        );
+      }
+      if (tradeRes.displacedCard) discardPile.push(tradeRes.displacedCard);
+      pitchSlots = tradeRes.nextPitchSlots;
+      powerState = tradeRes.nextPowerState;
+      logs.push(
+        `${botName} activated ${POWER_CARD_BY_ID[bestTrade.powerId].title}: traded ${tradeRes.displacedCard?.name ?? 'player'} → ${bestTrade.legend.name}!`
+      );
 
-    // Stop chaining if we already hit an immediate knockout
-    const midCheck = resolveMatchVictory({
-      pitchSlots,
-      formation: botFormation,
-      mode,
-      league,
-      specialCard,
-      powerState,
-      requestedAction: 'AUTO_CHECK',
-      unavailablePool: buildTradeUnavailablePool(decks, discardPile),
-      hotPlayerUnlocked,
-    });
-    if (midCheck.shouldEndMatch) break;
+      // In Mystery Mode, if a Legend Trade just unlocked Objective 1 (5+ Gold+), immediately reveal & end turn!
+      const midMetrics = evaluateSquadMetrics(pitchSlots, botFormation, visibleSpecialForBot);
+      if (isMysteryMode && hotPlayerUnlocked === false && midMetrics.goldOrHigherCount >= 5) {
+        return {
+          botPitchSlots: pitchSlots,
+          botPowerState: powerState,
+          decks,
+          discardPile,
+          logs: [...logs, `${botName} unlocked & revealed the Hot Player (turn ended)!`],
+          endedByEmptyDeck: false,
+          victoryTriggered: null,
+          revealedHotPlayerThisTurn: true,
+        };
+      }
+
+      // Stop chaining if we already hit an immediate knockout
+      const midCheck = resolveMatchVictory({
+        pitchSlots,
+        formation: botFormation,
+        mode,
+        league,
+        specialCard,
+        powerState,
+        requestedAction: 'AUTO_CHECK',
+        unavailablePool: buildTradeUnavailablePool(decks, discardPile),
+        hotPlayerUnlocked,
+      });
+      if (midCheck.shouldEndMatch) break;
+    }
   }
 
   // 5. Check Victory Processing Order for Bot
@@ -1605,16 +1614,18 @@ export function createBalancedAuctionStartingXIs(params: {
   const isUnused = (c: PlayerCard) =>
     !usedIds.has(c.athleteId) && !usedNames.has(c.name.trim().toLowerCase());
 
-  const drawRandomUnusedForPos = (pos: Position): PlayerCard | null => {
+  const drawRandomUnusedForPos = (pos: Position, squad: Array<PlayerCard | null>): PlayerCard | null => {
     const posPool = byPos[pos];
     for (let idx = 0; idx < posPool.length; idx++) {
       const candidate = posPool[idx];
-      if (isUnused(candidate)) {
+      if (isUnused(candidate) && fitsOverseasLimit(squad, null, candidate)) {
         posPool.splice(idx, 1);
         return candidate;
       }
     }
-    return fallbackStarters.find((c) => c.position === pos && isUnused(c)) ?? null;
+    return (
+      fallbackStarters.find((c) => c.position === pos && isUnused(c) && fitsOverseasLimit(squad, null, c)) ?? null
+    );
   };
 
   const seatOrder = shuffleWithRng(
@@ -1641,7 +1652,7 @@ export function createBalancedAuctionStartingXIs(params: {
       }
     }
     for (const slot of shuffleWithRng(slotList, rng)) {
-      const card = drawRandomUnusedForPos(slot.pos);
+      const card = drawRandomUnusedForPos(slot.pos, Object.values(pitchSlotsBySeat[seatIdx]));
       if (card) {
         markUsed(card);
         pitchSlotsBySeat[seatIdx][slot.slotKey] = card;

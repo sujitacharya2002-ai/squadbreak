@@ -17,6 +17,7 @@ import { indexAuctionListings, normalizeSearchText } from '../utils/auctionMarke
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
+import { hasPlaceForPlayer, OVERSEAS_LIMIT_MESSAGE } from '../data/cricketMatch';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal, Tabs } from './ui';
 
@@ -343,8 +344,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const isDuplicateSelected = selectedListing
     ? isPlayerDuplicate(selectedListing.source, selectedListing.player)
     : false;
+  const selectedFits = !selectedListing || hasPlaceForPlayer(myPitchSlots, selectedListing.player);
   const canStartBid =
-    Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected;
+    Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected && selectedFits;
   const selectedDirectPrice = selectedListing
     ? getPlayerDirectPurchasePrice(selectedListing.player)
     : null;
@@ -357,7 +359,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     !myDirectPurchaseUsed &&
     selectedDirectPrice !== null &&
     canAffordDirectSelected &&
-    !isDuplicateSelected;
+    !isDuplicateSelected &&
+    selectedFits;
 
   return (
     <Modal
@@ -664,7 +667,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     const isSelected =
                       selectedListing?.player.athleteId === player.athleteId &&
                       selectedListing?.source === source;
-                    const disabled = !affordable || isDup;
+                    const fits = hasPlaceForPlayer(myPitchSlots, player);
+                    const disabled = !affordable || isDup || !fits;
                     return (
                       <button
                         key={`${source}-${player.athleteId}`}
@@ -682,6 +686,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             ? `Insufficient coins (Min ${price}C needed, you have ${myCoins}C)`
                             : isDup
                             ? 'Already active in match'
+                            : !fits
+                            ? OVERSEAS_LIMIT_MESSAGE
                             : isMyTurn
                             ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
                             : `${player.name} — Min Bid ${price}C`
@@ -720,7 +726,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                             {price}
                           </span>
                           <span className="font-mono text-xs font-bold text-amber-200/85 leading-tight">
-                            {isDup ? 'OWNED' : affordable ? 'MIN' : 'LOW'}
+                            {isDup ? 'OWNED' : !fits ? 'FULL' : affordable ? 'MIN' : 'LOW'}
                           </span>
                         </div>
                       </button>
@@ -756,6 +762,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     <span className="font-mono text-xs sm:text-sm font-bold text-amber-200">
                       Wait for Your Turn
                     </span>
+                  )}
+                  {!selectedFits && (
+                    <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">{OVERSEAS_LIMIT_MESSAGE}</span>
                   )}
                   {!canAffordSelected && (
                     <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">

@@ -169,7 +169,10 @@ export const CRICKET_LINEUP: readonly CricketLineupRow[] = [
   { role: 'BOWL', count: 4 },
 ];
 
-/** Every cricket power card. Each can be used once per match, on the manager's own turn. */
+/**
+ * Every cricket power card. Bonus points come and go with the players. A trade card is used by hand,
+ * once per match, except Countryman, which works once for each country.
+ */
 export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPowerCardDef>> = {
   COUNTRYMAN: {
     id: 'COUNTRYMAN',
@@ -257,7 +260,7 @@ export const CRICKET_LEAGUE_POWER_CARDS: Readonly<Record<CricketLeagueId, readon
     'WORLD_XI',
     'STUMPING',
   ],
-  IPL: ['FRANCHISE', 'GOLD_DUCK', 'ELITEMAN', 'CENTURY', 'HAT_TRICK', 'ALL_ROUND_ATTACK', 'STUMPING'],
+  IPL: ['COUNTRYMAN', 'FRANCHISE', 'GOLD_DUCK', 'ELITEMAN', 'CENTURY', 'HAT_TRICK', 'ALL_ROUND_ATTACK', 'STUMPING'],
 };
 
 export const isCricketPowerCardId = (id: string): id is CricketPowerCardId => id in CRICKET_POWER_CARDS;

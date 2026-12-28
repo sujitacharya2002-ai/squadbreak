@@ -106,3 +106,32 @@ export const CRICKET_MATCH_LEGENDS = {
 export function getCricketPlayer(card: PlayerCard): CricketCatalogPlayer | null {
   return playerByAthleteId.get(card.athleteId) ?? null;
 }
+
+/** An IPL squad can hold this many players from outside India. */
+export const MAX_OVERSEAS_PLAYERS = 4;
+
+export const OVERSEAS_LIMIT_MESSAGE = `An IPL squad can have ${MAX_OVERSEAS_PLAYERS} overseas players at most.`;
+
+export function isOverseasPlayer(card: PlayerCard | null | undefined): boolean {
+  const player = card ? getCricketPlayer(card) : null;
+  return player?.league === 'IPL' && player.country !== 'India';
+}
+
+/** Whether `incoming` can take the place of `outgoing` without too many overseas players. Always true in soccer. */
+export function fitsOverseasLimit(
+  squad: Iterable<PlayerCard | null>,
+  outgoing: PlayerCard | null | undefined,
+  incoming: PlayerCard
+): boolean {
+  if (!isOverseasPlayer(incoming) || isOverseasPlayer(outgoing)) return true;
+  return Array.from(squad).filter(isOverseasPlayer).length < MAX_OVERSEAS_PLAYERS;
+}
+
+/** Whether the overseas limit leaves a place in the squad for `incoming`. Always true in soccer. */
+export function hasPlaceForPlayer(pitchSlots: Record<string, PlayerCard | null>, incoming: PlayerCard): boolean {
+  if (!isOverseasPlayer(incoming)) return true;
+  const squad = Object.values(pitchSlots);
+  return Object.entries(pitchSlots).some(
+    ([slotKey, current]) => slotKey.startsWith(`${incoming.position}-`) && fitsOverseasLimit(squad, current, incoming)
+  );
+}

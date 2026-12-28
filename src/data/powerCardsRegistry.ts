@@ -37,8 +37,6 @@ export interface PowerCardDefinition {
   /** Activation allowance per match (Countrymen = 1 per country, subject to mode activation limit) */
   maxUsesPerMatch: number;
   oncePerCountry?: boolean;
-  /** A bonus card the manager turns on themselves. Without this, the points come as soon as the condition is met. */
-  manualActivation?: boolean;
   /** Display theme tokens */
   badgeCode: string;
   accentColor: string;
@@ -280,10 +278,11 @@ const CRICKET_ONLY_POWER_CARDS: PowerCardDefinition[] = Object.values(CRICKET_PO
       ? `Trade one of these players for a Legend${
           card.need.from === 'SAME_COUNTRY' ? ' from that country' : card.need.from === 'SAME_TEAM' ? ' from that team' : ''
         }.`
-      : `+${card.bonusPoints} points while your squad has these players.`,
+      : `+${card.bonusPoints} points for as long as your squad has these players.`,
   baseBonusPoints: card.bonusPoints,
-  maxUsesPerMatch: 1,
-  manualActivation: card.category === 'BONUS',
+  // A squad of 11 can never fill more groups than this
+  maxUsesPerMatch: card.id === 'COUNTRYMAN' ? 11 : 1,
+  oncePerCountry: card.id === 'COUNTRYMAN',
   badgeCode: card.category === 'TRADE' ? 'TRADE' : `+${card.bonusPoints} PTS`,
   accentColor: card.accentColor,
   gradientClass: 'from-sky-500/20 to-blue-700/10 border-sky-400/50',

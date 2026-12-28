@@ -18,8 +18,15 @@ export interface CricketPowerProgress {
   groups: QualifyingGroup[];
 }
 
-/** How close a squad is to a cricket power card. One player can count towards several cards. */
-export function getCricketPowerProgress(id: CricketPowerCardId, metrics: SquadMetrics): CricketPowerProgress {
+/**
+ * How close a squad is to a cricket power card. One player can count towards several cards.
+ * Countries that were already traded with (`usedGroups`) no longer count.
+ */
+export function getCricketPowerProgress(
+  id: CricketPowerCardId,
+  metrics: SquadMetrics,
+  usedGroups: readonly string[] = []
+): CricketPowerProgress {
   const { count: target, tier, role, from } = CRICKET_POWER_CARDS[id].need;
 
   if (from === 'DIFFERENT_COUNTRIES') {
@@ -30,7 +37,7 @@ export function getCricketPowerProgress(id: CricketPowerCardId, metrics: SquadMe
     ? Array.from(from === 'SAME_COUNTRY' ? metrics.nationalityGroups : metrics.clubGroups, ([groupKey, group]) => ({
         groupKey,
         ...group,
-      }))
+      })).filter((group) => !usedGroups.includes(group.groupKey))
     : [
         {
           groupKey: id,

@@ -130,6 +130,24 @@
   writing-mode: vertical-rl;
   rotate: 180deg;
 }
+.sb-pitch-stage .cric-overseas-tag.cric-overseas-tag {
+  top: 1.6%;
+  bottom: auto;
+  left: calc(clamp(17px, calc(1.9 * var(--vw)), 26px) + 6px);
+  padding: 5px 7px;
+  text-align: center;
+}
+.sb-pitch-stage .cric-overseas-tag.sb-auction-formation-tag--below-banner {
+  top: calc(1.6% + 44px);
+}
+.cric-overseas-tag span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+}
+.cric-overseas-tag[data-full='true'] {
+  color: #fde047;
+}
 .cric-empty {
   display: grid;
   place-items: center;

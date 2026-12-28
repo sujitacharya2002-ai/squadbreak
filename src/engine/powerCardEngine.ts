@@ -2,6 +2,7 @@ import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
 import { getLeagueLegends } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import { isCricketPowerCardId } from '../data/cricketConfig.ts';
+import { fitsOverseasLimit } from '../data/cricketMatch.ts';
 import {
   MATCH_POWER_CARDS,
   POWER_CARDS_REGISTRY,
@@ -29,7 +30,6 @@ import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/te
 export type PowerRuntimeStatus =
   | 'UNAVAILABLE' // Outside mode's cumulative allowed level list
   | 'ACTIVE' // Bonus power card condition met & automatically active
-  | 'PAUSED' // Turned on by the manager, but the squad no longer meets the condition
   | 'READY' // Conditions met & limits allow activation
   | 'SELECTING' // Trade or confirmation modal open
   | 'USED' // Reached max uses per match (e.g. 1/1)
@@ -272,7 +272,7 @@ export function findTradeGroupsForPower(
   }
 
   if (isCricketPowerCardId(powerId)) {
-    return getCricketPowerProgress(powerId, metrics).groups.map((group) => ({
+    return getCricketPowerProgress(powerId, metrics, [...usedKeys]).groups.map((group) => ({
       ...group,
       alreadyUsedThisGroup: usedKeys.has(group.groupKey),
     }));
@@ -304,7 +304,9 @@ export function getMatchingLegendsForReplacement(
     case 'COUNTRYMAN':
     case 'FRANCHISE':
     case 'GOLD_DUCK':
-      return samePos.filter((leg) => legendFitsTradeGroup(powerId, groupKey, leg));
+      return samePos.filter(
+        (leg) => legendFitsTradeGroup(powerId, groupKey, leg) && fitsOverseasLimit(pitchCards, replacedCard, leg)
+      );
     default:
       return [];
   }
@@ -466,7 +468,7 @@ export function evaluateAllPowerCards(
       }
       default: {
         if (!isCricketPowerCardId(def.id) || !isAllowedInMode) break;
-        progress = getCricketPowerProgress(def.id, metrics);
+        progress = getCricketPowerProgress(def.id, metrics, powerState.usedTradeKeysByCard[def.id]);
         conditionMet = !limits.enforceConditions || progress.current >= progress.target;
         progressText = `${progress.current}/${def.activationCondition}`;
         if (def.category === 'BONUS') break;
@@ -491,7 +493,6 @@ export function evaluateAllPowerCards(
     if (def.category === 'BONUS') {
       const remainingAutoBonus = Math.max(0, limits.maxDirectBonus - autoBonusConsumed);
       const bonusEffective = conditionMet ? Math.min(nominalBonus, remainingAutoBonus) : 0;
-      const isTurnedOn = !def.manualActivation || usesCount > 0;
       const bonusTruncated = conditionMet && nominalBonus > 0 && bonusEffective < nominalBonus;
       let bonusStatus: PowerRuntimeStatus = 'UNAVAILABLE';
       let bonusDisabledReason: string | undefined;
@@ -499,14 +500,12 @@ export function evaluateAllPowerCards(
       if (!isAllowedInMode) {
         bonusStatus = 'UNAVAILABLE';
         bonusDisabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
-      } else if (conditionMet && !isTurnedOn) {
-        bonusStatus = 'READY';
       } else if (conditionMet) {
         autoBonusConsumed += bonusEffective;
         bonusStatus = 'ACTIVE';
         bonusDisabledReason = undefined;
       } else {
-        bonusStatus = def.manualActivation && isTurnedOn ? 'PAUSED' : 'RESTRICTED';
+        bonusStatus = 'RESTRICTED';
         bonusDisabledReason = `Requires: ${def.activationCondition}`;
       }
 
@@ -516,12 +515,12 @@ export function evaluateAllPowerCards(
         conditionMet,
         progressText,
         progress,
-        usesCount: def.manualActivation ? usesCount : conditionMet ? 1 : 0,
+        usesCount: conditionMet ? 1 : 0,
         maxUses: def.maxUsesPerMatch,
         nominalBonusPoints: nominalBonus,
         effectiveBonusPoints: bonusEffective,
         wasTruncatedByCap: bonusTruncated,
-        accruedBonusPoints: isTurnedOn ? bonusEffective : 0,
+        accruedBonusPoints: bonusEffective,
         tradeGroups,
         eligibleTradeCandidatesCount: 0,
         disabledReason: bonusDisabledReason,

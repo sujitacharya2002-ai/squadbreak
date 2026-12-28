@@ -1,7 +1,7 @@
 import React from 'react';
 import { CRICKET_ROLES } from '../data/cricketConfig';
-import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
-import type { Position } from '../data/gddData';
+import { CRICKET_LEAGUE_NAMES, CRICKET_ROLE_BY_POSITION, isOverseasPlayer, MAX_OVERSEAS_PLAYERS } from '../data/cricketMatch';
+import type { PlayerCard, Position } from '../data/gddData';
 import { getRowTrackFraction, type FormationVisualRow } from '../hooks/useAdaptiveArena';
 import { getRevealTimes } from '../hooks/useMatchOpening';
 import { DeckCardBack } from './DeckCardBack';
@@ -92,6 +92,32 @@ export const ArenaIconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElem
 const REVEAL_GLOW: Record<Position, string> = { GK: '#facc15', DEF: '#38bdf8', MID: '#e0924f', ATK: '#fb4766' };
 
 type FormationSlot = { pos: Position; index: number };
+
+/** The corner of the pitch: a soccer squad's formation, or how many overseas players an IPL squad has. */
+export const SquadTag: React.FC<{
+  league: string;
+  formationCode: string;
+  squad: Record<string, PlayerCard | null>;
+  /** The yellow prompt covers the top of the pitch */
+  belowBanner?: boolean;
+}> = ({ league, formationCode, squad, belowBanner = false }) => {
+  const cricket = useIsCricket();
+  const className = `sb-auction-formation-tag ${belowBanner ? 'sb-auction-formation-tag--below-banner' : ''}`;
+  if (!cricket) {
+    return (
+      <div aria-label={`Formation ${formationCode}`} className={className}>
+        {formationCode}
+      </div>
+    );
+  }
+  if (league !== CRICKET_LEAGUE_NAMES.IPL) return null;
+  const count = Object.values(squad).filter(isOverseasPlayer).length;
+  return (
+    <div className={`${className} cric-overseas-tag`} data-full={count >= MAX_OVERSEAS_PLAYERS}>
+      <span>Overseas</span> {count}/{MAX_OVERSEAS_PLAYERS}
+    </div>
+  );
+};
 
 /** Lines of a formation, with row centres spread evenly so staggered lines can interlock. */
 export const FormationRows: React.FC<{

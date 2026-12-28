@@ -13,6 +13,7 @@ import {
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData';
 import type { GameModeDefinition } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
+import { fitsOverseasLimit } from '../data/cricketMatch';
 import { legendFitsTradeGroup } from '../engine/cricketPowerCards';
 import {
   getAllEligibleLegendsForPool,
@@ -31,7 +32,7 @@ import {
   getIndexedEligibleLegendCatalog,
 } from '../utils/legendTradeIndex';
 import { POWER_NEEDS } from './RulebookPage';
-import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
+import { SpecPowerTradingCard } from './PowerTradingCard';
 import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
@@ -58,19 +59,21 @@ interface SpecPowerActivationModalProps {
 }
 
 /** What a cricket card needs, or what it is doing, for a manager who tapped one they cannot use now. */
-function describeCricketPower(powerId: PowerCardId, ev: PowerCardEvaluation): string {
+function describeCricketPower(powerId: PowerCardId, ev: PowerCardEvaluation, league: LeagueName): string {
   const def = POWER_CARD_BY_ID[powerId];
   const need = def.activationCondition;
   const reward = `+${def.baseBonusPoints} points`;
   if (ev.status === 'USED') return 'Used. This card works once per match.';
-  if (ev.status === 'ACTIVE') return `Active. You keep ${reward} while your squad has ${need}.`;
-  if (ev.status === 'PAUSED') return `Get back to ${need} and your ${reward} return.`;
+  if (ev.status === 'ACTIVE') return `On. You keep ${reward} while your squad has ${need}.`;
   if (ev.status === 'NO_ELIGIBLE_TRADE') {
-    return 'You have the players, but no Legend is free in their positions.';
+    return league === 'IPL'
+      ? 'You have the players, but no Legend fits. An overseas Legend also needs one of your 4 overseas places.'
+      : 'You have the players, but no Legend is free in their positions.';
   }
   if (ev.conditionMet) return 'Ready. Use it on your turn.';
-  const aim = def.category === 'TRADE' ? `Get ${need}. ${def.effectDescription}` : `Get ${need} for ${reward}.`;
-  return `${aim} You have ${ev.progress?.current ?? 0}.`;
+  const aim = def.category === 'TRADE' ? `Get ${need}. ${def.effectDescription}` : `Get ${need} and ${reward} are added for you.`;
+  const again = def.oncePerCountry ? ' Works once for each country.' : '';
+  return `${aim}${again} You have ${ev.progress?.current ?? 0}.`;
 }
 
 type PositionFilter = 'ALL' | Position;
@@ -150,11 +153,13 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return out;
   }, [unusedGroups]);
 
-  /** Same position, and the same country or team where the card asks for that. */
+  /** Same position, the same country or team where the card asks for that, and room for an overseas player. */
   const canTrade = useCallback(
     (entry: FlattenedEligibleEntry, legend: PlayerCard) =>
-      entry.card.position === legend.position && legendFitsTradeGroup(powerId, entry.groupKey, legend),
-    [powerId]
+      entry.card.position === legend.position &&
+      legendFitsTradeGroup(powerId, entry.groupKey, legend) &&
+      fitsOverseasLimit(pitchCards, entry.card, legend),
+    [powerId, pitchCards]
   );
 
   const eligiblePositionsSet = useMemo(() => {
@@ -352,8 +357,8 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     }
   };
 
-  // Soccer's bonus cards come on by themselves, so they never open anything
-  if (!isTrade && !def.manualActivation) {
+  // Bonus cards come on by themselves. Cricket's open to show what they need; soccer's do not open.
+  if (!isTrade && !cricket) {
     return null;
   }
 
@@ -378,13 +383,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
           <SpecPowerTradingCard
             powerId={powerId}
             runtimeStatus={cricket ? evaluation.status : 'READY'}
-            chip={getPowerCardChip(evaluation, false)}
             matchPlayerAspect
           />
         </div>
         <p>
           {cricket
-            ? describeCricketPower(powerId, evaluation)
+            ? describeCricketPower(powerId, evaluation, league)
             : poolIsEmpty
             ? 'Every card you could trade for is already taken.'
             : `You need ${tradeNeed?.count} players ${tradeNeed?.who.startsWith('same') ? 'from the ' : ''}${tradeNeed?.who}.`}

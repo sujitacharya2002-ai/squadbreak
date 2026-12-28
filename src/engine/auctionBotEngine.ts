@@ -1,6 +1,7 @@
 import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gddData.ts';
+import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
-import { POWER_CARD_BY_ID, TRADE_POWER_CARD_IDS, type PowerCardId } from '../data/powerCardsRegistry.ts';
+import { TRADE_POWER_CARD_IDS, type PowerCardId } from '../data/powerCardsRegistry.ts';
 import {
   getCardRarityKey,
   isLegendCard,
@@ -20,7 +21,7 @@ import {
   type MatchUnavailablePool,
 } from './powerCardEngine.ts';
 import { extractSlotPositionFromKey } from './objectiveValidators.ts';
-import { getReadyBonusPoints, scoreSinglePlayerSquad } from './matchEngine.ts';
+import { scoreSinglePlayerSquad } from './matchEngine.ts';
 
 export type AuctionBotDecision =
   | { kind: 'CALL_FINAL_WHISTLE' }
@@ -97,13 +98,8 @@ export function chooseAuctionBotRegularTurnAction(params: {
     hotPlayerUnlocked: true,
   });
 
-  if (!skipPowerCards) {
-    // Points that only need turning on come first, even before the final whistle
-    const readyBonusId = mode.allowedPowerCards.find(
-      (id) => POWER_CARD_BY_ID[id].category === 'BONUS' && curScore.powerEvals[id].status === 'READY'
-    );
-    if (readyBonusId) return { kind: 'ACTIVATE_BONUS_POWER', powerId: readyBonusId };
-    if (curScore.canCallFinalWhistle) return { kind: 'CALL_FINAL_WHISTLE' };
+  if (!skipPowerCards && curScore.canCallFinalWhistle) {
+    return { kind: 'CALL_FINAL_WHISTLE' };
   }
 
   const baseEvalValue = evaluateAuctionCandidateSquad({
@@ -331,7 +327,10 @@ export function chooseAuctionBotNomination(params: {
   } = params;
 
   const affordable = availablePlayers.filter(
-    (c) => !isLegendCard(c) && getPlayerMarketPrice(c, auctionConfig) <= botCoins
+    (c) =>
+      !isLegendCard(c) &&
+      getPlayerMarketPrice(c, auctionConfig) <= botCoins &&
+      hasPlaceForPlayer(botPitchSlots, c)
   );
   if (affordable.length === 0) return null;
 
@@ -425,7 +424,7 @@ function evaluateAuctionCandidateSquad(params: {
   if (!score.metrics.isLegalXI) return -100000;
   if (score.canCallFinalWhistle) return 100000 + score.totalMatchPoints * 20;
 
-  let value = (score.totalMatchPoints + getReadyBonusPoints(score)) * 18;
+  let value = score.totalMatchPoints * 18;
 
   // Mandatory 3+ Hot Player teammates + 4th teammate (+10P bonus)
   const tmCount = score.metrics.specialTeammatesCount;
@@ -486,8 +485,11 @@ export function chooseAuctionBotSlotForWonCard(params: {
     specialCard,
   } = params;
 
+  const squad = Object.values(botPitchSlots);
   const compatibleKeys = Object.keys(botPitchSlots).filter(
-    (slotKey) => extractSlotPositionFromKey(slotKey) === player.position
+    (slotKey) =>
+      extractSlotPositionFromKey(slotKey) === player.position &&
+      fitsOverseasLimit(squad, botPitchSlots[slotKey], player)
   );
   if (compatibleKeys.length === 0) return null;
 

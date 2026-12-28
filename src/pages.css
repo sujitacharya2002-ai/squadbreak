@@ -463,6 +463,9 @@
 .sbp-book-panel ul { margin-block: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(16 * var(--u)); }
 .sbp-book-bonus ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .sbp-book-trade ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sbp-book-three.sbp-book-trade ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sbp-book-three.sbp-book-bonus ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sbp-book-three.sbp-book-trade ul em { padding-inline: 0.4em; font-size: 0.76em; }
 .sbp-book-panel li { min-width: 0; }
 .sbp-book-panel ul > li { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .sbp-book-panel ul strong { margin-top: 0.3em; font: 800 2.3em/1 var(--font-display); white-space: nowrap; }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { CRICKET_ROLES } from '../data/cricketConfig';
-import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
+import { CRICKET_ROLE_BY_POSITION, fitsOverseasLimit } from '../data/cricketMatch';
 import type { PlayerCard, Position } from '../data/gddData';
 import type { HotRushEventSnapshot } from '../types/multiplayer';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
@@ -42,7 +42,11 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
 
   if (event.status === 'DEALT') {
     const slots = Object.entries(myPitchSlots)
-      .filter(([slotKey]) => extractSlotPositionFromKey(slotKey) === myCard.position)
+      .filter(
+        ([slotKey, current]) =>
+          extractSlotPositionFromKey(slotKey) === myCard.position &&
+          fitsOverseasLimit(Object.values(myPitchSlots), current, myCard)
+      )
       .sort(([a], [b]) => a.localeCompare(b));
     subtitle = `${splitCardDisplayName(myCard.name).mainLine} is your new teammate`;
     const positionName = cricket

@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CricketGround } from './CricketPitch';
 import { FormationRevealStage } from './FormationRevealStage';
+import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch';
 import { MatchSport, useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { isDevUiEnabled } from '../config/testingConfig';
 import {
@@ -109,7 +110,7 @@ import { AuctionModeArena } from './AuctionModeArena';
 import { TriviaModeArena } from './TriviaModeArena';
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
-import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
+import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
 import { MODE_SCORING_RULES } from '../config/rulesConfig';
@@ -874,7 +875,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         isMySwap &&
         !soccerHotRushActive &&
         !inspectedRevealed &&
-        Boolean(sm.myDrawnCard && sm.myDrawnCard.position === pos);
+        Boolean(
+          sm.myDrawnCard &&
+            sm.myDrawnCard.position === pos &&
+            fitsOverseasLimit(Object.values(sm.myPitchSlots), card, sm.myDrawnCard)
+        );
       const isSpecialMatch = Boolean(
         card && effectiveSpecialCard && card.athleteId === effectiveSpecialCard.athleteId
       );
@@ -955,7 +960,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       );
     };
 
-    const canPickDiscard = isMyDraw && !soccerHotRushActive && Boolean(sm.topDiscard) && !isEnded;
+    const discardFits = !sm.topDiscard || hasPlaceForPlayer(sm.myPitchSlots, sm.topDiscard);
+    const canPickDiscard = isMyDraw && !soccerHotRushActive && Boolean(sm.topDiscard) && discardFits && !isEnded;
     const displayedTotalPoints =
       displayedSummary?.liveScore ?? displayedScore.totalMatchPoints;
 
@@ -1115,7 +1121,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     const turnLabel = isEnded
       ? 'MATCH ENDED'
       : isMySwap
-      ? 'TAP A CARD TO SWAP, OR THROW'
+      ? sm.myDrawnCard && !hasPlaceForPlayer(sm.myPitchSlots, sm.myDrawnCard)
+        ? '4 OVERSEAS PLAYERS ALREADY · THROW'
+        : 'TAP A CARD TO SWAP, OR THROW'
       : isMyDraw
       ? 'YOUR TURN · DRAW OR PICK'
       : `${activeSeat?.displayName ?? 'RIVAL'}'S TURN`;
@@ -1124,7 +1132,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     const showcase = (() => {
       const drawn = isMySwap ? sm.myDrawnCard : null;
       const card = drawn ?? sm.topDiscard ?? null;
-      const mustSwap = Boolean(drawn) && sm.pickedFromDiscardId === drawn?.variantId;
+      const drawnFits = !drawn || hasPlaceForPlayer(sm.myPitchSlots, drawn);
+      const mustSwap = Boolean(drawn) && drawnFits && sm.pickedFromDiscardId === drawn?.variantId;
       return {
         card,
         title: drawn
@@ -1133,9 +1142,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         meta: drawn
           ? mustSwap
             ? 'SWAP ONLY'
-            : 'SWAP / THROW'
+            : drawnFits
+            ? 'SWAP / THROW'
+            : 'OVERSEAS FULL'
           : canPickDiscard
           ? 'TAP TO PICK'
+          : isMyDraw && !discardFits
+          ? 'OVERSEAS FULL'
           : undefined,
         isHot: Boolean(card && effectiveSpecialCard && card.athleteId === effectiveSpecialCard.athleteId),
         highlight: !drawn && canPickDiscard,
@@ -1208,24 +1221,23 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
               <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
-                TAP A GLOWING {positionLabel(swapPromptCard.position)} CARD TO SWAP
+                {hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard)
+                  ? `TAP A GLOWING ${positionLabel(swapPromptCard.position)} CARD TO SWAP`
+                  : 'YOU HAVE 4 OVERSEAS PLAYERS'}
               </span>
             </div>
             <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0">
-              {sm.pickedFromDiscardId === swapPromptCard.variantId ? 'Must swap on pitch' : 'Or throw card'}
+              {!hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard)
+                ? 'Throw this card'
+                : sm.pickedFromDiscardId === swapPromptCard.variantId
+                ? 'Must swap on pitch'
+                : 'Or throw card'}
             </span>
           </div>
         )}
 
-        {/* Formation, tucked into the corner of the pitch markings */}
-        {!cricket && (
-          <div
-            aria-label={`Formation ${displayedFormation.code}`}
-            className={`sb-auction-formation-tag ${swapPromptCard ? 'sb-auction-formation-tag--below-banner' : ''}`}
-          >
-            {displayedFormation.code}
-          </div>
-        )}
+        {/* Tucked into the corner of the pitch markings */}
+        <SquadTag league={sm.league} formationCode={displayedFormation.code} squad={displayedSlots} belowBanner={Boolean(swapPromptCard)} />
 
         {/* Dynamic Formation-Aware 11-Card Grid */}
         <div
@@ -1593,13 +1605,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       const ev = displayedScore.powerEvals[pid];
                       const def = POWER_CARD_BY_ID[pid];
                       const isTradeCard = def.category === 'TRADE';
-                      // Cricket's bonus cards are turned on by hand; soccer's come on by themselves
-                      const isManualBonus = Boolean(def.manualActivation);
-                      const isTapCard = isTradeCard || isManualBonus;
-                      const isBonusCard = def.category === 'BONUS' && !isManualBonus;
+                      const isBonusCard = def.category === 'BONUS';
+                      // Cricket's bonus cards open too, to show what they need
+                      const isTapCard = isTradeCard || cricket;
                       const rawStatus = ev?.status ?? 'UNAVAILABLE';
                       const status = inspectingOther && rawStatus === 'SELECTING' ? 'READY' : rawStatus;
-                      const isBonusActive = !isTradeCard && status === 'ACTIVE';
+                      const isBonusActive = isBonusCard && status === 'ACTIVE';
                       const isUsable = isBonusActive || status === 'READY' || status === 'SELECTING';
                       const tooltip = isBonusCard
                         ? isBonusActive
@@ -1636,12 +1647,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                             onClick={
                               isTapCard
                                 ? () => {
-                                    if (inspectingOther) return;
-                                    if (isManualBonus && status === 'READY' && isMyDraw && !isEnded) {
-                                      handleConfirmBonusPower(pid);
-                                    } else {
-                                      setSelectingPowerId(pid);
-                                    }
+                                    if (!inspectingOther) setSelectingPowerId(pid);
                                   }
                                 : undefined
                             }
@@ -1897,8 +1903,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL (Trade cards only) */}
         {selectingPowerId &&
-          (POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE' ||
-            POWER_CARD_BY_ID[selectingPowerId].manualActivation) &&
+          (cricket || POWER_CARD_BY_ID[selectingPowerId].category === 'TRADE') &&
           myLiveScore.powerEvals[selectingPowerId] && (() => {
           const rawEval = myLiveScore.powerEvals[selectingPowerId];
           const effectiveEval: PowerCardEvaluation =

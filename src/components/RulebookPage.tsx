@@ -188,7 +188,7 @@ export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: stri
   ...Object.fromEntries(
     Object.values(CRICKET_POWER_CARDS).map(({ id, need }) => [
       id,
-      { count: need.count, who: need.text.replace(/^players from (the )?/, '').replace(/^(\w+) players$/, 'rated $1'), limit: 'Once per match' },
+      { count: need.count, who: need.text.replace(/^players from (the )?/, '').replace(/^(\w+) players$/, 'rated $1'), limit: id === 'COUNTRYMAN' ? 'Once per country' : 'Once per match' },
     ])
   ),
 };
@@ -198,7 +198,6 @@ const POWER_GROUPS = [
     category: 'TRADE',
     title: 'Trade cards',
     text: 'On your turn, swap one for a Legend.',
-    cricketText: 'On your turn, swap one for a Legend.',
     className: 'sbp-book-trade',
     box: place([48, 112, 356, 572, 19], [20, 66, 238, 312, 13]),
   },
@@ -206,11 +205,16 @@ const POWER_GROUPS = [
     category: 'BONUS',
     title: 'Bonus points',
     text: 'Added for you while your squad has the players. Lose the players and the points go too.',
-    cricketText: 'Tap a ready card on your turn to use it. Lose the players and the points stop until you have them again.',
     className: 'sbp-book-bonus',
     box: place([420, 112, 812, 572, 19], [268, 66, 556, 312, 13]),
   },
 ] as const;
+
+/** Three trade cards and five bonus cards (IPL): the first panel takes a little more of the page */
+const THREE_TRADE_BOXES = {
+  TRADE: place([48, 112, 460, 572, 19], [20, 66, 306, 312, 13]),
+  BONUS: place([524, 112, 708, 572, 19], [336, 66, 488, 312, 13]),
+};
 
 const RANKS: readonly { rarity: CardRarityKey; img: string; color: string; who: string }[] = [
   { rarity: 'LEGEND', img: 'card-legend', color: '#FF9FB0', who: 'Retired icons' },
@@ -244,6 +248,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
   const powerCards = cricketLeague
     ? getMultiplayerSoccerModeDef('mode-mystery', CRICKET_LEAGUE_NAMES[cricketLeague]).allowedPowerCards
     : MYSTERY_POWER_CARDS;
+  const threeTrades = powerCards.filter((id) => POWER_CARD_BY_ID[id].category === 'TRADE').length === 3;
   const samples = cricketLeague ? getCricketRankSamples(cricketLeague) : null;
   const eliteSample = samples?.find((player) => player.tier === 'ELITE');
 
@@ -335,9 +340,9 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
 
       {section === 'powers' &&
         POWER_GROUPS.map((group) => (
-          <section key={group.category} className={`sbp-b sbp-book-panel sbp-book-powers ${group.className}`} style={group.box}>
+          <section key={group.category} className={`sbp-b sbp-book-panel sbp-book-powers ${group.className} ${threeTrades ? 'sbp-book-three' : ''}`} style={threeTrades ? THREE_TRADE_BOXES[group.category] : group.box}>
             <h2>{group.title}</h2>
-            <p>{cricketLeague ? group.cricketText : group.text}</p>
+            <p>{group.text}</p>
             <ul>
               {powerCards.filter((id) => POWER_CARD_BY_ID[id].category === group.category).map((id) => {
                 const need = POWER_NEEDS[id];

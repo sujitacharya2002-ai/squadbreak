@@ -1,3 +1,4 @@
+import { fitsOverseasLimit, OVERSEAS_LIMIT_MESSAGE } from '../data/cricketMatch.ts';
 import type { PlayerCard } from '../data/gddData.ts';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators.ts';
 
@@ -13,15 +14,21 @@ export interface AppliedRouletteReplacement {
   displacedCard?: PlayerCard;
 }
 
-/** Lists the squad players `incomingCard` can replace: same position only, so the formation never changes. */
+/**
+ * Lists the squad players `incomingCard` can replace: same position only, so the formation never changes,
+ * and never more overseas players than an IPL squad may have.
+ */
 export function getLegalRouletteReplacements(
   pitchSlots: Record<string, PlayerCard | null>,
   incomingCard: PlayerCard
 ): LegalRouletteReplacement[] {
+  const squad = Object.values(pitchSlots);
   return Object.entries(pitchSlots)
     .filter(
       (entry): entry is [string, PlayerCard] =>
-        entry[1] !== null && extractSlotPositionFromKey(entry[0]) === incomingCard.position
+        entry[1] !== null &&
+        extractSlotPositionFromKey(entry[0]) === incomingCard.position &&
+        fitsOverseasLimit(squad, entry[1], incomingCard)
     )
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([slotKey, outgoingCard]) => ({ slotKey, outgoingCard }));
@@ -42,6 +49,10 @@ export function applyRouletteReplacement(
       ok: false,
       error: `${incomingCard.name} can only replace a player in the same position.`,
     };
+  }
+
+  if (!fitsOverseasLimit(Object.values(pitchSlots), displacedCard, incomingCard)) {
+    return { ok: false, error: OVERSEAS_LIMIT_MESSAGE };
   }
 
   const incomingNormName = incomingCard.name.trim().toLowerCase();
