@@ -28,72 +28,124 @@
 }
 
 /* NFL field */
+.nfl-field,
+.nfl-field-stage {
+  --nfl-side: clamp(6px, calc(0.8 * var(--vw)), 12px);
+  /* Room for a goalpost, then the end zone */
+  --nfl-post: clamp(12px, calc(2.6 * var(--vh)), 22px);
+  --nfl-end: clamp(15px, calc(3.2 * var(--vh)), 28px);
+}
+
 .nfl-field {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(5px, calc(0.7 * var(--vw)), 10px);
-  background: #2c8a45;
+  padding: var(--nfl-post) var(--nfl-side);
+  background: #4f9e2c;
+  color: #fff;
+}
+
+/* The cards stay between the end zones */
+.nfl-field-stage {
+  position: absolute;
+  inset: calc(var(--nfl-post) + var(--nfl-end)) var(--nfl-side);
 }
 
 .nfl-field-end {
-  flex: 0 0 5%;
-  border: 2px solid #f4fff6;
-  background: repeating-linear-gradient(-55deg, #1d4ed8 0 14px, #1a45c0 14px 28px);
+  position: relative;
+  flex: 0 0 var(--nfl-end);
+  display: grid;
+  place-items: center;
+  border: 2px solid currentColor;
+  background: #075d16;
+  font-family: var(--font-display);
+  font-size: calc(var(--nfl-end) * 0.66);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  text-transform: uppercase;
 }
 
 .nfl-field-end--bottom {
-  background: repeating-linear-gradient(-55deg, #c8102e 0 14px, #b30d28 14px 28px);
+  transform: rotate(180deg);
+}
+
+.nfl-field-post {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  width: 72px;
+  height: calc(var(--nfl-post) - 3px);
+  margin-left: -36px;
 }
 
 .nfl-field-grass {
   position: relative;
   flex: 1;
   min-height: 0;
-  border: solid #f4fff6;
+  border: solid currentColor;
   border-width: 0 2px;
+  background: #5cae2b;
   overflow: hidden;
 }
 
-.nfl-field-grass > svg:first-child {
+.nfl-field-stripes {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #16791f;
 }
 
 .nfl-field-yard {
   position: absolute;
   inset-inline: 0;
-  height: 2px;
-  margin-top: -1px;
-  background: rgba(244, 255, 246, 0.72);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.7);
 }
 
-.nfl-field-hash {
+.nfl-field-marks {
   position: absolute;
   top: 0;
-  width: 9px;
+  width: 8px;
   height: 100%;
-  margin-left: -4px;
-  opacity: 0.6;
+  opacity: 0.8;
+}
+
+.nfl-field-marks.is-left {
+  left: 0;
+}
+
+.nfl-field-marks.is-right {
+  right: 0;
+}
+
+.nfl-field-marks.is-hash-left {
+  left: 36%;
+}
+
+.nfl-field-marks.is-hash-right {
+  right: 36%;
 }
 
 .nfl-field-number {
   position: absolute;
-  color: rgba(244, 255, 246, 0.8);
   font-family: var(--font-display);
-  font-size: clamp(13px, calc(1.7 * var(--vw)), 26px);
+  font-size: clamp(10px, calc(2 * var(--vh)), 18px);
   font-weight: 900;
   line-height: 1;
+  letter-spacing: 0.12em;
 }
 
 .nfl-field-number.is-left {
-  left: 2.5%;
+  left: 12px;
   transform: translateY(-50%) rotate(90deg);
 }
 
 .nfl-field-number.is-right {
-  right: 2.5%;
+  right: 12px;
   transform: translateY(-50%) rotate(-90deg);
 }
 

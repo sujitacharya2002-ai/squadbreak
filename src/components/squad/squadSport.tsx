@@ -8,6 +8,16 @@ import type { SpecPowerTheme } from '../PowerTradingCard';
 
 type SlotCheck = { ok: true } | { ok: false; reason: string };
 
+export interface SquadFormation {
+  /** The part of the surface that the cards fill */
+  stageClassName: string;
+  /** Centre of each card across the stage, and how far down it stands: 0 is the top, 1 the bottom */
+  spots: Readonly<Record<string, readonly [x: number, y: number]>>;
+  /** The widest card, as a share of the stage, and how many cards fit above each other */
+  cardShare: number;
+  cardsHigh: number;
+}
+
 /** Everything that makes the shared arena an NBA or an NFL one. */
 export interface SquadSport {
   name: 'NBA' | 'NFL';
@@ -23,6 +33,8 @@ export interface SquadSport {
   slotById: Readonly<Record<string, SquadSlotDef>>;
   /** Lines from top to bottom. Each index is a place in slotIds. */
   rows: FormationVisualRow[];
+  /** A set place for each card instead of even lines */
+  formation?: SquadFormation;
   canPlace: (slots: SquadSlots, player: SquadPlayer, slotId: string) => SlotCheck;
   canSwap: (slots: SquadSlots, from: string, to: string) => SlotCheck;
   positions: readonly string[];

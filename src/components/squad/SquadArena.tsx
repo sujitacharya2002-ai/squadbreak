@@ -612,7 +612,6 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               }`}
               style={{ backgroundColor: sport.surfaceColor }}
             >
-              <Surface />
               {incoming && (
                 <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-1.5 flex items-center justify-between gap-3 border-b border-amber-500/60">
                   <span className="flex items-center gap-2 min-w-0 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide">
@@ -638,6 +637,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 </div>
               )}
               <div className="relative z-10 flex-1 min-h-0">
+                <Surface />
                 <SquadLineup
                   sport={sport}
                   slots={match.mySlots}

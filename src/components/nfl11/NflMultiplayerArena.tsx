@@ -10,24 +10,36 @@ import { NflField } from './NflField';
 
 const ART = '/src/assets/images';
 
-const places = (...ids: Nfl11SlotId[]) => ids.map((id) => NFL11_SLOT_IDS.indexOf(id));
-
 const NFL: SquadSport = {
   name: 'NFL',
   actionPrefix: 'NFL11',
   surfaceName: 'field',
-  surfaceColor: '#2C8A45',
+  surfaceColor: '#4F9E2C',
   Surface: NflField,
   backdrop: '/assets/squadbreak/field-night.jpg',
   deckVariant: 'GRIDIRON',
   slotIds: NFL11_SLOT_IDS,
   slotById: NFL11_SLOT_BY_ID,
-  // The offense attacks upwards: receivers in front, then the backfield, with the defense behind the ball
-  rows: [
-    { key: 'RECEIVERS', pos: 'ATK', label: 'Receivers and kicker', indices: places('WR1', 'TE', 'K', 'WR2') },
-    { key: 'BACKFIELD', pos: 'ATK', label: 'Backfield', indices: places('RB1', 'QB', 'RB2') },
-    { key: 'DEFENSE', pos: 'ATK', label: 'Defense', indices: places('DL', 'LB', 'CB', 'S') },
-  ],
+  rows: [],
+  // Two at the back, three behind the line, a wide receiver on each side and four on the line
+  formation: {
+    stageClassName: 'nfl-field-stage',
+    cardShare: 0.135,
+    cardsHigh: 2.4,
+    spots: {
+      S: [0.36, 0],
+      CB: [0.64, 0],
+      RB1: [0.22, 0.28],
+      QB: [0.5, 0.28],
+      RB2: [0.78, 0.28],
+      WR1: [0.075, 0.63],
+      WR2: [0.925, 0.63],
+      TE: [0.215, 0.99],
+      DL: [0.405, 0.99],
+      LB: [0.595, 0.99],
+      K: [0.785, 0.99],
+    } satisfies Record<Nfl11SlotId, readonly [number, number]>,
+  },
   canPlace: (slots, player, slotId) =>
     tryReplaceOrInsertInSlot(slots as Nfl11LineupSlots, player as Nfl11Player, slotId as Nfl11SlotId),
   canSwap: (slots, from, to) => trySwapNfl11Slots(slots as Nfl11LineupSlots, from as Nfl11SlotId, to as Nfl11SlotId),

@@ -36,7 +36,7 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
   onRevealSlot,
   onInvalidAction,
 }) => {
-  const { slotIds, slotById, rows, canPlace, canSwap } = sport;
+  const { slotIds, slotById, rows, formation, canPlace, canSwap } = sport;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const size = useFormationCardSize(stageRef, {
@@ -47,6 +47,12 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
     minCardWidth: 26,
     maxCardWidth: 164,
   });
+  const cardWidth = formation
+    ? Math.min(
+        size.containerWidth * formation.cardShare,
+        ((size.containerHeight / formation.cardsHigh) * 5) / PLACE_HEIGHT
+      )
+    : size.cardWidth;
 
   const movingSlot = incomingPlayer ? null : selectedSlot;
   const openSlots = useMemo(
@@ -133,8 +139,8 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       : '';
 
     return (
-      <div style={{ width: size.cardWidth }}>
-        <span className="squad-slot-tag" data-open={isOpen} style={{ fontSize: size.cardWidth * 0.14 }}>
+      <div style={{ width: cardWidth }}>
+        <span className="squad-slot-tag" data-open={isOpen} style={{ fontSize: cardWidth * 0.14 }}>
           {shortLabel}
         </span>
         <div
@@ -170,6 +176,22 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       </div>
     );
   };
+
+  if (formation) {
+    const room = size.containerHeight - (cardWidth * PLACE_HEIGHT) / 5;
+    return (
+      <div ref={stageRef} className={formation.stageClassName}>
+        {slotIds.map((slotId) => {
+          const [x, y] = formation.spots[slotId];
+          return (
+            <div key={slotId} className="absolute" style={{ left: size.containerWidth * x - cardWidth / 2, top: room * y }}>
+              {renderSlot(slotId)}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div ref={stageRef} className="absolute inset-0 overflow-hidden">

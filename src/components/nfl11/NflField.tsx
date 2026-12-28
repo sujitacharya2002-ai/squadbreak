@@ -1,41 +1,56 @@
 import React from 'react';
 
-const LINE = '#F4FFF6';
-const BANDS = 10;
-/** Yard numbers down each side, from one end zone to the other */
-const NUMBERS = [20, 40, 40, 20];
+/** Stripes of five yards from one goal line to the other */
+const STRIPES = 20;
+/** Yard numbers down each side */
+const NUMBERS = [10, 20, 30, 40, 50, 40, 30, 20, 10];
 
-/** Football field with an end zone at the top and the bottom. The grass stretches to fill its parent. */
+const GoalPost = () => (
+  <svg className="nfl-field-post" viewBox="0 0 72 18" preserveAspectRatio="none">
+    <path d="M36 18V12M3 1V12H69V1" fill="none" stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+  </svg>
+);
+
+/** One yard marks: along both sidelines, and in two columns between them */
+const YardMarks = ({ place }: { place: 'left' | 'right' | 'hash-left' | 'hash-right' }) => (
+  <svg className={`nfl-field-marks is-${place}`} viewBox="0 0 1 100" preserveAspectRatio="none">
+    {Array.from({ length: 100 }, (_, yard) => (
+      <rect key={yard} y={yard - 0.15} width="1" height="0.3" fill="currentColor" />
+    ))}
+  </svg>
+);
+
+/** Football field seen from above, with a goalpost behind each end zone. Fills its parent. */
 export const NflField: React.FC = () => (
   <div className="nfl-field" aria-hidden="true">
-    <div className="nfl-field-end nfl-field-end--top" />
+    <div className="nfl-field-end">
+      <GoalPost />
+      <span>Touchdown</span>
+    </div>
     <div className="nfl-field-grass">
-      <svg width="100%" height="100%" viewBox={`0 0 1 ${BANDS}`} preserveAspectRatio="none">
-        <rect width="1" height={BANDS} fill="#2F9149" />
-        {Array.from({ length: BANDS / 2 }, (_, i) => (
-          <rect key={i} y={i * 2} width="1" height="1" fill="#29803F" />
+      <svg className="nfl-field-stripes" viewBox={`0 0 1 ${STRIPES}`} preserveAspectRatio="none">
+        {Array.from({ length: STRIPES / 2 }, (_, i) => (
+          <rect key={i} y={i * 2} width="1" height="1" fill="currentColor" />
         ))}
       </svg>
-      {Array.from({ length: BANDS - 1 }, (_, i) => (
-        <i key={i} className="nfl-field-yard" style={{ top: `${((i + 1) * 100) / BANDS}%` }} />
-      ))}
-      {[35.5, 64.5].map((x) => (
-        <svg key={x} className="nfl-field-hash" style={{ left: `${x}%` }} viewBox="0 0 1 50" preserveAspectRatio="none">
-          {Array.from({ length: 50 }, (_, i) => (
-            <rect key={i} y={i} width="1" height="0.16" fill={LINE} />
-          ))}
-        </svg>
-      ))}
       {NUMBERS.map((yards, i) => (
         <React.Fragment key={i}>
+          <i className="nfl-field-yard" style={{ top: `${(i + 1) * 10}%` }} />
           {(['left', 'right'] as const).map((side) => (
-            <b key={side} className={`nfl-field-number is-${side}`} style={{ top: `${20 + i * 20}%` }}>
-              {String(yards).split('').join(' ')}
+            <b key={side} className={`nfl-field-number is-${side}`} style={{ top: `${(i + 1) * 10}%` }}>
+              {yards}
             </b>
           ))}
         </React.Fragment>
       ))}
+      <YardMarks place="left" />
+      <YardMarks place="right" />
+      <YardMarks place="hash-left" />
+      <YardMarks place="hash-right" />
     </div>
-    <div className="nfl-field-end nfl-field-end--bottom" />
+    <div className="nfl-field-end nfl-field-end--bottom">
+      <GoalPost />
+      <span>Touchdown</span>
+    </div>
   </div>
 );
