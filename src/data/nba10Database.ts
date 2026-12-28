@@ -6,6 +6,7 @@ import {
   NBA10_POSITION_AVATAR,
   NBA10_RARITY_POINTS,
 } from './nba10Config.ts';
+import { getNbaNationality } from './nba10Nationalities.ts';
 import type { Nba10Player, Nba10Position, Nba10Rarity } from '../types/nba10.ts';
 
 /**
@@ -56,37 +57,6 @@ const ALL_STAR_2025_NAMES = new Set([
   'kyrie irving',
   'jaren jackson jr.',
 ]);
-
-const KNOWN_NATIONALITIES: Record<string, string> = {
-  'victor wembanyama': 'France',
-  'luka doncic': 'Slovenia',
-  'shai gilgeous-alexander': 'Canada',
-  'giannis antetokounmpo': 'Greece',
-  'nikola jokic': 'Serbia',
-  'joel embiid': 'Cameroon',
-  'domantas sabonis': 'Lithuania',
-  'franz wagner': 'Germany',
-  'josh giddey': 'Australia',
-  'dennis schroder': 'Germany',
-  'alperen sengun': 'Turkey',
-  'lauri markkanen': 'Finland',
-  'jamal murray': 'Canada',
-  'rudy gobert': 'France',
-  'kristaps porzingis': 'Latvia',
-  'pascal siakam': 'Cameroon',
-  'og anunoby': 'United Kingdom',
-  'rj barrett': 'Canada',
-  'luguentz dort': 'Canada',
-  'dyson daniels': 'Australia',
-  'ivica zubac': 'Croatia',
-  'nikola vucevic': 'Montenegro',
-  'clint capela': 'Switzerland',
-  'deni avdija': 'Israel',
-  'rui hachimura': 'Japan',
-  'ben mathurin': 'Canada',
-  'andrew wiggins': 'Canada',
-  'dillon brooks': 'Canada',
-};
 
 function normalizePositions(raw: string[]): Nba10Position[] {
   const clean: Nba10Position[] = [];
@@ -261,7 +231,7 @@ function buildDatabase() {
       franchise_name: franchise.franchise_name,
       franchise_abbreviation: franchise.franchise_abbreviation,
       conference: franchise.conference,
-      nationality: KNOWN_NATIONALITIES[lowerName] ?? 'USA',
+      nationality: getNbaNationality(raw.name),
       age: deterministicAge(raw.name, 20, 35),
       rarity,
       base_points: NBA10_RARITY_POINTS[rarity],

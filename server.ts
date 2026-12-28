@@ -94,7 +94,7 @@ function sendRoomState(binding: SocketBinding, forceMarket = false) {
   });
   if (!snapshot) return;
   const auction =
-    snapshot.match && snapshot.match.kind === 'soccer' ? snapshot.match.auctionState : null;
+    snapshot.match?.kind === 'soccer' || snapshot.match?.kind === 'nba10' ? snapshot.match.auctionState : null;
   if (auction && typeof auction.marketVersion === 'number') {
     binding.marketVersion = auction.marketVersion;
   }

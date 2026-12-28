@@ -93,7 +93,6 @@ export interface InternalNba10Match {
   /** Turns in a row that ended without a sale. */
   auctionTurnsWithoutSale: number;
   auctionActiveLot: Nba10AuctionLot | null;
-  auctionMarketListings: Nba10AuctionListing[];
   auctionDiscardMarket: Nba10AuctionDiscardListing[];
   seatStates: Record<number, InternalNba10SeatState>;
   logs: string[];
@@ -319,25 +318,10 @@ export function createNba10Match(params: {
     };
   }
 
-  // Remaining unowned active players go into the deck & auction market.
-  const remainingPool = shuffleArray(
+  // Everyone else is in the deck. In Auction, managers can also pick from it by name.
+  const deck = shuffleArray(
     activePlayers.filter((p) => p.is_active && !ownedSet.has(p.player_id))
   );
-
-  // Build Auction market listings (up to 18 featured unowned players across tiers).
-  const marketListings: Nba10AuctionListing[] =
-    mode === 'AUCTION'
-      ? remainingPool.slice(0, Math.min(20, remainingPool.length)).map((p) => ({
-          player: p,
-          minPrice: Math.max(20, rarityPrices[p.rarity] || 60),
-        }))
-      : [];
-
-  const marketIds = new Set(marketListings.map((l) => l.player.player_id));
-  const deck =
-    mode === 'AUCTION'
-      ? remainingPool.filter((p) => !marketIds.has(p.player_id))
-      : remainingPool;
 
   const firstSeatIndex = params.seats[0]?.seatIndex ?? 0;
 
@@ -374,7 +358,6 @@ export function createNba10Match(params: {
     auctionNominatorSeatIndex: firstSeatIndex,
     auctionTurnsWithoutSale: 0,
     auctionActiveLot: null,
-    auctionMarketListings: marketListings,
     auctionDiscardMarket: [],
     seatStates,
     logs: [
@@ -512,6 +495,27 @@ function resolveAuctionLotBidding(
     match,
     `${winnerMeta?.displayName ?? 'Manager'} won ${lot.player.player_name} for ${lot.currentBid} coins! Assign a compatible slot.`
   );
+}
+
+function marketPrice(match: InternalNba10Match, player: Nba10Player): number {
+  return Math.max(20, match.auctionRarityPrices[player.rarity] || 60);
+}
+
+/** Everyone still in the deck, best first, so the list never gives away who the next random player is. */
+function listMarket(match: InternalNba10Match): Nba10AuctionListing[] {
+  return [...match.deck]
+    .sort((a, b) => b.overall - a.overall || a.player_name.localeCompare(b.player_name))
+    .map((player) => ({ player, minPrice: marketPrice(match, player) }));
+}
+
+/** Changes when the auction list does. The list is large, so it is only sent again after a change. */
+export function getNba10MarketVersion(match: InternalNba10Match): number {
+  let hash = 2166136261;
+  for (const { player_id: id } of match.deck) {
+    for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+    hash = Math.imul(hash ^ 124, 16777619);
+  }
+  return hash >>> 0;
 }
 
 function openAuctionLot(
@@ -893,8 +897,7 @@ export function handleNba10Action(
         return null;
       }
       const player = match.deck.shift()!;
-      const basePrice = Math.max(20, match.auctionRarityPrices[player.rarity] || 60);
-      openAuctionLot(match, seats, player, 'DECK', basePrice, seatIndex);
+      openAuctionLot(match, seats, player, 'DECK', marketPrice(match, player), seatIndex);
       pushLog(match, `${actorName} drew ${player.player_name} (${player.rarity}) to the auction block!`);
       return null;
     }
@@ -904,18 +907,16 @@ export function handleNba10Action(
       if (match.auctionNominatorSeatIndex !== seatIndex) {
         return 'Wait for your nomination turn.';
       }
-      const marketIdx = match.auctionMarketListings.findIndex(
-        (l) => l.player.player_id === msg.playerId
-      );
-      if (marketIdx >= 0) {
-        const listing = match.auctionMarketListings.splice(marketIdx, 1)[0];
-        const minOpen = listing.minPrice;
+      const deckIdx = match.deck.findIndex((p) => p.player_id === msg.playerId);
+      if (deckIdx >= 0) {
+        const [player] = match.deck.splice(deckIdx, 1);
+        const minOpen = marketPrice(match, player);
         const openBid =
           typeof msg.openingBid === 'number' && msg.openingBid >= minOpen
             ? Math.min(seat.coins, Math.round(msg.openingBid))
             : minOpen;
-        openAuctionLot(match, seats, listing.player, 'MARKET', Math.max(minOpen, openBid), seatIndex);
-        pushLog(match, `${actorName} nominated ${listing.player.player_name} from the market!`);
+        openAuctionLot(match, seats, player, 'MARKET', Math.max(minOpen, openBid), seatIndex);
+        pushLog(match, `${actorName} nominated ${player.player_name} from the market!`);
         return null;
       }
       const discIdx = match.auctionDiscardMarket.findIndex(
@@ -1176,18 +1177,18 @@ export function executeNba10BotStep(
   const lot = match.auctionActiveLot;
   if (!lot) {
     if (match.auctionNominatorSeatIndex !== botSeatIndex) return;
-    // Prefer nominating a Hot teammate from market if affordable
+    // Prefer nominating an affordable Hot teammate while the lineup still needs one
     const hotFranchise = seat.hotPlayer?.franchise_id;
-    const hotListing = hotFranchise
-      ? match.auctionMarketListings.find(
-          (l) => l.player.franchise_id === hotFranchise && l.minPrice <= seat.coins
-        )
-      : null;
-    if (hotListing) {
+    const teammates = NBA10_SLOT_IDS.filter((id) => seat.slots[id]?.franchise_id === hotFranchise).length;
+    const hotTeammate =
+      hotFranchise && teammates < match.requiredHotTeammates
+        ? match.deck.find((p) => p.franchise_id === hotFranchise && marketPrice(match, p) <= seat.coins)
+        : undefined;
+    if (hotTeammate) {
       handleNba10Action(match, seats, botSeatIndex, {
         type: 'NBA10_AUCTION_NOMINATE',
-        playerId: hotListing.player.player_id,
-        openingBid: hotListing.minPrice,
+        playerId: hotTeammate.player_id,
+        openingBid: marketPrice(match, hotTeammate),
       });
     } else {
       handleNba10Action(match, seats, botSeatIndex, { type: 'NBA10_AUCTION_PICK_DECK' });
@@ -1231,7 +1232,8 @@ export function executeNba10BotStep(
 export function buildNba10MatchSnapshot(
   match: InternalNba10Match,
   seats: readonly Nba10SeatMeta[],
-  viewerSeatIndex: number
+  viewerSeatIndex: number,
+  includeMarket = true
 ): Nba10MatchSnapshot {
   const viewer = match.seatStates[viewerSeatIndex] ?? match.seatStates[seats[0]?.seatIndex ?? 0];
   const isEnded = match.status === 'ENDED';
@@ -1391,7 +1393,9 @@ export function buildNba10MatchSnapshot(
                 }
               : null,
             nominatorSeatIndex: match.auctionNominatorSeatIndex,
-            marketListings: match.auctionMarketListings,
+            marketVersion: getNba10MarketVersion(match),
+            marketUnchanged: !includeMarket,
+            marketListings: includeMarket ? listMarket(match) : [],
             discardMarket: match.auctionDiscardMarket,
             deckCount: match.deck.length,
             rouletteUsed: viewer.rouletteUsed,

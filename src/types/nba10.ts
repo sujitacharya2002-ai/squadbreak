@@ -205,6 +205,9 @@ export interface Nba10AuctionState {
   seatCoins: Record<number, number>;
   activeLot: Nba10AuctionLot | null;
   nominatorSeatIndex: number;
+  marketVersion: number;
+  /** The list is the same as the last one sent, so marketListings is empty */
+  marketUnchanged: boolean;
   marketListings: Nba10AuctionListing[];
   discardMarket: Nba10AuctionDiscardListing[];
   deckCount: number;

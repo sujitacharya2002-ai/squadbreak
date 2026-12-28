@@ -84,9 +84,11 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
           <p>
             <b>{card.club}</b>
             <span>{card.fc27Position || card.position}</span>
-            <span>
-              <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
-            </span>
+            {card.nationality && (
+              <span>
+                <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
+              </span>
+            )}
           </p>
         </div>
         {!kit && !getCricketPlayer(card) && <PlayerStats card={card} />}

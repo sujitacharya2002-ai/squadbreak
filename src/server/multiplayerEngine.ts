@@ -151,6 +151,7 @@ import {
 } from './triviaQuestions.ts';
 import {
   buildNba10MatchSnapshot,
+  getNba10MarketVersion,
   createNba10Match,
   endNba10Match,
   executeNba10BotStep,
@@ -799,6 +800,9 @@ export class MultiplayerRoomManager {
 
   public getAuctionMarketVersion(code: string): number | null {
     const room = this.rooms.get(code);
+    if (room?.match?.kind === 'nba10') {
+      return room.match.mode === 'AUCTION' ? getNba10MarketVersion(room.match) : null;
+    }
     if (!room?.match || room.match.kind !== 'soccer' || !room.match.auctionData) return null;
     return this.getAuctionMarketListings(room.match).version;
   }
@@ -7886,7 +7890,12 @@ export class MultiplayerRoomManager {
         logs: m.logs,
       };
     } else if (room.match?.kind === 'nba10') {
-      serializedMatch = buildNba10MatchSnapshot(room.match, room.seats, resolvedSeatIndex);
+      serializedMatch = buildNba10MatchSnapshot(
+        room.match,
+        room.seats,
+        resolvedSeatIndex,
+        options?.includeMarket !== false
+      );
     } else if (room.match && room.match.kind === 'nba' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
       const mySm = m.seatMatches[resolvedSeatIndex];

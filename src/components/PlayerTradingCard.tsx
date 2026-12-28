@@ -789,7 +789,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
   const tooltipText = kit?.label
-    ? `${card.name} · ${spec.label} · ${positionCode} · ${card.club} · ${card.nationality}`
+    ? `${card.name} · ${spec.label} · ${positionCode} · ${card.club}${card.nationality && ` · ${card.nationality}`}`
     : `${card.name} (#${shirtNumber}) · ${spec.label} · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`;
 
   const outerStrokeColor = highlightDiscardPick
@@ -1344,15 +1344,17 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           </svg>
 
           {/* Top-Left Crisp National Flag */}
-          <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
-            <CountryFlag
-              nationality={card.nationality}
-              size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
-              className="!w-full !h-full"
-              loading={compact || deferImages ? 'lazy' : undefined}
-              decoding={compact || deferImages ? 'async' : undefined}
-            />
-          </div>
+          {card.nationality && (
+            <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
+              <CountryFlag
+                nationality={card.nationality}
+                size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
+                className="!w-full !h-full"
+                loading={compact || deferImages ? 'lazy' : undefined}
+                decoding={compact || deferImages ? 'async' : undefined}
+              />
+            </div>
+          )}
         </>
       )}
     </div>
@@ -1934,9 +1936,11 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
           </svg>
 
           {/* Top-Left Crisp National Flag */}
-          <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
-            <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
-          </div>
+          {card.nationality && (
+            <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
+              <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
+            </div>
+          )}
         </>
       )}
     </WrapperTag>

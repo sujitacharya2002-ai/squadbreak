@@ -241,7 +241,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
     : undefined;
 
   const discarded = auction?.discardMarket[0] ?? null;
-  const poolCount = auction ? auction.marketListings.length + auction.deckCount : 0;
+  const poolCount = auction?.deckCount ?? 0;
 
   const hotCard = match.myHotPlayer ? toNbaTradingCard(match.myHotPlayer) : null;
   const canFinish = myScore.canFinishMatch && !isEnded;
@@ -847,6 +847,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                 empty: 'Every Legend has been signed.',
               },
             ]}
+            hasRanks={false}
             hint="Every Legend is worth 10 points"
             confirmLabel={() => 'Choose who leaves'}
             onConfirm={(item) => setLegend(item.player)}
