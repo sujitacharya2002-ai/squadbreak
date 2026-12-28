@@ -14,12 +14,12 @@ import {
   GAME_MODE_LEAGUES,
   POWER_CARD_PLACEHOLDERS,
   getAllSoccerCatalog,
+  getLeagueCatalog,
   normalizeDomesticLeague,
   type PlayerCard,
   type Position,
   type PowerCardKind,
 } from '../data/gddData';
-import { isWorldCup2026Nation } from '../data/playerMetadata';
 import {
   MAX_EQUIPPED_POWERS,
   POWER_CARD_UNLOCK_LEVEL,
@@ -192,6 +192,10 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
     return map;
   }, [spState.collection]);
 
+  const worldCupAthleteIds = useMemo(() => {
+    return new Set(getLeagueCatalog('World Cup', true).map((c) => c.athleteId));
+  }, []);
+
   // Dynamic filter dropdown options for Player Cards
   const leagueOptions = useMemo(() => {
     const names = GAME_MODE_LEAGUES.map((l) => l.name);
@@ -207,7 +211,7 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
       if (leagueFilter !== 'ALL') {
         const matchLeague =
           leagueFilter === 'World Cup'
-            ? isWorldCup2026Nation(c.nationality)
+            ? worldCupAthleteIds.has(c.athleteId)
             : leagueFilter === 'Champions League'
             ? c.isChampionsLeague
             : normalizeDomesticLeague(c.domesticLeague) === leagueFilter;
@@ -217,7 +221,7 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
     }
     const sorted = Array.from(clubs).sort((a, b) => a.localeCompare(b));
     return [{ value: 'ALL', label: 'All Clubs' }, ...sorted.map((c) => ({ value: c, label: c }))];
-  }, [playerCatalog, leagueFilter]);
+  }, [playerCatalog, leagueFilter, worldCupAthleteIds]);
 
   const countryOptions = useMemo(() => {
     const nations = new Set<string>();
@@ -250,7 +254,7 @@ export const SinglePlayerCollectionView: React.FC<SinglePlayerCollectionViewProp
       if (leagueFilter !== 'ALL') {
         const matchLeague =
           leagueFilter === 'World Cup'
-            ? isWorldCup2026Nation(card.nationality)
+            ? worldCupAthleteIds.has(card.athleteId)
             : leagueFilter === 'Champions League'
             ? card.isChampionsLeague
             : normalizeDomesticLeague(card.domesticLeague) === leagueFilter;
