@@ -5,6 +5,10 @@ import {
   type CricketLeagueId,
   type CricketSeriesSummary,
 } from '../data/cricketConfig.ts';
+import {
+  getCricketLocalDbStats,
+  searchCricketLocalDb,
+} from './cricketPlayerDb.ts';
 
 const CRICAPI_BASE_URL = 'https://api.cricapi.com/v1';
 const FETCH_TIMEOUT_MS = 6_000;
@@ -23,14 +27,17 @@ const seriesCache = new Map<string, CacheEntry<CricketSeriesResult>>();
 export interface CricketApiStatus {
   configured: boolean;
   leagues: readonly CricketLeagueId[];
-  mode: 'live' | 'catalog';
+  mode: 'live' | 'database' | 'catalog';
+  databaseRows: number;
+  databaseUpdatedAt: string | null;
 }
 
 export interface CricketPlayersResult {
-  source: 'live' | 'catalog';
+  source: 'live' | 'database' | 'catalog';
   league: CricketLeagueId | 'ALL';
   query: string;
   offset: number;
+  total?: number;
   players: CricketApiPlayerSummary[];
   fallbackReason?: string;
 }
@@ -185,10 +192,51 @@ async function fetchCricApiEndpoint(
 
 export function getCricketApiStatus(): CricketApiStatus {
   const configured = Boolean(getApiKey());
+  const dbStats = getCricketLocalDbStats();
   return {
     configured,
     leagues: ['INTERNATIONAL', 'IPL'],
-    mode: configured ? 'live' : 'catalog',
+    mode: configured ? 'live' : dbStats.available ? 'database' : 'catalog',
+    databaseRows: dbStats.totalRows,
+    databaseUpdatedAt: dbStats.generatedAt,
+  };
+}
+
+function getLocalFallbackPlayers(
+  league: CricketLeagueId | 'ALL',
+  query: string,
+  offset: number,
+  fallbackReason?: string
+): CricketPlayersResult {
+  const dbStats = getCricketLocalDbStats();
+  if (dbStats.available) {
+    const dbResult = searchCricketLocalDb({ league, query, offset, limit: 25 });
+    const players: CricketApiPlayerSummary[] = dbResult.players.map((p) => ({
+      id: p.cricsheetId ? `${p.cricsheetId}-${p.team.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : `${p.name}-${p.team}`,
+      name: p.name,
+      country: p.league === 'INTERNATIONAL' ? p.team : 'IPL',
+      isAsian: p.isAsian,
+      source: 'catalog',
+      leagueHint: p.league,
+      iplTeam: p.league === 'IPL' ? p.team : undefined,
+    }));
+    return {
+      source: 'database',
+      league,
+      query,
+      offset,
+      total: dbResult.total,
+      players,
+      ...(fallbackReason ? { fallbackReason } : {}),
+    };
+  }
+  return {
+    source: 'catalog',
+    league,
+    query,
+    offset,
+    players: filterCatalogPlayers(league, query),
+    ...(fallbackReason ? { fallbackReason } : {}),
   };
 }
 
@@ -207,15 +255,9 @@ export async function getCricketPlayers(rawParams: {
     return cached.value;
   }
 
-  // When no key is configured, immediately return the curated International/IPL catalog
+  // When no live CricAPI key is configured, serve directly from the synced Cricsheet/HF database
   if (!getApiKey()) {
-    return {
-      source: 'catalog',
-      league,
-      query,
-      offset,
-      players: filterCatalogPlayers(league, query),
-    };
+    return getLocalFallbackPlayers(league, query, offset);
   }
 
   const upstreamParams: Record<string, string> = { offset: String(offset) };
@@ -223,14 +265,7 @@ export async function getCricketPlayers(rawParams: {
 
   const upstream = await fetchCricApiEndpoint('/players', upstreamParams);
   if (!upstream.ok) {
-    return {
-      source: 'catalog',
-      league,
-      query,
-      offset,
-      players: filterCatalogPlayers(league, query),
-      fallbackReason: upstream.reason,
-    };
+    return getLocalFallbackPlayers(league, query, offset, upstream.reason);
   }
 
   const normalized: CricketApiPlayerSummary[] = [];

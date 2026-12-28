@@ -276,6 +276,7 @@ const ASIAN_CRICKET_COUNTRIES = new Set([
   'uae',
   'oman',
   'hong kong',
+  'hong kong, china',
   'singapore',
   'malaysia',
   'thailand',

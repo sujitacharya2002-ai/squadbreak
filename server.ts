@@ -8,7 +8,13 @@ import {
   getCricketApiStatus,
   getCricketPlayers,
   getCricketSeries,
+  normalizeCricketLeague,
 } from './src/server/cricketApiService.ts';
+import {
+  getCricketLocalDbStats,
+  getCricketLocalPlayerRecords,
+  searchCricketLocalDb,
+} from './src/server/cricketPlayerDb.ts';
 import type { ClientWsMessage, ServerWsMessage } from './src/types/multiplayer.ts';
 
 interface SocketBinding {
@@ -141,6 +147,31 @@ app.get('/api/cricket/series', async (req, res) => {
   } catch {
     res.status(502).json({ error: 'Unable to load Cricket series right now.' });
   }
+});
+
+app.get('/api/cricket/database/stats', (_req, res) => {
+  res.json(getCricketLocalDbStats());
+});
+
+app.get('/api/cricket/database/players', (req, res) => {
+  const league = normalizeCricketLeague(req.query.league);
+  const query = typeof req.query.search === 'string' ? req.query.search.slice(0, 60) : '';
+  const rawOffset = Number(req.query.offset);
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.min(100_000, Math.floor(rawOffset)) : 0;
+  const rawLimit = Number(req.query.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 25;
+  const rawGender = typeof req.query.gender === 'string' ? req.query.gender.trim().toLowerCase() : 'all';
+  const gender: 'male' | 'female' | 'all' = rawGender === 'male' || rawGender === 'female' ? rawGender : 'all';
+  res.json(searchCricketLocalDb({ league, query, offset, limit, gender }));
+});
+
+app.get('/api/cricket/database/players/:id', (req, res) => {
+  const records = getCricketLocalPlayerRecords(req.params.id || '');
+  if (records.length === 0) {
+    res.status(404).json({ error: 'Player not found in local cricket database.' });
+    return;
+  }
+  res.json({ id: req.params.id, records });
 });
 
 app.post('/api/rooms', (req, res) => {
