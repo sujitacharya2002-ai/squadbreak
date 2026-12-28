@@ -131,6 +131,10 @@ import type { SharedSportModeId } from '../data/sportsConfig.ts';
 import type { Nfl11MatchSnapshot } from '../types/nfl11.ts';
 import {
   buildNfl11MatchSnapshot,
+  endNfl11Match,
+  getNfl11MarketVersion,
+  getNfl11TurnExpiresAt,
+  handleNfl11TurnTimeout,
   createNfl11Match,
   executeNfl11BotStep,
   handleNfl11Action,
@@ -825,6 +829,9 @@ export class MultiplayerRoomManager {
     const room = this.rooms.get(code);
     if (room?.match?.kind === 'nba10') {
       return room.match.mode === 'AUCTION' ? getNba10MarketVersion(room.match) : null;
+    }
+    if (room?.match?.kind === 'nfl11') {
+      return room.match.mode === 'AUCTION' ? getNfl11MarketVersion(room.match) : null;
     }
     if (!room?.match || room.match.kind !== 'soccer' || !room.match.auctionData) return null;
     return this.getAuctionMarketListings(room.match).version;
@@ -1521,10 +1528,7 @@ export class MultiplayerRoomManager {
     } else if (room.match.kind === 'nfl11') {
       const err = handleNfl11Action(room.match, room.seats, seatIndex, msg);
       if (err) return err;
-      const ended = this.syncNfl11FinishState(room, room.match);
-      this.schedulePersistRooms(ended);
-      this.onRoomChanged(code);
-      this.scheduleBotIfNeeded(room);
+      this.afterNfl11Step(room, room.match);
       return null;
     } else {
       const err = this.handleNbaAction(room, room.match, seatIndex, msg);
@@ -1534,6 +1538,29 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       return null;
     }
+  }
+
+  private afterNfl11Step(room: InternalRoom, match: InternalNfl11Match) {
+    const ended = this.syncNfl11FinishState(room, match);
+    this.schedulePersistRooms(ended);
+    this.onRoomChanged(room.code);
+    this.scheduleBotIfNeeded(room);
+    this.scheduleTurnTimerIfNeeded(room);
+  }
+
+  private scheduleNfl11Timer(room: InternalRoom, match: InternalNfl11Match) {
+    const matchEndsAt = match.matchStartedAt + match.matchDurationSec * 1000;
+    const wakeAt = Math.min(matchEndsAt, getNfl11TurnExpiresAt(match));
+    room.turnTimer = setTimeout(() => {
+      room.turnTimer = null;
+      if (room.status !== 'PLAYING' || room.match !== match) return;
+      if (Date.now() >= matchEndsAt) {
+        endNfl11Match(match, room.seats, null, 'Time is up! Final standings locked.');
+      } else if (Date.now() >= getNfl11TurnExpiresAt(match)) {
+        handleNfl11TurnTimeout(match, room.seats);
+      }
+      this.afterNfl11Step(room, match);
+    }, Math.max(50, wakeAt - Date.now()));
   }
 
   private syncNfl11FinishState(room: InternalRoom, match: InternalNfl11Match): boolean {
@@ -2953,6 +2980,10 @@ export class MultiplayerRoomManager {
     if (room.status !== 'PLAYING' || !room.match) return;
     if (room.match.kind === 'nba10') {
       this.scheduleNba10Timer(room, room.match);
+      return;
+    }
+    if (room.match.kind === 'nfl11') {
+      this.scheduleNfl11Timer(room, room.match);
       return;
     }
     if (room.match.kind !== 'soccer') return;
@@ -6761,6 +6792,12 @@ export class MultiplayerRoomManager {
 
     if (room.match.kind === 'nfl11') {
       const nfl = room.match;
+      if (nfl.pendingSnatch) {
+        // The other managers wait while someone chooses who leaves in a Snatch
+        if (room.botTimer) clearTimeout(room.botTimer);
+        room.botTimer = null;
+        return;
+      }
       const actorSeatIndex =
         nfl.mode === 'AUCTION' && nfl.auctionActiveLot
           ? nfl.auctionActiveLot.phase === 'BIDDING'
@@ -6778,10 +6815,7 @@ export class MultiplayerRoomManager {
         room.botTimer = null;
         if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'nfl11') return;
         executeNfl11BotStep(room.match, room.seats, actorSeat.seatIndex);
-        const ended = this.syncNfl11FinishState(room, room.match);
-        this.schedulePersistRooms(ended);
-        this.onRoomChanged(room.code);
-        this.scheduleBotIfNeeded(room);
+        this.afterNfl11Step(room, room.match);
       }, delayMs);
       return;
     }
@@ -8117,7 +8151,12 @@ export class MultiplayerRoomManager {
         logs: m.logs,
       };
     } else if (room.match && room.match.kind === 'nfl11') {
-      serializedMatch = buildNfl11MatchSnapshot(room.match, room.seats, resolvedSeatIndex);
+      serializedMatch = buildNfl11MatchSnapshot(
+        room.match,
+        room.seats,
+        resolvedSeatIndex,
+        options?.includeMarket !== false
+      );
     }
 
     return {

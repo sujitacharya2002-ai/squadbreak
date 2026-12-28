@@ -4,13 +4,15 @@ import { useIsCricket } from './MatchSport';
 import type { SnatchMatchSnapshotState } from '../types/multiplayer';
 
 interface SnatchButtonProps {
-  snatch: SnatchMatchSnapshotState;
+  snatch: Pick<SnatchMatchSnapshotState, 'buttonState' | 'activeBonusPowerCount' | 'requiredBonusPowers' | 'canActivate'>;
+  /** The power cards that don't count towards Snatch */
+  tradeCards?: string;
   hotRushActive: boolean;
   onOpenOverlay: () => void;
 }
 
 /** Bar button beside Hot Rush: locked, collecting bonus power cards, ready, or used (once per match). */
-export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActive, onOpenOverlay }) => {
+export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, tradeCards, hotRushActive, onOpenOverlay }) => {
   const cricket = useIsCricket();
   const { buttonState, activeBonusPowerCount, requiredBonusPowers } = snatch;
   const canOpen = snatch.canActivate && !hotRushActive;
@@ -29,7 +31,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       status: Array.from({ length: requiredBonusPowers }, (_, i) => (
         <i key={i} className={i < activeBonusPowerCount ? 'is-on' : ''} />
       )),
-      title: `Snatch: ${progress} active bonus power cards (${cricket ? 'trade cards' : 'Clubside and Countrymen'} do not count)`,
+      title: `Snatch: ${progress} active bonus power cards (${tradeCards ?? (cricket ? 'trade cards' : 'Clubside and Countrymen')} do not count)`,
     },
     READY: {
       className: 'is-live',

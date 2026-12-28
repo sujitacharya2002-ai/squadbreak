@@ -691,12 +691,45 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   if (room.match.kind === 'nfl11') {
     return (
       <NflMultiplayerArena
+        // A rematch starts with nothing picked or open
+        key={room.match.matchStartedAt}
         room={room}
         match={room.match}
         wsConnected={wsConnected}
+        serverError={serverError}
+        soundEnabled={settings.soundEnabled}
+        fullscreen={browserFs}
+        onDismissError={onDismissError}
         onSendAction={sendWs}
+        onToggleFullscreen={handleToggleFullscreen}
+        onOpenMenu={() => setShowMenuModal(true)}
         onLeaveRoom={onLeaveRoom}
-      />
+      >
+        {renderMenuAndResultsModals({
+          showMenuModal,
+          setShowMenuModal,
+          showResultsModal: false,
+          setShowResultsModal,
+          resultsTab,
+          setResultsTab,
+          room,
+          isEnded: room.match.status === 'ENDED',
+          settings,
+          onUpdateSettings,
+          onOpenSettings,
+          onOpenProfile,
+          isOverlayMode: browserFs,
+          handleToggleFullscreen,
+          handleCopyInvite,
+          copiedLink,
+          sendWs,
+          onLeaveRoom,
+          onReturnHome,
+          setInspectedSeatIndex,
+          activeRuleLabels: [`${NBA10_MODE_NAMES[room.match.mode]} Mode`],
+          leagueInfo: 'NFL',
+        })}
+      </NflMultiplayerArena>
     );
   }
 

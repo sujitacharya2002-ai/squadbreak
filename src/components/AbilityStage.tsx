@@ -145,6 +145,8 @@ export const SnatchCardBack: React.FC<{ footer?: string }> = ({ footer }) => (
 );
 
 export interface LeavingChoice {
+  /** Drawn in place of the card, for one that is still face down */
+  back?: React.ReactNode;
   slotKey: string;
   card: PlayerCard;
   label: string;
@@ -234,7 +236,7 @@ export const WhoLeaves: React.FC<WhoLeavesProps> = ({
               type="button"
               role="radio"
               aria-checked={selected}
-              aria-label={`${choice.card.name}, ${choice.label}`}
+              aria-label={choice.back ? 'Face-down card' : `${choice.card.name}, ${choice.label}`}
               disabled={disabled || choice.locked}
               className={`sbp-b abl-choice ${choice.locked ? 'is-locked' : ''}`}
               onClick={() => onSelect(choice.slotKey)}
@@ -246,7 +248,7 @@ export const WhoLeaves: React.FC<WhoLeavesProps> = ({
               })}
             >
               <span className="abl-choice-card">
-                <PlayerTradingCard card={choice.card} isTeammate={choice.isTeammate} pitchSize disableInspect />
+                {choice.back ?? <PlayerTradingCard card={choice.card} isTeammate={choice.isTeammate} pitchSize disableInspect />}
               </span>
               {choice.locked && (
                 <span className="abl-lock">

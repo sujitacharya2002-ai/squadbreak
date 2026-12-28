@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Clock, Gavel, Minus, Plus } from 'lucide-react';
-import type { Nba10MatchSnapshot } from '../../types/nba10';
+import type { SquadAuction, SquadMatch } from '../../types/squad';
 import { AuctionTimerBar, BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
-import { NbaCard } from './NbaCard';
+import { SquadCard, type SquadSport } from './squadSport';
 
-interface NbaBiddingPanelProps {
-  match: Nba10MatchSnapshot;
-  auction: NonNullable<Nba10MatchSnapshot['auctionState']>;
+interface SquadBiddingPanelProps {
+  sport: SquadSport;
+  match: SquadMatch;
+  auction: SquadAuction;
   secondsLeft: number;
   /** When the bid runs out, on this device's clock */
   expiresAt: number;
@@ -24,7 +25,8 @@ const BIDDER_TONES = {
 } as const;
 
 /** The player on sale, the bid controls and what every manager is doing. */
-export const NbaBiddingPanel: React.FC<NbaBiddingPanelProps> = ({
+export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
+  sport,
   match,
   auction,
   secondsLeft,
@@ -97,9 +99,9 @@ export const NbaBiddingPanel: React.FC<NbaBiddingPanelProps> = ({
         <div className="sb-auction-lot">
           <div className="sb-auction-lot-card">
             {lot ? (
-              <NbaCard player={lot.player} isTeammate={isTeammate} />
+              <SquadCard sport={sport} player={lot.player} isTeammate={isTeammate} />
             ) : (
-              <DeckCardBack variant="HOOPS" subtitle="NEXT PLAYER" footerText="WAIT" stackDepth={false} disabled />
+              <DeckCardBack variant={sport.deckVariant} subtitle="NEXT PLAYER" footerText="WAIT" stackDepth={false} disabled />
             )}
           </div>
 

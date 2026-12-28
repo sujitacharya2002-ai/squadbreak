@@ -105,8 +105,9 @@ function sendRoomState(binding: SocketBinding, forceMarket = false) {
     includeMarket,
   });
   if (!snapshot) return;
+  const match = snapshot.match;
   const auction =
-    snapshot.match?.kind === 'soccer' || snapshot.match?.kind === 'nba10' ? snapshot.match.auctionState : null;
+    match?.kind === 'soccer' || match?.kind === 'nba10' || match?.kind === 'nfl11' ? match.auctionState : null;
   if (auction && typeof auction.marketVersion === 'number') {
     binding.marketVersion = auction.marketVersion;
   }

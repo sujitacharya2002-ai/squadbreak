@@ -1,32 +1,19 @@
 import React from 'react';
-import { NBA10_POWER_CARDS, NBA10_POWER_CARD_BY_ID } from '../../data/nba10Config';
-import type { Nba10PowerCardId, Nba10PowerCardStatus } from '../../types/nba10';
-import { PowerCardFace, SPEC_POWER_THEMES, type SpecPowerTheme } from '../PowerTradingCard';
+import type { SquadPowerDef, SquadPowerStatus } from '../../types/squad';
+import { PowerCardFace } from '../PowerTradingCard';
 import { Button, Modal } from '../ui';
+import type { SquadSport } from './squadSport';
 
-const ART = '/src/assets/images';
-
-const LOOKS: Record<Nba10PowerCardId, { theme: SpecPowerTheme; art: string }> = {
-  ALL_STARS: { theme: SPEC_POWER_THEMES.GOLDMAN, art: `${ART}/power_nba_all_stars.jpg` },
-  CONFERENCE: { theme: SPEC_POWER_THEMES.COUNTRYMEN, art: `${ART}/power_nba_conference.jpg` },
-  CLUBSIDE: { theme: SPEC_POWER_THEMES.SAVANNAH, art: `${ART}/power_nba_clubside.jpg` },
-  GOLDEN_HOOPS: { theme: SPEC_POWER_THEMES.LEGEND_TRADE, art: `${ART}/power_nba_golden_hoops.jpg` },
-  // The same card as in soccer and cricket
-  ELITEMAN: { theme: SPEC_POWER_THEMES.ELITE_SQUAD, art: `${ART}/power_elite_squad_1797570217875.jpg` },
-  BACKCOURT_KINGS: { theme: SPEC_POWER_THEMES.RISING_SUN, art: `${ART}/power_nba_backcourt_kings.jpg` },
-  FRONTCOURT_FORCE: { theme: SPEC_POWER_THEMES.CHEMISTRY, art: `${ART}/power_nba_frontcourt_force.jpg` },
-  FRANCHISE_TOUR: { theme: SPEC_POWER_THEMES.EURO_GLORY, art: `${ART}/power_nba_franchise_tour.jpg` },
-};
-
-interface NbaPowerCardProps {
-  status: Nba10PowerCardStatus;
+interface SquadPowerCardProps {
+  sport: SquadSport;
+  def: SquadPowerDef;
+  status: SquadPowerStatus;
   /** The match is on, so a ready card can be used */
   canUse: boolean;
   onClick?: () => void;
 }
 
-const NbaPowerCard: React.FC<NbaPowerCardProps> = ({ status, canUse, onClick }) => {
-  const def = NBA10_POWER_CARD_BY_ID[status.id];
+const SquadPowerCard: React.FC<SquadPowerCardProps> = ({ sport, def, status, canUse, onClick }) => {
   const isBonus = def.category === 'BONUS';
   const isUsed = status.state === 'ACTIVATED';
   const isReady = status.canActivate && canUse;
@@ -34,7 +21,7 @@ const NbaPowerCard: React.FC<NbaPowerCardProps> = ({ status, canUse, onClick }) 
   return (
     <PowerCardFace
       title={def.name}
-      {...LOOKS[status.id]}
+      {...sport.powerLooks[def.id]}
       runtimeStatus={isUsed ? (isBonus ? 'ACTIVE' : 'USED') : isReady ? 'READY' : 'UNAVAILABLE'}
       chip={isUsed ? (isBonus ? `+${def.bonusPoints}` : 'USED') : isReady ? 'USE' : progress}
       tooltip={`${def.name}: ${def.requirementText}, ${def.rewardLabel}`}
@@ -44,17 +31,19 @@ const NbaPowerCard: React.FC<NbaPowerCardProps> = ({ status, canUse, onClick }) 
   );
 };
 
-interface NbaPowerTrayProps {
-  statuses: readonly Nba10PowerCardStatus[];
+interface SquadPowerTrayProps {
+  sport: SquadSport;
+  statuses: readonly SquadPowerStatus[];
   canUse: boolean;
-  onOpen: (powerId: Nba10PowerCardId) => void;
+  onOpen: (powerId: string) => void;
 }
 
-/** The eight power cards under the court. */
-export const NbaPowerTray: React.FC<NbaPowerTrayProps> = ({ statuses, canUse, onOpen }) => (
+/** The eight power cards under the squad. */
+export const SquadPowerTray: React.FC<SquadPowerTrayProps> = ({ sport, statuses, canUse, onOpen }) => (
   <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
     <div className="sb-auction-power-row flex flex-nowrap items-center">
-      {NBA10_POWER_CARDS.map(({ id, category }) => {
+      {sport.powerCards.map((def) => {
+        const { id, category } = def;
         const status = statuses.find((s) => s.id === id);
         if (!status) return null;
         const isLit = (status.state === 'ACTIVATED' && category === 'BONUS') || (status.canActivate && canUse);
@@ -66,7 +55,7 @@ export const NbaPowerTray: React.FC<NbaPowerTrayProps> = ({ statuses, canUse, on
               isLit ? 'ring-2 ring-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,0.5)]' : ''
             }`}
           >
-            <NbaPowerCard status={status} canUse={canUse} onClick={() => onOpen(id)} />
+            <SquadPowerCard sport={sport} def={def} status={status} canUse={canUse} onClick={() => onOpen(id)} />
           </div>
         );
       })}
@@ -74,16 +63,17 @@ export const NbaPowerTray: React.FC<NbaPowerTrayProps> = ({ statuses, canUse, on
   </div>
 );
 
-interface NbaPowerModalProps {
-  status: Nba10PowerCardStatus;
+interface SquadPowerModalProps {
+  sport: SquadSport;
+  def: SquadPowerDef;
+  status: SquadPowerStatus;
   canUse: boolean;
   onUse: () => void;
   onClose: () => void;
 }
 
 /** What a power card needs, what it gives, and the button to use it. */
-export const NbaPowerModal: React.FC<NbaPowerModalProps> = ({ status, canUse, onUse, onClose }) => {
-  const def = NBA10_POWER_CARD_BY_ID[status.id];
+export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, status, canUse, onUse, onClose }) => {
   const isUsed = status.state === 'ACTIVATED';
   const isReady = status.canActivate && canUse;
   return (
@@ -105,9 +95,9 @@ export const NbaPowerModal: React.FC<NbaPowerModalProps> = ({ status, canUse, on
         </div>
       }
     >
-      <div className="nba-power-pop">
+      <div className="squad-power-pop">
         <div>
-          <NbaPowerCard status={status} canUse={canUse} />
+          <SquadPowerCard sport={sport} def={def} status={status} canUse={canUse} />
         </div>
         <div className="min-w-0 space-y-3 text-base leading-snug text-blue-100">
           <p>{def.description}</p>

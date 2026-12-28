@@ -1,46 +1,44 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Search } from 'lucide-react';
-import type { Nba10Player, Nba10Position, Nba10Rarity } from '../../types/nba10';
-import { NBA10_RARITY_LABELS } from '../../data/nba10Config';
+import type { SquadPlayer } from '../../types/squad';
 import { GoldenCoinIcon } from '../GoldenCoinIcon';
 import { Button, Modal, Tabs } from '../ui';
-import { NbaCard, describeNbaPlayer, nbaPositions } from './NbaCard';
+import { RANK_LABELS, SquadCard, describeSquadPlayer, squadPositions, type SquadSport } from './squadSport';
 
-export interface NbaPickerItem {
-  player: Nba10Player;
+export interface SquadPickerItem {
+  player: SquadPlayer;
   price?: number;
   /** Why this player can't be picked */
   blocked?: string;
   isTeammate?: boolean;
 }
 
-export interface NbaPickerList {
+export interface SquadPickerList {
   id: string;
   label: string;
-  items: NbaPickerItem[];
+  items: SquadPickerItem[];
   empty: string;
 }
 
-interface NbaPlayerPickerProps {
+interface SquadPlayerPickerProps {
+  sport: SquadSport;
   title: string;
-  lists: NbaPickerList[];
+  lists: SquadPickerList[];
   headerRight?: React.ReactNode;
   hint: string;
-  confirmLabel: (item: NbaPickerItem) => string;
+  confirmLabel: (item: SquadPickerItem) => string;
   /** Shown beside the confirm button, for a second way to pick */
   extraAction?: React.ReactNode;
   /** Off for a list where everyone has the same rank */
   hasRanks?: boolean;
-  onConfirm: (item: NbaPickerItem) => void;
+  onConfirm: (item: SquadPickerItem) => void;
   onClose: () => void;
 }
-
-const POSITIONS: Array<'ALL' | Nba10Position> = ['ALL', 'PG', 'SG', 'SF', 'PF', 'C'];
 
 /** Drawing every card at once takes over a second, so more are added while scrolling. */
 const BATCH = 60;
 
-const RANKS: Array<'ALL' | Nba10Rarity> = ['ALL', 'ELITE', 'GOLD', 'SILVER', 'BRONZE'];
+const RANKS: Array<'ALL' | SquadPlayer['rarity']> = ['ALL', 'ELITE', 'GOLD', 'SILVER', 'BRONZE'];
 
 interface FilterGroupProps<T extends string> {
   label: string;
@@ -74,18 +72,19 @@ function FilterGroup<T extends string>({ label, options, value, onChange, text =
   );
 }
 
-interface PickerCardProps extends NbaPickerItem {
+interface PickerCardProps extends SquadPickerItem {
+  sport: SquadSport;
   isPicked: boolean;
   onPress: (playerId: string) => void;
 }
 
 /** The auction lists hundreds of these, so a card is only drawn again when it changes. */
-const PickerCard = memo<PickerCardProps>(({ player, price, blocked, isTeammate, isPicked, onPress }) => (
+const PickerCard = memo<PickerCardProps>(({ sport, player, price, blocked, isTeammate, isPicked, onPress }) => (
   <button
     type="button"
     disabled={Boolean(blocked)}
     aria-pressed={isPicked}
-    aria-label={describeNbaPlayer(player)}
+    aria-label={describeSquadPlayer(player)}
     title={blocked}
     onClick={() => onPress(player.player_id)}
     className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
@@ -102,7 +101,7 @@ const PickerCard = memo<PickerCardProps>(({ player, price, blocked, isTeammate, 
       </span>
     )}
     <span className="block w-full">
-      <NbaCard player={player} isTeammate={isTeammate} compact />
+      <SquadCard sport={sport} player={player} isTeammate={isTeammate} compact />
     </span>
     {price !== undefined && (
       <span className="w-full rounded-md border border-amber-400/55 bg-[#030C24] px-1 py-0.5 flex items-center justify-center gap-1 font-display text-xs font-extrabold text-amber-300 tabular-nums">
@@ -114,7 +113,8 @@ const PickerCard = memo<PickerCardProps>(({ player, price, blocked, isTeammate, 
 ));
 
 /** Full-screen list of player cards: search, filter by position and rank, pick one, confirm. */
-export const NbaPlayerPicker: React.FC<NbaPlayerPickerProps> = ({
+export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
+  sport,
   title,
   lists,
   headerRight,
@@ -127,7 +127,7 @@ export const NbaPlayerPicker: React.FC<NbaPlayerPickerProps> = ({
 }) => {
   const [listId, setListId] = useState(lists[0].id);
   const [query, setQuery] = useState('');
-  const [position, setPosition] = useState<(typeof POSITIONS)[number]>('ALL');
+  const [position, setPosition] = useState('ALL');
   const [rank, setRank] = useState<(typeof RANKS)[number]>('ALL');
   const [pickedId, setPickedId] = useState<string | null>(null);
 
@@ -200,14 +200,14 @@ export const NbaPlayerPicker: React.FC<NbaPlayerPickerProps> = ({
             )}
           </div>
           <div className="sb-picker-filters shrink-0 flex items-center gap-2">
-            <FilterGroup label="Position" options={POSITIONS} value={position} onChange={setPosition} />
+            <FilterGroup label="Position" options={['ALL', ...sport.positions]} value={position} onChange={setPosition} />
             {hasRanks && (
               <FilterGroup
                 label="Rank"
                 options={RANKS}
                 value={rank}
                 onChange={setRank}
-                text={(option) => (option === 'ALL' ? option : NBA10_RARITY_LABELS[option])}
+                text={(option) => (option === 'ALL' ? option : RANK_LABELS[option])}
               />
             )}
           </div>
@@ -231,6 +231,7 @@ export const NbaPlayerPicker: React.FC<NbaPlayerPickerProps> = ({
                 {shown.slice(0, limit).map((item) => (
                   <PickerCard
                     key={item.player.player_id}
+                    sport={sport}
                     {...item}
                     isPicked={item.player.player_id === pickedId}
                     onPress={press}
@@ -243,7 +244,7 @@ export const NbaPlayerPicker: React.FC<NbaPlayerPickerProps> = ({
 
         <div className="sb-picker-footer shrink-0 flex items-center justify-between gap-3 rounded-2xl border border-[#3B82F6]/50 bg-[#041033] px-4 py-2">
           <div className="min-w-0 truncate font-display text-base font-extrabold text-white">
-            {picked ? `${picked.player.player_name}, ${nbaPositions(picked.player)}` : hint}
+            {picked ? `${picked.player.player_name}, ${squadPositions(picked.player)}` : hint}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {extraAction}

@@ -29,12 +29,22 @@ import { usePositionLabel } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface SnatchOverlayProps {
-  opponents: MultiplayerSeatSummary[];
+  opponents: ReadonlyArray<Pick<MultiplayerSeatSummary, 'seatIndex' | 'displayName'>>;
   myPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   pending: SnatchPendingSnapshot | null;
   myLastResult: SnatchResultSnapshot | null;
   serverError: string | null;
+  /** How NBA and NFL cards are read. Soccer and cricket cards need none of this. */
+  cardRules?: {
+    isHot: (card: PlayerCard) => boolean;
+    points: (card: PlayerCard) => number;
+    position: (card: PlayerCard) => string;
+    /** The back of a card its manager has not turned over yet */
+    back: (slotKey: string) => React.ReactNode;
+  };
+  /** The arena behind the cards, instead of the soccer stadium */
+  image?: string;
   onAttemptSnatch: (targetSeatIndex: number) => void;
   onConfirmSwap: (attemptId: string, slotKey: string) => void;
   onClose: () => void;
@@ -109,6 +119,8 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   pending,
   myLastResult,
   serverError,
+  cardRules,
+  image,
   onAttemptSnatch,
   onConfirmSwap,
   onClose,
@@ -123,8 +135,10 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
 
   const target = opponents.find((o) => o.seatIndex === targetSeat) ?? null;
   const result = myLastResult && myLastResult.attemptId !== firstResultId.current ? myLastResult : null;
-  const isHot = (card: PlayerCard) => isSpecialPlayerTeammate(card, specialCard);
-  const points = (card: PlayerCard) => getSinglePlayerCardBasePoints(card, specialCard?.athleteId);
+  const isHot = cardRules?.isHot ?? ((card: PlayerCard) => isSpecialPlayerTeammate(card, specialCard));
+  const points =
+    cardRules?.points ?? ((card: PlayerCard) => getSinglePlayerCardBasePoints(card, specialCard?.athleteId));
+  const position = cardRules?.position ?? ((card: PlayerCard) => positionLabel(card.position));
 
   const stage =
     searching || (attempted && !result && !pending)
@@ -162,7 +176,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
 
   if (stage === 'SEARCH') {
     return (
-      <AbilityStage tone="red" title="SNATCH">
+      <AbilityStage image={image} tone="red" title="SNATCH">
         {[1.7, 1.32].map((scale) => (
           <div
             key={scale}
@@ -192,26 +206,33 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
     const chosenSlot = pending.slotKeys.includes(slotKey) ? slotKey : pending.slotKeys[0];
     const leaving = myPitchSlots[chosenSlot];
     return (
-      <AbilityStage tone="red" title="WHO LEAVES?">
+      <AbilityStage image={image} tone="red" title="WHO LEAVES?">
         <ChoiceTimer msLeft={pending.msLeft} />
         <WhoLeaves
           incoming={snatchedCard}
           incomingIsTeammate
-          incomingLabel={`${positionLabel(snatchedCard.position)} · ${points(snatchedCard)} PTS`}
+          incomingLabel={`${position(snatchedCard)} · ${points(snatchedCard)} PTS`}
           choices={Object.entries(myPitchSlots)
             .filter(
               (entry): entry is [string, PlayerCard] =>
-                entry[1] !== null && extractSlotPositionFromKey(entry[0]) === snatchedCard.position
+                entry[1] !== null &&
+                (cardRules
+                  ? pending.slotKeys.includes(entry[0])
+                  : extractSlotPositionFromKey(entry[0]) === snatchedCard.position)
             )
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([key, card]) => {
               const locked = !pending.slotKeys.includes(key);
+              const back = cardRules?.back(key);
               return {
+                back,
                 slotKey: key,
                 card,
                 isTeammate: isHot(card),
                 locked,
-                label: !locked
+                label: back
+                  ? 'FACE DOWN'
+                  : !locked
                   ? `${points(card)} PTS`
                   : card.athleteId === specialCard?.athleteId
                   ? 'HOT PLAYER'
@@ -231,7 +252,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
               onConfirmSwap(pending.attemptId, chosenSlot);
             }}
           >
-            SWAP WITH {leaving ? surname(leaving) : ''}
+            SWAP WITH {!leaving ? '' : cardRules?.back(chosenSlot) ? 'FACE-DOWN CARD' : surname(leaving)}
           </ConfirmButton>
         </AbilityActions>
       </AbilityStage>
@@ -248,7 +269,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
       return [(width - 2 * w - gap) / 2 + side * (w + gap), laptop ? 172 : 86, w, h];
     };
     return (
-      <AbilityStage tone={won ? 'blue' : 'grey'} title={won ? 'SNATCHED!' : 'MISSED!'}>
+      <AbilityStage image={image} tone={won ? 'blue' : 'grey'} title={won ? 'SNATCHED!' : 'MISSED!'}>
         {won ? (
           <>
             {([
@@ -308,7 +329,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   }
 
   return (
-    <AbilityStage tone="red" title="SNATCH">
+    <AbilityStage image={image} tone="red" title="SNATCH">
       <CornerPill side="right" label="Close" onClick={onClose}>
         <X aria-hidden="true" />
       </CornerPill>

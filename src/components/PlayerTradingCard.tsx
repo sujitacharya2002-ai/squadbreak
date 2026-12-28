@@ -692,7 +692,7 @@ interface PlayerTradingCardProps {
 
 const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   card,
-  kit,
+  kit = card.kit,
   compact = false,
   pitchSize = false,
   cardAspect = '5/7',
@@ -1513,7 +1513,7 @@ interface SpecialHeroCardProps {
  */
 const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   card,
-  kit,
+  kit = card.kit,
   onClick,
   fireGlow = false,
   interactive = true,

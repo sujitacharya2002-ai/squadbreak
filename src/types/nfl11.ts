@@ -190,6 +190,9 @@ export interface Nfl11SnatchResult {
   success: boolean;
   timestamp: number;
   message: string;
+  /** The cards that changed hands, for the two managers in the Snatch */
+  snatchedPlayer?: Nfl11Player;
+  givenPlayer?: Nfl11Player;
 }
 
 export interface Nfl11SnatchState {
@@ -259,7 +262,12 @@ export interface Nfl11AuctionState {
   seatCoins: Record<number, number>;
   activeLot: Nfl11AuctionLot | null;
   nominatorSeatIndex: number;
+  marketVersion: number;
+  /** The full list was sent before, so marketListings is empty */
+  marketUnchanged: boolean;
   marketListings: Nfl11AuctionListing[];
+  /** Players of the full list who can't be picked any more */
+  marketTakenIds: string[];
   discardMarket: Nfl11AuctionDiscardListing[];
   deckCount: number;
   rouletteUsed: boolean;

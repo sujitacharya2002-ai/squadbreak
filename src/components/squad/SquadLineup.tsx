@@ -1,39 +1,31 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { NBA10_SLOT_BY_ID, NBA10_SLOT_IDS } from '../../data/nba10Config';
-import { tryReplaceOrInsertInSlot, trySwapNba10Slots } from '../../engine/nba10Engine';
-import { useFormationCardSize, type FormationVisualRow } from '../../hooks/useAdaptiveArena';
-import type { Nba10LineupSlots, Nba10Player, Nba10SlotId } from '../../types/nba10';
+import { useFormationCardSize } from '../../hooks/useAdaptiveArena';
+import type { SquadPlayer, SquadSlots } from '../../types/squad';
 import { FormationRows } from '../ArenaPanels';
 import { DeckCardBack } from '../DeckCardBack';
-import { NbaCard } from './NbaCard';
-
-/** Guards, forwards, then centre and utility. Each index is a place in NBA10_SLOT_IDS. */
-const ROWS: FormationVisualRow[] = [
-  { key: 'GUARDS', pos: 'ATK', label: 'Guards', indices: [0, 1, 2] },
-  { key: 'FORWARDS', pos: 'ATK', label: 'Forwards', indices: [3, 4, 5] },
-  { key: 'BIGS', pos: 'ATK', label: 'Center and utility', indices: [6, 7, 8, 9] },
-];
-const ROW_COUNTS = ROWS.map((row) => row.indices.length);
+import { SquadCard, type SquadSport } from './squadSport';
 
 /** Height of a 5:7 card with the name of its place above it, for a width of 5 */
 const PLACE_HEIGHT = 7.95;
 
-interface NbaCourtLineupProps {
-  slots: Nba10LineupSlots;
+interface SquadLineupProps {
+  sport: SquadSport;
+  slots: SquadSlots;
   /** Mystery Mode: the places that are face up. Leave out when they all are. */
-  revealedSlotIds?: readonly Nba10SlotId[];
-  hotTeammateSlotIds?: readonly Nba10SlotId[];
+  revealedSlotIds?: readonly string[];
+  hotTeammateSlotIds?: readonly string[];
   /** A card waiting for a place: drawn, won, from Transfer Roulette or a Legend trade */
-  incomingPlayer?: Nba10Player | null;
+  incomingPlayer?: SquadPlayer | null;
   interactive?: boolean;
-  onSwapSlots?: (fromSlot: Nba10SlotId, toSlot: Nba10SlotId) => void;
-  onPlaceIncoming?: (slotId: Nba10SlotId) => void;
-  onRevealSlot?: (slotId: Nba10SlotId) => void;
+  onSwapSlots?: (fromSlot: string, toSlot: string) => void;
+  onPlaceIncoming?: (slotId: string) => void;
+  onRevealSlot?: (slotId: string) => void;
   onInvalidAction?: (message: string) => void;
 }
 
-/** The ten players on the court. Tap or drag one onto another to change places. Fills its parent. */
-export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
+/** The squad on the court or field. Tap or drag one onto another to change places. Fills its parent. */
+export const SquadLineup: React.FC<SquadLineupProps> = ({
+  sport,
   slots,
   revealedSlotIds,
   hotTeammateSlotIds = [],
@@ -44,10 +36,11 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
   onRevealSlot,
   onInvalidAction,
 }) => {
+  const { slotIds, slotById, rows, canPlace, canSwap } = sport;
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<Nba10SlotId | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const size = useFormationCardSize(stageRef, {
-    rowCounts: ROW_COUNTS,
+    rowCounts: rows.map((row) => row.indices.length),
     cardAspectRatio: 5 / PLACE_HEIGHT,
     interlock: true,
     rowHeaderHeight: 0,
@@ -59,28 +52,28 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
   const openSlots = useMemo(
     () =>
       new Set(
-        NBA10_SLOT_IDS.filter((slotId) =>
+        slotIds.filter((slotId) =>
           incomingPlayer
-            ? tryReplaceOrInsertInSlot(slots, incomingPlayer, slotId).ok
-            : movingSlot !== null && slotId !== movingSlot && trySwapNba10Slots(slots, movingSlot, slotId).ok
+            ? canPlace(slots, incomingPlayer, slotId).ok
+            : movingSlot !== null && slotId !== movingSlot && canSwap(slots, movingSlot, slotId).ok
         )
       ),
-    [slots, incomingPlayer, movingSlot]
+    [slots, incomingPlayer, movingSlot, slotIds, canPlace, canSwap]
   );
   const choosing = Boolean(incomingPlayer || movingSlot);
 
-  const move = (from: Nba10SlotId, to: Nba10SlotId) => {
+  const move = (from: string, to: string) => {
     setSelectedSlot(null);
     if (from === to) return;
-    const check = trySwapNba10Slots(slots, from, to);
-    if (check.ok) onSwapSlots?.(from, to);
+    const check = canSwap(slots, from, to);
+    if (check.ok === true) onSwapSlots?.(from, to);
     else onInvalidAction?.(check.reason);
   };
 
-  const handleTap = (slotId: Nba10SlotId, isHidden: boolean) => {
+  const handleTap = (slotId: string, isHidden: boolean) => {
     if (incomingPlayer) {
-      const check = tryReplaceOrInsertInSlot(slots, incomingPlayer, slotId);
-      if (check.ok) onPlaceIncoming?.(slotId);
+      const check = canPlace(slots, incomingPlayer, slotId);
+      if (check.ok === true) onPlaceIncoming?.(slotId);
       else onInvalidAction?.(check.reason);
     } else if (movingSlot) {
       move(movingSlot, slotId);
@@ -91,8 +84,8 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
     }
   };
 
-  const renderSlot = (slotId: Nba10SlotId) => {
-    const { label, shortLabel } = NBA10_SLOT_BY_ID[slotId];
+  const renderSlot = (slotId: string) => {
+    const { label, shortLabel } = slotById[slotId];
     const player = slots[slotId];
     const isHidden = Boolean(revealedSlotIds && !revealedSlotIds.includes(slotId));
     const isOpen = openSlots.has(slotId);
@@ -108,7 +101,7 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
     } else if (isHidden) {
       face = (
         <DeckCardBack
-          variant="HOOPS"
+          variant={sport.deckVariant}
           code={shortLabel}
           subtitle={label}
           subCaption="FACE DOWN"
@@ -119,7 +112,8 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
       );
     } else {
       face = (
-        <NbaCard
+        <SquadCard
+          sport={sport}
           player={player}
           pitchSize
           isTeammate={hotTeammateSlotIds.includes(slotId)}
@@ -140,11 +134,11 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
 
     return (
       <div style={{ width: size.cardWidth }}>
-        <span className="nba-slot-tag" data-open={isOpen} style={{ fontSize: size.cardWidth * 0.14 }}>
+        <span className="squad-slot-tag" data-open={isOpen} style={{ fontSize: size.cardWidth * 0.14 }}>
           {shortLabel}
         </span>
         <div
-          data-nba-slot={slotId}
+          data-squad-slot={slotId}
           data-open={isOpen}
           className={`relative transition-transform duration-150 ${interactive ? 'cursor-pointer' : ''} ${state}`}
           {...(interactive && {
@@ -180,11 +174,11 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
   return (
     <div ref={stageRef} className="absolute inset-0 overflow-hidden">
       <FormationRows
-        rows={ROWS}
+        rows={rows}
         cardWidth={size.cardWidth}
         cardHeight={size.cardHeight}
         colGap={size.colGap}
-        renderSlot={(_, index) => renderSlot(NBA10_SLOT_IDS[index])}
+        renderSlot={(_, index) => renderSlot(slotIds[index])}
       />
     </div>
   );

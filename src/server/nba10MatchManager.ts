@@ -148,9 +148,16 @@ function removeOwned(match: InternalNba10Match, playerId: string) {
   match.ownedPlayerIds = match.ownedPlayerIds.filter((id) => id !== playerId);
 }
 
-function getAvailableLegends(match: InternalNba10Match): Nba10Player[] {
-  const owned = getOwnedSet(match);
-  return match.legendsCatalog.filter((l) => !owned.has(l.player_id));
+/** Legends nobody has: one dropped into the auction belongs to the market until someone buys it. */
+export function getAvailableLegends(match: InternalNba10Match): Nba10Player[] {
+  const taken = getOwnedSet(match);
+  for (const player of match.deck) taken.add(player.player_id);
+  for (const { player } of match.auctionDiscardMarket) taken.add(player.player_id);
+  if (match.auctionActiveLot) taken.add(match.auctionActiveLot.player.player_id);
+  for (const seat of Object.values(match.seatStates)) {
+    for (const player of seat.rouletteOptions ?? []) taken.add(player.player_id);
+  }
+  return match.legendsCatalog.filter((l) => !taken.has(l.player_id));
 }
 
 function resolveRarityPrices(

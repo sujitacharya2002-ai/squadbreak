@@ -25,5 +25,12 @@ export function applyMarketSnapshot(room: MultiplayerRoomSnapshot): MultiplayerR
     const marketListings = latestList(room.code, auction.marketVersion, auction.marketUnchanged, auction.marketListings);
     return { ...room, match: { ...match, auctionState: { ...auction, marketListings, marketUnchanged: false } } };
   }
+  if (match?.kind === 'nfl11' && match.auctionState) {
+    const auction = match.auctionState;
+    const everyone = latestList(room.code, auction.marketVersion, auction.marketUnchanged, auction.marketListings);
+    const taken = new Set(auction.marketTakenIds);
+    const marketListings = everyone.filter(({ player }) => !taken.has(player.player_id));
+    return { ...room, match: { ...match, auctionState: { ...auction, marketListings, marketUnchanged: false } } };
+  }
   return room;
 }

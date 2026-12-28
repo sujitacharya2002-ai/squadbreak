@@ -5,7 +5,7 @@ import { Position } from '../data/gddData';
 import { CricketRoleIcon } from './CricketRoleIcon';
 import { useIsCricket } from './MatchSport';
 
-export type DeckBackVariant = Position | 'HIDDEN' | 'PICK' | 'HOOPS';
+export type DeckBackVariant = Position | 'HIDDEN' | 'PICK' | 'HOOPS' | 'GRIDIRON';
 
 interface DeckBackTheme {
   shortCode: string;
@@ -152,6 +152,24 @@ const DECK_BACK_THEMES: Record<DeckBackVariant, DeckBackTheme> = {
     readyShadowClass:
       'drop-shadow-[0_0_10px_rgba(249,115,22,0.65)] drop-shadow-[0_4px_8px_rgba(68,38,10,0.3)]',
   },
+  GRIDIRON: {
+    shortCode: 'NFL',
+    fullLabel: 'PLAYER DECK',
+    edgeLabel: 'NFL DECK',
+    outerStops: ['#DCFCE7', '#22A052', '#0B4A24'],
+    outerStroke: '#DCFCE7',
+    innerStroke: '#4ADE80',
+    interiorStops: ['#17409C', '#0C2563', '#06143C'],
+    patternColor: '#86EFAC',
+    accentColor: '#F0FDF4',
+    emblemFill: '#4A1D0A',
+    footerStops: ['#86EFAC', '#16A34A'],
+    footerTextColor: '#052E16',
+    footerBorderColor: '#F0FDF4',
+    glowClass: 'from-green-400/80 via-emerald-200/85 to-green-600/80',
+    readyShadowClass:
+      'drop-shadow-[0_0_10px_rgba(34,197,94,0.65)] drop-shadow-[0_4px_8px_rgba(6,40,20,0.3)]',
+  },
 };
 
 /** Deck colours in cricket: blue wicketkeeper, gold batsmen, purple all-rounders, teal bowlers. */
@@ -186,7 +204,7 @@ const CRICKET_DECK_COLOURS: Record<Position, DeckBackTheme> = {
 };
 
 function getDeckTheme(variant: DeckBackVariant, cricket: boolean): DeckBackTheme {
-  if (!cricket || variant === 'HIDDEN' || variant === 'PICK' || variant === 'HOOPS') {
+  if (!cricket || variant === 'HIDDEN' || variant === 'PICK' || variant === 'HOOPS' || variant === 'GRIDIRON') {
     return DECK_BACK_THEMES[variant];
   }
   const { code, label } = CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[variant]];
@@ -245,7 +263,7 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
   const cricket = useIsCricket();
   const theme = getDeckTheme(variant, cricket);
   const crestCode = code ?? theme.shortCode;
-  const cricketRole = cricket && variant !== 'HIDDEN' && variant !== 'PICK' && variant !== 'HOOPS' ? CRICKET_ROLE_BY_POSITION[variant] : null;
+  const cricketRole = cricket && variant !== 'HIDDEN' && variant !== 'PICK' && variant !== 'HOOPS' && variant !== 'GRIDIRON' ? CRICKET_ROLE_BY_POSITION[variant] : null;
   const isClickable = Boolean(onClick) && !disabled;
   const isEmpty = count !== undefined && count === 0;
 
@@ -552,6 +570,13 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
                 stroke="#431407"
                 strokeWidth="2.4"
               />
+            </g>
+          )}
+
+          {variant === 'GRIDIRON' && (
+            <g transform="rotate(-32)">
+              <path d="M -54 0 Q 0 -58 54 0 Q 0 58 -54 0 Z" fill="#9A4A1C" stroke="#3B1505" strokeWidth="2.6" />
+              <path d="M -37 -14.5 Q -30 0 -37 14.5 M 37 -14.5 Q 30 0 37 14.5" fill="none" stroke="#FFF7ED" strokeWidth="4.5" />
             </g>
           )}
 

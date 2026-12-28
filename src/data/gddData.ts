@@ -1,5 +1,6 @@
 import rawFc27Players from './fc27Players.json' with { type: 'json' };
 import rawFc27Legends from './fc27Legends.json' with { type: 'json' };
+import type { CardKit } from './showcaseCards.ts';
 import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS, CRICKET_XI } from './cricketMatch.ts';
 
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATK';
@@ -59,6 +60,8 @@ export interface PlayerCard {
   isLeagueWinnerClub: boolean;
   era: string;
   statTag: string;
+  /** NBA and NFL cards: the kit to draw in place of the soccer shirt */
+  kit?: CardKit;
 }
 
 export interface FormationSpec {

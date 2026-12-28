@@ -1,24 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { Gavel } from 'lucide-react';
-import type { Nba10Player } from '../../types/nba10';
+import type { SquadPlayer } from '../../types/squad';
 import { AbilityStage, CornerPill, RouletteCardBack, cardRow, onBoards } from '../AbilityStage';
 import { GoldenCoinIcon } from '../GoldenCoinIcon';
-import { NbaCard, describeNbaPlayer, nbaPositions } from './NbaCard';
+import { SquadCard, describeSquadPlayer, squadPositions, type SquadSport } from './squadSport';
 
 const SPIN_MS = 1100;
 
-interface NbaRouletteProps {
-  options: Nba10Player[];
-  backdrop: string;
+interface SquadRouletteProps {
+  sport: SquadSport;
+  options: SquadPlayer[];
   myCoins: number;
-  isTeammate: (player: Nba10Player) => boolean;
+  isTeammate: (player: SquadPlayer) => boolean;
   /** Back to the match with the three players kept */
   onMinimize: () => void;
-  onPick: (player: Nba10Player) => void;
+  onPick: (player: SquadPlayer) => void;
 }
 
-/** Transfer Roulette: three face-down players turn over, and you pick one for the court. */
-export const NbaRoulette: React.FC<NbaRouletteProps> = ({ options, backdrop, myCoins, isTeammate, onMinimize, onPick }) => {
+/** Transfer Roulette: three face-down players turn over, and you pick one for your squad. */
+export const SquadRoulette: React.FC<SquadRouletteProps> = ({ sport, options, myCoins, isTeammate, onMinimize, onPick }) => {
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export const NbaRoulette: React.FC<NbaRouletteProps> = ({ options, backdrop, myC
   }, []);
 
   return (
-    <AbilityStage tone="gold" title="TRANSFER ROULETTE" image={backdrop}>
+    <AbilityStage tone="gold" title="TRANSFER ROULETTE" image={sport.backdrop}>
       <div
         aria-hidden="true"
         className={`sbp-b abl-wheel ${revealed ? 'is-faded' : ''}`}
@@ -53,7 +53,7 @@ export const NbaRoulette: React.FC<NbaRouletteProps> = ({ options, backdrop, myC
             type="button"
             className={`sbp-b abl-flip ${revealed ? 'is-open' : ''}`}
             disabled={!revealed}
-            aria-label={revealed ? `Pick ${describeNbaPlayer(player)}` : `Mystery player ${i + 1}`}
+            aria-label={revealed ? `Pick ${describeSquadPlayer(player)}` : `Mystery player ${i + 1}`}
             onClick={() => onPick(player)}
             style={
               {
@@ -67,7 +67,7 @@ export const NbaRoulette: React.FC<NbaRouletteProps> = ({ options, backdrop, myC
               <RouletteCardBack footer={`PLAYER ${i + 1}`} />
             </span>
             <span className="abl-flip-side abl-flip-side--front">
-              <NbaCard player={player} isTeammate={isTeammate(player)} />
+              <SquadCard sport={sport} player={player} isTeammate={isTeammate(player)} />
             </span>
           </button>
           {revealed && (
@@ -78,7 +78,7 @@ export const NbaRoulette: React.FC<NbaRouletteProps> = ({ options, backdrop, myC
                 return [x - 20, y + h + b.label * 0.7, w + 40, b.label * 1.2, b.label];
               })}
             >
-              {isTeammate(player) ? 'HOT TEAMMATE' : nbaPositions(player)} · {player.base_points}{' '}
+              {isTeammate(player) ? 'HOT TEAMMATE' : squadPositions(player)} · {player.base_points}{' '}
               {player.base_points === 1 ? 'PT' : 'PTS'}
             </p>
           )}

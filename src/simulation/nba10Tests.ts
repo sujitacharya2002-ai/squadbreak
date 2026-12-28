@@ -5,7 +5,7 @@ import { getNba10ActivePlayers } from '../data/nba10Database.ts';
 import { getNbaNationality } from '../data/nba10Nationalities.ts';
 import { findReplaceableSlotIds } from '../engine/nba10Engine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
-import { createNba10Match, handleNba10Action, handleNba10TurnTimeout, type InternalNba10Match } from '../server/nba10MatchManager.ts';
+import { createNba10Match, getAvailableLegends, handleNba10Action, handleNba10TurnTimeout, type InternalNba10Match } from '../server/nba10MatchManager.ts';
 import { isNba10Trivia } from '../server/nba10Trivia.ts';
 import { getNbaTriviaPool, getNbaTriviaQuestionById, isNbaTriviaAnswerCorrect } from '../server/nbaTriviaQuestionBank.ts';
 import type { Nba10MatchMode, Nba10MatchSnapshot, Nba10Player, Nba10SlotId } from '../types/nba10.ts';
@@ -16,11 +16,12 @@ type Send = (message: Message) => void;
 const MODES = { AUCTION: 'mode-auction', MYSTERY: 'mode-mystery', TRIVIA: 'mode-trivia' } as const;
 const STEP_MS = 500;
 
-/** Every card can be in one place only: a lineup, a hand, the deck, a discard pile or the auction block. */
+/** Every card can be in one place only: a lineup, a hand, the deck, a discard pile, the auction block or the free legends. */
 function assertNoCardTwice(match: InternalNba10Match) {
   const ids = [
     ...match.deck,
     ...match.discardPile,
+    ...getAvailableLegends(match),
     ...match.auctionDiscardMarket.map((l) => l.player),
     ...(isNba10Trivia(match) ? match.trivia.rewards ?? [] : []),
     ...(match.auctionActiveLot ? [match.auctionActiveLot.player] : []),
@@ -163,6 +164,17 @@ function testNationalities() {
 }
 
 /** An idle manager loses the turn, never coins. */
+/** A legend that a manager let go is for sale, so a Legend Trade cannot hand it out as well. */
+function testLegendForSaleIsNotFree() {
+  const seats = [0, 1].map((seatIndex) => ({ seatIndex, displayName: `M${seatIndex}`, isBot: false, isHost: seatIndex === 0, connected: true }));
+  const match = createNba10Match({ mode: 'AUCTION', seats });
+  const [listed, unsold, free] = getAvailableLegends(match);
+  match.auctionDiscardMarket.push({ player: listed, minPrice: 20, discardedBySeat: 0, discardedAt: 0 });
+  match.deck.push(unsold);
+  const left = getAvailableLegends(match);
+  assert.ok(!left.includes(listed) && !left.includes(unsold) && left.includes(free));
+}
+
 function testIdleNominator() {
   const seats = [0, 1].map((seatIndex) => ({ seatIndex, displayName: `M${seatIndex}`, isBot: false, isHost: seatIndex === 0, connected: true }));
   const match = createNba10Match({ mode: 'AUCTION', seats, auctionBudget: 5000 });
@@ -255,6 +267,7 @@ function testTriviaAnswers() {
 testRouletteHoldsItsCards();
 testAuctionListsEveryone();
 testNationalities();
+testLegendForSaleIsNotFree();
 testIdleNominator();
 testTriviaAnswers();
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });

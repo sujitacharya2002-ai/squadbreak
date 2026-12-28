@@ -104,7 +104,6 @@ export interface InternalNfl11Match {
   auctionLotCounter: number;
   auctionNominatorSeatIndex: number;
   auctionActiveLot: Nfl11AuctionLot | null;
-  auctionMarketListings: Nfl11AuctionListing[];
   auctionDiscardMarket: Nfl11AuctionDiscardListing[];
   seatStates: Record<number, InternalNfl11SeatState>;
   logs: string[];
@@ -138,9 +137,16 @@ function removeOwned(match: InternalNfl11Match, playerId: string) {
   match.ownedPlayerIds = match.ownedPlayerIds.filter((id) => id !== playerId);
 }
 
-function getAvailableLegends(match: InternalNfl11Match): Nfl11Player[] {
-  const owned = getOwnedSet(match);
-  return match.legendsCatalog.filter((l) => !owned.has(l.player_id));
+/** Legends nobody has: one dropped into the auction belongs to the market until someone buys it. */
+export function getAvailableLegends(match: InternalNfl11Match): Nfl11Player[] {
+  const taken = getOwnedSet(match);
+  for (const player of match.deck) taken.add(player.player_id);
+  for (const { player } of match.auctionDiscardMarket) taken.add(player.player_id);
+  if (match.auctionActiveLot) taken.add(match.auctionActiveLot.player.player_id);
+  for (const seat of Object.values(match.seatStates)) {
+    for (const player of seat.rouletteOptions ?? []) taken.add(player.player_id);
+  }
+  return match.legendsCatalog.filter((l) => !taken.has(l.player_id));
 }
 
 function resolveRarityPrices(
@@ -315,26 +321,10 @@ export function createNfl11Match(params: {
     };
   }
 
-  // Keep a rich balanced remaining pool (top ratings prioritized so matches feel exciting)
-  const remainingPool = shuffleArray(
+  // Everyone else is in the deck. In Auction, managers can also pick from it by name.
+  const deck = shuffleArray(
     activePlayers.filter((p) => p.is_active && !ownedSet.has(p.player_id))
   );
-
-  // Build Auction market listings featuring top Gold/Elite + balanced depth
-  const highTier = remainingPool.filter((p) => p.rarity === 'ELITE' || p.rarity === 'GOLD');
-  const otherTier = remainingPool.filter((p) => p.rarity !== 'ELITE' && p.rarity !== 'GOLD');
-  const marketSeed =
-    mode === 'AUCTION' ? [...highTier.slice(0, 14), ...otherTier.slice(0, 10)] : [];
-
-  const marketListings: Nfl11AuctionListing[] = marketSeed.map((p) => ({
-    player: p,
-    minPrice: Math.max(20, rarityPrices[p.rarity] || 60),
-  }));
-  const marketIds = new Set(marketListings.map((l) => l.player.player_id));
-  const deck =
-    mode === 'AUCTION'
-      ? remainingPool.filter((p) => !marketIds.has(p.player_id))
-      : remainingPool;
 
   const firstSeatIndex = params.seats[0]?.seatIndex ?? 0;
 
@@ -372,7 +362,6 @@ export function createNfl11Match(params: {
     auctionLotCounter: 0,
     auctionNominatorSeatIndex: firstSeatIndex,
     auctionActiveLot: null,
-    auctionMarketListings: marketListings,
     auctionDiscardMarket: [],
     seatStates,
     logs: [
@@ -480,6 +469,28 @@ function resolveAuctionLotBidding(match: InternalNfl11Match, seats: readonly Nfl
   );
 }
 
+function marketPrice(match: InternalNfl11Match, player: Nfl11Player): number {
+  return Math.max(20, match.auctionRarityPrices[player.rarity] || 60);
+}
+
+/**
+ * Every player of the match, best first, so the list never gives away who the next random player is.
+ * With over a thousand of them it is sent once; after that only the ids that are no longer in the deck are.
+ */
+function listMarket(match: InternalNfl11Match): Nfl11AuctionListing[] {
+  return [...match.activeCatalog]
+    .sort((a, b) => b.overall - a.overall || a.player_name.localeCompare(b.player_name))
+    .map((player) => ({ player, minPrice: marketPrice(match, player) }));
+}
+
+function listTakenIds(match: InternalNfl11Match): string[] {
+  const inDeck = new Set(match.deck.map((p) => p.player_id));
+  return match.activeCatalog.filter((p) => !inDeck.has(p.player_id)).map((p) => p.player_id);
+}
+
+/** Changes when the full auction list has to be sent again. */
+export const getNfl11MarketVersion = (match: InternalNfl11Match): number => match.matchStartedAt;
+
 function openAuctionLot(
   match: InternalNfl11Match,
   seats: readonly Nfl11SeatMeta[],
@@ -541,6 +552,113 @@ function openAuctionLot(
   }
 }
 
+/** Swaps the two cards of a Snatch. */
+function finishSnatch(
+  match: InternalNfl11Match,
+  seats: readonly Nfl11SeatMeta[],
+  pending: NonNullable<InternalNfl11Match['pendingSnatch']>,
+  giveSlotId: Nfl11SlotId
+): string | null {
+  const seat = match.seatStates[pending.initiatorSeatIndex];
+  const actorName = seats.find((s) => s.seatIndex === pending.initiatorSeatIndex)?.displayName ?? 'Manager';
+  const targetSeat = match.seatStates[pending.targetSeatIndex];
+  const targetMeta = seats.find((s) => s.seatIndex === pending.targetSeatIndex);
+  const givePlayer = seat.slots[giveSlotId];
+  const takePlayer = targetSeat.slots[pending.targetSlotId];
+  if (!givePlayer || !takePlayer) {
+    match.pendingSnatch = null;
+    return 'Snatch aborted — slot changed.';
+  }
+
+  // Atomic swap between the two squads (no duplicates!)
+  seat.slots[giveSlotId] = takePlayer;
+  targetSeat.slots[pending.targetSlotId] = givePlayer;
+  if (!seat.revealedSlotIds.includes(giveSlotId)) seat.revealedSlotIds.push(giveSlotId);
+
+  match.latestSnatchResult = {
+    attemptId: pending.attemptId,
+    initiatorSeatIndex: pending.initiatorSeatIndex,
+    initiatorName: actorName,
+    targetSeatIndex: pending.targetSeatIndex,
+    targetName: targetMeta?.displayName ?? 'Opponent',
+    success: true,
+    timestamp: Date.now(),
+    message: `${actorName} Snatched ${takePlayer.player_name} (${takePlayer.franchise_abbreviation}) from ${targetMeta?.displayName ?? 'Opponent'}!`,
+    snatchedPlayer: takePlayer,
+    givenPlayer: givePlayer,
+  };
+  pushLog(match, match.latestSnatchResult.message);
+  match.pendingSnatch = null;
+  return null;
+}
+
+/** When the next wait of the match runs out: a Snatch choice, a bid or a turn. */
+export function getNfl11TurnExpiresAt(match: InternalNfl11Match): number {
+  if (match.pendingSnatch) return match.pendingSnatch.expiresAt;
+  const lot = match.auctionActiveLot;
+  if (lot?.phase === 'BIDDING') return lot.bidTurnExpiresAt;
+  return match.turnStartedAt + match.turnDurationSec * 1000;
+}
+
+/** Moves the match on when a manager runs out of time. It never spends an idle manager's coins on a new bid. */
+export function handleNfl11TurnTimeout(match: InternalNfl11Match, seats: readonly Nfl11SeatMeta[]) {
+  if (match.status !== 'PLAYING') return;
+  if (match.pendingSnatch) {
+    finishLateSnatch(match, seats);
+    // The turn that waited for the Snatch starts again
+    match.turnStartedAt = Date.now();
+    return;
+  }
+  const seatIndex = match.activeSeatIndex;
+  const seat = match.seatStates[seatIndex];
+  if (!seat) return;
+  const actorName = seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
+
+  if (match.mode === 'MYSTERY') {
+    if (seat.drawnCard) match.discardPile.push(seat.drawnCard);
+    seat.drawnCard = null;
+    seat.pickedFromDiscardId = null;
+    pushLog(match, `${actorName} ran out of time.`);
+    advanceMysteryTurn(match, seats);
+    return;
+  }
+
+  const lot = match.auctionActiveLot;
+  if (lot?.phase === 'BIDDING') {
+    handleNfl11Action(match, seats, seatIndex, { type: 'NFL11_AUCTION_PASS_BID' });
+    return;
+  }
+  if (lot) {
+    const [weakestSlot] = findReplaceableSlotIds(seat.slots, lot.player).sort(
+      (a, b) => (seat.slots[a]?.base_points ?? 0) - (seat.slots[b]?.base_points ?? 0)
+    );
+    if (weakestSlot) {
+      handleNfl11Action(match, seats, seatIndex, { type: 'NFL11_AUCTION_ASSIGN_LOT', slotKey: weakestSlot });
+      return;
+    }
+    // The lineup changed after the win and the player no longer fits, so the coins go back
+    seat.coins += lot.currentBid;
+    removeOwned(match, lot.player.player_id);
+    match.deck.push(lot.player);
+    match.auctionActiveLot = null;
+  }
+  pushLog(match, `${actorName} ran out of time.`);
+  match.auctionNominatorSeatIndex = nextSeatIndexInOrder(seats, match.auctionNominatorSeatIndex);
+  match.activeSeatIndex = match.auctionNominatorSeatIndex;
+  match.turnNumber += 1;
+  match.turnStartedAt = Date.now();
+}
+
+/** Time ran out: the weakest player who can leave does. */
+function finishLateSnatch(match: InternalNfl11Match, seats: readonly Nfl11SeatMeta[]) {
+  const pending = match.pendingSnatch!;
+  const { slots } = match.seatStates[pending.initiatorSeatIndex];
+  const [weakest] = [...pending.compatibleGiveSlotIds].sort(
+    (a, b) => (slots[a]?.base_points ?? 0) - (slots[b]?.base_points ?? 0)
+  );
+  finishSnatch(match, seats, pending, weakest);
+}
+
 export function handleNfl11Action(
   match: InternalNfl11Match,
   seats: readonly Nfl11SeatMeta[],
@@ -557,11 +675,7 @@ export function handleNfl11Action(
     return null;
   }
 
-  // Clear expired pending Snatch automatically
-  if (match.pendingSnatch && Date.now() >= match.pendingSnatch.expiresAt) {
-    pushLog(match, 'Snatch selection timed out.');
-    match.pendingSnatch = null;
-  }
+  if (match.pendingSnatch && Date.now() >= match.pendingSnatch.expiresAt) finishLateSnatch(match, seats);
 
   if (msg.type === 'NFL11_SWAP_SLOTS') {
     const res = trySwapNfl11Slots(seat.slots, msg.fromSlot, msg.toSlot);
@@ -745,33 +859,7 @@ export function handleNfl11Action(
       if (!pending.compatibleGiveSlotIds.includes(msg.slotKey)) {
         return 'Pick one of your compatible highlighted slots to trade.';
       }
-      const targetSeat = match.seatStates[pending.targetSeatIndex];
-      const targetMeta = seats.find((s) => s.seatIndex === pending.targetSeatIndex);
-      const givePlayer = seat.slots[msg.slotKey];
-      const takePlayer = targetSeat.slots[pending.targetSlotId];
-      if (!givePlayer || !takePlayer) {
-        match.pendingSnatch = null;
-        return 'Snatch aborted — slot changed.';
-      }
-
-      // Atomic swap between the two squads (no duplicates!)
-      seat.slots[msg.slotKey] = takePlayer;
-      targetSeat.slots[pending.targetSlotId] = givePlayer;
-      if (!seat.revealedSlotIds.includes(msg.slotKey)) seat.revealedSlotIds.push(msg.slotKey);
-
-      match.latestSnatchResult = {
-        attemptId: pending.attemptId,
-        initiatorSeatIndex: seatIndex,
-        initiatorName: actorName,
-        targetSeatIndex: pending.targetSeatIndex,
-        targetName: targetMeta?.displayName ?? 'Opponent',
-        success: true,
-        timestamp: Date.now(),
-        message: `${actorName} Snatched ${takePlayer.player_name} (${takePlayer.franchise_abbreviation}) from ${targetMeta?.displayName ?? 'Opponent'}!`,
-      };
-      pushLog(match, match.latestSnatchResult.message);
-      match.pendingSnatch = null;
-      return null;
+      return finishSnatch(match, seats, pending, msg.slotKey);
     }
 
     if (msg.type === 'NFL11_MYSTERY_REVEAL_SLOT') {
@@ -934,8 +1022,7 @@ export function handleNfl11Action(
         return null;
       }
       const player = match.deck.shift()!;
-      const basePrice = Math.max(20, match.auctionRarityPrices[player.rarity] || 60);
-      openAuctionLot(match, seats, player, 'DECK', basePrice, seatIndex);
+      openAuctionLot(match, seats, player, 'DECK', marketPrice(match, player), seatIndex);
       pushLog(match, `${actorName} put ${player.player_name} (${player.rarity}) on the block!`);
       return null;
     }
@@ -944,15 +1031,16 @@ export function handleNfl11Action(
       if (match.auctionActiveLot) return 'An auction lot is already active.';
       if (match.auctionNominatorSeatIndex !== seatIndex) return 'Wait for your nomination turn.';
 
-      const mIdx = match.auctionMarketListings.findIndex((l) => l.player.player_id === msg.playerId);
-      if (mIdx >= 0) {
-        const listing = match.auctionMarketListings.splice(mIdx, 1)[0];
+      const deckIdx = match.deck.findIndex((p) => p.player_id === msg.playerId);
+      if (deckIdx >= 0) {
+        const [player] = match.deck.splice(deckIdx, 1);
+        const minOpen = marketPrice(match, player);
         const openBid =
-          typeof msg.openingBid === 'number' && msg.openingBid >= listing.minPrice
+          typeof msg.openingBid === 'number' && msg.openingBid >= minOpen
             ? Math.min(seat.coins, Math.round(msg.openingBid))
-            : listing.minPrice;
-        openAuctionLot(match, seats, listing.player, 'MARKET', Math.max(listing.minPrice, openBid), seatIndex);
-        pushLog(match, `${actorName} nominated ${listing.player.player_name}!`);
+            : minOpen;
+        openAuctionLot(match, seats, player, 'MARKET', Math.max(minOpen, openBid), seatIndex);
+        pushLog(match, `${actorName} nominated ${player.player_name}!`);
         return null;
       }
       const dIdx = match.auctionDiscardMarket.findIndex((l) => l.player.player_id === msg.playerId);
@@ -1133,16 +1221,18 @@ export function executeNfl11BotStep(
   const lot = match.auctionActiveLot;
   if (!lot) {
     if (match.auctionNominatorSeatIndex !== botSeatIndex) return;
-    const hotListing = seat.hotPlayer?.franchise_id
-      ? match.auctionMarketListings.find(
-          (l) => l.player.franchise_id === seat.hotPlayer!.franchise_id && l.minPrice <= seat.coins
-        )
-      : null;
-    if (hotListing) {
+    // Prefer nominating an affordable Hot teammate while the lineup still needs one
+    const hotFranchise = seat.hotPlayer?.franchise_id;
+    const teammates = NFL11_SLOT_IDS.filter((id) => seat.slots[id]?.franchise_id === hotFranchise).length;
+    const hotTeammate =
+      hotFranchise && teammates < match.requiredHotTeammates
+        ? match.deck.find((p) => p.franchise_id === hotFranchise && marketPrice(match, p) <= seat.coins)
+        : undefined;
+    if (hotTeammate) {
       handleNfl11Action(match, seats, botSeatIndex, {
         type: 'NFL11_AUCTION_NOMINATE',
-        playerId: hotListing.player.player_id,
-        openingBid: hotListing.minPrice,
+        playerId: hotTeammate.player_id,
+        openingBid: marketPrice(match, hotTeammate),
       });
     } else {
       handleNfl11Action(match, seats, botSeatIndex, { type: 'NFL11_AUCTION_PICK_DECK' });
@@ -1174,10 +1264,17 @@ export function executeNfl11BotStep(
   }
 }
 
+/** Only the two managers of a Snatch see which cards changed hands. */
+function snatchResultFor(result: Nfl11SnatchResult | null, viewerSeat: number): Nfl11SnatchResult | null {
+  if (!result || result.initiatorSeatIndex === viewerSeat || result.targetSeatIndex === viewerSeat) return result;
+  return { ...result, snatchedPlayer: undefined, givenPlayer: undefined };
+}
+
 export function buildNfl11MatchSnapshot(
   match: InternalNfl11Match,
   seats: readonly Nfl11SeatMeta[],
-  viewerSeatIndex: number
+  viewerSeatIndex: number,
+  includeMarket = true
 ): Nfl11MatchSnapshot {
   const viewer = match.seatStates[viewerSeatIndex] ?? match.seatStates[seats[0]?.seatIndex ?? 0];
   const isEnded = match.status === 'ENDED';
@@ -1333,7 +1430,7 @@ export function buildNfl11MatchSnapshot(
               canActivate: snatchCanActivate,
               buttonState: snatchButtonState,
               pending: pendingForViewer,
-              latestResult: match.latestSnatchResult,
+              latestResult: snatchResultFor(match.latestSnatchResult, viewer.seatIndex),
             },
           }
         : null,
@@ -1353,7 +1450,10 @@ export function buildNfl11MatchSnapshot(
                 }
               : null,
             nominatorSeatIndex: match.auctionNominatorSeatIndex,
-            marketListings: match.auctionMarketListings,
+            marketVersion: getNfl11MarketVersion(match),
+            marketUnchanged: !includeMarket,
+            marketListings: includeMarket ? listMarket(match) : [],
+            marketTakenIds: listTakenIds(match),
             discardMarket: match.auctionDiscardMarket,
             deckCount: match.deck.length,
             rouletteUsed: viewer.rouletteUsed,

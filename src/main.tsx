@@ -9,7 +9,7 @@ import './ability.css';
 import './tutorial.css';
 import './trivia.css';
 import './cricket.css';
-import './nba.css';
+import './squad.css';
 import { startScreenScale } from './lib/screenScale';
 
 startScreenScale();
