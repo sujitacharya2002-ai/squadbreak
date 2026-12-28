@@ -1,5 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { CricketGround } from './CricketPitch';
 import { FormationRevealStage } from './FormationRevealStage';
+import { MatchSport, useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { isDevUiEnabled } from '../config/testingConfig';
 import {
   ArrowLeft,
@@ -168,7 +170,17 @@ const MYSTERY_OBJECTIVE_LABELS: Record<string, string> = {
   SPECIAL_TEAMMATES: 'Teammates',
 };
 
-export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
+/** The live match, for every sport and mode. */
+export const MultiplayerArena: React.FC<MultiplayerArenaProps> = (props) => {
+  const { match } = props.room;
+  return (
+    <MatchSport league={match?.kind === 'soccer' ? match.league : null}>
+      <MatchArena {...props} />
+    </MatchSport>
+  );
+};
+
+const MatchArena: React.FC<MultiplayerArenaProps> = ({
   room,
   wsConnected,
   serverError,
@@ -184,6 +196,9 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
   const [isOverlayMode, setIsOverlayMode] = useState<boolean>(true);
   const [browserFs, setBrowserFs] = useState<boolean>(() => isBrowserFullscreenActive());
   const [showMenuModal, setShowMenuModal] = useState<boolean>(false);
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
+  const teamWord = useTeamWord();
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showResultsModal, setShowResultsModal] = useState<boolean>(false);
   const [resultsTab, setResultsTab] = useState<'match' | 'leaderboard'>('match');
@@ -447,14 +462,15 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         setHasEnteredArena(false);
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        setPreMatchStage('FORMATION');
+        // Every cricket squad has the same shape, so there is no formation to draw
+        setPreMatchStage(cricket ? 'RULES' : 'FORMATION');
         setShowMatchIntro(false);
       }
     } else if (room.status !== 'PLAYING' || isAuction) {
       setPreMatchStage('NONE');
       setShowMatchIntro(false);
     }
-  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey]);
+  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey, cricket]);
 
   const handleDrawMultiplayerFormation = () => {
     if (isDrawingFormation || formationRevealed) return;
@@ -520,7 +536,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         // Sync completed Multiplayer match + won Special Player card to shared local collection & Supabase database
         if (room.match.kind === 'soccer') {
           const mpModeId = ((room.match.modeId ?? room.match.ruleIds[0] ?? 'mode-balance') as GameModeId);
-          const mpModeDef = getMultiplayerSoccerModeDef(mpModeId);
+          const mpModeDef = getMultiplayerSoccerModeDef(mpModeId, room.match.league);
           const myRevealed = room.match.revealedSquads?.[room.mySeatIndex];
           const syncRes = recordMultiplayerMatchAndSyncCloud({
             matchId: matchKey,
@@ -682,7 +698,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       );
     }
 
-    const activeModeDef = getMultiplayerSoccerModeDef(activeModeId);
+    const activeModeDef = getMultiplayerSoccerModeDef(activeModeId, sm.league);
     const isBalancedMode = activeModeDef.id === 'mode-balance';
     const isMysteryMode = activeModeDef.id === 'mode-mystery';
     const hasDiverseMode = activeModeDef.id === 'mode-diverse';
@@ -875,7 +891,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             }}
             className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/45 bg-[#06153C]/75 flex items-center justify-center font-mono text-xs font-bold text-sky-200/80"
           >
-            {pos === 'ATK' ? 'ATT' : pos}
+            {positionLabel(pos)}
           </div>
         );
       }
@@ -973,7 +989,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       return {
         id: s.seatIndex,
         name: s.displayName,
-        subtitle: isEnded ? `· ${s.formationCode}` : undefined,
+        subtitle: isEnded && !cricket ? `· ${s.formationCode}` : undefined,
         scoreLabel: progressBadge,
         statusLabel,
         isYou: isMe,
@@ -1089,7 +1105,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
               ? 'Need 5 Gold+ cards'
-              : `Need 3 ${effectiveSpecialCard?.club ?? 'Hot Club'} teammates`}
+              : `Need 3 ${effectiveSpecialCard?.club ?? `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
           </div>
         )}
       </ArenaPanel>
@@ -1111,7 +1127,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       return {
         card,
         title: drawn
-          ? `DRAWN · ${drawn.position === 'ATK' ? 'ATT' : drawn.position}`
+          ? `DRAWN · ${positionLabel(drawn.position)}`
           : 'OPEN DISCARD',
         meta: drawn
           ? mustSwap
@@ -1150,36 +1166,40 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         }`}
       >
         {/* Floodlit Night Stadium Pitch Centered Directly on Squad XI */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        >
-          <img
-            src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
-            alt=""
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-[50%_72%] brightness-[1.08] contrast-[1.12] saturate-[1.28]"
-          />
-          {/* Emerald Mowed Turf Sheen Aligned With Pitch */}
+        {cricket ? (
+          <CricketGround />
+        ) : (
           <div
-            className="absolute inset-0 opacity-[0.14]"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(90deg, rgba(16,185,129,0.24) 0px, rgba(16,185,129,0.24) 56px, transparent 56px, transparent 112px)',
-            }}
-          />
-          <svg viewBox="0 0 800 620" preserveAspectRatio="none" className="absolute inset-0 w-full h-full opacity-35">
-            <g fill="none" stroke="#EAFBF1" strokeWidth="1.8">
-              <rect x="18" y="16" width="764" height="588" />
-              <line x1="18" y1="310" x2="782" y2="310" />
-              <circle cx="400" cy="310" r="68" />
-              <rect x="235" y="16" width="330" height="92" />
-              <rect x="235" y="512" width="330" height="92" />
-            </g>
-          </svg>
-          {/* Centered Floodlight Bloom & Soft Perimeter Vignette */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.18),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.44)_100%)]" />
-        </div>
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          >
+            <img
+              src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-[50%_72%] brightness-[1.08] contrast-[1.12] saturate-[1.28]"
+            />
+            {/* Emerald Mowed Turf Sheen Aligned With Pitch */}
+            <div
+              className="absolute inset-0 opacity-[0.14]"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(90deg, rgba(16,185,129,0.24) 0px, rgba(16,185,129,0.24) 56px, transparent 56px, transparent 112px)',
+              }}
+            />
+            <svg viewBox="0 0 800 620" preserveAspectRatio="none" className="absolute inset-0 w-full h-full opacity-35">
+              <g fill="none" stroke="#EAFBF1" strokeWidth="1.8">
+                <rect x="18" y="16" width="764" height="588" />
+                <line x1="18" y1="310" x2="782" y2="310" />
+                <circle cx="400" cy="310" r="68" />
+                <rect x="235" y="16" width="330" height="92" />
+                <rect x="235" y="512" width="330" height="92" />
+              </g>
+            </svg>
+            {/* Centered Floodlight Bloom & Soft Perimeter Vignette */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.18),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.44)_100%)]" />
+          </div>
+        )}
 
         {/* Prompt to swap in the card just drawn */}
         {swapPromptCard && (
@@ -1187,7 +1207,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
               <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
-                TAP A GLOWING {swapPromptCard.position === 'ATK' ? 'ATT' : swapPromptCard.position} CARD TO SWAP
+                TAP A GLOWING {positionLabel(swapPromptCard.position)} CARD TO SWAP
               </span>
             </div>
             <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0">
@@ -1197,12 +1217,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
         )}
 
         {/* Formation, tucked into the corner of the pitch markings */}
-        <div
-          aria-label={`Formation ${displayedFormation.code}`}
-          className={`sb-auction-formation-tag ${swapPromptCard ? 'sb-auction-formation-tag--below-banner' : ''}`}
-        >
-          {displayedFormation.code}
-        </div>
+        {!cricket && (
+          <div
+            aria-label={`Formation ${displayedFormation.code}`}
+            className={`sb-auction-formation-tag ${swapPromptCard ? 'sb-auction-formation-tag--below-banner' : ''}`}
+          >
+            {displayedFormation.code}
+          </div>
+        )}
 
         {/* Dynamic Formation-Aware 11-Card Grid */}
         <div
@@ -1251,7 +1273,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
       <div className="sb-mystery-deck-row" role="group" aria-label="Position Decks">
         {POSITIONS.map((pos, idx) => {
           const count = Math.max(0, sm.deckCounts[pos] ?? 0);
-          const posLabel = pos === 'ATK' ? 'ATT' : pos;
+          const posLabel = positionLabel(pos);
           const canDrawThisPos = isMysteryPickAllowed && count > 0;
           return (
             <div key={pos} className="sb-mystery-deck-card-slot">
@@ -1663,7 +1685,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
                     : isHotRushActive
                     ? 'HOT RUSH'
                     : isMySwap
-                    ? `SWAP ${sm.myDrawnCard?.position === 'ATK' ? 'ATT' : sm.myDrawnCard?.position ?? ''}`
+                    ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
                     ? 'PICK A DECK'
                     : `WAIT · ${activeSeat?.displayName ?? 'RIVAL'}`
@@ -1944,7 +1966,7 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
           <HotPlayerModal
             card={sm.specialCard}
             teammates={myLiveScore.metrics.specialTeammatesCount}
-            actionLabel={hasEnteredArena && preMatchStage !== 'SPECIAL' ? undefined : 'Kickoff'}
+            actionLabel={hasEnteredArena && preMatchStage !== 'SPECIAL' ? undefined : (cricket ? 'Start match' : 'Kickoff')}
             onOpenRulebook={
               preMatchStage === 'SPECIAL'
                 ? undefined

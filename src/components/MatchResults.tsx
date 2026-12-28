@@ -4,8 +4,10 @@ import { Eye, Home, RotateCcw, Trophy } from 'lucide-react';
 import { resolveFormation } from '../data/gddData';
 import { getFormationVisualRows, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { FormationRows } from './ArenaPanels';
+import { CricketGround } from './CricketPitch';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import type { MatchRankingRow } from './GameOverlays';
+import { useIsCricket, usePositionLabel } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 
 /** The part of a final standing that the result pages show. */
@@ -60,6 +62,8 @@ const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: bool
 };
 
 const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fourLines }) => {
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const formation = resolveFormation(row.formationId ?? row.formationCode);
   const rows = getFormationVisualRows(formation, fourLines);
@@ -72,15 +76,21 @@ const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fou
   });
   return (
     <section className="sb-ft-pitch" aria-label={`${plainName(row)}'s squad, ${formation.code}`}>
-      <img src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg" alt="" />
-      <svg viewBox="0 0 800 620" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#EAFBF1" strokeWidth="1.8">
-        <rect x="18" y="16" width="764" height="588" />
-        <line x1="18" y1="310" x2="782" y2="310" />
-        <circle cx="400" cy="310" r="68" />
-        <rect x="235" y="16" width="330" height="92" />
-        <rect x="235" y="512" width="330" height="92" />
-      </svg>
-      <span className="sb-ft-formation">{formation.code}</span>
+      {cricket ? (
+        <CricketGround />
+      ) : (
+        <>
+          <img src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg" alt="" />
+          <svg viewBox="0 0 800 620" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#EAFBF1" strokeWidth="1.8">
+            <rect x="18" y="16" width="764" height="588" />
+            <line x1="18" y1="310" x2="782" y2="310" />
+            <circle cx="400" cy="310" r="68" />
+            <rect x="235" y="16" width="330" height="92" />
+            <rect x="235" y="512" width="330" height="92" />
+          </svg>
+          <span className="sb-ft-formation">{formation.code}</span>
+        </>
+      )}
       <div ref={stageRef} className="absolute inset-0">
         <FormationRows
           rows={rows}
@@ -96,7 +106,7 @@ const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fou
                   <PlayerTradingCard card={card} pitchSize />
                 ) : (
                   <div className="aspect-[5/7] rounded-xl border border-dashed border-[#3B82F6]/60 bg-[#041236]/80 flex items-center justify-center font-display text-[11px] font-bold text-sky-200">
-                    {pos === 'ATK' ? 'ATT' : pos}
+                    {positionLabel(pos)}
                   </div>
                 )}
               </div>

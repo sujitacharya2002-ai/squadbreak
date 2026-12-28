@@ -25,6 +25,7 @@ import {
   onBoards,
   type Box,
 } from './AbilityStage';
+import { usePositionLabel } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface SnatchOverlayProps {
@@ -112,6 +113,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   onConfirmSwap,
   onClose,
 }) => {
+  const positionLabel = usePositionLabel();
   const firstResultId = useRef(myLastResult?.attemptId ?? null);
   const [targetSeat, setTargetSeat] = useState<number | null>(opponents[0]?.seatIndex ?? null);
   const [attempted, setAttempted] = useState(false);
@@ -195,7 +197,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
         <WhoLeaves
           incoming={snatchedCard}
           incomingIsTeammate
-          incomingLabel={`${snatchedCard.position === 'ATK' ? 'ATT' : snatchedCard.position} · ${points(snatchedCard)} PTS`}
+          incomingLabel={`${positionLabel(snatchedCard.position)} · ${points(snatchedCard)} PTS`}
           choices={Object.entries(myPitchSlots)
             .filter(
               (entry): entry is [string, PlayerCard] =>

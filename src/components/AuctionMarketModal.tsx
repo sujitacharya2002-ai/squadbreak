@@ -16,6 +16,7 @@ import { getPlayerDirectPurchasePrice } from '../config/auctionConfig';
 import { indexAuctionListings, normalizeSearchText } from '../utils/auctionMarketIndex';
 import type { AuctionDiscardListing, AuctionMarketListing } from '../types/multiplayer';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
+import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal, Tabs } from './ui';
 
@@ -83,6 +84,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   onDirectPurchase,
   onClose,
 }) => {
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
+  const teamWord = useTeamWord();
+  const teamTitle = teamWord[0].toUpperCase() + teamWord.slice(1);
+  const teamPlural = teamWord === 'country' ? 'Countries' : `${teamTitle}s`;
   const [activeTab, setActiveTab] = useState<'MARKET' | 'DISCARD'>(initialTab);
   const [posFilter, setPosFilter] = useState<PositionFilter>(initialPositionFilter);
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('ALL');
@@ -444,7 +450,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search players"
-                aria-label="Search player, club, nationality, or position"
+                aria-label={`Search player, ${teamWord}, nationality, or position`}
                 className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
               />
               {searchQuery ? (
@@ -538,7 +544,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                           : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/70'
                       }`}
                     >
-                      {btn.label}
+                      {btn.key === 'ALL' ? btn.label : positionLabel(btn.key)}
                     </button>
                   );
                 })}
@@ -572,12 +578,12 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             {/* Fluid Select Grid: Strictly fills remaining row width with zero overlap/clipping */}
             <div className="sb-picker-selects w-full xl:w-auto xl:flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-[minmax(7.5rem,1fr)_minmax(7.5rem,1fr)_minmax(7rem,0.92fr)_minmax(8rem,1.22fr)] gap-1.5">
               <select
-                aria-label="Filter by Club"
+                aria-label={`Filter by ${teamTitle}`}
                 value={clubFilter}
                 onChange={(e) => setClubFilter(e.target.value)}
                 className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
               >
-                <option value="ALL">All Clubs</option>
+                <option value="ALL">All {teamPlural}</option>
                 {availableClubs.map((club) => (
                   <option key={club} value={club}>
                     {club}
@@ -619,7 +625,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               >
                 <option value="PRICE_ASC">Lowest bid</option>
                 <option value="PRICE_DESC">Highest bid</option>
-                <option value="RATING_DESC">Best rating</option>
+                <option value="RATING_DESC">{cricket ? 'Best rank' : 'Best rating'}</option>
                 <option value="NAME_ASC">Name A–Z</option>
               </select>
             </div>
@@ -637,7 +643,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   <p className="text-base text-sky-100/85 max-w-xl">
                     {activeTab === 'DISCARD' && discardMarket.length === 0
                       ? 'Open Discard is empty. Players that all opponents pass on during Discard Bidding appear here so you can bring them up for bid.'
-                      : 'No footballers match your active search or filters.'}
+                      : `No ${cricket ? 'cricketers' : 'footballers'} match your active search or filters.`}
                   </p>
                   {hasActiveFilters && (
                     <button
@@ -733,9 +739,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               <>
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span className="px-2.5 py-1 rounded-lg bg-[#2563EB] font-display text-xs font-extrabold text-white tracking-wide shrink-0 shadow-sm">
-                    {selectedListing.player.position === 'ATK'
-                      ? 'ATT'
-                      : selectedListing.player.position}
+                    {positionLabel(selectedListing.player.position)}
                   </span>
                   <div className="font-display text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2 min-w-0 truncate">
                     <span className="truncate">{selectedListing.player.name}</span>

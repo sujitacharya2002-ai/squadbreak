@@ -1,5 +1,5 @@
 /* Cricket ground and lineup. The ground is seen from above and stretches to the space it gets;
- * card sizes come from the ground, so all three batting orders always fit. */
+ * card sizes come from the ground, so all eleven always fit. */
 .cric .sbp-stage {
   inset: 0;
   width: auto;
@@ -77,84 +77,24 @@
 
 /* Ground */
 .cric-ground {
-  /* The width of a soccer card in a match on the same screen */
-  --card-w: min(8.3 * var(--cqw), 13.3 * var(--cqh));
   position: relative;
-  container-type: size;
-  display: grid;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   border-radius: 14px;
-  background: #178a12;
+  background: #0b2a1a;
 }
-.cric-grass {
+.cric-oval {
   position: absolute;
   inset: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 .12 0 0 0 0 0 0 0 0 1.5 -.55'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(90deg, #38ad10 0 7.692%, #178a12 7.692% 15.385%);
-}
-.cric-boundary {
-  position: absolute;
-  inset: 1.6% 1.2%;
-  border: 3px solid #fff;
-  border-radius: 50%;
-}
-.cric-strip {
-  position: absolute;
-  left: 50%;
-  top: 15%;
-  width: calc(21.6 * var(--cqh));
-  height: 70%;
-  transform: translateX(-50%);
-  overflow: visible;
-}
-.cric-order {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-}
-.cric-order h2 {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  margin: 0;
-  padding: 5px 11px;
-  border-radius: 8px;
-  background: rgba(2, 20, 10, 0.86);
-  color: #fff;
-  font: 700 15px / 1.2 var(--font-display);
-  white-space: nowrap;
-}
-.cric-order h2 b {
-  margin-left: 4px;
-  color: #ffd23f;
-}
-.cric-row {
-  display: flex;
-  justify-content: center;
-  gap: calc(6 * var(--cqw));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* Rows of four part in the middle, so the pitch stays in view */
-.cric-row[data-count='4'] li:nth-child(3) {
-  margin-left: calc(21.6 * var(--cqh) - 1 * var(--cqw));
-}
-.cric-row li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: var(--card-w);
-}
-.cric-card {
   width: 100%;
+  height: 100%;
+}
+.sb-ft-pitch > .cric-oval {
+  opacity: 1;
+}
+.cric-oval * {
+  vector-effect: non-scaling-stroke;
 }
 .cric-empty {
   display: grid;
@@ -202,15 +142,6 @@ html[data-screen='phone'] .cric-counts b {
 html[data-screen='phone'] .cric-counts span {
   font-size: 12px;
 }
-html[data-screen='phone'] .cric-ground {
-  --card-w: min(8.3 * var(--cqw), 12.5 * var(--cqh));
-}
-html[data-screen='phone'] .cric-order h2 {
-  left: 6px;
-  top: 6px;
-  padding: 3px 7px;
-  font-size: 11.5px;
-}
 
 /* Match overlays are hidden on an upright phone, but the lobby works there and so does this page */
 html[data-screen='portrait'] .cric {
@@ -251,20 +182,28 @@ html[data-screen='portrait'] .cric-counts span {
   font-size: 11.5px;
   text-align: center;
 }
-html[data-screen='portrait'] .cric-ground {
-  --label: 30px;
-  --card-w: min(19.5 * var(--cqw), (31 * var(--cqh) - var(--label)) * 5 / 7);
+
+/* Example cards on the rules pages, in place of the soccer card pictures */
+.sbp-worth .cric-sample {
+  width: calc(86 * var(--u));
 }
-html[data-screen='portrait'] .cric-order h2 {
-  position: static;
-  margin-bottom: 6px;
+html:not([data-screen='wide']) .sbp-worth .cric-sample {
+  width: calc(58 * var(--u));
 }
-html[data-screen='portrait'] .cric-row {
-  gap: calc(2 * var(--cqw));
+.sbp-book-ranks .cric-sample {
+  width: 100%;
 }
-html[data-screen='portrait'] .cric-strip {
-  width: calc(26 * var(--cqw));
+.sbp-book-ranks .cric-sample span {
+  min-height: 0;
+  margin-top: 0;
 }
-html[data-screen='portrait'] .cric-row[data-count='4'] li:nth-child(3) {
-  margin-left: calc(8 * var(--cqw));
+.sbp-book-hot .cric-sample {
+  width: 88%;
+  margin-block: auto;
+}
+html[data-screen='phone'] .sbp-book-hot .cric-sample {
+  width: 74%;
+}
+html[data-screen='portrait'] .sbp-book-hot .cric-sample {
+  width: 50%;
 }

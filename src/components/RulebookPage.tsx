@@ -3,11 +3,15 @@ import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Sta
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
-import { MYSTERY_POWER_CARDS } from '../data/gameModesRegistry';
+import { getCricketRankSamples } from '../data/cricketConfig';
+import { CRICKET_LEAGUE_NAMES } from '../data/cricketMatch';
+import { MYSTERY_POWER_CARDS, getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
 import modeMysteryPhoto from '../assets/images/mode_mystery_realistic_1798302546375.jpg';
+import { CricketTradingCard } from './CricketTradingCard';
+import { useCricketLeague, useTeamWord } from './MatchSport';
 import { SpecPowerTradingCard } from './PowerTradingCard';
 import { WhistleIcon } from './SquadRulesPage';
 import { Stage, place } from './ui';
@@ -181,6 +185,7 @@ export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: stri
   VIKINGS: { count: 3, who: 'from the Nordics' },
   EURO_GLORY: { count: 11, who: 'from Europe' },
   AMERICAN_CAPTAIN: { count: 5, who: 'from the Americas' },
+  ASIA: { count: 6, who: 'from Asia' },
 };
 
 const POWER_GROUPS = [
@@ -208,6 +213,14 @@ const RANKS: readonly { rarity: CardRarityKey; img: string; color: string; who: 
   { rarity: 'BRONZE', img: 'card-bronze', color: '#F0A06A', who: 'Rated below 70' },
 ];
 
+const CRICKET_RANK_NOTES: Record<CardRarityKey, string> = {
+  LEGEND: 'Retired from every format and the IPL',
+  ELITE: 'The best in the world',
+  GOLD: 'Star players',
+  SILVER: 'Regular players',
+  BRONZE: 'Squad players',
+};
+
 interface RulebookPageProps {
   onClose: () => void;
   initialMode?: RulebookMode;
@@ -217,6 +230,15 @@ interface RulebookPageProps {
 export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode = 'auction' }) => {
   const [section, setSection] = useState<Section>('modes');
   const [mode, setMode] = useState<RulebookMode>(initialMode);
+  const teamWord = useTeamWord();
+  const cricketLeague = useCricketLeague();
+  // Cricket is played in Auction and Mystery, with its own power cards
+  const modes = (Object.keys(MODES) as RulebookMode[]).filter((id) => !cricketLeague || id !== 'trivia');
+  const powerCards = cricketLeague
+    ? getMultiplayerSoccerModeDef('mode-mystery', CRICKET_LEAGUE_NAMES[cricketLeague]).allowedPowerCards
+    : MYSTERY_POWER_CARDS;
+  const samples = cricketLeague ? getCricketRankSamples(cricketLeague) : null;
+  const eliteSample = samples?.find((player) => player.tier === 'ELITE');
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -260,7 +282,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
       {section === 'modes' && (
         <>
           <div className="sbp-b sbp-book-modes" style={place([48, 112, 300, 572, 24], [20, 66, 156, 312, 16])}>
-            {(Object.keys(MODES) as RulebookMode[]).map((id) => (
+            {modes.map((id) => (
               <button
                 key={id}
                 type="button"
@@ -285,7 +307,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
                   {rule.icon}
                   <div>
                     <strong>{rule.title}</strong>
-                    <small>{rule.text}</small>
+                    <small>{rule.text.replace('same club', `same ${teamWord}`)}</small>
                   </div>
                 </li>
               ))}
@@ -310,7 +332,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
             <h2>{group.title}</h2>
             <p>{group.text}</p>
             <ul>
-              {MYSTERY_POWER_CARDS.filter((id) => POWER_CARD_BY_ID[id].category === group.category).map((id) => {
+              {powerCards.filter((id) => POWER_CARD_BY_ID[id].category === group.category).map((id) => {
                 const need = POWER_NEEDS[id];
                 return (
                   <li key={id}>
@@ -334,13 +356,20 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
             <ul>
               {RANKS.map(({ rarity, img, color, who }) => {
                 const { label, points } = CARD_TIER_RULES[rarity];
+                const sample = samples?.find((player) => player.tier === rarity);
                 return (
                   <li key={rarity}>
-                    <img src={`${ART}/${img}.webp`} alt={`${label} card`} />
+                    {sample ? (
+                      <div className="cric-sample">
+                        <CricketTradingCard player={sample} />
+                      </div>
+                    ) : (
+                      <img src={`${ART}/${img}.webp`} alt={`${label} card`} />
+                    )}
                     <strong style={{ color }}>
                       {points} <small>{points === 1 ? 'point' : 'points'}</small>
                     </strong>
-                    <span>{who}</span>
+                    <span>{sample ? CRICKET_RANK_NOTES[rarity] : who}</span>
                     <em>
                       {rarity === 'LEGEND' ? 'Swap only' : `Bid from ${AUCTION_DEFAULT_CONFIG.rarityPrices[rarity]}`}
                     </em>
@@ -351,9 +380,19 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
           </section>
           <section className="sbp-b sbp-book-panel sbp-book-hot" style={place([964, 112, 268, 572, 19], [634, 66, 190, 312, 13])}>
             <h2>Hot Player</h2>
-            <img src={`${ART}/card-haaland.webp`} alt="Hot Player card" />
+            {eliteSample ? (
+              <div className="cric-sample">
+                <CricketTradingCard
+                  player={eliteSample}
+                  plate={{ label: 'HOT PLAYER', fill: '#F59E0B', color: '#271102' }}
+                  highlight="#FEF08A"
+                />
+              </div>
+            ) : (
+              <img src={`${ART}/card-haaland.webp`} alt="Hot Player card" />
+            )}
             <p>
-              Nobody can own this card. Collect {TEAMMATES} players from the same club to win.
+              Nobody can own this card. Collect {TEAMMATES} players from the same {teamWord} to win.
             </p>
           </section>
         </>

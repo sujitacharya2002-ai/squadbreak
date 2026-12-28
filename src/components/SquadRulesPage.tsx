@@ -2,6 +2,9 @@ import React from 'react';
 import { Gavel, Layers, Play, Star, Zap } from 'lucide-react';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { getCricketRankSamples } from '../data/cricketConfig';
+import { CricketTradingCard } from './CricketTradingCard';
+import { useCricketLeague, useTeamWord } from './MatchSport';
 import { Stage, place } from './ui';
 
 const ART = '/assets/squadbreak';
@@ -20,7 +23,7 @@ interface RuleStep {
   text: string;
 }
 
-function auctionSteps(targetPoints: number): RuleStep[] {
+function auctionSteps(targetPoints: number, teamWord: string): RuleStep[] {
   return [
     { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
     {
@@ -31,7 +34,7 @@ function auctionSteps(targetPoints: number): RuleStep[] {
     {
       icon: <Star color="#C9A2FF" />,
       title: `Collect ${TEAMMATES} teammates`,
-      text: 'They must play for the same club as the Hot Player.',
+      text: `They must play for the same ${teamWord} as the Hot Player.`,
     },
     {
       icon: <WhistleIcon color="#2EE8B5" />,
@@ -42,7 +45,7 @@ function auctionSteps(targetPoints: number): RuleStep[] {
 }
 
 const MYSTERY = MODE_SCORING_RULES.MYSTERY;
-const MYSTERY_STEPS: RuleStep[] = [
+const mysterySteps = (teamWord: string): RuleStep[] => [
   { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: 'Swap it into your eleven, or throw it on the discard pile.' },
   {
     icon: <Zap color="#38BDF8" />,
@@ -52,7 +55,7 @@ const MYSTERY_STEPS: RuleStep[] = [
   {
     icon: <Star color="#C9A2FF" />,
     title: `Collect ${TEAMMATES} teammates`,
-    text: 'They must play for the same club as the Hot Player.',
+    text: `They must play for the same ${teamWord} as the Hot Player.`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
@@ -83,7 +86,10 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   targetPoints = MODE_SCORING_RULES.AUCTION.winningPointsTarget,
   onKickoff,
 }) => {
-  const steps = mode === 'auction' ? auctionSteps(targetPoints) : MYSTERY_STEPS;
+  const teamWord = useTeamWord();
+  const cricketLeague = useCricketLeague();
+  const samples = cricketLeague ? getCricketRankSamples(cricketLeague) : null;
+  const steps = mode === 'auction' ? auctionSteps(targetPoints, teamWord) : mysterySteps(teamWord);
   return (
     <Stage overlay label="Squad rules" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-rules-shade">
       <p className="sbp-b sbp-kicker" style={place([64, 196, 500, undefined, 24], [24, 110, 300, undefined, 13])}>
@@ -102,7 +108,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
         onClick={onKickoff}
       >
         <Play fill="currentColor" />
-        KICKOFF
+        {cricketLeague ? 'START MATCH' : 'KICKOFF'}
       </button>
 
       <div aria-hidden="true" className="sbp-b sbp-panel sbp-rules" style={place([576, 56, 640, 608], [332, 14, 496, 362])} />
@@ -120,9 +126,15 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
         </div>
       ))}
       <div className="sbp-b sbp-worth" style={place([608, 478, 612, undefined, 24], [348, 264, 484, undefined, 17])}>
-        {CARD_VALUES.map((card) => (
+        {CARD_VALUES.map((card, i) => (
           <div key={card.img}>
-            <img src={`${ART}/${card.img}.webp`} alt={card.label} />
+            {samples ? (
+              <div className="cric-sample">
+                <CricketTradingCard player={samples[i]} />
+              </div>
+            ) : (
+              <img src={`${ART}/${card.img}.webp`} alt={card.label} />
+            )}
             <p style={{ color: card.color }}>
               {card.points} <small>{card.points === 1 ? 'point' : 'points'}</small>
             </p>

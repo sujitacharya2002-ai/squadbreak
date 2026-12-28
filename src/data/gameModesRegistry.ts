@@ -1,5 +1,6 @@
 import { POWER_CARDS_REGISTRY, type PowerCardId } from './powerCardsRegistry.ts';
 import type { LeagueName } from './gddData.ts';
+import { isCricketLeague } from './cricketMatch.ts';
 import {
   AUCTION_RULES,
   MODE_SCORING_RULES,
@@ -723,14 +724,33 @@ export const MULTIPLAYER_GAME_MODES: GameModeDefinition[] = [
   TRIVIA_MODE_DEF,
 ];
 
+const CRICKET_POWER_CARD_IDS: PowerCardId[] = ['COUNTRYMEN', 'ELITE_SQUAD', 'ASIA'];
+
+const CRICKET_MODE_DEFS: Partial<Record<GameModeId, GameModeDefinition>> = {
+  'mode-mystery': {
+    ...MYSTERY_MODE_DEF,
+    winningConditionSummary: MYSTERY_MODE_DEF.winningConditionSummary.replace('footballers', 'cricketers'),
+    allowedPowerCards: CRICKET_POWER_CARD_IDS,
+  },
+  'mode-auction': {
+    ...AUCTION_MODE_DEF,
+    winningConditionSummary: AUCTION_MODE_DEF.winningConditionSummary.replace('across clubs', 'across teams'),
+    allowedPowerCards: CRICKET_POWER_CARD_IDS,
+  },
+};
+
 /**
  * Multiplayer-only mode resolver:
  * Supports Mystery Mode, Auction Mode, and Trivia Mode.
+ * A cricket league gets the same rules with cricket's own power cards.
  * Single Player continues to use GAME_MODES_REGISTRY / GAME_MODE_BY_ID untouched.
  */
 export function getMultiplayerSoccerModeDef(
-  modeId?: string | null
+  modeId?: string | null,
+  league?: string | null
 ): GameModeDefinition {
+  const cricketDef = isCricketLeague(league) ? CRICKET_MODE_DEFS[(modeId ?? 'mode-mystery') as GameModeId] : undefined;
+  if (cricketDef) return cricketDef;
   if (modeId === 'mode-auction') {
     return AUCTION_MODE_DEF;
   }

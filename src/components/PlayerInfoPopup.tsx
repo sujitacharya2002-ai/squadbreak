@@ -3,6 +3,8 @@ import {
   PlayerCard,
   normalizeDomesticLeague,
 } from '../data/gddData';
+import { CRICKET_ROLES } from '../data/cricketConfig';
+import { getCricketPlayer } from '../data/cricketMatch';
 import { CountryFlag } from './CountryFlag';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { useGameCanvas } from './GameViewport';
@@ -67,20 +69,29 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
     ? 'text-amber-300'
     : TIER_TEXT[tierKey] ?? 'text-blue-200';
 
-  const rows: [string, React.ReactNode][] = [
-    ['Club', card.club],
-    ['League', domesticLeague],
-    [
-      'Nation',
-      <>
-        <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
-      </>,
-    ],
-    ['Position', `${roleLabel.charAt(0) + roleLabel.slice(1).toLowerCase()}, ${posCode}`],
-    ['Shirt', shirtNumber],
-    ['Rating', card.fifaRating],
-    ['Foot', card.preferredFoot],
-  ];
+  const nation = (
+    <>
+      <CountryFlag nationality={card.nationality} size="xs" /> {card.nationality}
+    </>
+  );
+  const cricketPlayer = getCricketPlayer(card);
+
+  const rows: [string, React.ReactNode][] = cricketPlayer
+    ? [
+        ...(cricketPlayer.iplTeam ? [['Team', cricketPlayer.iplTeam] as [string, React.ReactNode]] : []),
+        ['Country', nation],
+        ['League', card.league],
+        ['Position', `${CRICKET_ROLES[cricketPlayer.role].label}, ${posCode}`],
+      ]
+    : [
+        ['Club', card.club],
+        ['League', domesticLeague],
+        ['Nation', nation],
+        ['Position', `${roleLabel.charAt(0) + roleLabel.slice(1).toLowerCase()}, ${posCode}`],
+        ['Shirt', shirtNumber],
+        ['Rating', card.fifaRating],
+        ['Foot', card.preferredFoot],
+      ];
 
   return (
     <Modal
@@ -129,7 +140,7 @@ export const PlayerInfoPopup: React.FC<PlayerInfoPopupProps> = ({
           </div>
         ))}
       </dl>
-      <PlayerStats card={card} />
+      {!cricketPlayer && <PlayerStats card={card} />}
       {(isSpecialMatch || isTeammate) && (
         <p>
           {isSpecialMatch

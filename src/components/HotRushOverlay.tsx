@@ -1,9 +1,12 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { CRICKET_ROLES } from '../data/cricketConfig';
+import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
 import type { PlayerCard, Position } from '../data/gddData';
 import type { HotRushEventSnapshot } from '../types/multiplayer';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import { useGameCanvasPortalTarget } from './GameViewport';
+import { useIsCricket } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface HotRushOverlayProps {
@@ -28,6 +31,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
   onAssignSlot,
   onRejectCard,
 }) => {
+  const cricket = useIsCricket();
   const portalTarget = useGameCanvasPortalTarget();
   const { myCard } = event;
   if (!myCard || event.status === 'RETURNED') return null;
@@ -41,6 +45,9 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
       .filter(([slotKey]) => extractSlotPositionFromKey(slotKey) === myCard.position)
       .sort(([a], [b]) => a.localeCompare(b));
     subtitle = `${splitCardDisplayName(myCard.name).mainLine} is your new teammate`;
+    const positionName = cricket
+      ? CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[myCard.position]].label.toLowerCase()
+      : POSITION_NAME[myCard.position];
     body = (
       <div className="sb-rush-swap">
         <div className="sb-rush-new-card sb-rush-new-card--blue">
@@ -60,8 +67,7 @@ export const HotRushOverlay: React.FC<HotRushOverlayProps> = ({
         </svg>
         <section className="sb-ft-panel">
           <h2>
-            Tap {myCard.position === 'GK' ? 'your' : myCard.position === 'ATK' ? 'an' : 'a'}{' '}
-            {POSITION_NAME[myCard.position]} to swap
+            Tap {myCard.position === 'GK' ? 'your' : /^[aeiou]/.test(positionName) ? 'an' : 'a'} {positionName} to swap
           </h2>
           <ul style={cardCount(slots.length)}>
             {slots.map(([slotKey, current]) => (

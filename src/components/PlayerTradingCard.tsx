@@ -1,8 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { CardTier, PlayerCard, Position } from '../data/gddData';
+import { getCricketPlayer } from '../data/cricketMatch';
 import { CountryFlag } from './CountryFlag';
+import { CricketTradingCard, type CricketCardPlate } from './CricketTradingCard';
 import { DeckCardBack } from './DeckCardBack';
 import { useGameCanvas } from './GameViewport';
+import { usePositionLabel } from './MatchSport';
 import { PlayerInfoPopup } from './PlayerInfoPopup';
 
 export type ActionArtKey = 'DEF' | 'MID' | 'GK' | 'STRIKER' | 'FORWARD' | 'PLAYMAKER';
@@ -786,9 +789,20 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
     ? '#FB7185'
     : spec.outerStroke;
 
+  const cricketPlayer = getCricketPlayer(card);
+  const cricketPlate: CricketCardPlate | undefined = highlightDiscardPick
+    ? { label: 'PICK CARD', fill: '#FDE047', color: '#271102' }
+    : highlightSwap && actionHint
+    ? { label: 'SWAP', fill: '#10B981', color: '#022C22' }
+    : isTeammate && !isSpecialMatch
+    ? { label: 'TEAMMATE', fill: '#38BDF8', color: '#082F49' }
+    : undefined;
+  const isHighlighted =
+    highlightDiscardPick || isSpecialMatch || isTeammate || highlightSwap || selectedForDiscard;
+
   const cardInner = (
     <div
-      title={tooltipText}
+      title={cricketPlayer ? undefined : tooltipText}
       style={cardInnerStyle}
       className={`relative w-full ${
         cardAspect === '5/6' ? 'aspect-[5/6]' : 'aspect-[5/7]'
@@ -847,467 +861,479 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
           />
         )}
 
-      {/* Precision Vector Championship Bust-Fade Trading Card */}
-      <svg
-        viewBox="0 0 220 330"
-        preserveAspectRatio="none"
-        className="relative z-10 w-full h-full pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          {/* Outer Double-Bevel Metallic Frame Gradient */}
-          <linearGradient id={`outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={spec.outerStops[0]} />
-            <stop offset="35%" stopColor={spec.outerStops[1]} />
-            <stop offset="68%" stopColor={spec.outerStops[0]} />
-            <stop offset="100%" stopColor={spec.outerStops[2]} />
-          </linearGradient>
-
-          {/* Interior Illuminated Stadium Gradient */}
-          <linearGradient id={`interior-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor={spec.interiorStops[0]} />
-            <stop offset="56%" stopColor={spec.interiorStops[1]} />
-            <stop offset="100%" stopColor={spec.interiorStops[2]} />
-          </linearGradient>
-
-          {/* Lower Typography Field Gradient */}
-          <linearGradient id={`lower-base-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor={spec.lowerBaseStops[0]} stopOpacity="0.68" />
-            <stop offset="32%" stopColor={spec.lowerBaseStops[1]} stopOpacity="0.93" />
-            <stop offset="100%" stopColor={spec.lowerBaseStops[1]} stopOpacity="0.99" />
-          </linearGradient>
-
-          {/* Atmospheric Mist Feather Below Bust Fade */}
-          <radialGradient id={`bust-mist-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={spec.mistColor} stopOpacity="0.82" />
-            <stop offset="60%" stopColor={spec.mistColor} stopOpacity="0.34" />
-            <stop offset="100%" stopColor={spec.mistColor} stopOpacity="0" />
-          </radialGradient>
-
-          {/* Left & Right Diagonal Metallic Chevron Gradients */}
-          <linearGradient id={`wing-l-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={spec.lowerWingStops[0]} />
-            <stop offset="100%" stopColor={spec.lowerWingStops[1]} />
-          </linearGradient>
-          <linearGradient id={`wing-r-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={spec.lowerWingStops[0]} />
-            <stop offset="100%" stopColor={spec.lowerWingStops[1]} />
-          </linearGradient>
-
-          {/* Bottom Beveled Trapezoid Plate Gradient */}
-          <linearGradient id={`footer-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor={spec.footerStops[0]} />
-            <stop offset="100%" stopColor={spec.footerStops[1]} />
-          </linearGradient>
-
-          {/* Glowing Tapered Horizontal Divider Bar Gradient */}
-          <linearGradient id={`divider-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={spec.dividerColor} stopOpacity="0.25" />
-            <stop offset="22%" stopColor={spec.dividerColor} stopOpacity="0.95" />
-            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="78%" stopColor={spec.dividerColor} stopOpacity="0.95" />
-            <stop offset="100%" stopColor={spec.dividerColor} stopOpacity="0.25" />
-          </linearGradient>
-
-          {/* Diagonal Metallic Sheen */}
-          <linearGradient id={`sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={spec.facetHighlightColor} stopOpacity="0" />
-            <stop offset="48%" stopColor={spec.facetHighlightColor} stopOpacity={spec.facetHighlightOpacity} />
-            <stop offset="100%" stopColor={spec.facetHighlightColor} stopOpacity="0" />
-          </linearGradient>
-
-          {/* Studio Jersey Fabric Gradient */}
-          <linearGradient id={`jersey-${uid}`} x1="20%" y1="4%" x2="84%" y2="96%">
-            <stop offset="0%" stopColor={spec.jerseyStops[0]} />
-            <stop offset="52%" stopColor={spec.jerseyStops[1]} />
-            <stop offset="100%" stopColor={spec.jerseyStops[2]} />
-          </linearGradient>
-
-          {/* Jersey Chest Specular Lighting */}
-          <radialGradient id={`jersey-gloss-${uid}`} cx="46%" cy="28%" r="56%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
-            <stop offset="58%" stopColor="#FFFFFF" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
-          </radialGradient>
-
-          {/* Jersey Cylindrical Depth Shading */}
-          <linearGradient id={`jersey-depth-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#000000" stopOpacity="0.30" />
-            <stop offset="20%" stopColor="#000000" stopOpacity="0.04" />
-            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.10" />
-            <stop offset="80%" stopColor="#000000" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.34" />
-          </linearGradient>
-
-          {/* Fine Woven Athletic Jersey Knit Micro-Texture */}
-          <pattern id={`knit-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
-            <path d="M 0 3 L 3 0 L 6 3 L 3 6 Z" fill="none" stroke="#FFFFFF" strokeOpacity="0.11" strokeWidth="0.6" />
-          </pattern>
-
-          {/* Smooth Bust Bottom Fade-Out Mask (Dissolves lower torso cleanly well above nameplate) */}
-          <linearGradient id={`bust-fade-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="58%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="76%" stopColor="#FFFFFF" stopOpacity="0.4" />
-            <stop offset="92%" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-          <mask id={`bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="56" width="200" height="122">
-            <rect x="10" y="56" width="200" height="122" fill={`url(#bust-fade-grad-${uid})`} />
-          </mask>
-
-          <clipPath id={`clip-inner-${uid}`}>
-            <rect x="12" y="12" width="196" height="306" rx="11.5" />
-          </clipPath>
-
-          <clipPath id={`clip-jersey-${uid}`}>
-            <path d={BUST_JERSEY_PATH} />
-          </clipPath>
-        </defs>
-
-        {/* Outer Metallic Rounded Frame */}
-        <rect
-          x="2"
-          y="2"
-          width="216"
-          height="326"
-          rx="18"
-          fill={`url(#outer-${uid})`}
-          stroke={outerStrokeColor}
-          strokeWidth={
-            highlightDiscardPick || isSpecialMatch || isTeammate || highlightSwap || selectedForDiscard
-              ? '3.2'
-              : '1.8'
-          }
-        />
-
-        {/* Recessed Dark Metallic Bevel Channel */}
-        <rect
-          x="7.5"
-          y="7.5"
-          width="205"
-          height="315"
-          rx="14"
-          fill="none"
-          stroke={spec.grooveColor}
-          strokeWidth="2.8"
-          strokeOpacity="0.88"
-        />
-
-        {/* Interior Clipped Illuminated Stadium Card Face */}
-        <g clipPath={`url(#clip-inner-${uid})`}>
-          <rect x="10" y="10" width="200" height="310" fill={`url(#interior-${uid})`} />
-
-          <StadiumBustBackdrop
-            uid={uid}
-            glowColor={spec.stadiumGlowColor}
-            facetColor={spec.facetHighlightColor}
-            lowerWingStops={spec.lowerWingStops}
-            borderAccent={spec.innerBorderStroke}
-            showSparkles={compact ? false : spec.showSparkles}
-            sparkleColor={spec.sparkleColor}
+      {cricketPlayer ? (
+        <div className="relative z-10">
+          <CricketTradingCard
+            player={cricketPlayer}
+            plate={cricketPlate}
+            highlight={isHighlighted ? outerStrokeColor : undefined}
           />
-        </g>
+        </div>
+      ) : (
+        <>
+          {/* Precision Vector Championship Bust-Fade Trading Card */}
+          <svg
+            viewBox="0 0 220 330"
+            preserveAspectRatio="none"
+            className="relative z-10 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              {/* Outer Double-Bevel Metallic Frame Gradient */}
+              <linearGradient id={`outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={spec.outerStops[0]} />
+                <stop offset="35%" stopColor={spec.outerStops[1]} />
+                <stop offset="68%" stopColor={spec.outerStops[0]} />
+                <stop offset="100%" stopColor={spec.outerStops[2]} />
+              </linearGradient>
 
-        {/* Crisp Inner Metallic Rim */}
-        <rect
-          x="12"
-          y="12"
-          width="196"
-          height="306"
-          rx="11.5"
-          fill="none"
-          stroke={spec.innerBorderStroke}
-          strokeWidth="1.6"
-          strokeOpacity="0.92"
-        />
+              {/* Interior Illuminated Stadium Gradient */}
+              <linearGradient id={`interior-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor={spec.interiorStops[0]} />
+                <stop offset="56%" stopColor={spec.interiorStops[1]} />
+                <stop offset="100%" stopColor={spec.interiorStops[2]} />
+              </linearGradient>
 
-        {/* Outer Edge Specular Frame Highlights */}
-        <line x1="4.5" y1="36" x2="4.5" y2="128" stroke="#FFFFFF" strokeOpacity="0.58" strokeWidth="1.4" strokeLinecap="round" />
-        <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.48" strokeWidth="1.4" strokeLinecap="round" />
-        <line x1="56" y1="4.5" x2="164" y2="4.5" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.3" strokeLinecap="round" />
+              {/* Lower Typography Field Gradient */}
+              <linearGradient id={`lower-base-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor={spec.lowerBaseStops[0]} stopOpacity="0.68" />
+                <stop offset="32%" stopColor={spec.lowerBaseStops[1]} stopOpacity="0.93" />
+                <stop offset="100%" stopColor={spec.lowerBaseStops[1]} stopOpacity="0.99" />
+              </linearGradient>
 
-        {/* Legend Floating Golden Crown Above Collar */}
-        {spec.showCrownAndFiligree && (
-          <g transform="translate(110, 48) scale(0.95)">
-            <path
-              d="M -13 6 L -16 -5 L -6 1 L 0 -8 L 6 1 L 16 -5 L 13 6 Z"
-              fill="#F5C542"
-              stroke="#FAF43C"
-              strokeWidth="1.2"
-              strokeLinejoin="round"
+              {/* Atmospheric Mist Feather Below Bust Fade */}
+              <radialGradient id={`bust-mist-${uid}`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={spec.mistColor} stopOpacity="0.82" />
+                <stop offset="60%" stopColor={spec.mistColor} stopOpacity="0.34" />
+                <stop offset="100%" stopColor={spec.mistColor} stopOpacity="0" />
+              </radialGradient>
+
+              {/* Left & Right Diagonal Metallic Chevron Gradients */}
+              <linearGradient id={`wing-l-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={spec.lowerWingStops[0]} />
+                <stop offset="100%" stopColor={spec.lowerWingStops[1]} />
+              </linearGradient>
+              <linearGradient id={`wing-r-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={spec.lowerWingStops[0]} />
+                <stop offset="100%" stopColor={spec.lowerWingStops[1]} />
+              </linearGradient>
+
+              {/* Bottom Beveled Trapezoid Plate Gradient */}
+              <linearGradient id={`footer-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor={spec.footerStops[0]} />
+                <stop offset="100%" stopColor={spec.footerStops[1]} />
+              </linearGradient>
+
+              {/* Glowing Tapered Horizontal Divider Bar Gradient */}
+              <linearGradient id={`divider-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={spec.dividerColor} stopOpacity="0.25" />
+                <stop offset="22%" stopColor={spec.dividerColor} stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="78%" stopColor={spec.dividerColor} stopOpacity="0.95" />
+                <stop offset="100%" stopColor={spec.dividerColor} stopOpacity="0.25" />
+              </linearGradient>
+
+              {/* Diagonal Metallic Sheen */}
+              <linearGradient id={`sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={spec.facetHighlightColor} stopOpacity="0" />
+                <stop offset="48%" stopColor={spec.facetHighlightColor} stopOpacity={spec.facetHighlightOpacity} />
+                <stop offset="100%" stopColor={spec.facetHighlightColor} stopOpacity="0" />
+              </linearGradient>
+
+              {/* Studio Jersey Fabric Gradient */}
+              <linearGradient id={`jersey-${uid}`} x1="20%" y1="4%" x2="84%" y2="96%">
+                <stop offset="0%" stopColor={spec.jerseyStops[0]} />
+                <stop offset="52%" stopColor={spec.jerseyStops[1]} />
+                <stop offset="100%" stopColor={spec.jerseyStops[2]} />
+              </linearGradient>
+
+              {/* Jersey Chest Specular Lighting */}
+              <radialGradient id={`jersey-gloss-${uid}`} cx="46%" cy="28%" r="56%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                <stop offset="58%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
+              </radialGradient>
+
+              {/* Jersey Cylindrical Depth Shading */}
+              <linearGradient id={`jersey-depth-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#000000" stopOpacity="0.30" />
+                <stop offset="20%" stopColor="#000000" stopOpacity="0.04" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.10" />
+                <stop offset="80%" stopColor="#000000" stopOpacity="0.05" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.34" />
+              </linearGradient>
+
+              {/* Fine Woven Athletic Jersey Knit Micro-Texture */}
+              <pattern id={`knit-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
+                <path d="M 0 3 L 3 0 L 6 3 L 3 6 Z" fill="none" stroke="#FFFFFF" strokeOpacity="0.11" strokeWidth="0.6" />
+              </pattern>
+
+              {/* Smooth Bust Bottom Fade-Out Mask (Dissolves lower torso cleanly well above nameplate) */}
+              <linearGradient id={`bust-fade-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="58%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="76%" stopColor="#FFFFFF" stopOpacity="0.4" />
+                <stop offset="92%" stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <mask id={`bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="56" width="200" height="122">
+                <rect x="10" y="56" width="200" height="122" fill={`url(#bust-fade-grad-${uid})`} />
+              </mask>
+
+              <clipPath id={`clip-inner-${uid}`}>
+                <rect x="12" y="12" width="196" height="306" rx="11.5" />
+              </clipPath>
+
+              <clipPath id={`clip-jersey-${uid}`}>
+                <path d={BUST_JERSEY_PATH} />
+              </clipPath>
+            </defs>
+
+            {/* Outer Metallic Rounded Frame */}
+            <rect
+              x="2"
+              y="2"
+              width="216"
+              height="326"
+              rx="18"
+              fill={`url(#outer-${uid})`}
+              stroke={outerStrokeColor}
+              strokeWidth={
+                highlightDiscardPick || isSpecialMatch || isTeammate || highlightSwap || selectedForDiscard
+                  ? '3.2'
+                  : '1.8'
+              }
             />
-            <rect x="-12.5" y="6" width="25" height="2.6" rx="1" fill="#D49B1A" stroke="#784A04" strokeWidth="0.8" />
-            <circle cx="-16" cy="-6.2" r="1.6" fill="#FEF08A" />
-            <circle cx="0" cy="-9.5" r="2.0" fill="#FEF08A" />
-            <circle cx="16" cy="-6.2" r="1.6" fill="#FEF08A" />
-          </g>
-        )}
 
-        {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
-        <g mask={`url(#bust-fade-mask-${uid})`}>
-          {!liteChrome && <JerseyShadow />}
-          {/* Dark Inner Collar Opening */}
-          <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
+            {/* Recessed Dark Metallic Bevel Channel */}
+            <rect
+              x="7.5"
+              y="7.5"
+              width="205"
+              height="315"
+              rx="14"
+              fill="none"
+              stroke={spec.grooveColor}
+              strokeWidth="2.8"
+              strokeOpacity="0.88"
+            />
 
-          {/* Main Bust Jersey Base */}
-          <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
+            {/* Interior Clipped Illuminated Stadium Card Face */}
+            <g clipPath={`url(#clip-inner-${uid})`}>
+              <rect x="10" y="10" width="200" height="310" fill={`url(#interior-${uid})`} />
 
-          {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
-          <g clipPath={`url(#clip-jersey-${uid})`}>
-            <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
-
-            {/* Diagonal Tonal Athletic Fabric Stripes */}
-            <g fill={spec.jerseyStripeColor} opacity="0.34">
-              <polygon points="8,162 152,44 170,44 8,180" />
-              <polygon points="44,196 196,68 214,68 62,196" />
-              <polygon points="98,196 214,100 228,100 116,196" />
+              <StadiumBustBackdrop
+                uid={uid}
+                glowColor={spec.stadiumGlowColor}
+                facetColor={spec.facetHighlightColor}
+                lowerWingStops={spec.lowerWingStops}
+                borderAccent={spec.innerBorderStroke}
+                showSparkles={compact ? false : spec.showSparkles}
+                sparkleColor={spec.sparkleColor}
+              />
             </g>
 
-            {/* Raglan Shoulder Contour Panels */}
-            {spec.jerseySidePanel && (
-              <>
-                <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-                <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
-              </>
-            )}
+            {/* Crisp Inner Metallic Rim */}
+            <rect
+              x="12"
+              y="12"
+              width="196"
+              height="306"
+              rx="11.5"
+              fill="none"
+              stroke={spec.innerBorderStroke}
+              strokeWidth="1.6"
+              strokeOpacity="0.92"
+            />
 
-            {/* Elite Shoulder Athletic Stripes */}
-            {spec.jerseyShoulderStripes && (
-              <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
-                <line x1="76" y1="74" x2="36" y2="96" />
-                <line x1="78" y1="79" x2="38" y2="101" />
-                <line x1="144" y1="74" x2="184" y2="96" />
-                <line x1="142" y1="79" x2="182" y2="101" />
+            {/* Outer Edge Specular Frame Highlights */}
+            <line x1="4.5" y1="36" x2="4.5" y2="128" stroke="#FFFFFF" strokeOpacity="0.58" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.48" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="56" y1="4.5" x2="164" y2="4.5" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.3" strokeLinecap="round" />
+
+            {/* Legend Floating Golden Crown Above Collar */}
+            {spec.showCrownAndFiligree && (
+              <g transform="translate(110, 48) scale(0.95)">
+                <path
+                  d="M -13 6 L -16 -5 L -6 1 L 0 -8 L 6 1 L 16 -5 L 13 6 Z"
+                  fill="#F5C542"
+                  stroke="#FAF43C"
+                  strokeWidth="1.2"
+                  strokeLinejoin="round"
+                />
+                <rect x="-12.5" y="6" width="25" height="2.6" rx="1" fill="#D49B1A" stroke="#784A04" strokeWidth="0.8" />
+                <circle cx="-16" cy="-6.2" r="1.6" fill="#FEF08A" />
+                <circle cx="0" cy="-9.5" r="2.0" fill="#FEF08A" />
+                <circle cx="16" cy="-6.2" r="1.6" fill="#FEF08A" />
               </g>
             )}
 
-            {/* Legend Baroque Golden Filigree Swirls */}
-            {spec.showCrownAndFiligree && spec.filigreeColor && (
-              <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
-                <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
-                <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
+            {/* Zoomed-In Chest/Shoulder Bust Jersey with Smooth Bottom Fade-Out */}
+            <g mask={`url(#bust-fade-mask-${uid})`}>
+              {!liteChrome && <JerseyShadow />}
+              {/* Dark Inner Collar Opening */}
+              <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill={spec.jerseyInnerNeck} />
+
+              {/* Main Bust Jersey Base */}
+              <path d={BUST_JERSEY_PATH} fill={`url(#jersey-${uid})`} />
+
+              {/* Clipped Knit Texture, Diagonal Athletic Stripes, Cuffs & Fabric Shading */}
+              <g clipPath={`url(#clip-jersey-${uid})`}>
+                <rect x="14" y="64" width="192" height="126" fill={`url(#knit-${uid})`} />
+
+                {/* Diagonal Tonal Athletic Fabric Stripes */}
+                <g fill={spec.jerseyStripeColor} opacity="0.34">
+                  <polygon points="8,162 152,44 170,44 8,180" />
+                  <polygon points="44,196 196,68 214,68 62,196" />
+                  <polygon points="98,196 214,100 228,100 116,196" />
+                </g>
+
+                {/* Raglan Shoulder Contour Panels */}
+                {spec.jerseySidePanel && (
+                  <>
+                    <path d="M 16 80 L 66 78 Q 58 112 64 160 L 16 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                    <path d="M 204 80 L 154 78 Q 162 112 156 160 L 204 160 Z" fill={spec.jerseySidePanel} opacity="0.26" />
+                  </>
+                )}
+
+                {/* Elite Shoulder Athletic Stripes */}
+                {spec.jerseyShoulderStripes && (
+                  <g stroke={spec.jerseyShoulderStripes} strokeWidth="2.3" strokeLinecap="round" opacity="0.84">
+                    <line x1="76" y1="74" x2="36" y2="96" />
+                    <line x1="78" y1="79" x2="38" y2="101" />
+                    <line x1="144" y1="74" x2="184" y2="96" />
+                    <line x1="142" y1="79" x2="182" y2="101" />
+                  </g>
+                )}
+
+                {/* Legend Baroque Golden Filigree Swirls */}
+                {spec.showCrownAndFiligree && spec.filigreeColor && (
+                  <g fill="none" stroke={spec.filigreeColor} strokeLinecap="round" opacity="0.60">
+                    <path d="M 84 92 C 64 88 48 100 46 116 C 44 128 58 132 65 122" strokeWidth="2.0" />
+                    <path d="M 136 92 C 156 88 172 100 174 116 C 176 128 162 132 155 122" strokeWidth="2.0" />
+                  </g>
+                )}
+
+                {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
+                <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
+                <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+                <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
+                <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+
+                {/* 3D Specular & Lateral Fabric Shading */}
+                <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
+                <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
+
+                {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
+                <path
+                  d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
+                  fill="none"
+                  stroke="#000000"
+                  strokeOpacity="0.22"
+                  strokeWidth="1.4"
+                />
+                <path
+                  d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                  fill="none"
+                  stroke="#000000"
+                  strokeOpacity="0.26"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
               </g>
-            )}
 
-            {/* Contrast Sleeve Cuffs + Crisp Inner Piping */}
-            <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill={spec.jerseyCuffTrim} />
-            <path d="M 17 135 L 54 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
-            <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill={spec.jerseyCuffTrim} />
-            <path d="M 203 135 L 166 150" fill="none" stroke={spec.jerseyCollarPiping} strokeWidth="1.3" opacity="0.88" />
+              {/* Crisp Outer Upper Jersey Contour Rim */}
+              <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
 
-            {/* 3D Specular & Lateral Fabric Shading */}
-            <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-gloss-${uid})`} />
-            <rect x="14" y="64" width="192" height="126" fill={`url(#jersey-depth-${uid})`} />
+              {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
+              <path
+                d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
+                fill="none"
+                stroke={spec.jerseyCollarTrim}
+                strokeWidth="6.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
+                fill="none"
+                stroke={spec.jerseyCollarPiping}
+                strokeOpacity="0.90"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </g>
 
-            {/* Athletic Raglan Seams & Underarm Fabric Drape Creases */}
-            <path
-              d="M 48 82 Q 64 108 60 136 M 172 82 Q 156 108 160 136"
-              fill="none"
-              stroke="#000000"
-              strokeOpacity="0.22"
-              strokeWidth="1.4"
-            />
-            <path
-              d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
-              fill="none"
-              stroke="#000000"
-              strokeOpacity="0.26"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          </g>
-
-          {/* Crisp Outer Upper Jersey Contour Rim */}
-          <path d={BUST_JERSEY_PATH} fill="none" stroke="#000000" strokeOpacity="0.36" strokeWidth="1.2" />
-
-          {/* Bold Ribbed V-Neck Collar with Crisp Inner Piping */}
-          <path
-            d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-            fill="none"
-            stroke={spec.jerseyCollarTrim}
-            strokeWidth="6.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-            fill="none"
-            stroke={spec.jerseyCollarPiping}
-            strokeOpacity="0.90"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </g>
-
-        {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
-        <text
-          x="110"
-          y={spec.jerseyNumberY ?? 153}
-          textAnchor="middle"
-          fill={spec.jerseyNumberFill}
-          stroke={spec.jerseyNumberStroke}
-          strokeWidth="5.6"
-          paintOrder="stroke fill"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 900,
-            fontSize: shirtNumber >= 10 ? '52px' : '64px',
-            letterSpacing: '-0.03em',
-          }}
-        >
-          {shirtNumber}
-        </text>
-
-        {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
-        <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
-
-        {/* Top-Right Clean Bold Position */}
-        <g style={liteChrome ? undefined : TEXT_SHADOW}>
-          <text
-            x={spec.wideCorners ? 197 : 202}
-            y="47.5"
-            textAnchor="end"
-            fill={spec.posColor}
-            // Small cards have no text shadow; gold on gold needs an edge to stay readable.
-            stroke={liteChrome && spec.key === 'LEGEND' ? spec.footerTextColor : undefined}
-            strokeWidth="3"
-            strokeOpacity="0.6"
-            paintOrder="stroke fill"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {positionCode}
-          </text>
-        </g>
-
-        {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
-        <g style={liteChrome ? undefined : TEXT_SHADOW}>
-          {nameFirstLine ? (
-            <>
-              <text
-                x="110"
-                y="207"
-                textAnchor="middle"
-                fill={spec.nameColor}
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 800,
-                  fontSize: `${textSizes.first}px`,
-                  letterSpacing: '0.05em',
-                }}
-              >
-                {nameFirstLine}
-              </text>
-              <text
-                x="110"
-                y="239"
-                textAnchor="middle"
-                fill={spec.nameColor}
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 900,
-                  fontSize: `${textSizes.main}px`,
-                  letterSpacing: '0.01em',
-                }}
-              >
-                {nameMainLine}
-              </text>
-            </>
-          ) : (
+            {/* Bold Heat-Pressed Chest Number (Outside the Fade) */}
             <text
               x="110"
-              y="229"
+              y={spec.jerseyNumberY ?? 153}
               textAnchor="middle"
-              fill={spec.nameColor}
+              fill={spec.jerseyNumberFill}
+              stroke={spec.jerseyNumberStroke}
+              strokeWidth="5.6"
+              paintOrder="stroke fill"
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 900,
-                fontSize: `${textSizes.main}px`,
-                letterSpacing: '0.01em',
+                fontSize: shirtNumber >= 10 ? '52px' : '64px',
+                letterSpacing: '-0.03em',
               }}
             >
-              {nameMainLine}
+              {shirtNumber}
             </text>
-          )}
-        </g>
 
-        {/* Glowing Tapered Metallic Horizontal Divider Bar */}
-        <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#divider-${uid})`} />
+            {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
+            <ellipse cx="110" cy="168" rx="82" ry="13" fill={`url(#bust-mist-${uid})`} />
 
-        {/* Bold Uppercase Club Name */}
-        <text
-          x="110"
-          y="273"
-          textAnchor="middle"
-          fill={spec.clubColor}
-          style={{
-            ...(liteChrome ? undefined : TEXT_SHADOW),
-            fontFamily: 'var(--font-display)',
-            fontWeight: 800,
-            fontSize: `${textSizes.club}px`,
-            letterSpacing: '0.04em',
-          }}
-        >
-          {upperClub}
-        </text>
+            {/* Top-Right Clean Bold Position */}
+            <g style={liteChrome ? undefined : TEXT_SHADOW}>
+              <text
+                x={spec.wideCorners ? 197 : 202}
+                y="47.5"
+                textAnchor="end"
+                fill={spec.posColor}
+                // Small cards have no text shadow; gold on gold needs an edge to stay readable.
+                stroke={liteChrome && spec.key === 'LEGEND' ? spec.footerTextColor : undefined}
+                strokeWidth="3"
+                strokeOpacity="0.6"
+                paintOrder="stroke fill"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 900,
+                  fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
+                  letterSpacing: '-0.01em',
+                }}
+              >
+                {positionCode}
+              </text>
+            </g>
 
-        {/* Iconic Bottom Beveled Metallic Trapezoid Plate + Flanking Shoulder Brackets */}
-        <g>
-          <path
-            d={FOOTER_LEFT_BRACKET_PATH}
-            fill={spec.footerBracketColor}
-            stroke={spec.footerBorderColor}
-            strokeOpacity="0.65"
-            strokeWidth="1"
-          />
-          <path
-            d={FOOTER_RIGHT_BRACKET_PATH}
-            fill={spec.footerBracketColor}
-            stroke={spec.footerBorderColor}
-            strokeOpacity="0.65"
-            strokeWidth="1"
-          />
-          <path
-            d={FOOTER_TRAPEZOID_PATH}
-            fill={footerFill}
-            stroke={spec.footerBorderColor}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
-          <text
-            x="110"
-            y="310.5"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={footerTextFill}
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: footerLabel.length > 9 ? '12.5px' : '14.5px',
-              letterSpacing: '0.05em',
-            }}
-          >
-            {footerLabel}
-          </text>
-        </g>
-      </svg>
+            {/* Spacious, Ultra-Legible Player Name Above Glowing Divider */}
+            <g style={liteChrome ? undefined : TEXT_SHADOW}>
+              {nameFirstLine ? (
+                <>
+                  <text
+                    x="110"
+                    y="207"
+                    textAnchor="middle"
+                    fill={spec.nameColor}
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 800,
+                      fontSize: `${textSizes.first}px`,
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    {nameFirstLine}
+                  </text>
+                  <text
+                    x="110"
+                    y="239"
+                    textAnchor="middle"
+                    fill={spec.nameColor}
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 900,
+                      fontSize: `${textSizes.main}px`,
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    {nameMainLine}
+                  </text>
+                </>
+              ) : (
+                <text
+                  x="110"
+                  y="229"
+                  textAnchor="middle"
+                  fill={spec.nameColor}
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: `${textSizes.main}px`,
+                    letterSpacing: '0.01em',
+                  }}
+                >
+                  {nameMainLine}
+                </text>
+              )}
+            </g>
 
-      {/* Top-Left Crisp National Flag */}
-      <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
-        <CountryFlag
-          nationality={card.nationality}
-          size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
-          className="!w-full !h-full"
-          loading={compact || deferImages ? 'lazy' : undefined}
-          decoding={compact || deferImages ? 'async' : undefined}
-        />
-      </div>
+            {/* Glowing Tapered Metallic Horizontal Divider Bar */}
+            <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#divider-${uid})`} />
+
+            {/* Bold Uppercase Club Name */}
+            <text
+              x="110"
+              y="273"
+              textAnchor="middle"
+              fill={spec.clubColor}
+              style={{
+                ...(liteChrome ? undefined : TEXT_SHADOW),
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: `${textSizes.club}px`,
+                letterSpacing: '0.04em',
+              }}
+            >
+              {upperClub}
+            </text>
+
+            {/* Iconic Bottom Beveled Metallic Trapezoid Plate + Flanking Shoulder Brackets */}
+            <g>
+              <path
+                d={FOOTER_LEFT_BRACKET_PATH}
+                fill={spec.footerBracketColor}
+                stroke={spec.footerBorderColor}
+                strokeOpacity="0.65"
+                strokeWidth="1"
+              />
+              <path
+                d={FOOTER_RIGHT_BRACKET_PATH}
+                fill={spec.footerBracketColor}
+                stroke={spec.footerBorderColor}
+                strokeOpacity="0.65"
+                strokeWidth="1"
+              />
+              <path
+                d={FOOTER_TRAPEZOID_PATH}
+                fill={footerFill}
+                stroke={spec.footerBorderColor}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+              <text
+                x="110"
+                y="310.5"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={footerTextFill}
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 900,
+                  fontSize: footerLabel.length > 9 ? '12.5px' : '14.5px',
+                  letterSpacing: '0.05em',
+                }}
+              >
+                {footerLabel}
+              </text>
+            </g>
+          </svg>
+
+          {/* Top-Left Crisp National Flag */}
+          <div className={`absolute ${spec.wideCorners ? 'left-[10.6%]' : 'left-[8.2%]'} top-[6%] w-[21.8%] aspect-[3/2] z-20 rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)] flex items-center pointer-events-none`}>
+            <CountryFlag
+              nationality={card.nationality}
+              size={pitchSize ? 'sm' : compact ? 'sm' : 'md'}
+              className="!w-full !h-full"
+              loading={compact || deferImages ? 'lazy' : undefined}
+              decoding={compact || deferImages ? 'async' : undefined}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 
@@ -1426,7 +1452,7 @@ export const PositionDeckStack: React.FC<PositionDeckStackProps> = ({
   onDraw,
 }) => {
   const canDraw = !disabled && remaining > 0;
-  const displayPos = position === 'ATK' ? 'ATT' : position;
+  const displayPos = usePositionLabel()(position);
   return (
     <DeckCardBack
       variant={position}
@@ -1474,12 +1500,14 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const upperClub = card.club.trim().toUpperCase();
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
+  const cricketPlayer = getCricketPlayer(card);
+
   const WrapperTag: 'button' | 'div' = interactive ? 'button' : 'div';
   const wrapperProps = interactive
     ? {
         type: 'button' as const,
         onClick,
-        title: `Hot Player: ${card.name} (#${shirtNumber} · ${card.club}) · Click for Hot Player & Rules`,
+        title: `Hot Player: ${card.name} (${cricketPlayer ? '' : `#${shirtNumber} · `}${card.club}) · Click for Hot Player & Rules`,
       }
     : {};
 
@@ -1523,355 +1551,367 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
         />
       )}
 
-      {/* Precision Vector Championship Special Bust-Fade Card */}
-      <svg
-        viewBox="0 0 220 330"
-        preserveAspectRatio="none"
-        className="relative z-10 w-full h-full pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`sp-outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="38%" stopColor="#C084FC" />
-            <stop offset="70%" stopColor="#FDE047" />
-            <stop offset="100%" stopColor="#7E22CE" />
-          </linearGradient>
-
-          <linearGradient id={`sp-interior-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#7C3AED" />
-            <stop offset="56%" stopColor="#3B0764" />
-            <stop offset="100%" stopColor="#140328" />
-          </linearGradient>
-
-          <linearGradient id={`lower-base-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#3B0764" stopOpacity="0.68" />
-            <stop offset="32%" stopColor="#140328" stopOpacity="0.93" />
-            <stop offset="100%" stopColor="#0C021A" stopOpacity="0.99" />
-          </linearGradient>
-
-          <radialGradient id={`sp-mist-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#4C1D95" stopOpacity="0.82" />
-            <stop offset="60%" stopColor="#4C1D95" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#4C1D95" stopOpacity="0" />
-          </radialGradient>
-
-          <linearGradient id={`wing-l-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="100%" stopColor="#9333EA" />
-          </linearGradient>
-          <linearGradient id={`wing-r-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="100%" stopColor="#9333EA" />
-          </linearGradient>
-
-          <linearGradient id={`sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FEF08A" stopOpacity="0" />
-            <stop offset="50%" stopColor="#FEF08A" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#FEF08A" stopOpacity="0" />
-          </linearGradient>
-
-          <linearGradient id={`sp-jersey-${uid}`} x1="18%" y1="4%" x2="86%" y2="96%">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="36%" stopColor="#F97316" />
-            <stop offset="78%" stopColor="#DC2626" />
-            <stop offset="100%" stopColor="#7F1D1D" />
-          </linearGradient>
-
-          <radialGradient id={`sp-jgloss-${uid}`} cx="46%" cy="28%" r="56%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.38" />
-            <stop offset="58%" stopColor="#FFFFFF" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
-          </radialGradient>
-
-          <pattern id={`sp-knit-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
-            <path d="M 0 3 L 3 0 L 6 3 L 3 6 Z" fill="none" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="0.6" />
-          </pattern>
-
-          <linearGradient id={`sp-bust-fade-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="68%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="84%" stopColor="#FFFFFF" stopOpacity="0.45" />
-            <stop offset="96%" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </linearGradient>
-          <mask id={`sp-bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="60" width="200" height="130">
-            <rect x="10" y="60" width="200" height="130" fill={`url(#sp-bust-fade-grad-${uid})`} />
-          </mask>
-
-          <linearGradient id={`sp-footer-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="100%" stopColor="#F59E0B" />
-          </linearGradient>
-
-          <linearGradient id={`sp-divider-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FACC15" stopOpacity="0.25" />
-            <stop offset="22%" stopColor="#FDE047" stopOpacity="0.95" />
-            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="78%" stopColor="#FDE047" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#FACC15" stopOpacity="0.25" />
-          </linearGradient>
-
-          <clipPath id={`sp-clip-inner-${uid}`}>
-            <rect x="12" y="12" width="196" height="306" rx="11.5" />
-          </clipPath>
-
-          <clipPath id={`sp-clip-jersey-${uid}`}>
-            <path d={BUST_JERSEY_PATH} />
-          </clipPath>
-        </defs>
-
-        {/* Outer Rounded Metallic Frame */}
-        <rect
-          x="2"
-          y="2"
-          width="216"
-          height="326"
-          rx="18"
-          fill={`url(#sp-outer-${uid})`}
-          stroke="#FEF08A"
-          strokeWidth="2.2"
-        />
-
-        {/* Recessed Dark Metallic Channel */}
-        <rect
-          x="7.5"
-          y="7.5"
-          width="205"
-          height="315"
-          rx="14"
-          fill="none"
-          stroke="#260544"
-          strokeWidth="2.8"
-          strokeOpacity="0.88"
-        />
-
-        {/* Interior Illuminated Stadium Face */}
-        <g clipPath={`url(#sp-clip-inner-${uid})`}>
-          <rect x="10" y="10" width="200" height="310" fill={`url(#sp-interior-${uid})`} />
-          <StadiumBustBackdrop
-            uid={uid}
-            glowColor="#FEF08A"
-            facetColor="#FEF9C3"
-            lowerWingStops={['#FDE047', '#9333EA']}
-            borderAccent="#FDE047"
-            showSparkles
-            sparkleColor="#FEF9C3"
+      {cricketPlayer ? (
+        <div className="relative z-10">
+          <CricketTradingCard
+            player={cricketPlayer}
+            plate={{ label: 'HOT PLAYER', fill: '#F59E0B', color: '#271102' }}
+            highlight="#FEF08A"
           />
-        </g>
+        </div>
+      ) : (
+        <>
+          {/* Precision Vector Championship Special Bust-Fade Card */}
+          <svg
+            viewBox="0 0 220 330"
+            preserveAspectRatio="none"
+            className="relative z-10 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={`sp-outer-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FEF08A" />
+                <stop offset="38%" stopColor="#C084FC" />
+                <stop offset="70%" stopColor="#FDE047" />
+                <stop offset="100%" stopColor="#7E22CE" />
+              </linearGradient>
 
-        {/* Crisp Inner Metallic Rim */}
-        <rect
-          x="12"
-          y="12"
-          width="196"
-          height="306"
-          rx="11.5"
-          fill="none"
-          stroke="#FDE047"
-          strokeWidth="1.6"
-          strokeOpacity="0.92"
-        />
+              <linearGradient id={`sp-interior-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor="#7C3AED" />
+                <stop offset="56%" stopColor="#3B0764" />
+                <stop offset="100%" stopColor="#140328" />
+              </linearGradient>
 
-        {/* Edge Specular Frame Highlights */}
-        <line x1="4.5" y1="36" x2="4.5" y2="128" stroke="#FFFFFF" strokeOpacity="0.62" strokeWidth="1.4" strokeLinecap="round" />
-        <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.4" strokeLinecap="round" />
+              <linearGradient id={`lower-base-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor="#3B0764" stopOpacity="0.68" />
+                <stop offset="32%" stopColor="#140328" stopOpacity="0.93" />
+                <stop offset="100%" stopColor="#0C021A" stopOpacity="0.99" />
+              </linearGradient>
 
-        {/* Zoomed-In Special Hot Player Bust Jersey with Smooth Bottom Fade-Out */}
-        <g mask={`url(#sp-bust-fade-mask-${uid})`}>
-          <JerseyShadow />
-          <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
-          <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
+              <radialGradient id={`sp-mist-${uid}`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#4C1D95" stopOpacity="0.82" />
+                <stop offset="60%" stopColor="#4C1D95" stopOpacity="0.34" />
+                <stop offset="100%" stopColor="#4C1D95" stopOpacity="0" />
+              </radialGradient>
 
-          <g clipPath={`url(#sp-clip-jersey-${uid})`}>
-            <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
+              <linearGradient id={`wing-l-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FDE047" />
+                <stop offset="100%" stopColor="#9333EA" />
+              </linearGradient>
+              <linearGradient id={`wing-r-${uid}`} x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FDE047" />
+                <stop offset="100%" stopColor="#9333EA" />
+              </linearGradient>
 
-            <g fill="#7F1D1D" opacity="0.28">
-              <polygon points="8,162 152,44 170,44 8,180" />
-              <polygon points="44,196 196,68 214,68 62,196" />
-              <polygon points="98,196 214,100 228,100 116,196" />
+              <linearGradient id={`sheen-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FEF08A" stopOpacity="0" />
+                <stop offset="50%" stopColor="#FEF08A" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#FEF08A" stopOpacity="0" />
+              </linearGradient>
+
+              <linearGradient id={`sp-jersey-${uid}`} x1="18%" y1="4%" x2="86%" y2="96%">
+                <stop offset="0%" stopColor="#FEF08A" />
+                <stop offset="36%" stopColor="#F97316" />
+                <stop offset="78%" stopColor="#DC2626" />
+                <stop offset="100%" stopColor="#7F1D1D" />
+              </linearGradient>
+
+              <radialGradient id={`sp-jgloss-${uid}`} cx="46%" cy="28%" r="56%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.38" />
+                <stop offset="58%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
+              </radialGradient>
+
+              <pattern id={`sp-knit-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
+                <path d="M 0 3 L 3 0 L 6 3 L 3 6 Z" fill="none" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="0.6" />
+              </pattern>
+
+              <linearGradient id={`sp-bust-fade-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="68%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="84%" stopColor="#FFFFFF" stopOpacity="0.45" />
+                <stop offset="96%" stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <mask id={`sp-bust-fade-mask-${uid}`} maskUnits="userSpaceOnUse" x="10" y="60" width="200" height="130">
+                <rect x="10" y="60" width="200" height="130" fill={`url(#sp-bust-fade-grad-${uid})`} />
+              </mask>
+
+              <linearGradient id={`sp-footer-${uid}`} x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stopColor="#FEF08A" />
+                <stop offset="100%" stopColor="#F59E0B" />
+              </linearGradient>
+
+              <linearGradient id={`sp-divider-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#FACC15" stopOpacity="0.25" />
+                <stop offset="22%" stopColor="#FDE047" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="78%" stopColor="#FDE047" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#FACC15" stopOpacity="0.25" />
+              </linearGradient>
+
+              <clipPath id={`sp-clip-inner-${uid}`}>
+                <rect x="12" y="12" width="196" height="306" rx="11.5" />
+              </clipPath>
+
+              <clipPath id={`sp-clip-jersey-${uid}`}>
+                <path d={BUST_JERSEY_PATH} />
+              </clipPath>
+            </defs>
+
+            {/* Outer Rounded Metallic Frame */}
+            <rect
+              x="2"
+              y="2"
+              width="216"
+              height="326"
+              rx="18"
+              fill={`url(#sp-outer-${uid})`}
+              stroke="#FEF08A"
+              strokeWidth="2.2"
+            />
+
+            {/* Recessed Dark Metallic Channel */}
+            <rect
+              x="7.5"
+              y="7.5"
+              width="205"
+              height="315"
+              rx="14"
+              fill="none"
+              stroke="#260544"
+              strokeWidth="2.8"
+              strokeOpacity="0.88"
+            />
+
+            {/* Interior Illuminated Stadium Face */}
+            <g clipPath={`url(#sp-clip-inner-${uid})`}>
+              <rect x="10" y="10" width="200" height="310" fill={`url(#sp-interior-${uid})`} />
+              <StadiumBustBackdrop
+                uid={uid}
+                glowColor="#FEF08A"
+                facetColor="#FEF9C3"
+                lowerWingStops={['#FDE047', '#9333EA']}
+                borderAccent="#FDE047"
+                showSparkles
+                sparkleColor="#FEF9C3"
+              />
             </g>
 
-            {/* Sleeve Cuffs + Gold Piping */}
-            <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
-            <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
-            <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
-            <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
-
-            <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
-            <path
-              d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+            {/* Crisp Inner Metallic Rim */}
+            <rect
+              x="12"
+              y="12"
+              width="196"
+              height="306"
+              rx="11.5"
               fill="none"
-              stroke="#000000"
-              strokeOpacity="0.25"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+              stroke="#FDE047"
+              strokeWidth="1.6"
+              strokeOpacity="0.92"
             />
-          </g>
 
-          <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
-          <path
-            d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
-            fill="none"
-            stroke="#1E0536"
-            strokeWidth="6.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
-            fill="none"
-            stroke="#FEF08A"
-            strokeOpacity="0.92"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
-        </g>
+            {/* Edge Specular Frame Highlights */}
+            <line x1="4.5" y1="36" x2="4.5" y2="128" stroke="#FFFFFF" strokeOpacity="0.62" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="215.5" y1="184" x2="215.5" y2="286" stroke="#FFFFFF" strokeOpacity="0.52" strokeWidth="1.4" strokeLinecap="round" />
 
-        <text
-          x="110"
-          y="153"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          stroke="#1E0536"
-          strokeWidth="5.6"
-          paintOrder="stroke fill"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 900,
-            fontSize: shirtNumber >= 10 ? '52px' : '64px',
-            letterSpacing: '-0.03em',
-          }}
-        >
-          {shirtNumber}
-        </text>
+            {/* Zoomed-In Special Hot Player Bust Jersey with Smooth Bottom Fade-Out */}
+            <g mask={`url(#sp-bust-fade-mask-${uid})`}>
+              <JerseyShadow />
+              <path d="M 82 69 Q 110 62 138 69 L 110 96 Z" fill="#1E0536" />
+              <path d={BUST_JERSEY_PATH} fill={`url(#sp-jersey-${uid})`} />
 
-        {/* Soft Mist Blend Over Bottom Bust Fade */}
-        <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#sp-mist-${uid})`} />
+              <g clipPath={`url(#sp-clip-jersey-${uid})`}>
+                <rect x="14" y="64" width="192" height="126" fill={`url(#sp-knit-${uid})`} />
 
-        {/* Top-Right Clean Bold Position */}
-        <g style={TEXT_SHADOW}>
-          <text
-            x="197"
-            y="47.5"
-            textAnchor="end"
-            fill="#FFFFFF"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {positionCode}
-          </text>
-        </g>
+                <g fill="#7F1D1D" opacity="0.28">
+                  <polygon points="8,162 152,44 170,44 8,180" />
+                  <polygon points="44,196 196,68 214,68 62,196" />
+                  <polygon points="98,196 214,100 228,100 116,196" />
+                </g>
 
-        {/* Spacious, Ultra-Legible Player Name */}
-        <g style={TEXT_SHADOW}>
-          {nameFirstLine ? (
-            <>
+                {/* Sleeve Cuffs + Gold Piping */}
+                <path d="M 14 136 L 54 152 L 49 165 L 10 149 Z" fill="#1E0536" />
+                <path d="M 17 135 L 54 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+                <path d="M 206 136 L 166 152 L 171 165 L 210 149 Z" fill="#1E0536" />
+                <path d="M 203 135 L 166 150" fill="none" stroke="#FEF08A" strokeWidth="1.3" opacity="0.92" />
+
+                <rect x="14" y="64" width="192" height="126" fill={`url(#sp-jgloss-${uid})`} />
+                <path
+                  d="M 62 134 Q 78 144 83 160 M 158 134 Q 142 144 137 160"
+                  fill="none"
+                  stroke="#000000"
+                  strokeOpacity="0.25"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              </g>
+
+              <path d={BUST_JERSEY_PATH} fill="none" stroke="#1E0536" strokeOpacity="0.45" strokeWidth="1.2" />
+              <path
+                d="M 81 68 Q 95 86 110 97 Q 125 86 139 68"
+                fill="none"
+                stroke="#1E0536"
+                strokeWidth="6.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 84 68 Q 97 84 110 94 Q 123 84 136 68"
+                fill="none"
+                stroke="#FEF08A"
+                strokeOpacity="0.92"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </g>
+
+            <text
+              x="110"
+              y="153"
+              textAnchor="middle"
+              fill="#FFFFFF"
+              stroke="#1E0536"
+              strokeWidth="5.6"
+              paintOrder="stroke fill"
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 900,
+                fontSize: shirtNumber >= 10 ? '52px' : '64px',
+                letterSpacing: '-0.03em',
+              }}
+            >
+              {shirtNumber}
+            </text>
+
+            {/* Soft Mist Blend Over Bottom Bust Fade */}
+            <ellipse cx="110" cy="180" rx="84" ry="18" fill={`url(#sp-mist-${uid})`} />
+
+            {/* Top-Right Clean Bold Position */}
+            <g style={TEXT_SHADOW}>
               <text
-                x="110"
-                y="207"
-                textAnchor="middle"
-                fill="#FFFFFF"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 800,
-                  fontSize: `${textSizes.first}px`,
-                  letterSpacing: '0.05em',
-                }}
-              >
-                {nameFirstLine}
-              </text>
-              <text
-                x="110"
-                y="239"
-                textAnchor="middle"
+                x="197"
+                y="47.5"
+                textAnchor="end"
                 fill="#FFFFFF"
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 900,
-                  fontSize: `${textSizes.main}px`,
-                  letterSpacing: '0.01em',
+                  fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
+                  letterSpacing: '-0.01em',
                 }}
               >
-                {nameMainLine}
+                {positionCode}
               </text>
-            </>
-          ) : (
+            </g>
+
+            {/* Spacious, Ultra-Legible Player Name */}
+            <g style={TEXT_SHADOW}>
+              {nameFirstLine ? (
+                <>
+                  <text
+                    x="110"
+                    y="207"
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 800,
+                      fontSize: `${textSizes.first}px`,
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    {nameFirstLine}
+                  </text>
+                  <text
+                    x="110"
+                    y="239"
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontWeight: 900,
+                      fontSize: `${textSizes.main}px`,
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    {nameMainLine}
+                  </text>
+                </>
+              ) : (
+                <text
+                  x="110"
+                  y="229"
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: `${textSizes.main}px`,
+                    letterSpacing: '0.01em',
+                  }}
+                >
+                  {nameMainLine}
+                </text>
+              )}
+            </g>
+
+            {/* Glowing Horizontal Divider Bar */}
+            <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#sp-divider-${uid})`} />
+
+            {/* Club Name */}
             <text
               x="110"
-              y="229"
+              y="273"
               textAnchor="middle"
               fill="#FFFFFF"
               style={{
+                ...TEXT_SHADOW,
                 fontFamily: 'var(--font-display)',
-                fontWeight: 900,
-                fontSize: `${textSizes.main}px`,
-                letterSpacing: '0.01em',
+                fontWeight: 800,
+                fontSize: `${textSizes.club}px`,
+                letterSpacing: '0.04em',
               }}
             >
-              {nameMainLine}
+              {upperClub}
             </text>
-          )}
-        </g>
 
-        {/* Glowing Horizontal Divider Bar */}
-        <rect x="36" y="249" width="148" height="2.8" rx="1.4" fill={`url(#sp-divider-${uid})`} />
+            {/* Flanked Bottom Golden SPECIAL Trapezoid Plate */}
+            <g>
+              <path d={FOOTER_LEFT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
+              <path d={FOOTER_RIGHT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
+              <path
+                d={FOOTER_TRAPEZOID_PATH}
+                fill={`url(#sp-footer-${uid})`}
+                stroke="#FFFBEB"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
+              <text
+                x="110"
+                y="310.5"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#231002"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 900,
+                  fontSize: '13.5px',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                HOT PLAYER
+              </text>
+            </g>
+          </svg>
 
-        {/* Club Name */}
-        <text
-          x="110"
-          y="273"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          style={{
-            ...TEXT_SHADOW,
-            fontFamily: 'var(--font-display)',
-            fontWeight: 800,
-            fontSize: `${textSizes.club}px`,
-            letterSpacing: '0.04em',
-          }}
-        >
-          {upperClub}
-        </text>
-
-        {/* Flanked Bottom Golden SPECIAL Trapezoid Plate */}
-        <g>
-          <path d={FOOTER_LEFT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
-          <path d={FOOTER_RIGHT_BRACKET_PATH} fill="#B45309" stroke="#FEF08A" strokeOpacity="0.65" strokeWidth="1" />
-          <path
-            d={FOOTER_TRAPEZOID_PATH}
-            fill={`url(#sp-footer-${uid})`}
-            stroke="#FFFBEB"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <line x1="56" y1="298.4" x2="164" y2="298.4" stroke="#FFFFFF" strokeOpacity="0.72" strokeWidth="1.1" />
-          <text
-            x="110"
-            y="310.5"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill="#231002"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 900,
-              fontSize: '13.5px',
-              letterSpacing: '0.06em',
-            }}
-          >
-            HOT PLAYER
-          </text>
-        </g>
-      </svg>
-
-      {/* Top-Left Crisp National Flag */}
-      <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
-        <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
-      </div>
+          {/* Top-Left Crisp National Flag */}
+          <div className="pointer-events-none absolute z-20 left-[10.6%] top-[6%] w-[21.8%] aspect-[3/2] rounded-[2px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.58)]">
+            <CountryFlag nationality={card.nationality} size="sm" className="!w-full !h-full" />
+          </div>
+        </>
+      )}
     </WrapperTag>
   );
 };

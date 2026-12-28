@@ -1,3 +1,4 @@
+import { CRICKET_IPL_PLAYERS, CRICKET_LEGENDS, CRICKET_NATIONAL_PLAYERS } from './cricketPlayers.ts';
 import type { SharedSportModeId } from './sportsConfig.ts';
 
 /**
@@ -36,8 +37,6 @@ export interface CricketPowerCardDef {
   surfaceClass: string;
 }
 
-export type CricketOrderId = 'TOP' | 'MIDDLE' | 'LOWER';
-
 export interface CricketRoleDef {
   /** Short code on the player card. */
   code: string;
@@ -46,18 +45,9 @@ export interface CricketRoleDef {
   accentColor: string;
 }
 
-export interface CricketOrderDef {
-  id: CricketOrderId;
-  label: string;
-  /** The role each spot takes, left to right in batting order. */
-  roles: readonly CricketRole[];
-}
-
-export interface CricketLineupSlot {
-  /** Batting position, 1 to 11. */
-  number: number;
-  order: CricketOrderId;
+export interface CricketLineupRow {
   role: CricketRole;
+  count: number;
 }
 
 interface CricketCatalogPlayerBase {
@@ -71,7 +61,7 @@ interface CricketCatalogPlayerBase {
   source: 'catalog' | 'live';
 }
 
-/** Same ranks and points as soccer. Only a player retired from their league's cricket can be a Legend. */
+/** Same ranks and points as soccer. Only a player retired from Tests, ODIs, T20Is and the IPL can be a Legend. */
 export type CricketCatalogPlayer = CricketCatalogPlayerBase &
   (
     | { tier: 'LEGEND'; tierPoints: 10; retired: true }
@@ -133,10 +123,10 @@ export const CRICKET_MODE_IDS: readonly SharedSportModeId[] = [
 ] as const;
 
 export const CRICKET_ROLES: Readonly<Record<CricketRole, CricketRoleDef>> = {
-  BAT: { code: 'BAT', label: 'Batsman', plural: 'Batsmen', accentColor: '#FFD23F' },
   WK: { code: 'WK', label: 'Wicketkeeper', plural: 'Wicketkeeper', accentColor: '#7DD3FC' },
-  ALL: { code: 'AR', label: 'All-rounder', plural: 'All-rounders', accentColor: '#5EEAD4' },
-  BOWL: { code: 'BOWL', label: 'Bowler', plural: 'Bowlers', accentColor: '#D8B4FE' },
+  BAT: { code: 'BAT', label: 'Batsman', plural: 'Batsmen', accentColor: '#FFD23F' },
+  ALL: { code: 'AR', label: 'All-rounder', plural: 'All-rounders', accentColor: '#C6A0FF' },
+  BOWL: { code: 'BOWL', label: 'Bowler', plural: 'Bowlers', accentColor: '#5EEAD4' },
 };
 
 const IPL_TEAM_CODES: Readonly<Record<string, string>> = {
@@ -158,16 +148,13 @@ export function getCricketTeamLabel(player: Pick<CricketCatalogPlayer, 'league' 
   return `${player.country} | ${IPL_TEAM_CODES[player.iplTeam] ?? player.iplTeam}`;
 }
 
-/** The XI by batting order. Change a role here and the pitch and the role counts follow. */
-export const CRICKET_BATTING_ORDER: readonly CricketOrderDef[] = [
-  { id: 'TOP', label: 'Top order', roles: ['BAT', 'BAT', 'BAT'] },
-  { id: 'MIDDLE', label: 'Middle order', roles: ['BAT', 'WK', 'ALL', 'ALL'] },
-  { id: 'LOWER', label: 'Lower order', roles: ['BOWL', 'BOWL', 'BOWL', 'BOWL'] },
+/** The XI on the pitch, top row first. Every cricket squad has this shape. */
+export const CRICKET_LINEUP: readonly CricketLineupRow[] = [
+  { role: 'WK', count: 1 },
+  { role: 'BAT', count: 4 },
+  { role: 'ALL', count: 2 },
+  { role: 'BOWL', count: 4 },
 ];
-
-export const CRICKET_LINEUP_SLOTS: readonly CricketLineupSlot[] = CRICKET_BATTING_ORDER.flatMap((order) =>
-  order.roles.map((role) => ({ order: order.id, role }))
-).map((slot, index) => ({ ...slot, number: index + 1 }));
 
 /**
  * The three Cricket power cards defined for launch design.
@@ -247,50 +234,61 @@ export function isAsianCricketCountry(country: string | null | undefined): boole
   return ASIAN_CRICKET_COUNTRIES.has(country.trim().toLowerCase());
 }
 
-/**
- * Curated fallback roster covering International & IPL stars. IPL clubs are the 2027 squads.
- * Used when CRICKET_API_KEY is absent or upstream rate-limits.
- */
-export const CRICKET_CATALOG_PLAYERS: readonly CricketCatalogPlayer[] = [
-  { id: 'cric-intl-1', name: 'Virat Kohli', country: 'India', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-2', name: 'Jasprit Bumrah', country: 'India', isAsian: true, league: 'INTERNATIONAL', role: 'BOWL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-3', name: 'Rohit Sharma', country: 'India', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-4', name: 'Pat Cummins', country: 'Australia', isAsian: false, league: 'INTERNATIONAL', role: 'BOWL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-5', name: 'Joe Root', country: 'England', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-6', name: 'Kane Williamson', country: 'New Zealand', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'LEGEND', tierPoints: 10, retired: true, source: 'catalog' },
-  { id: 'cric-intl-7', name: 'Babar Azam', country: 'Pakistan', isAsian: true, league: 'INTERNATIONAL', role: 'BAT', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-8', name: 'Shaheen Afridi', country: 'Pakistan', isAsian: true, league: 'INTERNATIONAL', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-9', name: 'Rashid Khan', country: 'Afghanistan', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-10', name: 'Ben Stokes', country: 'England', isAsian: false, league: 'INTERNATIONAL', role: 'ALL', tier: 'LEGEND', tierPoints: 10, retired: true, source: 'catalog' },
-  { id: 'cric-intl-11', name: 'Kagiso Rabada', country: 'South Africa', isAsian: false, league: 'INTERNATIONAL', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-12', name: 'Mohammad Rizwan', country: 'Pakistan', isAsian: true, league: 'INTERNATIONAL', role: 'WK', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-13', name: 'Wanindu Hasaranga', country: 'Sri Lanka', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-14', name: 'Shakib Al Hasan', country: 'Bangladesh', isAsian: true, league: 'INTERNATIONAL', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-intl-15', name: 'Jos Buttler', country: 'England', isAsian: false, league: 'INTERNATIONAL', role: 'WK', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-intl-16', name: 'Travis Head', country: 'Australia', isAsian: false, league: 'INTERNATIONAL', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-1', name: 'MS Dhoni', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Chennai Super Kings', role: 'WK', tier: 'LEGEND', tierPoints: 10, retired: true, source: 'catalog' },
-  { id: 'cric-ipl-2', name: 'Hardik Pandya', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Punjab Kings', role: 'ALL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-3', name: 'Suryakumar Yadav', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Mumbai Indians', role: 'BAT', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-4', name: 'Ravindra Jadeja', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Rajasthan Royals', role: 'ALL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-5', name: 'Rishabh Pant', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Delhi Capitals', role: 'WK', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-6', name: 'Shubman Gill', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Gujarat Titans', role: 'BAT', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-7', name: 'Sanju Samson', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Chennai Super Kings', role: 'WK', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-8', name: 'Sunil Narine', country: 'West Indies', isAsian: false, league: 'IPL', iplTeam: 'Kolkata Knight Riders', role: 'ALL', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-9', name: 'Andre Russell', country: 'West Indies', isAsian: false, league: 'IPL', iplTeam: 'Kolkata Knight Riders', role: 'ALL', tier: 'LEGEND', tierPoints: 10, retired: true, source: 'catalog' },
-  { id: 'cric-ipl-10', name: 'Heinrich Klaasen', country: 'South Africa', isAsian: false, league: 'IPL', iplTeam: 'Sunrisers Hyderabad', role: 'WK', tier: 'ELITE', tierPoints: 7, source: 'catalog' },
-  { id: 'cric-ipl-11', name: 'Varun Chakravarthy', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Kolkata Knight Riders', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-12', name: 'Yashasvi Jaiswal', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Rajasthan Royals', role: 'BAT', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-13', name: 'Mohammed Siraj', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Gujarat Titans', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-14', name: 'Arshdeep Singh', country: 'India', isAsian: true, league: 'IPL', iplTeam: 'Mumbai Indians', role: 'BOWL', tier: 'GOLD', tierPoints: 5, source: 'catalog' },
-  { id: 'cric-ipl-15', name: 'Matheesha Pathirana', country: 'Sri Lanka', isAsian: true, league: 'IPL', iplTeam: 'Mumbai Indians', role: 'BOWL', tier: 'SILVER', tierPoints: 3, source: 'catalog' },
-  { id: 'cric-ipl-16', name: 'AB de Villiers', country: 'South Africa', isAsian: false, league: 'IPL', iplTeam: 'Royal Challengers Bengaluru', role: 'BAT', tier: 'LEGEND', tierPoints: 10, retired: true, source: 'catalog' },
-] as const;
+const TIER_POINTS = { BRONZE: 1, SILVER: 3, GOLD: 5, ELITE: 7 } as const;
 
-/** Fills each spot with the highest-tier unused catalog player of its role. A spot with nobody left stays empty. */
-export function buildCricketCatalogXI(league: CricketLeagueId): (CricketCatalogPlayer | null)[] {
-  const pool = CRICKET_CATALOG_PLAYERS.filter((p) => p.league === league).sort((a, b) => b.tierPoints - a.tierPoints);
-  return CRICKET_LINEUP_SLOTS.map(({ role }) => {
-    const index = pool.findIndex((p) => p.role === role);
-    return index < 0 ? null : pool.splice(index, 1)[0];
-  });
+const playerId = (league: CricketLeagueId, name: string) =>
+  `cric-${league === 'IPL' ? 'ipl' : 'intl'}-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+
+function buildCatalog(league: CricketLeagueId): CricketCatalogPlayer[] {
+  const legends = CRICKET_LEGENDS.filter((p) => (league === 'IPL' ? p.iplTeam : p.international !== false)).map(
+    (p): CricketCatalogPlayer => ({
+      id: playerId(league, p.name),
+      name: p.name,
+      country: p.country,
+      isAsian: isAsianCricketCountry(p.country),
+      league,
+      iplTeam: league === 'IPL' ? p.iplTeam : undefined,
+      role: p.role,
+      tier: 'LEGEND',
+      tierPoints: 10,
+      retired: true,
+      source: 'catalog',
+    })
+  );
+  const active = (league === 'IPL' ? CRICKET_IPL_PLAYERS : CRICKET_NATIONAL_PLAYERS).map(
+    (p): CricketCatalogPlayer => ({
+      id: playerId(league, p.name),
+      name: p.name,
+      country: p.country,
+      isAsian: isAsianCricketCountry(p.country),
+      league,
+      iplTeam: p.iplTeam,
+      role: p.role,
+      tier: p.tier,
+      tierPoints: TIER_POINTS[p.tier],
+      source: 'catalog',
+    })
+  );
+  return [...legends, ...active];
+}
+
+/** Every cricket player in the game. Also used when CRICKET_API_KEY is absent or upstream rate-limits. */
+export const CRICKET_CATALOG_PLAYERS: readonly CricketCatalogPlayer[] = [
+  ...buildCatalog('INTERNATIONAL'),
+  ...buildCatalog('IPL'),
+];
+
+/** An example XI: the best current players of each role, one entry for each spot of CRICKET_LINEUP. */
+/** One player of each rank, lowest first, for the pages that explain what a card is worth. */
+export function getCricketRankSamples(league: CricketLeagueId): CricketCatalogPlayer[] {
+  return (['BRONZE', 'SILVER', 'GOLD', 'ELITE', 'LEGEND'] as const).flatMap(
+    (tier) => CRICKET_CATALOG_PLAYERS.find((player) => player.league === league && player.tier === tier) ?? []
+  );
+}
+
+export function buildCricketCatalogXI(league: CricketLeagueId): CricketCatalogPlayer[] {
+  const active = CRICKET_CATALOG_PLAYERS.filter((p) => p.league === league && p.tier !== 'LEGEND').sort(
+    (a, b) => b.tierPoints - a.tierPoints
+  );
+  return CRICKET_LINEUP.flatMap(({ role, count }) => active.filter((p) => p.role === role).slice(0, count));
 }

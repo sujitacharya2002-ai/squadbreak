@@ -21,6 +21,8 @@ import {
 import { playCardDiscard, playCardPlace } from '../utils/soundFx';
 import { LobbyPage } from './LobbyPage';
 import { MultiplayerArena } from './MultiplayerArena';
+import { CRICKET_LEAGUE_NAMES } from '../data/cricketMatch';
+import { MatchSport } from './MatchSport';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
 
@@ -966,7 +968,17 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           </form>
         </Modal>
 
-        {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
+        {showRulebook && (
+          <MatchSport
+            league={
+              room.config.sport === 'cricket'
+                ? CRICKET_LEAGUE_NAMES[room.config.cricketLeague ?? 'INTERNATIONAL']
+                : null
+            }
+          >
+            <RulebookPage onClose={() => setShowRulebook(false)} />
+          </MatchSport>
+        )}
       </>
     );
   }

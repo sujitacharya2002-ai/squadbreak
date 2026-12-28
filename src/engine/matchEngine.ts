@@ -2,7 +2,8 @@ import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gd
 import { buildSingleLeagueMatchPool } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import type { PowerCardId } from '../data/powerCardsRegistry.ts';
-import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry.ts';
+import { isCricketLeague } from '../data/cricketMatch.ts';
+import { MATCH_POWER_CARDS } from '../data/powerCardsRegistry.ts';
 import {
   getCardRarityKey,
   getPlayerContinent,
@@ -171,7 +172,7 @@ export function scoreSinglePlayerSquad(params: {
   if (skipPowerEvals) {
     automaticDirectBonus = powerState.directBonusPointsTotal ?? 0;
   } else {
-    for (const def of POWER_CARDS_REGISTRY) {
+    for (const def of MATCH_POWER_CARDS) {
       if (def.category === 'BONUS') {
         const ev = powerEvals[def.id];
         if (ev && ev.conditionMet && ev.status !== 'UNAVAILABLE') {
@@ -1595,7 +1596,7 @@ export function createBalancedAuctionStartingXIs(params: {
 
   // Fallback helper only if a league has fewer cards in a position than required across all seats
   const fallbackStarters = shuffleWithRng(
-    buildSingleLeagueMatchPool('World League', false).filter(
+    buildSingleLeagueMatchPool(isCricketLeague(league) ? league : 'World League', false).filter(
       (c) =>
         !isLegendCard(c) &&
         c.athleteId !== specialId &&

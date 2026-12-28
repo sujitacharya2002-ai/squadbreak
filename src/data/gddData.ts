@@ -1,5 +1,6 @@
 import rawFc27Players from './fc27Players.json' with { type: 'json' };
 import rawFc27Legends from './fc27Legends.json' with { type: 'json' };
+import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS, CRICKET_XI } from './cricketMatch.ts';
 
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATK';
 export type CardTier = 'GOLDEN' | 'SILVER' | 'BRONZE' | 'LEGEND';
@@ -10,7 +11,10 @@ export type LeagueName =
   | 'La Liga'
   | 'Bundesliga'
   | 'Ligue 1'
-  | 'Champions League';
+  | 'Champions League'
+  // Cricket
+  | 'International'
+  | 'IPL';
 
 export interface RawFc27Record {
   id: number;
@@ -92,6 +96,8 @@ export const LEAGUE_HOME_NATION: Record<
   Bundesliga: { label: 'Germany', matches: ['Germany'] },
   'Ligue 1': { label: 'France', matches: ['France'] },
   'Champions League': null,
+  International: null,
+  IPL: null,
 };
 
 export const DOMESTIC_LEAGUE_HOME_NATIONS: Record<
@@ -482,6 +488,8 @@ export const LEAGUE_WINNER_CLUBS: Record<LeagueName, Set<string>> = {
     'Aston Villa',
   ]),
   'World League': new Set(),
+  International: new Set(),
+  IPL: new Set(),
 };
 
 export function isClubLeagueWinner(club: string, league: LeagueName): boolean {
@@ -816,6 +824,7 @@ function buildLeagueLegendsFromJson(): Record<LeagueName, PlayerCard[]> {
     'Serie A': byDomestic('Serie A'),
     'Champions League': uclLegends,
     'World League': [],
+    ...CRICKET_MATCH_LEGENDS,
   };
 }
 
@@ -917,7 +926,9 @@ export function getLeagueCatalog(league: LeagueName, includeLegends = false): Pl
 
   const rawList = activeRawRecords;
   const baseCards =
-    league === 'World League'
+    league === 'International' || league === 'IPL'
+      ? CRICKET_MATCH_CARDS[league]
+      : league === 'World League'
       ? rawList.map((r) => recordToCard(r, 'World League'))
       : league === 'Champions League'
       ? rawList.filter((r) => r.ucl === 1).map((r) => recordToCard(r, 'Champions League'))
@@ -1287,6 +1298,7 @@ export const FORMATIONS: FormationSpec[] = [
 
 export function resolveFormation(idOrCode?: string | null): FormationSpec {
   if (!idOrCode) return FORMATIONS[0];
+  if (idOrCode === CRICKET_XI.id || idOrCode === CRICKET_XI.code) return CRICKET_XI;
   const normalized = idOrCode.trim().toLowerCase();
   return (
     FORMATIONS.find(

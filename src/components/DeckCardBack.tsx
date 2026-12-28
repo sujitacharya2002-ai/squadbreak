@@ -1,5 +1,9 @@
 import React, { useId } from 'react';
+import { CRICKET_ROLES } from '../data/cricketConfig';
+import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
 import { Position } from '../data/gddData';
+import { CricketRoleIcon } from './CricketRoleIcon';
+import { useIsCricket } from './MatchSport';
 
 export type DeckBackVariant = Position | 'HIDDEN' | 'PICK';
 
@@ -132,6 +136,48 @@ const DECK_BACK_THEMES: Record<DeckBackVariant, DeckBackTheme> = {
   },
 };
 
+/** Deck colours in cricket: blue wicketkeeper, gold batsmen, purple all-rounders, teal bowlers. */
+const CRICKET_DECK_COLOURS: Record<Position, DeckBackTheme> = {
+  GK: DECK_BACK_THEMES.DEF,
+  DEF: DECK_BACK_THEMES.GK,
+  MID: {
+    ...DECK_BACK_THEMES.HIDDEN,
+    outerStops: ['#EBCBFF', '#9B3DF0', '#43108A'],
+    patternColor: '#D8B4FE',
+    accentColor: '#F6E6FF',
+    footerStops: ['#D8B4FE', '#7E22CE'],
+    footerTextColor: '#FFFFFF',
+    footerBorderColor: '#F6E6FF',
+  },
+  ATK: {
+    ...DECK_BACK_THEMES.ATK,
+    outerStops: ['#CCFBF1', '#14B8A6', '#0B5D55'],
+    outerStroke: '#CCFBF1',
+    innerStroke: '#2DD4BF',
+    interiorStops: ['#14A89A', '#0C7A70', '#064A44'],
+    patternColor: '#99F6E4',
+    accentColor: '#F0FDFA',
+    emblemFill: '#07564F',
+    footerStops: ['#5EEAD4', '#0D9488'],
+    footerTextColor: '#042F2E',
+    footerBorderColor: '#F0FDFA',
+    glowClass: 'from-teal-400/75 via-emerald-200/80 to-teal-600/75',
+    readyShadowClass:
+      'drop-shadow-[0_0_10px_rgba(20,184,166,0.6)] drop-shadow-[0_4px_8px_rgba(68,38,10,0.3)]',
+  },
+};
+
+function getDeckTheme(variant: DeckBackVariant, cricket: boolean): DeckBackTheme {
+  if (!cricket || variant === 'HIDDEN' || variant === 'PICK') return DECK_BACK_THEMES[variant];
+  const { code, label } = CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[variant]];
+  return {
+    ...CRICKET_DECK_COLOURS[variant],
+    shortCode: code,
+    fullLabel: label.toUpperCase(),
+    edgeLabel: `${code} DECK`,
+  };
+}
+
 const FACETED_OUTER_PATH =
   'M 9 4 H 211 L 216 9 V 321 L 211 326 H 9 L 4 321 V 9 Z';
 
@@ -173,7 +219,9 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
   onClick,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const theme = DECK_BACK_THEMES[variant];
+  const cricket = useIsCricket();
+  const theme = getDeckTheme(variant, cricket);
+  const cricketRole = cricket && variant !== 'HIDDEN' && variant !== 'PICK' ? CRICKET_ROLE_BY_POSITION[variant] : null;
   const isClickable = Boolean(onClick) && !disabled;
   const isEmpty = count !== undefined && count === 0;
 
@@ -414,7 +462,12 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
           />
 
           {/* Position / Hidden Thematic Symbol Behind Code */}
-          {variant === 'GK' && (
+          {cricketRole && (
+            <svg x="-40" y="-40" width="80" height="80" opacity="0.4">
+              <CricketRoleIcon role={cricketRole} />
+            </svg>
+          )}
+          {!cricketRole && variant === 'GK' && (
             <g opacity="0.28" stroke={theme.accentColor} fill="none" strokeWidth="2.4">
               <path d="M -28 24 V -18 H 28 V 24" />
               <line x1="-28" y1="-4" x2="28" y2="-4" strokeWidth="1.2" />
@@ -422,7 +475,7 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
               <line x1="10" y1="-18" x2="10" y2="24" strokeWidth="1.2" />
             </g>
           )}
-          {variant === 'DEF' && (
+          {!cricketRole && variant === 'DEF' && (
             <path
               d="M 0 -36 L 30 -24 V 2 C 30 20 18 32 0 40 C -18 32 -30 20 -30 2 V -24 Z"
               fill={theme.patternColor}
@@ -432,14 +485,14 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
               strokeWidth="2"
             />
           )}
-          {variant === 'MID' && (
+          {!cricketRole && variant === 'MID' && (
             <g opacity="0.32" stroke={theme.accentColor} fill="none" strokeWidth="2">
               <circle cx="0" cy="0" r="32" />
               <line x1="0" y1="-38" x2="0" y2="38" />
               <line x1="-38" y1="0" x2="38" y2="0" />
             </g>
           )}
-          {variant === 'ATK' && (
+          {!cricketRole && variant === 'ATK' && (
             <path
               d="M 0 -40 L 14 -10 L 38 0 L 14 10 L 0 40 L -14 10 L -38 0 L -14 -10 Z"
               fill={theme.patternColor}
@@ -478,7 +531,8 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
-              fontSize: variant === 'HIDDEN' ? '48px' : variant === 'PICK' ? '33px' : '38px',
+              fontSize:
+                variant === 'HIDDEN' ? '48px' : variant === 'PICK' ? '33px' : theme.shortCode.length > 3 ? '30px' : '38px',
               letterSpacing: variant === 'PICK' ? '0.06em' : '0.02em',
             }}
           >

@@ -1,7 +1,9 @@
 import type { FormationSpec, LeagueName, PlayerCard } from '../data/gddData.ts';
 import { getLeagueLegends } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
+import { isAsianCricketCountry } from '../data/cricketConfig.ts';
 import {
+  MATCH_POWER_CARDS,
   POWER_CARDS_REGISTRY,
   POWER_CARD_BY_ID,
   type PowerCardId,
@@ -85,10 +87,10 @@ export interface MatchPowerState {
 
 export function createInitialMatchPowerState(): MatchPowerState {
   const usageCounts = Object.fromEntries(
-    POWER_CARDS_REGISTRY.map((p) => [p.id, 0])
+    MATCH_POWER_CARDS.map((p) => [p.id, 0])
   ) as Record<PowerCardId, number>;
   const bonusPointsByCard = Object.fromEntries(
-    POWER_CARDS_REGISTRY.map((p) => [p.id, 0])
+    MATCH_POWER_CARDS.map((p) => [p.id, 0])
   ) as Record<PowerCardId, number>;
   return {
     activationsUsed: 0,
@@ -314,7 +316,7 @@ export function evaluateAllPowerCards(
   const results = {} as Record<PowerCardId, PowerCardEvaluation>;
   let autoBonusConsumed = 0;
 
-  for (const def of POWER_CARDS_REGISTRY) {
+  for (const def of MATCH_POWER_CARDS) {
     const usesCount = powerState.usageCounts[def.id] ?? 0;
     const accruedBonus = powerState.bonusPointsByCard[def.id] ?? 0;
     const isAllowedInMode = allowedSet.has(def.id);
@@ -430,6 +432,12 @@ export function evaluateAllPowerCards(
       case 'RISING_SUN': {
         conditionMet = !limits.enforceConditions || metrics.asiaCount >= 2;
         progressText = `${metrics.asiaCount}/2 Asia`;
+        break;
+      }
+      case 'ASIA': {
+        const asianCount = metrics.cards.filter((c) => isAsianCricketCountry(c.nationality)).length;
+        conditionMet = !limits.enforceConditions || asianCount >= 6;
+        progressText = `${asianCount}/6 Asia`;
         break;
       }
       case 'VIKINGS': {

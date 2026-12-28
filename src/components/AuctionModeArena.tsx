@@ -27,8 +27,7 @@ import {
   resolveFormation,
 } from '../data/gddData';
 import {
-  AUCTION_MODE_DEF,
-  MYSTERY_POWER_CARDS,
+  getMultiplayerSoccerModeDef,
 } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import {
@@ -78,6 +77,8 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { FormationRows } from './ArenaPanels';
+import { CricketGround } from './CricketPitch';
+import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { AUCTION_POWER_CARD_ART, SpecPowerTradingCard } from './PowerTradingCard';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
@@ -328,6 +329,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const [formationRevealed, setFormationRevealed] = useState<boolean>(false);
   const [isDrawingFormation, setIsDrawingFormation] = useState<boolean>(false);
   const [showMenuModal, setShowMenuModal] = useState<boolean>(false);
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
+  const teamWord = useTeamWord();
+  const modeDef = getMultiplayerSoccerModeDef('mode-auction', sm.league);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showResultsModal, setShowResultsModal] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -503,12 +508,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         }
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        setPreMatchStage('FORMATION');
+        // Every cricket squad has the same shape, so there is no formation to draw
+        setPreMatchStage(cricket ? 'RULES' : 'FORMATION');
       }
     } else {
       setPreMatchStage('NONE');
     }
-  }, [room.code, room.matchNumber, room.status, isLocalSolo, sm.league, sm.myFormationId]);
+  }, [room.code, room.matchNumber, room.status, isLocalSolo, sm.league, sm.myFormationId, cricket]);
 
   const handleDrawAuctionFormation = () => {
     if (isDrawingFormation || formationRevealed) return;
@@ -663,7 +669,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   );
 
   const restrictLegendsToLeague = shouldRestrictLegendsToSelectedLeague(
-    AUCTION_MODE_DEF,
+    modeDef,
     sm.league
   );
 
@@ -717,7 +723,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const myLiveScore = useMemo(
     () =>
       scoreSinglePlayerSquad({
-        mode: AUCTION_MODE_DEF,
+        mode: modeDef,
         league: sm.league,
         pitchSlots: sm.myPitchSlots,
         formation: myFormationSpec,
@@ -749,7 +755,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     () =>
       inspectedRevealed
         ? scoreSinglePlayerSquad({
-            mode: AUCTION_MODE_DEF,
+            mode: modeDef,
             league: sm.league,
             pitchSlots: displayedSlots,
             formation: displayedFormation,
@@ -817,7 +823,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       const slotKey = `${incomingPos}-${idx}`;
       const nextSlots = { ...sm.myPitchSlots, [slotKey]: activeLot.player };
       const nextScored = scoreSinglePlayerSquad({
-        mode: AUCTION_MODE_DEF,
+        mode: modeDef,
         league: sm.league,
         pitchSlots: nextSlots,
         formation: myFormationSpec,
@@ -923,14 +929,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   });
 
   const activeRuleForIntro: RuleCardSpec = {
-    id: AUCTION_MODE_DEF.id,
-    title: AUCTION_MODE_DEF.title,
-    shortTag: AUCTION_MODE_DEF.category,
+    id: modeDef.id,
+    title: modeDef.title,
+    shortTag: modeDef.category,
     category: 'Balance',
-    description: AUCTION_MODE_DEF.winningConditionSummary,
+    description: modeDef.winningConditionSummary,
     bonusPoints: 20,
     penaltyPoints: 20,
-    predicateJson: AUCTION_MODE_DEF.id,
+    predicateJson: modeDef.id,
     evaluate: () => ({
       passed: myLiveScore.objectiveEval.allPassed,
       progress: `${mySquadPoints}/${targetPoints} PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`,
@@ -954,7 +960,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           const scored = breakdown
             ? null
             : scoreSinglePlayerSquad({
-                mode: AUCTION_MODE_DEF,
+                mode: modeDef,
                 league: sm.league,
                 pitchSlots: seatSlots,
                 formation: seatFormation,
@@ -1675,7 +1681,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ) : (
                   <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1">
                     <p className="text-[clamp(12px,calc(1.02*var(--vw)),17px)] text-[#9FB6E3] leading-snug">
-                      Need 3 {sm.specialCard?.club ?? 'Hot Club'} teammates
+                      Need 3 {sm.specialCard?.club ?? `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates
                     </p>
                   </div>
                 )}
@@ -1696,53 +1702,59 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               }`}
             >
               {/* Floodlit Night Stadium Pitch Artwork + Crisp Mowed Turf Stripes & Pitch Markings */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-              >
-                <img
-                  src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-[50%_72%] brightness-[1.06] contrast-[1.12] saturate-[1.24]"
-                />
+              {cricket ? (
+                <CricketGround />
+              ) : (
                 <div
-                  className="absolute inset-0 opacity-[0.16]"
-                  style={{
-                    backgroundImage:
-                      'repeating-linear-gradient(90deg, rgba(16,185,129,0.22) 0px, rgba(16,185,129,0.22) 64px, rgba(2,16,10,0.18) 64px, rgba(2,16,10,0.18) 128px)',
-                  }}
-                />
-                <svg
-                  viewBox="0 0 800 620"
-                  preserveAspectRatio="none"
-                  className="absolute inset-0 w-full h-full opacity-35"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
                 >
-                  <rect
-                    x="18"
-                    y="16"
-                    width="764"
-                    height="588"
-                    fill="none"
-                    stroke="#EAFBF1"
-                    strokeWidth="2"
+                  <img
+                    src="/src/assets/images/dark_night_stadium_pitch_1797199464105.jpg"
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-[50%_72%] brightness-[1.06] contrast-[1.12] saturate-[1.24]"
                   />
-                  <line x1="18" y1="310" x2="782" y2="310" stroke="#EAFBF1" strokeWidth="1.8" />
-                  <circle cx="400" cy="310" r="68" fill="none" stroke="#EAFBF1" strokeWidth="1.8" />
-                  <circle cx="400" cy="310" r="3.5" fill="#EAFBF1" />
-                  <rect x="235" y="16" width="330" height="92" fill="none" stroke="#EAFBF1" strokeWidth="1.6" />
-                  <rect x="235" y="512" width="330" height="92" fill="none" stroke="#EAFBF1" strokeWidth="1.6" />
-                </svg>
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
-              </div>
+                  <div
+                    className="absolute inset-0 opacity-[0.16]"
+                    style={{
+                      backgroundImage:
+                        'repeating-linear-gradient(90deg, rgba(16,185,129,0.22) 0px, rgba(16,185,129,0.22) 64px, rgba(2,16,10,0.18) 64px, rgba(2,16,10,0.18) 128px)',
+                    }}
+                  />
+                  <svg
+                    viewBox="0 0 800 620"
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 w-full h-full opacity-35"
+                  >
+                    <rect
+                      x="18"
+                      y="16"
+                      width="764"
+                      height="588"
+                      fill="none"
+                      stroke="#EAFBF1"
+                      strokeWidth="2"
+                    />
+                    <line x1="18" y1="310" x2="782" y2="310" stroke="#EAFBF1" strokeWidth="1.8" />
+                    <circle cx="400" cy="310" r="68" fill="none" stroke="#EAFBF1" strokeWidth="1.8" />
+                    <circle cx="400" cy="310" r="3.5" fill="#EAFBF1" />
+                    <rect x="235" y="16" width="330" height="92" fill="none" stroke="#EAFBF1" strokeWidth="1.6" />
+                    <rect x="235" y="512" width="330" height="92" fill="none" stroke="#EAFBF1" strokeWidth="1.6" />
+                  </svg>
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.16),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.46)_100%)]" />
+                </div>
+              )}
 
               {/* Formation, tucked into the corner of the pitch markings */}
-              <div
-                aria-label={`Formation ${displayedFormation.code}`}
-                className="sb-auction-formation-tag"
-              >
-                {displayedFormation.code}
-              </div>
+              {!cricket && (
+                <div
+                  aria-label={`Formation ${displayedFormation.code}`}
+                  className="sb-auction-formation-tag"
+                >
+                  {displayedFormation.code}
+                </div>
+              )}
 
               {/* Floating Top-Right Pill (Only When Inspecting Rival XI or Out-of-Pos Warning) */}
               {(inspectedRevealed || outOfPosCount > 0) && (
@@ -1812,7 +1824,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                               : 'border-[#3B82F6]/50 bg-[#041236]/80 text-sky-200'
                           }`}
                         >
-                          {pos === 'ATK' ? 'ATT' : pos}
+                          {positionLabel(pos)}
                           {isEligibleSwapSlot && isHoveredSwap && swapPreview && (
                             <span className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-slate-950/95 border border-amber-300 text-amber-200 font-mono text-xs font-black whitespace-nowrap">
                               {swapPreview.beforePts}P→{swapPreview.afterPts}P
@@ -1903,7 +1915,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             <div className="h-full min-h-0 min-w-0 rounded-b-xl rounded-t-none border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
               <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
                 <div className="sb-auction-power-row flex flex-nowrap items-center">
-                  {MYSTERY_POWER_CARDS.map((pid) => {
+                  {modeDef.allowedPowerCards.map((pid) => {
                     const ev = panelScore.powerEvals[pid];
                     const def = POWER_CARD_BY_ID[pid];
                     const isTradeCard = def.category === 'TRADE';
@@ -2108,7 +2120,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? {
                     tone: 'is-won',
                     text: 'YOU WON!',
-                    hint: `Tap a glowing ${activeLot.player.position === 'ATK' ? 'ATT' : activeLot.player.position}`,
+                    hint: `Tap a glowing ${positionLabel(activeLot.player.position)}`,
                   }
                 : isWaitingForOtherSlot
                 ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
@@ -2477,7 +2489,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             <LazySpecPowerActivationModal
               powerId={selectingPowerId}
               evaluation={effectiveEval}
-              mode={AUCTION_MODE_DEF}
+              mode={modeDef}
               league={sm.league}
               pitchSlots={sm.myPitchSlots}
               formation={myFormationSpec}
@@ -2542,7 +2554,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             endedByGameUp={resolvedFinishType !== 'EMPTY_DECK'}
             finishLabel={sm.finishReason ?? 'Final Whistle'}
             victoryType={resolvedFinishType}
-            modeId={AUCTION_MODE_DEF.id}
+            modeId={modeDef.id}
             rankingsTable={auctionRankingsTable}
             mySeatIndex={sm.mySeatIndex}
             winnerSeatIndex={sm.winnerSeat}

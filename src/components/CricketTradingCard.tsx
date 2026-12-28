@@ -69,8 +69,22 @@ const FACE_PATH = 'M 28 12 H 192 L 208 28 V 280 Q 208 293 193 294 Q 110 298 27 2
 
 const TEXT: React.CSSProperties = { fontFamily: 'var(--font-display)', fontWeight: 900 };
 
+/** What a match shows on the rank plate instead of the rank, such as TEAMMATE or SWAP. */
+export interface CricketCardPlate {
+  label: string;
+  fill: string;
+  color: string;
+}
+
+interface CricketTradingCardProps {
+  player: CricketCatalogPlayer;
+  plate?: CricketCardPlate;
+  /** Edge colour while a match highlights the card. It replaces the rank's own glow. */
+  highlight?: string;
+}
+
 /** Cricket player card, in the same 5:7 shape as the soccer card. */
-export const CricketTradingCard: React.FC<{ player: CricketCatalogPlayer }> = ({ player }) => {
+export const CricketTradingCard: React.FC<CricketTradingCardProps> = ({ player, plate, highlight }) => {
   const uid = useId().replace(/:/g, '');
   const look = TIER_LOOKS[player.tier];
   const role = CRICKET_ROLES[player.role];
@@ -82,7 +96,7 @@ export const CricketTradingCard: React.FC<{ player: CricketCatalogPlayer }> = ({
   return (
     <div
       className="relative w-full aspect-[5/7] select-none sb-card-shape"
-      style={{ boxShadow: `0 0 16px ${look.glow}, 0 6px 22px rgba(0, 0, 0, 0.6)` }}
+      style={highlight ? undefined : { boxShadow: `0 0 16px ${look.glow}, 0 6px 22px rgba(0, 0, 0, 0.6)` }}
       title={`${player.name} · ${player.tier === 'LEGEND' ? 'Legend' : player.tier[0] + player.tier.slice(1).toLowerCase()} · ${role.label} · ${player.iplTeam ?? player.country}`}
     >
       <svg viewBox="0 0 220 308" className="block w-full h-full overflow-visible" aria-hidden="true">
@@ -108,7 +122,7 @@ export const CricketTradingCard: React.FC<{ player: CricketCatalogPlayer }> = ({
           </clipPath>
         </defs>
 
-        <path d={FRAME_PATH} fill={`url(#frame-${uid})`} stroke={look.edge} strokeWidth="2" strokeLinejoin="round" />
+        <path d={FRAME_PATH} fill={`url(#frame-${uid})`} stroke={highlight ?? look.edge} strokeWidth={highlight ? 5 : 2} strokeLinejoin="round" />
 
         <g clipPath={`url(#face-${uid})`}>
           <rect width="220" height="308" fill={`url(#back-${uid})`} />
@@ -188,13 +202,19 @@ export const CricketTradingCard: React.FC<{ player: CricketCatalogPlayer }> = ({
         {/* Rank plate */}
         <path
           d="M 50 265 H 170 L 184 284 L 172 303 H 48 L 36 284 Z"
-          fill="#0B0807"
+          fill={plate?.fill ?? '#0B0807'}
           stroke={`url(#frame-${uid})`}
           strokeWidth="4"
           strokeLinejoin="round"
         />
-        <text x="110" y="292" textAnchor="middle" fill={look.label} style={{ ...TEXT, fontSize: 22, letterSpacing: '0.05em' }}>
-          {player.tier}
+        <text
+          x="110"
+          y="291.5"
+          textAnchor="middle"
+          fill={plate?.color ?? look.label}
+          style={{ ...TEXT, fontSize: fitCardFontSize(plate?.label ?? player.tier, 22, 118, 0.05), letterSpacing: '0.05em' }}
+        >
+          {plate?.label ?? player.tier}
         </text>
       </svg>
       <div

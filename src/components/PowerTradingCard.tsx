@@ -1387,7 +1387,7 @@ export interface SpecPowerTheme {
   glowClass: string;
 }
 
-export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
+const POWER_THEMES: Record<Exclude<PowerCardId, 'ASIA'>, SpecPowerTheme> = {
   LEGEND_TRADE: {
     outerStops: ['#FFF9D6', '#EAB308', '#854D0E'],
     interiorStops: ['#0C1E4E', '#050E29', '#020718'],
@@ -1558,6 +1558,11 @@ export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
   },
 };
 
+export const SPEC_POWER_THEMES: Record<PowerCardId, SpecPowerTheme> = {
+  ...POWER_THEMES,
+  ASIA: POWER_THEMES.RISING_SUN,
+};
+
 export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   LEGEND_TRADE: '/src/assets/images/power_legend_trade_1797570214546.jpg',
   GOLDMAN: '/src/assets/images/power_goldman_art_1797661424201.jpg',
@@ -1569,6 +1574,7 @@ export const AUCTION_POWER_CARD_ART: Record<PowerCardId, string> = {
   AMERICAN_CAPTAIN: '/src/assets/images/power_panamerica_art_1797661427872.jpg',
   SAVANNAH: '/src/assets/images/power_savannah_1797570217164.jpg',
   RISING_SUN: '/src/assets/images/power_rising_sun_1797570217579.jpg',
+  ASIA: '/src/assets/images/power_rising_sun_1797570217579.jpg',
   VIKINGS: '/src/assets/images/power_vikings_art_1798188952751.jpg',
   WORLD_CHAMPIONS: '/src/assets/images/power_world_champions_art_1797661428257.jpg',
 };

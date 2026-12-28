@@ -1,0 +1,108 @@
+import {
+  CRICKET_CATALOG_PLAYERS,
+  CRICKET_LINEUP,
+  CRICKET_ROLES,
+  type CricketCatalogPlayer,
+  type CricketLeagueId,
+  type CricketRole,
+} from './cricketConfig.ts';
+import type { FormationSpec, LeagueName, PlayerCard, Position } from './gddData.ts';
+
+/**
+ * Cricket plays on the same match engine as soccer. The engine knows four positions, so each cricket
+ * role takes one of them, and every squad has one fixed shape: 1 wicketkeeper, 4 batsmen,
+ * 2 all-rounders and 4 bowlers.
+ */
+const POSITION_BY_ROLE: Record<CricketRole, Position> = { WK: 'GK', BAT: 'DEF', ALL: 'MID', BOWL: 'ATK' };
+
+export const CRICKET_ROLE_BY_POSITION: Record<Position, CricketRole> = {
+  GK: 'WK',
+  DEF: 'BAT',
+  MID: 'ALL',
+  ATK: 'BOWL',
+};
+
+export const CRICKET_LEAGUE_NAMES = { INTERNATIONAL: 'International', IPL: 'IPL' } as const satisfies Record<
+  CricketLeagueId,
+  LeagueName
+>;
+
+export function isCricketLeague(league: string | null | undefined): boolean {
+  return league === CRICKET_LEAGUE_NAMES.INTERNATIONAL || league === CRICKET_LEAGUE_NAMES.IPL;
+}
+
+export const getCricketLeagueId = (league: string | null | undefined): CricketLeagueId | null =>
+  league === CRICKET_LEAGUE_NAMES.IPL ? 'IPL' : league === CRICKET_LEAGUE_NAMES.INTERNATIONAL ? 'INTERNATIONAL' : null;
+
+export const CRICKET_XI: FormationSpec = {
+  id: 'cricket-xi',
+  code: 'Cricket XI',
+  name: 'Cricket XI',
+  slots: Object.fromEntries(CRICKET_LINEUP.map((row) => [POSITION_BY_ROLE[row.role], row.count])) as Record<
+    Position,
+    number
+  >,
+  tacticalNote: '1 wicketkeeper, 4 batsmen, 2 all-rounders and 4 bowlers.',
+};
+
+/** What players call a position: GK or ATT in soccer, WK or BOWL in cricket. */
+export function getPositionLabel(position: Position, cricket: boolean): string {
+  if (cricket) return CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[position]].code;
+  return position === 'ATK' ? 'ATT' : position;
+}
+
+/** Stand-in ratings that keep cards in rank order for the bots. They are never shown. */
+const RANK_ORDER = { LEGEND: 95, ELITE: 88, GOLD: 82, SILVER: 74, BRONZE: 64 } as const;
+const ENGINE_TIER = { LEGEND: 'LEGEND', ELITE: 'GOLDEN', GOLD: 'GOLDEN', SILVER: 'SILVER', BRONZE: 'BRONZE' } as const;
+const ENGINE_POINTS = { LEGEND: 10, ELITE: 7, GOLD: 5, SILVER: 3, BRONZE: 2 } as const;
+
+const playerByAthleteId = new Map<string, CricketCatalogPlayer>();
+
+function toMatchCard(player: CricketCatalogPlayer): PlayerCard {
+  const rating = RANK_ORDER[player.tier];
+  const league = CRICKET_LEAGUE_NAMES[player.league];
+  playerByAthleteId.set(player.id, player);
+  return {
+    variantId: player.id,
+    athleteId: player.id,
+    name: player.name,
+    nationality: player.country,
+    league,
+    domesticLeague: league,
+    // The Hot Player's teammates share this: the IPL team, or the country in International
+    club: player.iplTeam ?? player.country,
+    position: POSITION_BY_ROLE[player.role],
+    fc27Position: CRICKET_ROLES[player.role].code,
+    fifaRating: rating,
+    tier: ENGINE_TIER[player.tier],
+    points: ENGINE_POINTS[player.tier],
+    preferredFoot: 'Right',
+    skillMoves: 1,
+    weakFoot: 1,
+    playstyles: [],
+    stats: [rating, rating, rating, rating, rating, rating],
+    isChampionsLeague: false,
+    isLeagueWinnerClub: false,
+    era: player.tier === 'LEGEND' ? 'League Legend' : 'Current',
+    statTag: CRICKET_ROLES[player.role].label,
+  };
+}
+
+const matchCards = CRICKET_CATALOG_PLAYERS.map(toMatchCard);
+const cardsOf = (league: LeagueName, legends: boolean) =>
+  matchCards.filter((card) => card.league === league && (card.tier === 'LEGEND') === legends);
+
+export const CRICKET_MATCH_CARDS = {
+  International: cardsOf('International', false),
+  IPL: cardsOf('IPL', false),
+};
+
+export const CRICKET_MATCH_LEGENDS = {
+  International: cardsOf('International', true),
+  IPL: cardsOf('IPL', true),
+};
+
+/** The cricket player on a match card, or null for a soccer card. */
+export function getCricketPlayer(card: PlayerCard): CricketCatalogPlayer | null {
+  return playerByAthleteId.get(card.athleteId) ?? null;
+}

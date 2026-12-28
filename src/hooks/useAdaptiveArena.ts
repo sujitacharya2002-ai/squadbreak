@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { getScreen, onScreenChange } from '../lib/screenScale';
+import { CRICKET_XI, getPositionLabel } from '../data/cricketMatch';
 import type { FormationSpec, Position } from '../data/gddData';
 
 export interface FormationVisualRow {
   key: string;
   pos: Position;
-  label: 'ATT' | 'MID' | 'DEF' | 'GK';
+  label: string;
   indices: number[];
+  /** How much of the pitch width the line spreads across, when it is not the usual share for its size */
+  track?: number;
 }
 
 /** Mystery Mode always shows GK, DEF, MID and ATT as four lines, however the formation splits its midfield. */
@@ -16,6 +19,18 @@ export function getFormationVisualRows(
   formation: FormationSpec,
   fourLines = false
 ): FormationVisualRow[] {
+  // The wicketkeeper stands at the top of the oval and the bowlers at the bottom
+  if (formation.id === CRICKET_XI.id) {
+    return (['GK', 'DEF', 'MID', 'ATK'] as const).map((pos) => ({
+      key: pos,
+      pos,
+      label: getPositionLabel(pos, true),
+      indices: Array.from({ length: formation.slots[pos] }, (_, i) => i),
+      // The oval narrows towards the bottom, so the bowlers stand closer together
+      track: pos === 'ATK' ? 0.76 : undefined,
+    }));
+  }
+
   const rows: FormationVisualRow[] = [
     {
       key: 'ATK',

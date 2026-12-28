@@ -31,6 +31,7 @@ import {
 } from '../utils/legendTradeIndex';
 import { POWER_NEEDS } from './RulebookPage';
 import { SpecPowerTradingCard } from './PowerTradingCard';
+import { useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { PlayerTradingCard } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
 
@@ -73,7 +74,6 @@ const POSITION_BUTTONS: Array<{ key: PositionFilter; label: string }> = [
   { key: 'ATK', label: 'ATT' },
 ];
 
-const formatPosLabel = (pos: Position) => (pos === 'ATK' ? 'ATT' : pos);
 
 export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> = ({
   powerId,
@@ -88,6 +88,11 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
   onConfirmTrade,
   onCancel,
 }) => {
+  const cricket = useIsCricket();
+  const positionLabel = usePositionLabel();
+  const teamWord = useTeamWord();
+  const teamTitle = teamWord[0].toUpperCase() + teamWord.slice(1);
+  const teamPlural = teamWord === 'country' ? 'Countries' : `${teamTitle}s`;
   const def = POWER_CARD_BY_ID[powerId];
   const isTrade = def.category === 'TRADE';
   const restrictToSelectedLeague = shouldRestrictLegendsToSelectedLeagueForPower(
@@ -416,7 +421,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   value={legendSearch}
                   onChange={(e) => setLegendSearch(e.target.value)}
                   placeholder="Search players"
-                  aria-label="Search Legend, club, nationality, or position"
+                  aria-label={`Search Legend, ${teamWord}, nationality, or position`}
                   className="w-full h-8 lg:h-10 pl-9 pr-12 rounded-xl border border-[#2563EB]/65 bg-[#041133] text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#60A5FA] focus:ring-2 focus:ring-[#3B82F6]/35"
                 />
                 {legendSearch ? (
@@ -498,7 +503,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           : 'text-sky-200 hover:text-white hover:bg-[#0A225A]/70 cursor-pointer'
                       }`}
                     >
-                      {btn.label} ({count})
+                      {btn.key === 'ALL' ? btn.label : positionLabel(btn.key)} ({count})
                     </button>
                   );
                 })}
@@ -507,12 +512,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
               {/* Fluid Select Grid: Fills remaining row width cleanly */}
               <div className="sb-picker-selects w-full xl:w-auto xl:flex-1 min-w-0 grid grid-cols-3 gap-1.5">
                 <select
-                  aria-label="Filter by Club"
+                  aria-label={`Filter by ${teamTitle}`}
                   value={clubFilter}
                   onChange={(e) => setClubFilter(e.target.value)}
                   className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
                 >
-                  <option value="ALL">All Clubs</option>
+                  <option value="ALL">All {teamPlural}</option>
                   {availableClubs.map((club) => (
                     <option key={club} value={club}>
                       {club}
@@ -540,9 +545,9 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                   onChange={(e) => setSortOrder(e.target.value as LegendSortOrder)}
                   className="w-full min-w-0 h-8 lg:h-10 px-2 lg:px-3 lg:text-sm rounded-xl border border-[#2563EB]/55 bg-[#041133] text-xs text-white focus:outline-none focus:border-[#60A5FA] cursor-pointer truncate"
                 >
-                  <option value="RATING_DESC">Best rating</option>
+                  <option value="RATING_DESC">{cricket ? 'Best rank' : 'Best rating'}</option>
                   <option value="NAME_ASC">Name A–Z</option>
-                  <option value="CLUB_ASC">Club A–Z</option>
+                  <option value="CLUB_ASC">{teamTitle} A–Z</option>
                 </select>
               </div>
             </div>
@@ -580,7 +585,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           key={leg.variantId || leg.athleteId}
                           type="button"
                           onClick={() => handleSelectLegend(leg)}
-                          title={`${leg.name} · ${leg.club} (${formatPosLabel(leg.position)} · ${legPts}P · Legend)`}
+                          title={`${leg.name} · ${leg.club} (${positionLabel(leg.position)} · ${legPts}P · Legend)`}
                           className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                             isSel
                               ? 'border-amber-300 bg-[#0D2E78] ring-2 ring-amber-300/90 shadow-[0_0_18px_rgba(250,204,21,0.35)]'
@@ -703,7 +708,7 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
                           value={entry.slotKey}
                           className="bg-[#051438] text-white"
                         >
-                          {entry.card.name} · {entry.card.club} ({formatPosLabel(entry.card.position)} ·{' '}
+                          {entry.card.name} · {entry.card.club} ({positionLabel(entry.card.position)} ·{' '}
                           {pts}P)
                         </option>
                       );

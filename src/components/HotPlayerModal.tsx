@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
+import { getCricketPlayer } from '../data/cricketMatch';
 import type { PlayerCard } from '../data/gddData';
 import { CountryFlag } from './CountryFlag';
 import { SpecialHeroCard } from './PlayerTradingCard';
@@ -80,7 +81,7 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
             </span>
           </p>
         </div>
-        <PlayerStats card={card} />
+        {!getCricketPlayer(card) && <PlayerStats card={card} />}
         <div className="sb-hot-pop-goal">
           <div>
             <strong>

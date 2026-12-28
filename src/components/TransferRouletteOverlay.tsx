@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Gavel } from 'lucide-react';
-import type { PlayerCard, Position } from '../data/gddData';
+import type { PlayerCard } from '../data/gddData';
 import type { AuctionTransferRouletteSession } from '../types/multiplayer';
 import { getSinglePlayerCardBasePoints, isSpecialPlayerTeammate } from '../data/playerMetadata';
 import { getLegalRouletteReplacements } from '../utils/transferRouletteFormation';
@@ -15,6 +15,7 @@ import {
   onBoards,
 } from './AbilityStage';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
+import { usePositionLabel } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface TransferRouletteOverlayProps {
@@ -32,8 +33,6 @@ interface TransferRouletteOverlayProps {
 const FRESH_SESSION_MS = 2500;
 const SPIN_MS = 1100;
 
-const formatPos = (pos: Position) => (pos === 'ATK' ? 'ATT' : pos);
-
 /** Transfer Roulette: three face-down players turn over, pick one, then choose who leaves from the same position. */
 export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = ({
   session,
@@ -45,6 +44,7 @@ export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = (
   onConfirmSigning,
   onMinimize,
 }) => {
+  const positionLabel = usePositionLabel();
   const [revealed, setRevealed] = useState(() => Date.now() - session.startedAt > FRESH_SESSION_MS);
   const [pickedId, setPickedId] = useState('');
   const [slotKey, setSlotKey] = useState('');
@@ -60,7 +60,7 @@ export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = (
   const points = (card: PlayerCard) => getSinglePlayerCardBasePoints(card, specialCard?.athleteId);
   const isHot = (card: PlayerCard) => isSpecialPlayerTeammate(card, specialCard);
   const cardLabel = (card: PlayerCard) =>
-    `${isHot(card) ? 'HOT TEAMMATE' : formatPos(card.position)} · ${points(card)} PTS`;
+    `${isHot(card) ? 'HOT TEAMMATE' : positionLabel(card.position)} · ${points(card)} PTS`;
 
   const replacements = useMemo(
     () => (picked ? getLegalRouletteReplacements(myPitchSlots, picked) : []),

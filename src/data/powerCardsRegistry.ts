@@ -12,7 +12,8 @@ export type PowerCardId =
   | 'SAVANNAH'
   | 'RISING_SUN'
   | 'VIKINGS'
-  | 'WORLD_CHAMPIONS';
+  | 'WORLD_CHAMPIONS'
+  | 'ASIA';
 
 export type PowerCardCategory = 'BONUS' | 'TRADE';
 
@@ -260,8 +261,32 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
   },
 ];
 
+/** Power cards that only cricket uses. The soccer pages list POWER_CARDS_REGISTRY, so they stay out of it. */
+const CRICKET_ONLY_POWER_CARDS: PowerCardDefinition[] = [
+  {
+    id: 'ASIA',
+    order: 13,
+    title: 'Asia',
+    shortLabel: 'Asia',
+    category: 'BONUS',
+    firstAvailableLevel: 1,
+    unlockSourceModeId: 'STARTER',
+    unlockDescription: 'Available in cricket matches',
+    activationCondition: '6+ players from Asian countries',
+    effectDescription: 'Adds +10 Points to your match score while 6 or more of your players are from Asia.',
+    baseBonusPoints: 10,
+    maxUsesPerMatch: 1,
+    badgeCode: '+10 PTS',
+    accentColor: '#2EE8B5',
+    gradientClass: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/50',
+  },
+];
+
+/** Every power card a match can use, soccer and cricket. */
+export const MATCH_POWER_CARDS: PowerCardDefinition[] = [...POWER_CARDS_REGISTRY, ...CRICKET_ONLY_POWER_CARDS];
+
 export const POWER_CARD_BY_ID: Record<PowerCardId, PowerCardDefinition> =
-  Object.fromEntries(POWER_CARDS_REGISTRY.map((p) => [p.id, p])) as Record<
+  Object.fromEntries(MATCH_POWER_CARDS.map((p) => [p.id, p])) as Record<
     PowerCardId,
     PowerCardDefinition
   >;
