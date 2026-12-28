@@ -32,19 +32,22 @@ const plainName = (row: MatchResultRow) =>
   row.name.replace(/ · ELIMINATED$/, '').replace(/\s*\(you\)$/i, '');
 
 /** Big total plus the lines that add up to it. */
-const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: boolean }> = ({
+const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: boolean; cardsOnly: boolean }> = ({
   row,
   isMe,
   isWinner,
+  cardsOnly,
 }) => {
   const teammates = row.teammateBonusPoints ?? 0;
   const outcome = row.netScore - row.basePoints - teammates - row.powerBonusPts;
   const lines: Array<[string, string, boolean]> = [
     ['Squad', String(row.basePoints), false],
-    ['Teammates', signed(teammates), false],
     ['Power cards', signed(row.powerBonusPts), false],
-    [isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0],
   ];
+  if (!cardsOnly) {
+    lines.splice(1, 0, ['Teammates', signed(teammates), false]);
+    lines.push([isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0]);
+  }
   return (
     <section className="sb-ft-panel sb-ft-points">
       <h2 className="sb-ft-label">{isMe ? 'Your points' : `${plainName(row)}’s points`}</h2>
@@ -132,6 +135,10 @@ export interface MatchResultsProps {
   leaveLabel: string;
   onRematch: () => void;
   onLeave: () => void;
+  /** Draws a squad on another sport's field, where only cards and power cards score. */
+  renderSquad?: (row: MatchResultRow) => React.ReactNode;
+  backdrop?: string;
+  inspectLabel?: string;
 }
 
 /** The two pages after a match: the result, and Inspect Pitch with one manager's squad and points. */
@@ -147,6 +154,9 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   leaveLabel,
   onRematch,
   onLeave,
+  renderSquad,
+  backdrop = '/assets/squadbreak/stadium-night.jpg',
+  inspectLabel = 'Inspect pitch',
 }) => {
   const [inspectedSeat, setInspectedSeat] = useState<number | null>(null);
   const portalTarget = useGameCanvasPortalTarget();
@@ -192,6 +202,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
           row={inspected}
           isMe={inspected.seatIndex === mySeatIndex}
           isWinner={inspected.seatIndex === winnerSeatIndex}
+          cardsOnly={Boolean(renderSquad)}
         />
         {rematchButton}
         <button type="button" className="sb-ft-btn sb-ft-btn--gold" onClick={() => setInspectedSeat(null)}>
@@ -200,7 +211,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         </button>
         {leaveButton}
       </div>
-      <Squad row={inspected} fourLines={fourLines} />
+      {renderSquad ? renderSquad(inspected) : <Squad row={inspected} fourLines={fourLines} />}
     </div>
   ) : (
     <div className="sb-ft-board sb-ft-result">
@@ -208,13 +219,13 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         <h1>{isPracticeMode ? 'Full time' : youWon ? 'Victory!' : 'Defeat'}</h1>
         <p>{!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel}</p>
       </header>
-      <PointsPanel row={you} isMe isWinner={youWon} />
+      <PointsPanel row={you} isMe isWinner={youWon} cardsOnly={Boolean(renderSquad)} />
       <div className="sb-ft-actions">
         {leaveButton}
         {rematchButton}
         <button type="button" className="sb-ft-btn sb-ft-btn--green" onClick={() => setInspectedSeat(mySeatIndex)}>
           <Eye aria-hidden="true" />
-          <span>Inspect pitch</span>
+          <span>{inspectLabel}</span>
         </button>
       </div>
       <section className="sb-ft-panel sb-ft-standings">
@@ -246,10 +257,10 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={inspected ? 'Inspect pitch' : 'Match result'}
+      aria-label={inspected ? inspectLabel : 'Match result'}
       className={`sb-fulltime ${youWon ? 'sb-fulltime--won' : ''} animate-overlay-pop`}
     >
-      <img src="/assets/squadbreak/stadium-night.jpg" alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
+      <img src={backdrop} alt="" referrerPolicy="no-referrer" className="sb-ft-backdrop" />
       {page}
     </div>
   );

@@ -5,7 +5,9 @@ import type { HubSportId } from './sportsConfig';
 /** What the player on the card wears. Soccer and cricket cards draw their own. */
 export interface CardKit {
   shape: 'basketball' | 'football';
-  number: number;
+  number?: number;
+  /** Short team name on the chest when the player's number isn't known. */
+  label?: string;
 }
 
 export interface ShowcaseCard {

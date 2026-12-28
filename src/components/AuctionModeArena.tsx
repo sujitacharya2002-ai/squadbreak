@@ -167,7 +167,7 @@ const AuctionCountdownText: React.FC<{
 );
 
 /** Gold-bordered box with the lowest bid that counts */
-const BidMinimum: React.FC<{ amount: number | null; label?: string }> = ({ amount, label = 'MIN' }) => (
+export const BidMinimum: React.FC<{ amount: number | null; label?: string }> = ({ amount, label = 'MIN' }) => (
   <div className="sb-auction-bid-min">
     <span>{label}</span>
     <strong>
@@ -183,7 +183,7 @@ const BidMinimum: React.FC<{ amount: number | null; label?: string }> = ({ amoun
   </div>
 );
 
-const AuctionTimerBar: React.FC<{
+export const AuctionTimerBar: React.FC<{
   expiresAt?: number | null;
   durationSec: number;
   active: boolean;
@@ -2018,7 +2018,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           >
             {transferRoulette && !isEnded && (!isBiddingArena || transferRoulette.activeSession) && (
               <TransferRouletteButton
-                transferRoulette={transferRoulette}
+                transferRoulette={{ ...transferRoulette, hasActiveSession: Boolean(transferRoulette.activeSession) }}
                 activating={rouletteActivating}
                 onActivate={handleActivateTransferRoulette}
                 onResumeActive={() => setRouletteMinimized(false)}

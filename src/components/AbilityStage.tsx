@@ -33,11 +33,17 @@ export const cardRow = (count: number, index: number, laptop: boolean, board: Bo
 interface AbilityStageProps {
   tone: 'gold' | 'red' | 'blue' | 'grey';
   title: string;
+  image?: string;
   children: React.ReactNode;
 }
 
-export const AbilityStage: React.FC<AbilityStageProps> = ({ tone, title, children }) => (
-  <Stage overlay label={title} image={`${ART}/stadium-night.jpg`} shadeClass="abl-shade" className={`abl abl--${tone}`}>
+export const AbilityStage: React.FC<AbilityStageProps> = ({
+  tone,
+  title,
+  image = `${ART}/stadium-night.jpg`,
+  children,
+}) => (
+  <Stage overlay label={title} image={image} shadeClass="abl-shade" className={`abl abl--${tone}`}>
     {children}
     <h1 className="abl-title" aria-live="polite">
       {title}

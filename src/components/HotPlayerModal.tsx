@@ -3,6 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { getCricketPlayer } from '../data/cricketMatch';
 import type { PlayerCard } from '../data/gddData';
+import type { CardKit } from '../data/showcaseCards';
 import { CountryFlag } from './CountryFlag';
 import { SpecialHeroCard } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
@@ -24,7 +25,11 @@ export const PlayerStats: React.FC<{ card: PlayerCard }> = ({ card }) => (
 
 interface HotPlayerModalProps {
   card: PlayerCard;
+  /** NBA cards: what the player wears. */
+  kit?: CardKit;
   teammates: number;
+  /** Teammates needed to win. Extra teammates earn a bonus only in soccer and cricket. */
+  teammatesNeeded?: number;
   title?: string;
   note?: string;
   actionLabel?: string;
@@ -35,15 +40,18 @@ interface HotPlayerModalProps {
 /** Who the Hot Player is, and how many of their club mates you still need. */
 export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
   card,
+  kit,
   teammates,
+  teammatesNeeded,
   title = 'Hot Player',
   note,
   actionLabel = 'Back to match',
   onOpenRulebook,
   onClose,
 }) => {
-  const { requiredForFinalWhistle: needed, bonusThreshold, bonusPoints, tier2BonusThreshold, tier2BonusPoints } =
+  const { requiredForFinalWhistle, bonusThreshold, bonusPoints, tier2BonusThreshold, tier2BonusPoints } =
     TEAMMATE_SYNERGY_RULES;
+  const needed = teammatesNeeded ?? requiredForFinalWhistle;
 
   return (
     <Modal
@@ -68,7 +76,7 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
       }
     >
       <div className="sb-hot-pop-card">
-        <SpecialHeroCard card={card} fireGlow />
+        <SpecialHeroCard card={card} kit={kit} fireGlow />
       </div>
       <div className="sb-hot-pop-info">
         <div>
@@ -81,7 +89,7 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
             </span>
           </p>
         </div>
-        {!getCricketPlayer(card) && <PlayerStats card={card} />}
+        {!kit && !getCricketPlayer(card) && <PlayerStats card={card} />}
         <div className="sb-hot-pop-goal">
           <div>
             <strong>
@@ -89,14 +97,16 @@ export const HotPlayerModal: React.FC<HotPlayerModalProps> = ({
             </strong>
             <span>{card.club} teammates to win</span>
           </div>
-          <ul>
-            <li>
-              <b>+{bonusPoints}</b> {bonusThreshold} teammates
-            </li>
-            <li>
-              <b>+{tier2BonusPoints}</b> {tier2BonusThreshold} or more
-            </li>
-          </ul>
+          {teammatesNeeded === undefined && (
+            <ul>
+              <li>
+                <b>+{bonusPoints}</b> {bonusThreshold} teammates
+              </li>
+              <li>
+                <b>+{tier2BonusPoints}</b> {tier2BonusThreshold} or more
+              </li>
+            </ul>
+          )}
         </div>
         {note && <p className="sb-hot-pop-note">{note}</p>}
       </div>

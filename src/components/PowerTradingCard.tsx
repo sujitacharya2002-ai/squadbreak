@@ -1598,10 +1598,10 @@ export const AUCTION_POWER_CARD_ART: Partial<Record<PowerCardId, string>> = {
 };
 
 const SpecFallbackEmblem: React.FC<{
-  powerId: PowerCardId;
+  emblemText?: string;
   theme: SpecPowerTheme;
   uid: string;
-}> = ({ powerId, theme, uid }) => (
+}> = ({ emblemText, theme, uid }) => (
   <svg
     viewBox="0 0 240 320"
     preserveAspectRatio="xMidYMid slice"
@@ -1646,7 +1646,7 @@ const SpecFallbackEmblem: React.FC<{
         strokeOpacity="0.55"
         strokeWidth="1.5"
       />
-      {powerId === 'TEN_PLUS' ? (
+      {emblemText ? (
         <text
           x="0"
           y="10"
@@ -1654,7 +1654,7 @@ const SpecFallbackEmblem: React.FC<{
           fill={theme.titleColor}
           style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '30px' }}
         >
-          10+
+          {emblemText}
         </text>
       ) : (
         <polygon
@@ -1706,25 +1706,36 @@ export interface SpecPowerTradingCardProps {
   onClick?: () => void;
 }
 
-export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.memo(({
-  powerId,
+export interface PowerCardFaceProps {
+  title: string;
+  theme: SpecPowerTheme;
+  art?: string;
+  /** Emblem text for when the picture can't load. */
+  emblemText?: string;
+  runtimeStatus: PowerRuntimeStatus;
+  chip?: string;
+  tooltip?: string;
+  glowMode?: 'ready' | 'activated';
+  auctionWide?: boolean;
+  matchPlayerAspect?: boolean;
+  onClick?: () => void;
+}
+
+/** The cast-metal power card of every sport: rim, picture, engraved title and corner tag. */
+export const PowerCardFace: React.FC<PowerCardFaceProps> = React.memo(({
+  title,
+  theme,
+  art: resolvedArt,
+  emblemText,
   runtimeStatus,
   chip,
-  progressText,
-  bonusBadgeOverride: _bonusBadgeOverride,
-  tooltip,
-  compact: _compact = false,
+  tooltip: resolvedTooltip,
   glowMode = 'ready',
-  backgroundImage,
   auctionWide = false,
   matchPlayerAspect = false,
   onClick,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const def = POWER_CARD_BY_ID[powerId];
-  const theme = SPEC_POWER_THEMES[powerId];
-
-  const resolvedArt = backgroundImage ?? AUCTION_POWER_CARD_ART[powerId];
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
@@ -1745,13 +1756,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
 
   const shouldGlow = isActive || (glowMode === 'activated' ? isUsed : isReady);
 
-  const resolvedTooltip =
-    tooltip ??
-    (isActive
-      ? `${def.title} ACTIVE (+${def.baseBonusPoints} PTS auto-applied): ${def.activationCondition}`
-      : `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`);
-
-  const titleText = def.title.toUpperCase();
+  const titleText = title.toUpperCase();
 
   const rim: [string, string, string] = isActive
     ? ['#FFFBEB', '#FDE047', '#F59E0B']
@@ -1823,7 +1828,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
             className="pointer-events-none absolute left-[4%] top-[3%] h-[76%] w-[92%] object-cover"
           />
         ) : (
-          <SpecFallbackEmblem powerId={powerId} theme={theme} uid={uid} />
+          <SpecFallbackEmblem emblemText={emblemText} theme={theme} uid={uid} />
         )}
         {isActive && (
           <div
@@ -1835,7 +1840,7 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
           viewBox="0 0 250 350"
           preserveAspectRatio="none"
           role="img"
-          aria-label={def.title}
+          aria-label={title}
           className="absolute inset-0 h-full w-full"
         >
           <defs>
@@ -1939,3 +1944,38 @@ export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = React.m
 
   return cardShell;
 });
+
+export const SpecPowerTradingCard: React.FC<SpecPowerTradingCardProps> = ({
+  powerId,
+  runtimeStatus,
+  chip,
+  progressText,
+  tooltip,
+  glowMode,
+  backgroundImage,
+  auctionWide,
+  matchPlayerAspect,
+  onClick,
+}) => {
+  const def = POWER_CARD_BY_ID[powerId];
+  return (
+    <PowerCardFace
+      title={def.title}
+      theme={SPEC_POWER_THEMES[powerId]}
+      art={backgroundImage ?? AUCTION_POWER_CARD_ART[powerId]}
+      emblemText={powerId === 'TEN_PLUS' ? '10+' : undefined}
+      runtimeStatus={runtimeStatus}
+      chip={chip}
+      tooltip={
+        tooltip ??
+        (runtimeStatus === 'ACTIVE'
+          ? `${def.title} ACTIVE (+${def.baseBonusPoints} PTS auto-applied): ${def.activationCondition}`
+          : `${def.title}: ${def.activationCondition}${progressText ? ` (${progressText})` : ''} → ${def.effectDescription}`)
+      }
+      glowMode={glowMode}
+      auctionWide={auctionWide}
+      matchPlayerAspect={matchPlayerAspect}
+      onClick={onClick}
+    />
+  );
+};

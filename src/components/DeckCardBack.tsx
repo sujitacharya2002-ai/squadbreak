@@ -5,7 +5,7 @@ import { Position } from '../data/gddData';
 import { CricketRoleIcon } from './CricketRoleIcon';
 import { useIsCricket } from './MatchSport';
 
-export type DeckBackVariant = Position | 'HIDDEN' | 'PICK';
+export type DeckBackVariant = Position | 'HIDDEN' | 'PICK' | 'HOOPS';
 
 interface DeckBackTheme {
   shortCode: string;
@@ -134,6 +134,24 @@ const DECK_BACK_THEMES: Record<DeckBackVariant, DeckBackTheme> = {
     readyShadowClass:
       'drop-shadow-[0_0_14px_rgba(56,189,248,0.85)] drop-shadow-[0_0_28px_rgba(37,99,235,0.65)]',
   },
+  HOOPS: {
+    shortCode: 'NBA',
+    fullLabel: 'PLAYER DECK',
+    edgeLabel: 'NBA DECK',
+    outerStops: ['#FFE3C2', '#F97316', '#8A3208'],
+    outerStroke: '#FFEDD5',
+    innerStroke: '#FB923C',
+    interiorStops: ['#17409C', '#0C2563', '#06143C'],
+    patternColor: '#FDBA74',
+    accentColor: '#FFEDD5',
+    emblemFill: '#7C2D12',
+    footerStops: ['#FDBA74', '#EA580C'],
+    footerTextColor: '#2B1003',
+    footerBorderColor: '#FFEDD5',
+    glowClass: 'from-orange-400/80 via-amber-200/85 to-orange-600/80',
+    readyShadowClass:
+      'drop-shadow-[0_0_10px_rgba(249,115,22,0.65)] drop-shadow-[0_4px_8px_rgba(68,38,10,0.3)]',
+  },
 };
 
 /** Deck colours in cricket: blue wicketkeeper, gold batsmen, purple all-rounders, teal bowlers. */
@@ -168,7 +186,9 @@ const CRICKET_DECK_COLOURS: Record<Position, DeckBackTheme> = {
 };
 
 function getDeckTheme(variant: DeckBackVariant, cricket: boolean): DeckBackTheme {
-  if (!cricket || variant === 'HIDDEN' || variant === 'PICK') return DECK_BACK_THEMES[variant];
+  if (!cricket || variant === 'HIDDEN' || variant === 'PICK' || variant === 'HOOPS') {
+    return DECK_BACK_THEMES[variant];
+  }
   const { code, label } = CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[variant]];
   return {
     ...CRICKET_DECK_COLOURS[variant],
@@ -189,6 +209,8 @@ const RIGHT_EDGE_TAB_PATH = 'M 216 112 L 201 120 V 210 L 216 218 Z';
 
 interface DeckCardBackProps {
   variant: DeckBackVariant;
+  /** Text on the crest, in place of the deck's own code. */
+  code?: string;
   count?: number;
   subtitle?: string;
   footerText?: string;
@@ -205,6 +227,7 @@ interface DeckCardBackProps {
 
 export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
   variant,
+  code,
   count,
   subtitle,
   footerText,
@@ -221,7 +244,8 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
   const uid = useId().replace(/:/g, '');
   const cricket = useIsCricket();
   const theme = getDeckTheme(variant, cricket);
-  const cricketRole = cricket && variant !== 'HIDDEN' && variant !== 'PICK' ? CRICKET_ROLE_BY_POSITION[variant] : null;
+  const crestCode = code ?? theme.shortCode;
+  const cricketRole = cricket && variant !== 'HIDDEN' && variant !== 'PICK' && variant !== 'HOOPS' ? CRICKET_ROLE_BY_POSITION[variant] : null;
   const isClickable = Boolean(onClick) && !disabled;
   const isEmpty = count !== undefined && count === 0;
 
@@ -519,6 +543,18 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
             </g>
           )}
 
+          {variant === 'HOOPS' && (
+            <g>
+              <circle r="42" fill="#F97316" stroke="#431407" strokeWidth="2.6" />
+              <path
+                d="M -42 0 H 42 M 0 -42 V 42 M -30 -29.4 Q -8 0 -30 29.4 M 30 -29.4 Q 8 0 30 29.4"
+                fill="none"
+                stroke="#431407"
+                strokeWidth="2.4"
+              />
+            </g>
+          )}
+
           {/* Bold Center Position / Hidden / Pick Emblem Text */}
           <text
             x="0"
@@ -532,11 +568,11 @@ export const DeckCardBack: React.FC<DeckCardBackProps> = React.memo(({
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
               fontSize:
-                variant === 'HIDDEN' ? '48px' : variant === 'PICK' ? '33px' : theme.shortCode.length > 3 ? '30px' : '38px',
+                variant === 'HIDDEN' ? '48px' : variant === 'PICK' ? '33px' : crestCode.length > 3 ? '30px' : '38px',
               letterSpacing: variant === 'PICK' ? '0.06em' : '0.02em',
             }}
           >
-            {theme.shortCode}
+            {crestCode}
           </text>
         </g>
 

@@ -1,74 +1,99 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
+  Check,
   Clock,
-  Coins,
-  Crown,
-  Dices,
   Flame,
   Gavel,
-  Layers,
   Lock,
-  LogOut,
+  Maximize2,
+  Menu,
+  Minimize2,
   RotateCcw,
+  Shield,
   Shuffle,
   Sparkles,
   Trophy,
-  Users,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
-import { NBA10_POWER_CARD_BY_ID, NBA10_SLOT_BY_ID } from '../../data/nba10Config';
-import { findReplaceableSlotIds } from '../../engine/nba10Engine';
+import { NBA10_LINEUP_SIZE, NBA10_POWER_CARD_BY_ID, NBA10_SLOT_BY_ID } from '../../data/nba10Config';
+import { toNbaTradingCard } from '../../data/nba10Cards';
 import type { ClientWsMessage, MultiplayerRoomSnapshot } from '../../types/multiplayer';
-import type {
-  Nba10MatchSnapshot,
-  Nba10Player,
-  Nba10PowerCardId,
-  Nba10SlotId,
-} from '../../types/nba10';
-import { RotateGate } from '../GameViewport';
+import type { Nba10MatchSnapshot, Nba10Player, Nba10PowerCardId, Nba10SlotId } from '../../types/nba10';
+import { isBrowserFullscreenSupported } from '../../utils/gameSettings';
+import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundFx';
+import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
+import { WhistleIcon } from '../ArenaVisuals';
+import { BidMinimum } from '../AuctionModeArena';
+import { DeckCardBack } from '../DeckCardBack';
+import { GameViewport } from '../GameViewport';
+import { GoldenCoinIcon } from '../GoldenCoinIcon';
+import { HotPlayerModal } from '../HotPlayerModal';
+import { MatchResults, type MatchResultRow } from '../MatchResults';
+import { SpecialHeroCard } from '../PlayerTradingCard';
+import { TransferRouletteButton } from '../TransferRouletteButton';
+import { Button } from '../ui';
+import { NbaBiddingPanel } from './NbaBiddingPanel';
+import { NbaCard } from './NbaCard';
+import { NbaCourt } from './NbaCourt';
 import { NbaCourtLineup } from './NbaCourtLineup';
-import { NbaPlayerCard } from './NbaPlayerCard';
-import { NbaPowerCardBar } from './NbaPowerCardBar';
+import { NbaPlayerPicker } from './NbaPlayerPicker';
+import { NbaPowerModal, NbaPowerTray } from './NbaPowerCards';
+import { NbaRoulette } from './NbaRoulette';
+
+const TEXT = 'text-[clamp(12px,calc(1.02*var(--vw)),17px)]';
+const COURT_NIGHT = '/assets/squadbreak/court-night.jpg';
+
+type TradePowerId = 'CLUBSIDE' | 'GOLDEN_HOOPS';
 
 interface NbaMultiplayerArenaProps {
   room: MultiplayerRoomSnapshot;
   match: Nba10MatchSnapshot;
   wsConnected: boolean;
   serverError: string | null;
+  soundEnabled: boolean;
+  fullscreen: boolean;
   onDismissError: () => void;
   onSendAction: (msg: ClientWsMessage) => void;
+  onToggleFullscreen: () => void;
+  onOpenMenu: () => void;
   onLeaveRoom: () => void;
+  /** The room menu, drawn over the arena */
+  children?: React.ReactNode;
 }
 
-function formatClock(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}:${rem.toString().padStart(2, '0')}`;
-}
+const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
+/** The NBA match on the arena that soccer and cricket use, with a basketball court in the middle. */
 export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   room,
   match,
   wsConnected,
   serverError,
+  soundEnabled,
+  fullscreen,
   onDismissError,
   onSendAction,
+  onToggleFullscreen,
+  onOpenMenu,
   onLeaveRoom,
+  children,
 }) => {
-  const [selectedSlot, setSelectedSlot] = useState<Nba10SlotId | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [tradePowerId, setTradePowerId] = useState<'CLUBSIDE' | 'GOLDEN_HOOPS' | null>(null);
-  const [selectedLegend, setSelectedLegend] = useState<Nba10Player | null>(null);
-  const [legendSearch, setLegendSearch] = useState('');
-  const [auctionTab, setAuctionTab] = useState<'MARKET' | 'DISCARD'>('MARKET');
-  const [selectedRoulettePlayer, setSelectedRoulettePlayer] = useState<Nba10Player | null>(null);
-  const [resultsTab, setResultsTab] = useState<'LEADERBOARD' | 'SQUADS'>('LEADERBOARD');
-  const [inspectedSeat, setInspectedSeat] = useState<number>(match.mySeatIndex);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [openPowerId, setOpenPowerId] = useState<Nba10PowerCardId | null>(null);
+  const [tradePowerId, setTradePowerId] = useState<TradePowerId | null>(null);
+  const [legend, setLegend] = useState<Nba10Player | null>(null);
+  const [roulettePick, setRoulettePick] = useState<Nba10Player | null>(null);
+  const [rouletteMinimized, setRouletteMinimized] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
+  const [showHotPlayer, setShowHotPlayer] = useState(false);
+  const [showResults, setShowResults] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const { mysteryState: mystery, auctionState: auction, myScore, mySeatIndex: me } = match;
+  const lot = auction?.activeLot ?? null;
+  const isEnded = match.status === 'ENDED';
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
@@ -77,11 +102,9 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3200);
-    return () => window.clearTimeout(t);
+    const id = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(id);
   }, [toast]);
-
-  const showToast = (msg: string) => setToast(msg);
 
   useEffect(() => {
     if (!serverError) return;
@@ -89,962 +112,827 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
     onDismissError();
   }, [serverError, onDismissError]);
 
+  // Show who the Hot Player is at the moment of the reveal
+  const wasRevealed = useRef(match.myHotPlayerRevealed);
+  useEffect(() => {
+    if (match.myHotPlayerRevealed && !wasRevealed.current) setShowHotPlayer(true);
+    wasRevealed.current = match.myHotPlayerRevealed;
+  }, [match.myHotPlayerRevealed]);
+
   // This device's clock can be wrong, so the countdowns follow the server's
   const clockOffset = useMemo(() => match.serverNow - Date.now(), [match.serverNow]);
-  const serverNowMs = nowMs + clockOffset;
-  const remainingMatchSec = Math.max(
-    0,
-    Math.ceil(
-      (match.matchStartedAt + match.matchDurationSec * 1000 - serverNowMs) / 1000
-    )
+  const secondsUntil = (serverMs: number) =>
+    Math.max(0, Math.ceil((serverMs - clockOffset - Math.max(nowMs, Date.now() - 500)) / 1000));
+  const matchSeconds = secondsUntil(match.matchStartedAt + match.matchDurationSec * 1000);
+  const turnSeconds = secondsUntil(
+    lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : match.turnStartedAt + match.turnDurationSec * 1000
   );
 
-  const isMyTurn =
-    match.mode === 'MYSTERY'
-      ? match.activeSeatIndex === match.mySeatIndex
-      : match.auctionState?.activeLot
-      ? match.auctionState.activeLot.phase === 'ASSIGN_SLOT'
-        ? match.auctionState.activeLot.winnerSeatIndex === match.mySeatIndex
-        : match.auctionState.activeLot.activeBidderSeatIndex === match.mySeatIndex
-      : match.auctionState?.nominatorSeatIndex === match.mySeatIndex;
+  const isMyPick = !isEnded && Boolean(auction) && !lot && auction?.nominatorSeatIndex === me;
+  const isMyMysteryTurn = !isEnded && Boolean(mystery) && match.activeSeatIndex === me;
+  const drawn = isMyMysteryTurn ? mystery?.drawnCard ?? null : null;
+  const isMyDraw = isMyMysteryTurn && !drawn;
+  const wonPlayer = lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === me ? lot.player : null;
+  const isBiddingArena = Boolean(auction) && !isEnded && !isMyPick;
+  const turnSeat = isEnded
+    ? null
+    : lot
+    ? lot.phase === 'ASSIGN_SLOT'
+      ? lot.winnerSeatIndex
+      : lot.activeBidderSeatIndex
+    : auction
+    ? auction.nominatorSeatIndex
+    : match.activeSeatIndex;
+  const turnName = match.seatSummaries.find((s) => s.seatIndex === turnSeat)?.displayName ?? 'Rival';
 
-  // Determine if there is an incoming player awaiting slot placement on the court
-  const mysteryDrawn = match.mode === 'MYSTERY' ? match.mysteryState?.drawnCard ?? null : null;
-  const auctionWonLot =
-    match.mode === 'AUCTION' &&
-    match.auctionState?.activeLot?.phase === 'ASSIGN_SLOT' &&
-    match.auctionState.activeLot.winnerSeatIndex === match.mySeatIndex
-      ? match.auctionState.activeLot
-      : null;
+  // A roulette session that the server has closed leaves nothing to place
+  const rouletteOptions = auction?.rouletteSessionId ? auction.rouletteOptions : null;
+  const signing = rouletteOptions ? roulettePick : null;
+  const incoming = isEnded ? null : legend ?? signing ?? wonPlayer ?? drawn;
 
-  const activeIncomingPlayer: Nba10Player | null = useMemo(() => {
-    if (tradePowerId && selectedLegend) return selectedLegend;
-    if (selectedRoulettePlayer) return selectedRoulettePlayer;
-    if (auctionWonLot) return auctionWonLot.player;
-    if (mysteryDrawn) return mysteryDrawn;
-    return null;
-  }, [tradePowerId, selectedLegend, selectedRoulettePlayer, auctionWonLot, mysteryDrawn]);
+  const hotFranchise = match.myHotPlayerRevealed ? match.myHotPlayer?.franchise_abbreviation : undefined;
+  const isTeammate = useCallback(
+    (player: Nba10Player) =>
+      Boolean(hotFranchise) && player.is_active && player.franchise_abbreviation === hotFranchise,
+    [hotFranchise]
+  );
 
-  const handlePlaceIncomingOnCourt = (slotId: Nba10SlotId) => {
-    if (tradePowerId && selectedLegend) {
-      onSendAction({
-        type: 'NBA10_EXECUTE_TRADE_POWER',
-        powerId: tradePowerId,
-        slotKey: slotId,
-        legendId: selectedLegend.player_id,
-      });
+  const placeIncoming = (slotKey: Nba10SlotId) => {
+    playCardPlace(soundEnabled);
+    if (legend && tradePowerId) {
+      onSendAction({ type: 'NBA10_EXECUTE_TRADE_POWER', powerId: tradePowerId, slotKey, legendId: legend.player_id });
+      setLegend(null);
       setTradePowerId(null);
-      setSelectedLegend(null);
-      return;
-    }
-    if (selectedRoulettePlayer && match.auctionState?.rouletteSessionId) {
+    } else if (signing && auction?.rouletteSessionId) {
       onSendAction({
         type: 'NBA10_AUCTION_ROULETTE_CONFIRM',
-        sessionId: match.auctionState.rouletteSessionId,
-        playerId: selectedRoulettePlayer.player_id,
-        slotKey: slotId,
+        sessionId: auction.rouletteSessionId,
+        playerId: signing.player_id,
+        slotKey,
       });
-      setSelectedRoulettePlayer(null);
-      return;
-    }
-    if (auctionWonLot) {
-      onSendAction({ type: 'NBA10_AUCTION_ASSIGN_LOT', slotKey: slotId });
-      return;
-    }
-    if (mysteryDrawn) {
-      onSendAction({ type: 'NBA10_MYSTERY_PLACE_DRAWN', slotKey: slotId });
-      return;
+      setRoulettePick(null);
+    } else if (wonPlayer) {
+      onSendAction({ type: 'NBA10_AUCTION_ASSIGN_LOT', slotKey });
+    } else if (drawn) {
+      onSendAction({ type: 'NBA10_MYSTERY_PLACE_DRAWN', slotKey });
     }
   };
 
-  const handleSwapSlots = (fromSlot: Nba10SlotId, toSlot: Nba10SlotId) => {
-    setSelectedSlot(null);
-    onSendAction({ type: 'NBA10_SWAP_SLOTS', fromSlot, toSlot });
-  };
-
-  const handleActivateBonus = (powerId: Nba10PowerCardId) => {
+  const openPower = (powerId: Nba10PowerCardId) => setOpenPowerId(powerId);
+  const usePower = (powerId: Nba10PowerCardId) => {
+    setOpenPowerId(null);
+    if (powerId === 'CLUBSIDE' || powerId === 'GOLDEN_HOOPS') {
+      setLegend(null);
+      setTradePowerId(powerId);
+      return;
+    }
+    playCardPlace(soundEnabled);
     onSendAction({ type: 'NBA10_ACTIVATE_BONUS_POWER', powerId });
-    const def = NBA10_POWER_CARD_BY_ID[powerId];
-    if (def) showToast(`Activating ${def.name} (+${def.bonusPoints} pts)`);
   };
 
-  const filteredLegends = useMemo(() => {
-    const q = legendSearch.trim().toLowerCase();
-    return match.availableLegends.filter((l) =>
-      !q
-        ? true
-        : l.player_name.toLowerCase().includes(q) ||
-          l.eligible_positions.join('/').toLowerCase().includes(q) ||
-          l.nationality.toLowerCase().includes(q)
-    );
-  }, [match.availableLegends, legendSearch]);
+  const nominate = (playerId: string, openingBid: number) => {
+    setMarketOpen(false);
+    playCardDraw(soundEnabled);
+    onSendAction({ type: 'NBA10_AUCTION_NOMINATE', playerId, openingBid });
+  };
 
-  const activeLot = match.auctionState?.activeLot ?? null;
-  const minNextBid = activeLot
-    ? activeLot.highestBidderSeat === null
-      ? activeLot.basePrice
-      : activeLot.currentBid + activeLot.minIncrement
-    : 0;
-  const bidSecondsLeft = activeLot
-    ? Math.max(0, Math.ceil((activeLot.bidTurnExpiresAt - serverNowMs) / 1000))
-    : 0;
-  const turnSecondsLeft =
-    activeLot?.phase === 'BIDDING'
-      ? bidSecondsLeft
-      : Math.max(0, Math.ceil((match.turnStartedAt + match.turnDurationSec * 1000 - serverNowMs) / 1000));
-  const turnName = isMyTurn
-    ? 'Your turn'
-    : match.seatSummaries.find((s) => s.seatIndex === match.activeSeatIndex)?.displayName ?? 'Waiting';
+  const turnLabel = isEnded
+    ? 'MATCH ENDED'
+    : lot
+    ? lot.phase === 'ASSIGN_SLOT'
+      ? `${turnSeat === me ? 'YOU' : turnName} WON`
+      : `LIVE BID · ${turnSeat === me ? 'YOUR TURN' : turnName}`
+    : isMyPick
+    ? 'YOUR TURN · PICK PLAYER'
+    : drawn
+    ? 'TAP A CARD TO SWAP, OR THROW'
+    : isMyDraw
+    ? 'YOUR TURN · DRAW OR PICK'
+    : `${turnName}'S TURN`;
+
+  const teammates = `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`;
+  const goals = [
+    { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
+    { label: 'Lineup', now: myScore.filledCount, target: NBA10_LINEUP_SIZE, done: myScore.isValidLineup },
+    {
+      label: 'Teammates',
+      now: myScore.hotTeammateCount,
+      target: match.requiredHotTeammates,
+      done: myScore.hotRequirementMet,
+      locked: !match.myHotPlayerRevealed,
+    },
+  ];
+
+  const mustPlace = Boolean(drawn && mystery?.pickedFromDiscardId === drawn.player_id);
+  const topCard = drawn ?? mystery?.topDiscard ?? null;
+  const canPickDiscard = isMyDraw && Boolean(mystery?.topDiscard);
+  const discardAction = drawn
+    ? mustPlace
+      ? undefined
+      : () => {
+          playCardDiscard(soundEnabled);
+          onSendAction({ type: 'NBA10_MYSTERY_DISCARD_DRAWN' });
+        }
+    : canPickDiscard
+    ? () => {
+        playCardDraw(soundEnabled);
+        onSendAction({ type: 'NBA10_MYSTERY_TAKE_DISCARD' });
+      }
+    : undefined;
+
+  const discarded = auction?.discardMarket[0] ?? null;
+  const poolCount = auction ? auction.marketListings.length + auction.deckCount : 0;
+
+  const hotCard = match.myHotPlayer ? toNbaTradingCard(match.myHotPlayer) : null;
+  const canFinish = myScore.canFinishMatch && !isEnded;
+  const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
+
+  const buzzer = isEnded ? (
+    <div className="h-full grid grid-cols-2 gap-1.5">
+      <button
+        type="button"
+        onClick={() => onSendAction({ type: 'REMATCH' })}
+        className={`sb-arena-end-btn text-white ${
+          room.isHost || myRematchVoted
+            ? 'bg-gradient-to-b from-[#E11D38] to-[#B10E27] hover:brightness-110'
+            : 'border border-[#3B82F6]/70 bg-[#0A225A]/90 hover:bg-[#12337E]'
+        }`}
+      >
+        <RotateCcw />
+        <span className="truncate">{!room.isHost && myRematchVoted ? 'Ready' : 'Rematch'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setShowResults(true)}
+        className="sb-arena-end-btn bg-[#ECC953] text-slate-950 hover:bg-amber-300"
+      >
+        <Trophy />
+        <span>Results</span>
+      </button>
+    </div>
+  ) : (
+    <button
+      type="button"
+      disabled={!canFinish}
+      onClick={() => {
+        playCardPlace(soundEnabled);
+        onSendAction({ type: 'NBA10_CALL_FINISH' });
+      }}
+      title={
+        canFinish
+          ? 'End the match now and win'
+          : `Needs ${match.targetScore} points and ${match.requiredHotTeammates} Hot Player teammates`
+      }
+      className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
+        canFinish
+          ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.42)]'
+          : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
+      }`}
+    >
+      <span className="flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
+        <WhistleIcon
+          className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
+          tone={canFinish ? 'dark' : 'white'}
+        />
+        <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
+          FINAL WHISTLE
+        </span>
+      </span>
+      <span
+        className={`font-mono ${TEXT} font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+          canFinish ? 'text-[#3A2304]/80' : 'text-[#FFD9DF]'
+        }`}
+      >
+        {canFinish
+          ? 'CALL NOW AND WIN'
+          : `${myScore.totalScore}/${match.targetScore} PTS · ${
+              match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : 'HOT PLAYER LOCKED'
+            }`}
+      </span>
+    </button>
+  );
+
+  const resultRows: MatchResultRow[] = (match.revealedSquads ?? []).map((squad) => ({
+    seatIndex: squad.seatIndex,
+    name: squad.displayName,
+    formationCode: '',
+    basePoints: squad.score.basePoints,
+    powerBonusPts: squad.score.powerBonusPoints,
+    netScore: squad.score.totalScore,
+  }));
+
+  const arenaClass = !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
+  const rightClass = mystery
+    ? isEnded
+      ? ''
+      : 'sb-auction-right--rush'
+    : isEnded
+    ? ''
+    : isBiddingArena
+    ? rouletteOptions
+      ? 'sb-auction-right--signing'
+      : ''
+    : 'sb-auction-right--roulette';
 
   return (
-    <div className="sb-app-root sb-app-root--arena bg-[#120E0B] text-slate-100 select-none">
-      <div className="sm:hidden">
-        <RotateGate onExitToMenu={onLeaveRoom} exitLabel="Leave match" />
-      </div>
+    <GameViewport
+      backdropImage={COURT_NIGHT}
+      themeMode="stadium"
+      responsive
+      onExitToMenu={onLeaveRoom}
+      exitLabel="Leave Match"
+    >
+      <div className={`sb-auction-arena ${arenaClass} relative text-slate-100`}>
+        <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
+          <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">
+            <div className="flex items-center gap-[clamp(6px,calc(0.55*var(--vw)),10px)] min-w-0">
+              <span className="sb-arena-icon inline-flex items-center justify-center rounded-lg bg-[#0A2563] border border-[#3B82F6]/80 text-white shrink-0">
+                {auction ? <Gavel /> : <Shield />}
+              </span>
+              <span className="font-display text-[clamp(11px,calc(1.1*var(--vw)),17px)] font-extrabold tracking-tight truncate leading-none text-white">
+                {auction ? 'Auction Mode' : 'Mystery Mode'} <span className="text-[#FF3B5C]">/ NBA</span>
+              </span>
+            </div>
 
-      {/* TOP BAR */}
-      <header className="shrink-0 h-12 phone:h-10 px-3 bg-[#1A130E]/95 border-b border-amber-500/25 flex items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onLeaveRoom}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Leave</span>
-          </button>
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40">
-            <span className="phone:hidden text-[11px] font-black tracking-wider text-amber-300 uppercase">
-              NBA 10-Slot
-            </span>
-            <span className="text-[10px] font-bold text-amber-100/80 uppercase border-l phone:border-l-0 border-amber-400/30 pl-1.5 phone:pl-0">
-              {match.mode === 'AUCTION' ? 'Auction' : 'Mystery'}
-            </span>
-          </div>
-          <span className="hidden md:inline phone:hidden text-[11px] font-mono text-slate-400">
-            Room {room.code}
-          </span>
-        </div>
-
-        {/* Center Live Score */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/45 border border-amber-400/30">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-sm font-black text-white">{match.myScore.totalScore}</span>
-            <span className="text-[10px] font-bold text-slate-400">/ {match.targetScore}</span>
-            <span className="hidden sm:inline phone:hidden text-[10px] text-amber-200/80 ml-1">
-              ({match.myScore.basePoints}B + {match.myScore.powerBonusPoints}P)
-            </span>
-          </div>
-
-          <div
-            className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold ${
-              match.myScore.hotRequirementMet
-                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                : 'bg-orange-500/15 border-orange-400/40 text-orange-200'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5" />
-            <span>
-              Hot {match.myHotPlayer?.franchise_abbreviation} {match.myScore.hotTeammateCount}/
-              {match.requiredHotTeammates}
-            </span>
-          </div>
-
-          {match.myScore.canFinishMatch && match.status === 'PLAYING' && (
-            <button
-              type="button"
-              onClick={() => onSendAction({ type: 'NBA10_CALL_FINISH' })}
-              className="flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#052E16] text-xs font-black tracking-wide uppercase shadow-[0_0_16px_rgba(16,185,129,0.55)] cursor-pointer animate-pulse"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              Claim Win
-            </button>
-          )}
-        </div>
-
-        {/* Right: Clock + Coins (Auction) + WS Status */}
-        <div className="flex items-center gap-2">
-          {match.status === 'PLAYING' && (
-            <div
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold ${
-                isMyTurn
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                  : 'bg-white/5 border-white/10 text-slate-300'
+            <span
+              className={`inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border font-mono ${TEXT} font-extrabold tracking-wide whitespace-nowrap uppercase max-w-[calc(44*var(--vw))] ${
+                turnSeat === me && !isEnded
+                  ? 'border-[#F59E0B]/80 bg-[#3A2A06]/90 text-[#FEF3C7]'
+                  : 'border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200'
               }`}
             >
-              <span className="max-w-24 truncate">{turnName}</span>
-              <span className="font-mono">{turnSecondsLeft}s</span>
-            </div>
-          )}
-          {match.mode === 'AUCTION' && match.auctionState && (
-            <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-yellow-500/15 border border-yellow-400/40 text-yellow-200 text-xs font-black">
-              <Coins className="w-3.5 h-3.5" />
-              {match.auctionState.myCoins}
-            </div>
-          )}
-          <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono font-bold text-slate-200">
-            <Clock className="w-3.5 h-3.5 text-amber-300" />
-            {formatClock(remainingMatchSec)}
-          </div>
-          {wsConnected ? (
-            <Wifi className="w-4 h-4 text-emerald-400" aria-label="Connected" />
-          ) : (
-            <WifiOff className="w-4 h-4 text-rose-400" aria-label="Reconnecting" />
-          )}
-        </div>
-      </header>
+              <span className="truncate">{turnLabel}</span>
+              {!isEnded && (
+                <span className={`tabular-nums shrink-0 ${turnSeconds <= 5 ? 'text-[#FF8A9B]' : 'text-[#FCD34D]'}`}>
+                  {turnSeconds}s
+                </span>
+              )}
+            </span>
 
-      {/* Validation Toast */}
-      {toast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#2B170F] border border-amber-400/70 text-amber-100 text-xs font-bold shadow-2xl">
-          {toast}
-        </div>
-      )}
-
-      {/* MAIN WORKSPACE (landscape-first, zero scroll inside court) */}
-      <main className="flex-1 min-h-0 flex gap-2 p-2 phone:gap-1.5 phone:p-1.5 overflow-hidden">
-        {/* LEFT RAIL: Hot Player + Opponents + Activity */}
-        <aside className="hidden lg:flex phone:flex w-52 phone:w-32 shrink-0 flex-col gap-2 min-h-0">
-          {/* Hot Player Card */}
-          <div className="phone:hidden rounded-xl bg-[#1A1410] border border-orange-500/35 p-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-orange-300">
-                <Flame className="w-3.5 h-3.5" /> Hot Player
-              </span>
+            <div className="flex items-center justify-end gap-[clamp(5px,calc(0.5*var(--vw)),8px)] min-w-0">
+              {auction && (
+                <span
+                  title="Your coins"
+                  className={`inline-flex items-center gap-1.5 h-[clamp(20px,calc(2.9*var(--vh)),30px)] px-[clamp(7px,calc(0.75*var(--vw)),12px)] rounded-full border border-[#EAB308]/80 bg-[#0A225A] font-mono ${TEXT} font-extrabold text-[#FDE047] tabular-nums leading-none shrink-0`}
+                >
+                  <GoldenCoinIcon className="w-[1em] h-[1em] shrink-0" />
+                  {auction.myCoins.toLocaleString()}
+                </span>
+              )}
+              {!isEnded && (
+                <span
+                  title="Time left in the match"
+                  className={`inline-flex items-center gap-1 font-mono ${TEXT} font-extrabold text-sky-100 tabular-nums leading-none shrink-0`}
+                >
+                  <Clock className="w-[1em] h-[1em] text-[#FCD34D]" />
+                  {clock(matchSeconds)}
+                </span>
+              )}
               <span
-                className={`text-[10px] font-black px-1.5 py-[1px] rounded ${
-                  match.myScore.hotRequirementMet
-                    ? 'bg-emerald-500/25 text-emerald-200'
-                    : 'bg-orange-500/20 text-orange-200'
+                title={wsConnected ? 'Live Connection' : 'Reconnecting'}
+                className={`sb-arena-icon inline-flex items-center justify-center rounded-full border border-[#3B82F6]/80 bg-[#0A225A] shrink-0 ${
+                  wsConnected ? 'text-sky-300' : 'text-amber-300'
                 }`}
               >
-                {match.myScore.hotTeammateCount}/{match.requiredHotTeammates}
+                {wsConnected ? <Wifi /> : <WifiOff />}
               </span>
-            </div>
-
-            {match.myHotPlayerRevealed && match.myHotPlayer ? (
-              <div className="flex items-center gap-2">
-                <div className="w-16 h-22 shrink-0">
-                  <NbaPlayerCard player={match.myHotPlayer} compact />
-                </div>
-                <div className="min-w-0 flex flex-col gap-0.5 text-[10px]">
-                  <span className="font-black text-white truncate">
-                    {match.myHotPlayer.player_name}
-                  </span>
-                  <span className="font-bold text-orange-200">
-                    {match.myHotPlayer.franchise_abbreviation}
-                  </span>
-                  <span className="text-[9px] text-slate-400 leading-tight">
-                    Need {match.requiredHotTeammates} active teammates from{' '}
-                    {match.myHotPlayer.franchise_abbreviation}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="h-20 rounded-lg border border-dashed border-orange-400/35 bg-black/30 flex flex-col items-center justify-center gap-1 text-center px-2">
-                <Lock className="w-4 h-4 text-orange-300/70" />
-                <span className="text-[9px] font-bold text-orange-100/80">
-                  Reveal 3 lineup cards or find a teammate to unlock
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Participants / Opponents */}
-          <div className="rounded-xl bg-[#1A1410] border border-white/10 p-2 flex flex-col gap-1.5 min-h-0">
-            <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-300">
-              <span className="flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-amber-300" /> Standings
-              </span>
-              <span className="text-slate-400">{match.seatSummaries.length}P</span>
-            </div>
-            <div className="flex flex-col gap-1 overflow-y-auto max-h-48 phone:max-h-none">
-              {match.seatSummaries
-                .slice()
-                .sort((a, b) => b.totalScore - a.totalScore)
-                .map((s) => {
-                  const isMe = s.seatIndex === match.mySeatIndex;
-                  const isTurn =
-                    match.mode === 'MYSTERY'
-                      ? match.activeSeatIndex === s.seatIndex
-                      : activeLot
-                      ? activeLot.activeBidderSeatIndex === s.seatIndex
-                      : match.auctionState?.nominatorSeatIndex === s.seatIndex;
-                  return (
-                    <div
-                      key={s.seatIndex}
-                      className={`p-1.5 rounded-lg border text-[10px] flex flex-col gap-0.5 ${
-                        isMe
-                          ? 'bg-amber-500/15 border-amber-400/50'
-                          : 'bg-black/30 border-white/10'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-white truncate flex items-center gap-1">
-                          {isTurn && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                          )}
-                          {s.displayName}
-                          {isMe ? ' (You)' : ''}
-                        </span>
-                        <span className="font-black text-amber-300">{s.totalScore}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-[9px] text-slate-400">
-                        <span>
-                          Hot {s.hotTeammateCount}/2 · {s.activatedPowerCount}P · {s.legendsCount}L
-                        </span>
-                        {match.mode === 'AUCTION' && typeof s.coins === 'number' && (
-                          <span className="text-yellow-300 font-bold">{s.coins}c</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
-
-          {/* Activity Log */}
-          <div className="phone:hidden flex-1 min-h-0 rounded-xl bg-[#1A1410] border border-white/10 p-2 flex flex-col gap-1 overflow-hidden">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-              Match Feed
-            </span>
-            <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1">
-              {match.logs.slice(0, 12).map((line, i) => (
-                <div
-                  key={`${i}-${line.slice(0, 12)}`}
-                  className="text-[9.5px] leading-snug text-slate-300 border-b border-white/5 pb-1"
-                >
-                  {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        {/* CENTER: Hardwood 10-Slot Basketball Court */}
-        <section className="flex-1 min-w-0 min-h-0 flex flex-col gap-2">
-          {/* Active placement banner */}
-          {activeIncomingPlayer && (
-            <div
-              className={`shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 phone:py-1 rounded-xl bg-emerald-950/80 border border-emerald-400/70 text-emerald-100 text-xs phone:text-[10px] font-bold ${
-                // On a phone the panel beside the court already says this for drawn and won cards
-                tradePowerId || selectedRoulettePlayer ? '' : 'phone:hidden'
-              }`}
-            >
-              <span>
-                Select a highlighted slot on the court to place{' '}
-                <strong className="text-white">{activeIncomingPlayer.player_name}</strong> (
-                {activeIncomingPlayer.eligible_positions.join('/')})
-              </span>
-              {(tradePowerId || selectedRoulettePlayer) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTradePowerId(null);
-                    setSelectedLegend(null);
-                    setSelectedRoulettePlayer(null);
-                  }}
-                  className="px-2 py-0.5 rounded bg-black/40 border border-white/20 text-[10px] cursor-pointer"
-                >
-                  Cancel
-                </button>
+              {match.myHotPlayerRevealed && (
+                <ArenaIconButton onClick={() => setShowHotPlayer(true)} aria-label="Hot Player" title="Hot Player">
+                  <Flame className="text-[#FB923C]" />
+                </ArenaIconButton>
               )}
+              {isBrowserFullscreenSupported() && (
+                <ArenaIconButton
+                  data-fullscreen-toggle="true"
+                  onClick={onToggleFullscreen}
+                  aria-label={fullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                  title={fullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                >
+                  {fullscreen ? <Minimize2 /> : <Maximize2 />}
+                </ArenaIconButton>
+              )}
+              <ArenaIconButton onClick={onOpenMenu} aria-label="Open Room Menu">
+                <Menu />
+              </ArenaIconButton>
             </div>
-          )}
-
-          <div className="flex-1 min-h-0">
-            <NbaCourtLineup
-              slots={match.mySlots}
-              revealedSlotIds={
-                match.mode === 'MYSTERY' ? match.mysteryState?.revealedSlotIds : undefined
-              }
-              hotTeammateSlotIds={match.myScore.hotTeammateSlotIds}
-              incomingPlayer={activeIncomingPlayer}
-              selectedSlot={selectedSlot}
-              onSelectSlot={(slotId) =>
-                setSelectedSlot((prev) => (prev === slotId ? null : slotId))
-              }
-              onSwapSlots={handleSwapSlots}
-              onPlaceIncoming={handlePlaceIncomingOnCourt}
-              onRevealSlot={(slotId) =>
-                onSendAction({ type: 'NBA10_MYSTERY_REVEAL_SLOT', slotKey: slotId })
-              }
-              onInvalidAction={showToast}
-            />
           </div>
-        </section>
+        </header>
 
-        {/* RIGHT RAIL: Mode Controls (Mystery or Auction) */}
-        <aside className="w-56 xl:w-64 phone:w-48 shrink-0 flex flex-col gap-2 min-h-0">
-          {match.mode === 'MYSTERY' && match.mysteryState && (
-            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 phone:p-1.5 flex flex-col gap-2.5 phone:gap-1.5 overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                  Mystery Draft
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
-                    isMyTurn
-                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
-                      : 'bg-white/10 text-slate-300'
-                  }`}
-                >
-                  {isMyTurn ? 'Your Turn' : 'Waiting'}
-                </span>
-              </div>
-
-              {/* Drawn Card Preview */}
-              {match.mysteryState.drawnCard ? (
-                <div className="flex flex-col items-center gap-2 phone:gap-1 p-2 phone:p-1.5 rounded-xl bg-black/40 border border-emerald-400/45">
-                  <span className="text-[9.5px] font-black uppercase tracking-wider text-emerald-300">
-                    Place on Court or Discard
-                  </span>
-                  <div className="w-28 h-40 phone:w-20 phone:h-24">
-                    <NbaPlayerCard player={match.mysteryState.drawnCard} />
-                  </div>
-                  <div className="text-[9.5px] text-slate-300 text-center">
-                    {findReplaceableSlotIds(match.mySlots, match.mysteryState.drawnCard).length}{' '}
-                    compatible slot(s) highlighted
-                  </div>
-                  <button
-                    type="button"
-                    disabled={
-                      match.mysteryState.pickedFromDiscardId ===
-                      match.mysteryState.drawnCard.player_id
-                    }
-                    onClick={() => onSendAction({ type: 'NBA10_MYSTERY_DISCARD_DRAWN' })}
-                    className="w-full py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-black cursor-pointer"
-                  >
-                    Discard Card
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {/* Draw Deck */}
-                  <button
-                    type="button"
-                    disabled={!isMyTurn}
-                    onClick={() => onSendAction({ type: 'NBA10_MYSTERY_DRAW' })}
-                    className="w-full py-3 phone:py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#1B120C] font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
-                  >
-                    <Layers className="w-4 h-4" />
-                    Draw Card ({match.mysteryState.deckCount} left)
-                  </button>
-
-                  {/* Shuffle Lineup */}
-                  <button
-                    type="button"
-                    disabled={!isMyTurn || match.mysteryState.shufflesRemaining <= 0}
-                    onClick={() => onSendAction({ type: 'NBA10_MYSTERY_SHUFFLE' })}
-                    className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 border border-white/15 text-xs font-bold text-slate-100 flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Shuffle className="w-3.5 h-3.5 text-amber-300" />
-                    Shuffle Hidden ({match.mysteryState.shufflesRemaining} left)
-                  </button>
-
-                  {/* Discard Pile */}
-                  <div className="p-2 rounded-xl bg-black/35 border border-white/10 flex flex-col items-center gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Discard Pile ({match.mysteryState.discardCount})
-                    </span>
-                    {match.mysteryState.topDiscard ? (
-                      <>
-                        <div className="w-24 h-32 phone:w-20 phone:h-20">
-                          <NbaPlayerCard player={match.mysteryState.topDiscard} compact />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={!isMyTurn}
-                          onClick={() => onSendAction({ type: 'NBA10_MYSTERY_TAKE_DISCARD' })}
-                          className="w-full py-1.5 rounded-lg bg-sky-600/85 hover:bg-sky-500 disabled:opacity-40 text-white text-[11px] font-black cursor-pointer"
-                        >
-                          Take Discard
-                        </button>
-                      </>
-                    ) : (
-                      <div className="h-24 w-full rounded-lg border border-dashed border-white/15 flex items-center justify-center text-[10px] text-slate-500">
-                        Empty
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {match.mode === 'AUCTION' && match.auctionState && (
-            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 phone:p-1.5 flex flex-col gap-2 phone:gap-1.5 min-h-0 overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
-                  <Gavel className="w-3.5 h-3.5" /> Auction<span className="phone:hidden">Floor</span>
-                </span>
-                <button
-                  type="button"
-                  disabled={
-                    match.auctionState.rouletteUsed ||
-                    match.auctionState.myCoins < match.auctionState.rouletteCost ||
-                    Boolean(match.auctionState.rouletteSessionId)
-                  }
-                  onClick={() => onSendAction({ type: 'NBA10_AUCTION_ROULETTE_ACTIVATE' })}
-                  className="flex items-center gap-1 px-2 phone:px-1 py-0.5 rounded whitespace-nowrap bg-purple-600/35 hover:bg-purple-600/55 disabled:opacity-35 border border-purple-400/50 text-[9.5px] font-black text-purple-100 cursor-pointer"
-                >
-                  <Dices className="w-3 h-3" />
-                  Roulette ({match.auctionState.rouletteCost}c)
-                </button>
-              </div>
-
-              {activeLot ? (
-                <div className="flex flex-col items-center gap-2 phone:gap-1 p-2 phone:p-1.5 rounded-xl bg-black/45 border border-amber-400/45">
-                  <div className="w-full flex items-center justify-between text-[10px]">
-                    <span className="font-bold text-amber-200 uppercase">
-                      Lot #{activeLot.lotNumber} · {activeLot.phase === 'BIDDING' ? 'Bidding' : 'Assign'}
-                    </span>
-                    {activeLot.phase === 'BIDDING' && (
-                      <span className="font-mono font-black text-rose-300">{bidSecondsLeft}s</span>
-                    )}
-                  </div>
-                  <div className="w-28 h-40 phone:w-20 phone:h-24">
-                    <NbaPlayerCard player={activeLot.player} />
-                  </div>
-                  <div className="w-full text-center text-[11px] bg-white/5 rounded-lg p-1.5 border border-white/10">
-                    <div className="font-black text-yellow-300 text-sm">
-                      {activeLot.currentBid} coins
-                    </div>
-                    <div className="text-[9.5px] text-slate-300 truncate">
-                      High bid: {activeLot.highestBidderName ?? 'No bids yet'}
-                    </div>
-                  </div>
-
-                  {activeLot.phase === 'BIDDING' ? (
-                    isMyTurn ? (
-                      <div className="w-full flex gap-1.5">
-                        <button
-                          type="button"
-                          disabled={match.auctionState.myCoins < minNextBid}
-                          onClick={() =>
-                            onSendAction({
-                              type: 'NBA10_AUCTION_PLACE_BID',
-                              amount: minNextBid,
-                            })
-                          }
-                          className="flex-1 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-[#052E16] text-xs font-black cursor-pointer"
-                        >
-                          Bid {minNextBid}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSendAction({ type: 'NBA10_AUCTION_PASS_BID' })}
-                          className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
-                        >
-                          Pass
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="text-[10px] text-slate-400 font-bold">
-                        Waiting for active bidder…
-                      </div>
-                    )
-                  ) : activeLot.winnerSeatIndex === match.mySeatIndex ? (
-                    <div className="text-[10px] font-bold text-emerald-300 text-center">
-                      You won! Click a highlighted court slot to assign.
-                    </div>
-                  ) : (
-                    <div className="text-[10px] text-slate-400 font-bold">
-                      Winner assigning player to court…
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex-1 min-h-0 flex flex-col gap-2">
-                  <button
-                    type="button"
-                    disabled={!isMyTurn}
-                    onClick={() => onSendAction({ type: 'NBA10_AUCTION_PICK_DECK' })}
-                    className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#1B120C] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    Draw Random Lot ({match.auctionState.deckCount})
-                  </button>
-
-                  <div className="flex gap-1 bg-black/40 p-0.5 rounded-lg border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setAuctionTab('MARKET')}
-                      className={`flex-1 py-1 rounded text-[10px] font-black cursor-pointer ${
-                        auctionTab === 'MARKET'
-                          ? 'bg-amber-500 text-[#1B120C]'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      Market ({match.auctionState.marketListings.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuctionTab('DISCARD')}
-                      className={`flex-1 py-1 rounded text-[10px] font-black cursor-pointer ${
-                        auctionTab === 'DISCARD'
-                          ? 'bg-amber-500 text-[#1B120C]'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      Discard ({match.auctionState.discardMarket.length})
-                    </button>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1">
-                    {(auctionTab === 'MARKET'
-                      ? match.auctionState.marketListings
-                      : match.auctionState.discardMarket
-                    ).map((item) => {
-                      const canFit =
-                        findReplaceableSlotIds(match.mySlots, item.player).length > 0;
-                      return (
-                        <button
-                          key={item.player.player_id}
-                          type="button"
-                          disabled={!isMyTurn || match.auctionState!.myCoins < item.minPrice}
-                          onClick={() =>
-                            onSendAction({
-                              type: 'NBA10_AUCTION_NOMINATE',
-                              playerId: item.player.player_id,
-                              openingBid: item.minPrice,
-                            })
-                          }
-                          className="w-full p-1.5 rounded-lg bg-black/35 hover:bg-white/10 disabled:opacity-40 border border-white/10 flex items-center justify-between gap-1.5 text-left cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[10.5px] font-bold text-white truncate">
-                              {item.player.player_name}
-                            </div>
-                            <div className="text-[9px] text-slate-400">
-                              {item.player.eligible_positions.join('/')} ·{' '}
-                              {item.player.franchise_abbreviation} · {item.player.rarity}
-                              {!canFit ? ' (No fit)' : ''}
-                            </div>
-                          </div>
-                          <span className="shrink-0 text-[10px] font-black text-yellow-300">
-                            {item.minPrice}c
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </aside>
-      </main>
-
-      {/* BOTTOM: 8 NBA Power Cards Bar */}
-      <footer className="shrink-0 px-2 pb-2 pt-1 phone:px-1.5 phone:pb-1.5 bg-[#140F0C] border-t border-white/10">
-        <NbaPowerCardBar
-          statuses={match.myPowerStatuses}
-          disabled={match.status !== 'PLAYING'}
-          onActivateBonus={handleActivateBonus}
-          onStartTrade={(pid) => {
-            setTradePowerId(pid);
-            setSelectedLegend(null);
-            setLegendSearch('');
-          }}
-        />
-      </footer>
-
-      {/* LEGEND TRADE MODAL */}
-      {tradePowerId && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[calc(var(--sh)*85)] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-black text-amber-300 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" />
-                  {NBA10_POWER_CARD_BY_ID[tradePowerId].name} — Legend Trade
-                </h2>
-                <p className="text-xs text-slate-300">
-                  {selectedLegend
-                    ? `Pick which slot to replace with ${selectedLegend.player_name} (${selectedLegend.eligible_positions.join('/')})`
-                    : 'Choose any available retired NBA Legend (+10 base points)'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTradePowerId(null);
-                  setSelectedLegend(null);
-                }}
-                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+        <div className="sb-auction-participants-wrap relative z-20 min-w-0">
+          <div
+            className="sb-auction-participants-bar"
+            style={{ gridTemplateColumns: `repeat(${match.seatSummaries.length}, minmax(0, 1fr))` }}
+          >
+            {match.seatSummaries.map((seat) => (
+              <div
+                key={seat.seatIndex}
+                title={`${seat.displayName}: ${seat.totalScore} points, ${seat.hotTeammateCount} Hot teammates${
+                  seat.coins === undefined ? '' : `, ${seat.coins} coins`
+                }`}
+                className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 ${
+                  seat.seatIndex === turnSeat
+                    ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
+                    : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE]'
+                }`}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {!selectedLegend ? (
-              <div className="p-3 flex flex-col gap-2 min-h-0 flex-1 overflow-hidden">
-                <input
-                  value={legendSearch}
-                  onChange={(e) => setLegendSearch(e.target.value)}
-                  placeholder="Search Legends by name or position…"
-                  className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
-                />
-                <div className="flex-1 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 pr-1">
-                  {filteredLegends.map((leg) => (
-                    <div key={leg.player_id} className="h-36">
-                      <NbaPlayerCard
-                        player={leg}
-                        compact
-                        onClick={() => setSelectedLegend(leg)}
-                      />
-                    </div>
-                  ))}
-                </div>
+                <span className="truncate">{seat.displayName}</span>
+                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.totalScore}</span>
               </div>
-            ) : (
-              <div className="p-4 flex flex-col gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-24 h-32 shrink-0">
-                    <NbaPlayerCard player={selectedLegend} compact />
-                  </div>
-                  <div className="flex-1 grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {findReplaceableSlotIds(match.mySlots, selectedLegend).map((slotId) => {
-                      const cur = match.mySlots[slotId];
-                      return (
-                        <button
-                          key={slotId}
-                          type="button"
-                          onClick={() => handlePlaceIncomingOnCourt(slotId)}
-                          className="p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/50 text-left cursor-pointer"
-                        >
-                          <div className="text-[10px] font-black text-emerald-300">
-                            {NBA10_SLOT_BY_ID[slotId].shortLabel}
-                          </div>
-                          <div className="text-[10px] font-bold text-white truncate">
-                            {cur ? cur.player_name : 'Empty'}
-                          </div>
-                          <div className="text-[9px] text-slate-300">
-                            {cur ? `${cur.base_points} -> 10 pts` : '+10 pts'}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedLegend(null)}
-                  className="self-start flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Choose Different Legend
-                </button>
-              </div>
-            )}
+            ))}
           </div>
         </div>
-      )}
 
-      {/* TRANSFER ROULETTE MODAL (Auction Mode) */}
-      {match.mode === 'AUCTION' &&
-        match.auctionState?.rouletteOptions &&
-        match.auctionState.rouletteSessionId &&
-        !selectedRoulettePlayer && (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-xl rounded-2xl bg-[#1A130E] border border-purple-400/60 p-4 flex flex-col gap-3 shadow-2xl">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-black text-purple-200 flex items-center gap-1.5">
-                  <Dices className="w-4 h-4" /> Transfer Roulette — Pick 1 Player
-                </h2>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {match.auctionState.rouletteOptions.map((opt) => (
-                  <div key={opt.player_id} className="h-44">
-                    <NbaPlayerCard
-                      player={opt}
-                      onClick={() => setSelectedRoulettePlayer(opt)}
-                    />
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-300 text-center">
-                Select a player, then click any highlighted slot on your court to place them.
-              </p>
-            </div>
+        {toast && (
+          <div
+            role="status"
+            className="absolute top-[clamp(52px,calc(7.5*var(--vh)),80px)] inset-x-4 z-50 mx-auto w-fit max-w-xl rounded-lg bg-rose-950/95 border border-rose-400/70 px-3.5 py-1.5 text-sm text-rose-100 font-semibold flex items-center gap-2 shadow-lg"
+          >
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss"
+              className="p-0.5 hover:bg-rose-400/20 rounded cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
-      {/* RESULTS / LEADERBOARD / VIEW SQUADS OVERLAY */}
-      {match.status === 'ENDED' && match.revealedSquads && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl max-h-[calc(var(--sh)*90)] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-5 py-3 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-transparent border-b border-white/10 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-black text-white flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-amber-400" />
-                  NBA {match.mode === 'AUCTION' ? 'Auction' : 'Mystery'} Final Results
-                </h2>
-                <p className="text-xs text-amber-100/85">{match.finishReason}</p>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setResultsTab('LEADERBOARD')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer ${
-                    resultsTab === 'LEADERBOARD'
-                      ? 'bg-amber-500 text-[#1B120C]'
-                      : 'bg-white/10 text-slate-200'
-                  }`}
-                >
-                  Leaderboard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResultsTab('SQUADS')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer ${
-                    resultsTab === 'SQUADS'
-                      ? 'bg-amber-500 text-[#1B120C]'
-                      : 'bg-white/10 text-slate-200'
-                  }`}
-                >
-                  View Squads
-                </button>
+        <div className="sb-auction-grid relative z-10">
+          {/* Left: points, goals, Hot Player and teammates */}
+          <aside className="sb-auction-left">
+            <div className="min-w-0 min-h-[clamp(38px,calc(8.5*var(--vh)),96px)] rounded-xl border border-[#E11D38]/75 bg-gradient-to-br from-[#4A1033] via-[#0B2A70] to-[#071948] px-[clamp(8px,calc(0.75*var(--vw)),12px)] py-[clamp(6px,calc(1*var(--vh)),12px)] flex items-center justify-center overflow-hidden">
+              <div className="font-display text-[clamp(22px,calc(2.45*var(--vw)),38px)] font-black text-white tabular-nums leading-none tracking-tight flex items-baseline justify-center gap-1.5 whitespace-nowrap">
+                <span>{myScore.totalScore}</span>
+                <span className="text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-extrabold tracking-normal text-[#BFDBFE]">
+                  points
+                </span>
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">
-              {resultsTab === 'LEADERBOARD' ? (
-                <div className="flex flex-col gap-2">
-                  {match.revealedSquads.map((sq) => {
-                    const isWin = sq.finalRank === 1;
-                    return (
-                      <div
-                        key={sq.seatIndex}
-                        className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                          isWin
-                            ? 'bg-amber-500/15 border-amber-400/70'
-                            : 'bg-black/35 border-white/10'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="w-8 h-8 rounded-full bg-black/50 border border-amber-400/40 flex items-center justify-center text-sm font-black text-amber-300">
-                            #{sq.finalRank}
-                          </span>
-                          <div>
-                            <div className="font-black text-white flex items-center gap-1.5">
-                              {sq.displayName}
-                              {isWin && <Crown className="w-4 h-4 text-amber-400" />}
-                            </div>
-                            <div className="text-[11px] text-slate-300">
-                              Base {sq.score.basePoints} + Power {sq.score.powerBonusPoints} · Hot{' '}
-                              {sq.score.hotTeammateCount}/2 · {sq.activatedPowerIds.length} Power
-                              Cards · {sq.acquiredLegends.length} Legends
-                            </div>
-                            {sq.activatedPowerIds.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1">
-                                {sq.activatedPowerIds.map((pid) => (
-                                  <span
-                                    key={pid}
-                                    className="px-1.5 py-[1px] rounded bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-bold text-emerald-200"
-                                  >
-                                    {NBA10_POWER_CARD_BY_ID[pid]?.name ?? pid}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
+            <ArenaPanel
+              title="OBJECTIVES"
+              meta={`${goals.filter((goal) => goal.done).length}/${goals.length}`}
+              bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
+            >
+              {goals.map((goal) => (
+                <ArenaMeter
+                  key={goal.label}
+                  label={goal.label}
+                  done={goal.done}
+                  progress={goal.done ? 1 : goal.locked ? 0 : goal.now / goal.target}
+                  value={
+                    goal.locked ? (
+                      <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+                    ) : goal.done ? (
+                      'DONE'
+                    ) : (
+                      `${goal.now}/${goal.target}`
+                    )
+                  }
+                />
+              ))}
+            </ArenaPanel>
 
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
-                            <div className="text-2xl font-black text-amber-300 leading-none">
-                              {sq.score.totalScore}
-                            </div>
-                            <div className="text-[9.5px] text-slate-400 font-bold uppercase">
-                              pts
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInspectedSeat(sq.seatIndex);
-                              setResultsTab('SQUADS');
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold cursor-pointer"
-                          >
-                            View
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+            <ArenaPanel
+              title="HOT PLAYER"
+              tone="red"
+              className="h-full"
+              bodyClassName="p-[clamp(4px,calc(0.6*var(--vh)),8px)] bg-[radial-gradient(circle_at_50%_50%,rgba(251,146,60,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden"
+            >
+              <div className="sb-auction-card-stage">
+                <div className="sb-auction-card-fit-hot hover:scale-[1.03] transition-transform duration-150">
+                  {match.myHotPlayerRevealed && hotCard ? (
+                    <SpecialHeroCard {...hotCard} fireGlow onClick={() => setShowHotPlayer(true)} />
+                  ) : (
+                    <DeckCardBack
+                      variant="HIDDEN"
+                      subtitle="HOT PLAYER"
+                      footerText="LOCKED"
+                      tooltip="Turn over 3 of your cards, or find a teammate, to see who it is"
+                      stackDepth={false}
+                    />
+                  )}
+                </div>
+              </div>
+            </ArenaPanel>
+
+            <ArenaPanel
+              title="HOT TEAMMATES"
+              meta={match.myHotPlayerRevealed ? teammates : <Lock aria-label="Locked" className="w-[1em] h-[1em]" />}
+              className="h-full"
+              bodyClassName={`px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col ${TEXT}`}
+            >
+              {match.myHotPlayerRevealed && myScore.hotTeammateSlotIds.length > 0 ? (
+                <div className="sb-auction-thin-scroll flex-1 min-h-0 divide-y divide-white/10 overflow-y-auto pr-0.5">
+                  {myScore.hotTeammateSlotIds.map((slotId) => (
+                    <div
+                      key={slotId}
+                      className="flex items-center justify-between gap-1.5 py-[clamp(2.5px,calc(0.42*var(--vh)),5px)] leading-tight text-white"
+                    >
+                      <span className="truncate font-semibold" title={match.mySlots[slotId]?.player_name}>
+                        {match.mySlots[slotId]?.player_name ?? NBA10_SLOT_BY_ID[slotId].label}
+                      </span>
+                      <Check className="w-3 h-3 text-[#60A5FA] shrink-0" />
+                    </div>
+                  ))}
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    {match.revealedSquads.map((sq) => (
-                      <button
-                        key={sq.seatIndex}
-                        type="button"
-                        onClick={() => setInspectedSeat(sq.seatIndex)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                          inspectedSeat === sq.seatIndex
-                            ? 'bg-amber-500 text-[#1B120C]'
-                            : 'bg-white/10 text-slate-200'
-                        }`}
-                      >
-                        #{sq.finalRank} {sq.displayName} ({sq.score.totalScore})
-                      </button>
-                    ))}
-                  </div>
-                  {(() => {
-                    const target =
-                      match.revealedSquads.find((x) => x.seatIndex === inspectedSeat) ??
-                      match.revealedSquads[0];
-                    return (
-                      <div className="h-[460px] phone:h-[270px]">
-                        <NbaCourtLineup
-                          slots={target.slots}
-                          hotTeammateSlotIds={target.score.hotTeammateSlotIds}
-                          interactive={false}
-                        />
-                      </div>
-                    );
-                  })()}
+                <p className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
+                  {match.myHotPlayerRevealed
+                    ? `Need ${match.requiredHotTeammates} ${match.myHotPlayer?.franchise_name ?? 'Hot Player'} teammates`
+                    : 'Turn over 3 of your cards'}
+                </p>
+              )}
+            </ArenaPanel>
+          </aside>
+
+          {/* Centre: court and power cards */}
+          <section className="sb-auction-center">
+            <div
+              className={`sb-pitch-stage relative z-10 h-full min-h-0 min-w-0 flex flex-col rounded-t-xl border-[1.5px] border-b-0 bg-[#E8964A] overflow-hidden ${
+                incoming
+                  ? 'border-amber-400 shadow-[0_0_28px_rgba(250,204,21,0.38)]'
+                  : 'border-[#2563EB]/75 shadow-[0_12px_36px_rgba(2,10,36,0.75)]'
+              }`}
+            >
+              <NbaCourt />
+              {incoming && (
+                <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-1.5 flex items-center justify-between gap-3 border-b border-amber-500/60">
+                  <span className="flex items-center gap-2 min-w-0 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Tap a glowing card for {incoming.player_name}</span>
+                  </span>
+                  {legend || signing ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLegend(null);
+                        setRoulettePick(null);
+                      }}
+                      className="shrink-0 rounded-lg bg-slate-950 px-3 py-1 font-display text-sm font-extrabold text-white cursor-pointer"
+                    >
+                      Back
+                    </button>
+                  ) : drawn ? (
+                    <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0">
+                      {mustPlace ? 'Must swap' : 'Or throw card'}
+                    </span>
+                  ) : null}
                 </div>
               )}
+              <div className="relative z-10 flex-1 min-h-0">
+                <NbaCourtLineup
+                  slots={match.mySlots}
+                  revealedSlotIds={mystery && !isEnded ? mystery.revealedSlotIds : undefined}
+                  hotTeammateSlotIds={match.myHotPlayerRevealed ? myScore.hotTeammateSlotIds : undefined}
+                  incomingPlayer={incoming}
+                  interactive={!isEnded}
+                  onSwapSlots={(fromSlot, toSlot) => {
+                    playCardPlace(soundEnabled);
+                    onSendAction({ type: 'NBA10_SWAP_SLOTS', fromSlot, toSlot });
+                  }}
+                  onPlaceIncoming={placeIncoming}
+                  onRevealSlot={(slotKey) => {
+                    playCardPlace(soundEnabled);
+                    onSendAction({ type: 'NBA10_MYSTERY_REVEAL_SLOT', slotKey });
+                  }}
+                  onInvalidAction={setToast}
+                />
+              </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-white/10 flex items-center justify-end gap-2">
-              {room.isHost && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onSendAction({ type: 'RETURN_TO_LOBBY' })}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer"
-                  >
-                    Back to Lobby
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSendAction({ type: 'REMATCH' })}
-                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#1B120C] text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Rematch
-                  </button>
-                </>
-              )}
-              {!room.isHost && (
+            <div className="h-full min-h-0 min-w-0 rounded-b-xl border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
+              <NbaPowerTray statuses={match.myPowerStatuses} canUse={!isEnded} onOpen={openPower} />
+            </div>
+          </section>
+
+          {/* Right: Mystery deck and discard */}
+          {mystery && (
+            <aside className={`sb-auction-right sb-dock-stage ${rightClass}`}>
+              {!isEnded && (
                 <button
                   type="button"
-                  onClick={() => onSendAction({ type: 'REMATCH' })}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#1B120C] text-xs font-black cursor-pointer"
+                  className="sb-rush-btn nba-shuffle"
+                  disabled={!isMyDraw || mystery.shufflesRemaining <= 0}
+                  title="Swap your face-down cards for new ones. This ends your turn."
+                  onClick={() => {
+                    playCardDraw(soundEnabled);
+                    onSendAction({ type: 'NBA10_MYSTERY_SHUFFLE' });
+                  }}
                 >
-                  Vote Rematch ({room.rematchVotes.length})
+                  <Shuffle strokeWidth={2.8} aria-hidden="true" />
+                  Shuffle, {mystery.shufflesRemaining} left
                 </button>
               )}
-            </div>
-          </div>
+              <ArenaPanel
+                title="PLAYER'S DECK"
+                meta={isEnded ? 'ENDED' : isMyDraw ? 'YOUR TURN' : drawn ? 'SWAP OR THROW' : `WAIT · ${turnName}`}
+                className="h-full"
+                bodyClassName="px-[clamp(5px,calc(0.5*var(--vw)),8px)] py-[clamp(4px,calc(0.45*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] overflow-hidden"
+              >
+                <div className="sb-auction-card-stage">
+                  <div className="nba-deck-fit">
+                    <DeckCardBack
+                      variant="HOOPS"
+                      count={mystery.deckCount}
+                      footerText={mystery.deckCount === 0 ? 'EMPTY' : isMyDraw ? 'DRAW' : drawn ? 'SWAP' : 'WAIT'}
+                      glow={isMyDraw}
+                      dimmed={!isMyDraw}
+                      disabled={!isMyDraw}
+                      tooltip={isMyDraw ? `Draw a card (${mystery.deckCount} left)` : `${mystery.deckCount} cards left`}
+                      onClick={() => {
+                        playCardDraw(soundEnabled);
+                        onSendAction({ type: 'NBA10_MYSTERY_DRAW' });
+                      }}
+                    />
+                  </div>
+                </div>
+              </ArenaPanel>
+
+              <ArenaPanel
+                title={drawn ? 'DRAWN CARD' : 'OPEN DISCARD'}
+                meta={drawn ? (mustPlace ? 'SWAP ONLY' : 'SWAP / THROW') : canPickDiscard ? 'TAP TO PICK' : undefined}
+                tone="red"
+                className="sb-open-discard h-full"
+                bodyClassName="flex flex-col"
+              >
+                <div className="sb-auction-card-stage flex-1 min-h-0">
+                  <div className="sb-mystery-card-fit-drawn">
+                    {topCard ? (
+                      <NbaCard
+                        player={topCard}
+                        isTeammate={isTeammate(topCard)}
+                        onClick={drawn ? undefined : discardAction}
+                      />
+                    ) : (
+                      <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 grid place-items-center text-center px-2 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100">
+                        No card yet
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!discardAction}
+                  onClick={discardAction}
+                  className={`sb-open-discard-action shrink-0 h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
+                    !discardAction
+                      ? 'border border-white/15 bg-white/10 text-white/45 cursor-not-allowed'
+                      : drawn
+                      ? 'bg-gradient-to-r from-[#DC2626] via-[#E11D38] to-[#BE123C] text-white hover:brightness-110 cursor-pointer'
+                      : 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] hover:brightness-105 cursor-pointer'
+                  }`}
+                >
+                  {mustPlace ? 'MUST SWAP ON COURT' : drawn ? 'THROW CARD' : 'PICK CARD'}
+                </button>
+              </ArenaPanel>
+              <div className="min-h-0">{buzzer}</div>
+            </aside>
+          )}
+
+          {/* Right: Auction deck and discard on your turn, live bidding the rest of the time */}
+          {auction && (
+            <aside className={`sb-auction-right sb-dock-stage ${rightClass}`}>
+              {!isEnded && (!isBiddingArena || rouletteOptions) && (
+                <TransferRouletteButton
+                  transferRoulette={{
+                    cost: auction.rouletteCost,
+                    myUsed: auction.rouletteUsed,
+                    insufficientCoins: auction.myCoins < auction.rouletteCost,
+                    poolTooSmall: auction.deckCount < 3,
+                    canActivate:
+                      !auction.rouletteUsed && auction.myCoins >= auction.rouletteCost && auction.deckCount >= 3,
+                    hasActiveSession: Boolean(rouletteOptions),
+                  }}
+                  onActivate={() => {
+                    playCardDraw(soundEnabled);
+                    setRouletteMinimized(false);
+                    onSendAction({ type: 'NBA10_AUCTION_ROULETTE_ACTIVATE' });
+                  }}
+                  onResumeActive={() => {
+                    setRoulettePick(null);
+                    setRouletteMinimized(false);
+                  }}
+                />
+              )}
+
+              {isBiddingArena ? (
+                <NbaBiddingPanel
+                  // A new lot starts from its own lowest bid
+                  key={lot?.lotId ?? 'next'}
+                  match={match}
+                  auction={auction}
+                  secondsLeft={turnSeconds}
+                  expiresAt={(lot?.bidTurnExpiresAt ?? 0) - clockOffset}
+                  isTeammate={Boolean(lot && isTeammate(lot.player))}
+                  onBid={(amount) => {
+                    playCardPlace(soundEnabled);
+                    onSendAction({ type: 'NBA10_AUCTION_PLACE_BID', amount });
+                  }}
+                  onPass={() => {
+                    playCardDiscard(soundEnabled);
+                    onSendAction({ type: 'NBA10_AUCTION_PASS_BID' });
+                  }}
+                />
+              ) : (
+                <>
+                  <ArenaPanel
+                    title="PLAYER'S DECK"
+                    meta={isEnded ? 'ENDED' : 'YOUR TURN'}
+                    className="h-full"
+                    bodyClassName="px-[clamp(6px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] overflow-hidden"
+                  >
+                    <div className="sb-auction-card-stage">
+                      <div className="sb-auction-card-fit-pick">
+                        <DeckCardBack
+                          variant="HOOPS"
+                          code="PICK"
+                          count={poolCount}
+                          subtitle="AUCTION PICK"
+                          footerText={poolCount === 0 ? 'EMPTY' : isMyPick ? 'PICK' : 'WAIT'}
+                          glow={isMyPick}
+                          dimmed={!isMyPick}
+                          disabled={!isMyPick}
+                          tooltip="Pick a player to auction"
+                          onClick={() => setMarketOpen(true)}
+                        />
+                      </div>
+                    </div>
+                  </ArenaPanel>
+
+                  <ArenaPanel title="OPEN DISCARD" tone="red" className="h-full" bodyClassName="sb-auction-discard-body">
+                    <div className="sb-auction-lot">
+                      <div className="sb-auction-lot-card">
+                        {discarded ? (
+                          <NbaCard player={discarded.player} isTeammate={isTeammate(discarded.player)} />
+                        ) : (
+                          <div className="sb-auction-lot-empty">No player yet</div>
+                        )}
+                      </div>
+                      <div className="sb-auction-discard-controls">
+                        <BidMinimum amount={discarded?.minPrice ?? null} />
+                        <button
+                          type="button"
+                          disabled={!discarded || !isMyPick || auction.myCoins < discarded.minPrice}
+                          onClick={() => discarded && nominate(discarded.player.player_id, discarded.minPrice)}
+                          className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
+                        >
+                          <Gavel aria-hidden="true" />
+                          {discarded ? `BID ${discarded.minPrice}C` : 'BID'}
+                        </button>
+                      </div>
+                    </div>
+                  </ArenaPanel>
+                </>
+              )}
+              <div className="sb-auction-whistle h-full min-h-0 min-w-0">{buzzer}</div>
+            </aside>
+          )}
         </div>
-      )}
-    </div>
+
+        {marketOpen && isMyPick && auction && (
+          <NbaPlayerPicker
+            title="Pick a player to auction"
+            headerRight={
+              <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
+                <GoldenCoinIcon className="w-4 h-4" />
+                {auction.myCoins}
+              </span>
+            }
+            lists={[
+              { id: 'market', label: 'Players', items: auction.marketListings, empty: 'No players are left.' },
+              { id: 'discard', label: 'Discard', items: auction.discardMarket, empty: 'Nobody has been discarded yet.' },
+            ].map((list) => ({
+              ...list,
+              items: list.items.map(({ player, minPrice }) => ({
+                player,
+                price: minPrice,
+                blocked: minPrice > auction.myCoins ? `You need ${minPrice} coins` : undefined,
+                isTeammate: isTeammate(player),
+              })),
+            }))}
+            hint="Pick a player to start the bid"
+            confirmLabel={(item) => `Start bid (${item.price} coins)`}
+            extraAction={
+              auction.deckCount > 0 && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  leftIcon={<Shuffle />}
+                  onClick={() => {
+                    setMarketOpen(false);
+                    playCardDraw(soundEnabled);
+                    onSendAction({ type: 'NBA10_AUCTION_PICK_DECK' });
+                  }}
+                >
+                  Random player
+                </Button>
+              )
+            }
+            onConfirm={(item) => nominate(item.player.player_id, item.price ?? 0)}
+            onClose={() => setMarketOpen(false)}
+          />
+        )}
+
+        {tradePowerId && !legend && !isEnded && (
+          <NbaPlayerPicker
+            title={`${NBA10_POWER_CARD_BY_ID[tradePowerId].name}: choose a Legend`}
+            lists={[
+              {
+                id: 'legends',
+                label: 'Legends',
+                items: match.availableLegends.map((player) => ({ player })),
+                empty: 'Every Legend has been signed.',
+              },
+            ]}
+            hint="Every Legend is worth 10 points"
+            confirmLabel={() => 'Choose who leaves'}
+            onConfirm={(item) => setLegend(item.player)}
+            onClose={() => setTradePowerId(null)}
+          />
+        )}
+
+        {rouletteOptions && !roulettePick && !rouletteMinimized && !isEnded && auction && (
+          <NbaRoulette
+            key={auction.rouletteSessionId}
+            backdrop={COURT_NIGHT}
+            options={rouletteOptions}
+            myCoins={auction.myCoins}
+            isTeammate={isTeammate}
+            onMinimize={() => setRouletteMinimized(true)}
+            onPick={setRoulettePick}
+          />
+        )}
+
+        {openPowerId &&
+          match.myPowerStatuses
+            .filter((status) => status.id === openPowerId)
+            .map((status) => (
+              <NbaPowerModal
+                key={status.id}
+                status={status}
+                canUse={!isEnded}
+                onUse={() => usePower(status.id)}
+                onClose={() => setOpenPowerId(null)}
+              />
+            ))}
+
+        {showHotPlayer && match.myHotPlayerRevealed && hotCard && !isEnded && (
+          <HotPlayerModal
+            {...hotCard}
+            teammates={myScore.hotTeammateCount}
+            teammatesNeeded={match.requiredHotTeammates}
+            note={`Reach ${match.targetScore} points too, then blow the final whistle.`}
+            onClose={() => setShowHotPlayer(false)}
+          />
+        )}
+
+        {isEnded && showResults && resultRows.length > 0 && (
+          <MatchResults
+            rows={resultRows}
+            mySeatIndex={me}
+            winnerSeatIndex={match.winnerSeatIndex ?? resultRows[0].seatIndex}
+            youWon={(match.winnerSeatIndex ?? resultRows[0].seatIndex) === me}
+            isPracticeMode={false}
+            fourLines={false}
+            finishLabel={match.finishReason ?? 'Match complete'}
+            rematchLabel={
+              room.isHost
+                ? room.rematchVotes.length > 0
+                  ? `Rematch (${room.rematchVotes.length} ready)`
+                  : 'Rematch'
+                : myRematchVoted
+                ? 'Ready for rematch'
+                : 'Vote rematch'
+            }
+            leaveLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            onRematch={() => onSendAction({ type: 'REMATCH' })}
+            onLeave={() => (room.isHost ? onSendAction({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom())}
+            backdrop={COURT_NIGHT}
+            inspectLabel="Inspect court"
+            renderSquad={(row) => {
+              const squad = match.revealedSquads?.find((s) => s.seatIndex === row.seatIndex);
+              return (
+                <section className="sb-ft-pitch" aria-label={`${row.name}'s squad`}>
+                  <NbaCourt />
+                  {squad && (
+                    <NbaCourtLineup
+                      key={row.seatIndex}
+                      slots={squad.slots}
+                      hotTeammateSlotIds={squad.score.hotTeammateSlotIds}
+                      interactive={false}
+                    />
+                  )}
+                </section>
+              );
+            }}
+          />
+        )}
+
+        {children}
+      </div>
+    </GameViewport>
   );
 };

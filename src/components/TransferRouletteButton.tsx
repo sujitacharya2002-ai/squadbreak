@@ -4,7 +4,10 @@ import type { AuctionTransferRouletteSnapshotState } from '../types/multiplayer'
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 
 interface TransferRouletteButtonProps {
-  transferRoulette: AuctionTransferRouletteSnapshotState;
+  transferRoulette: Omit<AuctionTransferRouletteSnapshotState, 'activeSession'> & {
+    /** Three players are waiting for a pick */
+    hasActiveSession: boolean;
+  };
   activating?: boolean;
   onActivate: () => void;
   onResumeActive: () => void;
@@ -17,7 +20,7 @@ export const TransferRouletteButton: React.FC<TransferRouletteButtonProps> = ({
   onActivate,
   onResumeActive,
 }) => {
-  const { cost, myUsed, activeSession, insufficientCoins, poolTooSmall } = transferRoulette;
+  const { cost, myUsed, hasActiveSession: activeSession, insufficientCoins, poolTooSmall } = transferRoulette;
   const canActivate = transferRoulette.canActivate && !activating;
   const coin = <GoldenCoinIcon className="abl-coin" />;
 

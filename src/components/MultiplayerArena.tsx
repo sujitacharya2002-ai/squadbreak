@@ -650,10 +650,39 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         match={room.match}
         wsConnected={wsConnected}
         serverError={serverError}
+        soundEnabled={settings.soundEnabled}
+        fullscreen={browserFs}
         onDismissError={onDismissError}
         onSendAction={sendWs}
+        onToggleFullscreen={handleToggleFullscreen}
+        onOpenMenu={() => setShowMenuModal(true)}
         onLeaveRoom={onLeaveRoom}
-      />
+      >
+        {renderMenuAndResultsModals({
+          showMenuModal,
+          setShowMenuModal,
+          showResultsModal: false,
+          setShowResultsModal,
+          resultsTab,
+          setResultsTab,
+          room,
+          isEnded: room.match.status === 'ENDED',
+          settings,
+          onUpdateSettings,
+          onOpenSettings,
+          onOpenProfile,
+          isOverlayMode: browserFs,
+          handleToggleFullscreen,
+          handleCopyInvite,
+          copiedLink,
+          sendWs,
+          onLeaveRoom,
+          onReturnHome,
+          setInspectedSeatIndex,
+          activeRuleLabels: [room.match.mode === 'AUCTION' ? 'Auction Mode' : 'Mystery Mode'],
+          leagueInfo: 'NBA',
+        })}
+      </NbaMultiplayerArena>
     );
   }
 

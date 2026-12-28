@@ -508,6 +508,13 @@ export function splitCardDisplayName(fullName: string): { firstLine: string; mai
       mainLine: parts.slice(-2).join(' '),
     };
   }
+  // "Jaren Jackson Jr." keeps the surname on the big line
+  if (parts.length >= 3 && /^(JR|SR)\.?$|^(II|III|IV)$/.test(parts[parts.length - 1])) {
+    return {
+      firstLine: parts.slice(0, -2).join(' '),
+      mainLine: parts.slice(-2).join(' '),
+    };
+  }
   return {
     firstLine: parts.slice(0, -1).join(' '),
     mainLine: parts[parts.length - 1],
@@ -728,6 +735,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
   const shirtNumber = kit?.number ?? resolveShirtNumber(card);
+  const shirtText = kit?.label ?? String(shirtNumber);
   const canInspect = !disableInspect;
   const hasPrimaryClick = Boolean(onClick) && !disabled;
   const interactive = hasPrimaryClick || canInspect;
@@ -780,7 +788,9 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
   const upperClub = card.club.trim().toUpperCase();
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
 
-  const tooltipText = `${card.name} (#${shirtNumber}) · ${spec.label} · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`;
+  const tooltipText = kit?.label
+    ? `${card.name} · ${spec.label} · ${positionCode} · ${card.club} · ${card.nationality}`
+    : `${card.name} (#${shirtNumber}) · ${spec.label} · OVR ${card.fifaRating} · ${roleLabel} (${positionCode}) · ${card.club} (${card.domesticLeague}) · ${card.nationality}`;
 
   const outerStrokeColor = highlightDiscardPick
     ? '#FDE047'
@@ -1187,11 +1197,11 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 900,
-                fontSize: shirtNumber >= 10 ? '52px' : '64px',
+                fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
                 letterSpacing: '-0.03em',
               }}
             >
-              {shirtNumber}
+              {shirtText}
             </text>
 
             {/* Soft Atmospheric Mist Blend Over Bottom Bust Fade */}
@@ -1212,7 +1222,7 @@ const PlayerTradingCardInner: React.FC<PlayerTradingCardProps> = ({
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 900,
-                  fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
+                  fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
                   letterSpacing: '-0.01em',
                 }}
               >
@@ -1510,6 +1520,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
   const rawPos = (card.fc27Position || card.position).toUpperCase();
   const positionCode = rawPos === 'ATK' ? 'ATT' : rawPos;
   const shirtNumber = kit?.number ?? resolveShirtNumber(card);
+  const shirtText = kit?.label ?? String(shirtNumber);
   const { firstLine: nameFirstLine, mainLine: nameMainLine } = splitCardDisplayName(card.name);
   const upperClub = card.club.trim().toUpperCase();
   const textSizes = getCardTextSizes(nameFirstLine, nameMainLine, upperClub);
@@ -1521,7 +1532,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
     ? {
         type: 'button' as const,
         onClick,
-        title: `Hot Player: ${card.name} (${cricketPlayer ? '' : `#${shirtNumber} · `}${card.club}) · Click for Hot Player & Rules`,
+        title: `Hot Player: ${card.name} (${cricketPlayer || kit?.label ? '' : `#${shirtNumber} · `}${card.club}) · Click for Hot Player & Rules`,
       }
     : {};
 
@@ -1793,11 +1804,11 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
               style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 900,
-                fontSize: shirtNumber >= 10 ? '52px' : '64px',
+                fontSize: shirtText.length >= 3 ? '40px' : shirtText.length === 2 ? '52px' : '64px',
                 letterSpacing: '-0.03em',
               }}
             >
-              {shirtNumber}
+              {shirtText}
             </text>
 
             {/* Soft Mist Blend Over Bottom Bust Fade */}
@@ -1813,7 +1824,7 @@ const SpecialHeroCardInner: React.FC<SpecialHeroCardProps> = ({
                 style={{
                   fontFamily: 'var(--font-display)',
                   fontWeight: 900,
-                  fontSize: positionCode.length >= 3 ? '25px' : '27.5px',
+                  fontSize: positionCode.length >= 5 ? '22px' : positionCode.length >= 3 ? '25px' : '27.5px',
                   letterSpacing: '-0.01em',
                 }}
               >
