@@ -15,6 +15,11 @@ import {
   getCricketLocalPlayerRecords,
   searchCricketLocalDb,
 } from './src/server/cricketPlayerDb.ts';
+import {
+  getNba2kApiStatus,
+  getNba2kPlayersFiltered,
+  syncNba2kPlayers,
+} from './src/server/nba2kApiService.ts';
 import type { ClientWsMessage, ServerWsMessage } from './src/types/multiplayer.ts';
 
 interface SocketBinding {
@@ -173,6 +178,37 @@ app.get('/api/cricket/database/players/:id', (req, res) => {
   }
   res.json({ id: req.params.id, records });
 });
+
+app.get('/api/nba/status', (_req, res) => {
+  res.json(getNba2kApiStatus());
+});
+
+app.get('/api/nba/players', async (req, res) => {
+  try {
+    await syncNba2kPlayers({ force: false });
+    const rawMin = Number(req.query.minRating);
+    const rawLimit = Number(req.query.limit);
+    const payload = getNba2kPlayersFiltered({
+      minRating: Number.isFinite(rawMin) ? rawMin : 0,
+      limit: Number.isFinite(rawLimit) ? rawLimit : 700,
+    });
+    res.json(payload);
+  } catch {
+    res.status(502).json({ error: 'Unable to load NBA 2K player database right now.' });
+  }
+});
+
+app.post('/api/nba/sync', async (_req, res) => {
+  try {
+    const result = await syncNba2kPlayers({ force: true });
+    res.status(result.ok ? 200 : 502).json(result);
+  } catch {
+    res.status(502).json({ ok: false, error: 'Unable to sync NBA 2K player database.' });
+  }
+});
+
+// Warm-sync the live NBA 2K roster on boot without blocking server startup.
+void syncNba2kPlayers({ force: false });
 
 app.post('/api/rooms', (req, res) => {
   try {
