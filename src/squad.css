@@ -19,7 +19,6 @@
   min-height: 0;
   border: solid #e8964a;
   border-width: clamp(4px, calc(0.6 * var(--vw)), 8px);
-  border-bottom: 0;
   box-shadow: inset 0 0 0 2px #fff9ee;
   overflow: hidden;
 }
@@ -29,23 +28,23 @@
   inset: 0;
 }
 
-/* The bench, with a seat behind each sub */
+/* The bench: its own orange box, with a gap to the court above and the power cards below */
 .nba-court-bench {
   position: relative;
-  flex: 0 0 31%;
-  border-top: 3px solid #fff9ee;
-  background: linear-gradient(#0d2b73, #071848);
+  flex: 0 0 32%;
+  margin: 1.2% 0.8% 1.4%;
+  border: 2px solid #ffc27a;
+  border-radius: 12px;
+  background: linear-gradient(#f58a1f, #d9640c);
 }
 
 .nba-court-seat {
   position: absolute;
-  inset: 12% auto 0;
+  inset: 5% auto 4%;
   width: 16.5%;
   translate: -50% 0;
-  border-radius: 10px 10px 0 0;
-  border: 1.5px solid #4f7fe0;
-  border-bottom: 0;
-  background: #16409f;
+  border-radius: 8px;
+  background: rgb(122 47 0 / 0.35);
 }
 
 .nba-court-label {
