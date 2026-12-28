@@ -107,6 +107,7 @@ import { TriviaModeArena } from './TriviaModeArena';
 import { NbaDeckCardBack, NbaJerseyTradingCard } from './NbaJerseyCard';
 import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows } from './ArenaPanels';
+import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
 import { MODE_SCORING_RULES } from '../config/rulesConfig';
 import { HotPlayerModal } from './HotPlayerModal';
@@ -1421,6 +1422,14 @@ export const MultiplayerArena: React.FC<MultiplayerArenaProps> = ({
               : undefined
           }
         >
+          <HotTeammateFireworks
+            style="MYSTERY"
+            matchKey={`${room.code}-${room.matchNumber}`}
+            pitchSlots={sm.myPitchSlots}
+            specialCard={effectiveSpecialCard}
+            active={!isEnded && preMatchStage === 'NONE' && !squadRevealing}
+            soundEnabled={settings.soundEnabled}
+          />
           {/* Top bar */}
           <header className="sb-auction-topbar-wrap relative z-20 min-w-0">
             <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">

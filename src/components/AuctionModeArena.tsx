@@ -78,6 +78,7 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { FormationRows } from './ArenaPanels';
+import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { AUCTION_POWER_CARD_ART, SpecPowerTradingCard } from './PowerTradingCard';
 import { GoldenCoinIcon } from './GoldenCoinIcon';
 import {
@@ -1242,6 +1243,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       exitLabel="Leave Match"
     >
       <div className={`sb-auction-arena ${isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick'} relative text-slate-100`}>
+        <HotTeammateFireworks
+          style="AUCTION"
+          matchKey={`${room.code}-${room.matchNumber}`}
+          pitchSlots={sm.myPitchSlots}
+          specialCard={sm.specialCard}
+          active={!isEnded && preMatchStage === 'NONE' && !squadRevealing}
+          soundEnabled={settings.soundEnabled}
+        />
 
         {/* ROW 1: COMPACT FULL-WIDTH TOP NAVIGATION BAR (Figma Artboard 1) */}
         <header className="sb-auction-topbar-wrap relative z-20 min-w-0">

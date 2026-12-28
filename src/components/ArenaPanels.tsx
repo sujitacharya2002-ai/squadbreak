@@ -131,6 +131,7 @@ export const FormationRows = <Row extends { key: string; pos: Position; indices:
           return (
             <div
               key={index}
+              data-slot={`${row.pos}-${index}`}
               className="relative shrink-0"
               style={
                 revealing

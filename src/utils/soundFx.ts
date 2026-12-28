@@ -100,3 +100,33 @@ export function playGameUpChime(enabled: boolean): void {
     // Ignore audio context errors
   }
 }
+
+/** Soft firework pops, one at each time given in seconds. */
+export function playFireworks(enabled: boolean, times: readonly number[]): void {
+  if (!enabled) return;
+  try {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const length = Math.floor(ctx.sampleRate * 0.45);
+    const noise = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+    times.forEach((time) => {
+      const start = ctx.currentTime + time;
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = noise;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1500, start);
+      filter.frequency.exponentialRampToValueAtTime(220, start + 0.4);
+      gain.gain.setValueAtTime(0.14, start);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(start);
+    });
+  } catch {
+    // Ignore audio context errors
+  }
+}
