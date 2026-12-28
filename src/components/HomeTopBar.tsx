@@ -1,11 +1,11 @@
 import React from 'react';
-import { BookOpen, GraduationCap, LayoutGrid, Maximize2, Minimize2, SlidersHorizontal, User } from 'lucide-react';
+import { BookOpen, GraduationCap, Home, Maximize2, Minimize2, SlidersHorizontal, User } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export interface HomeTopBarProps {
   managerName: string;
   level: number;
-  /** Shows a button back to the four sports. */
+  /** Shows a Home button that goes back to the four sports. */
   onOpenSports?: () => void;
   onOpenTutorial: () => void;
   onOpenProfile: () => void;
@@ -32,9 +32,9 @@ export const HomeTopBar: React.FC<HomeTopBarProps> = ({
     </div>
     <nav aria-label="Main" className="sbp-nav">
       {onOpenSports && (
-        <button type="button" className="sbp-btn" onClick={onOpenSports} aria-label="All sports">
-          <LayoutGrid />
-          <span className="sbp-only-laptop">Sports</span>
+        <button type="button" className="sbp-btn" onClick={onOpenSports} aria-label="Home">
+          <Home />
+          <span className="sbp-only-laptop">Home</span>
         </button>
       )}
       <button

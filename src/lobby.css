@@ -466,32 +466,77 @@ html[data-screen='phone'] .lob-leagues--list .lob-btn {
   border-color: #35a80f;
   background: #14650f;
 }
-.lob-powers {
+/* Leagues with a picture fill whatever height the other settings leave */
+.lob-league-cards {
+  flex: 1 1 0;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+.lob-league {
+  position: relative;
+  overflow: hidden;
   padding: 0;
-  list-style: none;
-  font-size: 14px;
-  font-weight: 700;
+  border: 3px solid var(--line);
+  border-radius: calc(var(--r) * 1.3);
+  background: #06123a;
+  color: #fff;
 }
-.lob-powers li {
-  display: flex;
-  justify-content: space-between;
+.lob-league img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  transition: opacity 160ms;
+}
+.lob-league strong {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1.1em var(--pad) var(--pad);
+  background: linear-gradient(transparent, rgba(2, 10, 34, 0.92));
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.lob-league:is(.is-on, [aria-pressed='true']) {
+  border-color: #ffd23f;
+  box-shadow: 0 0 28px rgba(255, 210, 63, 0.35);
+}
+.lob-league:is(.is-on, [aria-pressed='true']) img,
+.lob-league:hover:not(:disabled) img {
+  opacity: 1;
+}
+html[data-screen='phone'] .lob-league-cards {
   gap: 6px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel);
-  white-space: nowrap;
 }
-html[data-screen='phone'] .lob-powers {
-  gap: 4px;
-  font-size: 11px;
+html:not([data-screen='wide']) .lob-league {
+  border-width: 2px;
 }
-html[data-screen='phone'] .lob-powers li {
-  padding: 3px 7px;
+html:not([data-screen='wide']) .lob-league strong {
+  font-size: 18px;
+}
+html[data-screen='portrait'] .lob-league-cards {
+  flex: none;
+  height: 160px;
+}
+/* Side by side where there is no height for two */
+.lob-league-cards--row,
+html[data-screen='portrait'] .lob-league-cards {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.lob-league-cards--row .lob-league strong {
+  padding-inline: calc(0.6 * var(--pad));
+  font-size: 19px;
+}
+html:not([data-screen='wide']) .lob-league-cards--row .lob-league strong {
+  font-size: 13px;
 }
 .lob-coins {
   flex: none;

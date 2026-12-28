@@ -5,10 +5,10 @@ export type SharedSportModeId = 'mode-auction' | 'mode-mystery' | 'mode-trivia';
 export interface HubSportDef {
   id: HubSportId;
   name: string;
-  /** Short line under the name on the opening page. */
-  tagline: string;
   /** Upright photo on the opening page. */
   photo: string;
+  /** Picture on the lobby's Trivia card. */
+  triviaPhoto: string;
   /** Full-screen picture behind the sport's own homepage. */
   backdrop: string;
   accentColor: string;
@@ -23,8 +23,8 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'soccer',
     name: 'Soccer',
-    tagline: '3 game modes',
     photo: `${ART}/sport-soccer.webp`,
+    triviaPhoto: `${ART}/mode-trivia.jpg`,
     backdrop: `${ART}/pitch-night.jpg`,
     accentColor: '#38BDF8',
     playable: true,
@@ -32,8 +32,8 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'nba',
     name: 'NBA',
-    tagline: '3 game modes',
     photo: `${ART}/sport-nba.webp`,
+    triviaPhoto: `${ART}/mode-trivia-nba.jpg`,
     backdrop: `${ART}/court-night.jpg`,
     accentColor: '#FB923C',
     playable: true,
@@ -41,8 +41,8 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'cricket',
     name: 'Cricket',
-    tagline: '3 game modes',
     photo: `${ART}/sport-cricket.webp`,
+    triviaPhoto: `${ART}/mode-trivia-cricket.jpg`,
     backdrop: `${ART}/cricket-night.jpg`,
     accentColor: '#2EE8B5',
     playable: true,
@@ -50,8 +50,8 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'nfl',
     name: 'NFL',
-    tagline: '2 game modes',
     photo: `${ART}/sport-nfl.webp`,
+    triviaPhoto: `${ART}/mode-trivia-nfl.jpg`,
     backdrop: `${ART}/field-night.jpg`,
     accentColor: '#F87171',
     playable: true,

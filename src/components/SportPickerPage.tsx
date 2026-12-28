@@ -18,10 +18,7 @@ const SportTile: React.FC<{ sport: HubSportDef; onPick: () => void }> = ({ sport
     <img src={sport.photo} alt="" />
     <i aria-hidden="true" />
     {!sport.playable && <em>Coming soon</em>}
-    <span>
-      <strong>{sport.name}</strong>
-      <small>{sport.tagline}</small>
-    </span>
+    <strong>{sport.name}</strong>
     <ArrowRight />
   </button>
 );

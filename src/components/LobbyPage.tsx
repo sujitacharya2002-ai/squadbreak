@@ -30,13 +30,11 @@ import {
   normalizeAuctionBudget,
   normalizeAuctionRarityPrices,
 } from '../config/auctionConfig';
-import { CRICKET_LEAGUE_POWER_CARDS, CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
+import { CRICKET_LEAGUES, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
-import { NBA10_POWER_CARDS } from '../data/nba10Config';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
-import type { SharedSportModeId } from '../data/sportsConfig';
-import { NFL11_POWER_CARDS } from '../data/nfl11Config';
+import { getHubSport, type SharedSportModeId } from '../data/sportsConfig';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import {
   isBrowserFullscreenActive,
@@ -53,11 +51,11 @@ import { Modal, Stage } from './ui';
 
 const ART = '/assets/squadbreak';
 
-/** Pictures and short names for the three mode cards, in the order they are shown. */
+/** Pictures and short names for the three mode cards, in the order they are shown. Trivia's picture depends on the sport. */
 const MODE_CARDS = [
   { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
   { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
-  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/mode-trivia.jpg`, accent: 'trivia' },
+  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: null, accent: 'trivia' },
 ] as const;
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
@@ -159,6 +157,29 @@ const EditableName: React.FC<{
         if (e.key === 'Escape') setDraft(null);
       }}
     />
+  );
+};
+
+/** A league as a picture. Without onSelect it is the sport's only league, so there is nothing to press. */
+const LeagueCard: React.FC<{
+  name: string;
+  photo: string;
+  selected: boolean;
+  disabled?: boolean;
+  onSelect?: () => void;
+}> = ({ name, photo, selected, disabled, onSelect }) => {
+  const content = (
+    <>
+      <img src={photo} alt="" />
+      <strong>{name}</strong>
+    </>
+  );
+  return onSelect ? (
+    <button type="button" className="lob-league" aria-pressed={selected} disabled={disabled} onClick={onSelect}>
+      {content}
+    </button>
+  ) : (
+    <div className="lob-league is-on">{content}</div>
   );
 };
 
@@ -429,7 +450,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 disabled={!isHost}
                 onClick={() => selectMode(card.id)}
               >
-                <img src={card.photo} alt="" />
+                <img src={card.photo ?? getHubSport(config.sport).triviaPhoto} alt="" />
                 {activeModeId === card.id && (
                   <i aria-hidden="true">
                     <Check />
@@ -474,100 +495,32 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           {isCricket && (
             <>
               <div
-                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                className={`lob-league-cards ${isAuction ? 'lob-league-cards--row' : ''}`}
                 role="group"
                 aria-label="Select cricket league"
               >
                 {CRICKET_LEAGUES.map((league) => (
-                  <button
+                  <LeagueCard
                     key={league.id}
-                    type="button"
-                    className="lob-btn"
-                    aria-pressed={activeCricketLeague === league.id}
+                    name={league.name}
+                    photo={`${ART}/league-${league.id.toLowerCase()}.jpg`}
+                    selected={activeCricketLeague === league.id}
                     disabled={!isHost}
-                    onClick={() => selectCricketLeague(league.id)}
-                  >
-                    {league.name}
-                  </button>
+                    onSelect={() => selectCricketLeague(league.id)}
+                  />
                 ))}
               </div>
               <button type="button" className="lob-btn lob-lineup" onClick={() => setShowLineup(true)}>
                 <Users />
                 Pitch and lineup
               </button>
-              {!isAuction && (
-                <>
-                  <h2 className="lob-label">Power cards</h2>
-                  <ul className="lob-powers">
-                    {CRICKET_LEAGUE_POWER_CARDS[activeCricketLeague].map((id) => {
-                      const { title, category, bonusPoints, accentColor } = CRICKET_POWER_CARDS[id];
-                      return (
-                        <li key={id}>
-                          {title}
-                          <b style={{ color: accentColor }}>{category === 'TRADE' ? 'Legend' : `+${bonusPoints}`}</b>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
             </>
           )}
 
-          {isBasketball && (
-            <>
-              <div
-                className="lob-leagues"
-                role="group"
-                aria-label="Select basketball league"
-              >
-                <button type="button" className="lob-btn" aria-pressed={true} disabled={!isHost}>
-                  NBA
-                </button>
-              </div>
-              {!isAuction && (
-                <>
-                  <h2 className="lob-label">Power cards</h2>
-                  <ul className="lob-powers">
-                    {NBA10_POWER_CARDS.map(({ id, name, category, bonusPoints, accentColor }) => (
-                      <li key={id}>
-                        {name}
-                        <b style={{ color: accentColor }}>{category === 'BONUS' ? `+${bonusPoints}` : 'Legend'}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
-
-          {isNfl && (
-            <>
-              <div
-                className="lob-leagues"
-                role="group"
-                aria-label="NFL league"
-              >
-                <button type="button" className="lob-btn" aria-pressed={true} disabled={!isHost}>
-                  NFL · Starting 11
-                </button>
-              </div>
-              {!isAuction && (
-                <>
-                  <h2 className="lob-label">Power cards ({NFL11_POWER_CARDS.length})</h2>
-                  <ul className="lob-powers">
-                    {NFL11_POWER_CARDS.map(({ id, name, requirementText, category, bonusPoints, accentColor }) => (
-                      <li key={id} title={requirementText}>
-                        <span>{name}</span>
-                        <b style={{ color: accentColor }}>
-                          {category === 'TRADE' ? 'Legend' : `+${bonusPoints}`}
-                        </b>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
+          {(isBasketball || isNfl) && (
+            <div className="lob-league-cards">
+              <LeagueCard name={getHubSport(config.sport).name} photo={`${ART}/league-${config.sport}.jpg`} selected />
+            </div>
           )}
 
           {isAuction && (
