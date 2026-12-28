@@ -208,6 +208,14 @@ export const COUNTRY_FLAG_URLS: Record<string, string> = {
   "transnistria": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Flag_of_Transnistria_%28state%29.svg",
 };
 
+/** Flags the list above does not have, kept in this project. Checked first. */
+const LOCAL_FLAG_URLS: Record<string, string> = {
+  "west indies": "/assets/flags/west-indies.png",
+  "hong kong": "/assets/flags/hong-kong.svg",
+  "bermuda": "/assets/flags/bermuda.svg",
+  "jersey": "/assets/flags/jersey.svg",
+};
+
 export const COUNTRY_FLAG_ALIASES: Record<string, string> = {
   "bosnia herzegovina": "bosnia and herzegovina",
   "car": "central african republic",
@@ -245,7 +253,6 @@ export const COUNTRY_FLAG_ALIASES: Record<string, string> = {
   "new caledonia": "france",
   "puerto rico": "united states",
   "faroe islands": "denmark",
-  "hong kong": "china",
   "ir iran": "iran",
   "ir persia": "iran",
   "eswatini": "swaziland",
@@ -263,6 +270,7 @@ export function getCountryFlagUrl(nationality: string | undefined | null): strin
   if (!nationality) return null;
   const key = nationality.trim().toLowerCase();
   if (!key || UK_HOME_NATIONS.has(key)) return null;
+  if (LOCAL_FLAG_URLS[key]) return LOCAL_FLAG_URLS[key];
   if (COUNTRY_FLAG_URLS[key]) return COUNTRY_FLAG_URLS[key];
   const alias = COUNTRY_FLAG_ALIASES[key];
   if (alias && COUNTRY_FLAG_URLS[alias]) return COUNTRY_FLAG_URLS[alias];

@@ -35,7 +35,7 @@ function readSquad(list: string, base: { country: string; iplTeam?: string }): C
     });
 }
 
-/** Players still available to their country at the end of 2026. */
+/** Players still available to their country at the end of 2026, plus Ben Stokes, Nicholas Pooran and Shakib Al Hasan by request. */
 const NATIONAL_SQUADS: Record<string, string> = {
   India: `
     Virat Kohli, Be
@@ -102,6 +102,7 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Jamie Smith, Ws
     Tom Banton, Ws
     Jacob Bethell, As
+    Ben Stokes, Ae
     Will Jacks, As
     Sam Curran, As
     Liam Livingstone, As
@@ -203,6 +204,7 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Asitha Fernando, Ps
     Nuwan Thushara, Pb`,
   'West Indies': `
+    Nicholas Pooran, We
     Brandon King, Bs
     Shimron Hetmyer, Bs
     Keacy Carty, Bs
@@ -233,6 +235,7 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Litton Das, Ws
     Jaker Ali, Wb
     Mehidy Hasan Miraz, Ag
+    Shakib Al Hasan, Ag
     Mahedi Hasan, As
     Mustafizur Rahman, Pg
     Taskin Ahmed, Ps
@@ -275,6 +278,24 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Mark Adair, Ps
     Josh Little, Ps
     Barry McCarthy, Pb`,
+  Netherlands: 'Bas de Leede, Ag',
+  Scotland: 'Richie Berrington, Bs',
+  Namibia: 'Gerhard Erasmus, As',
+  USA: 'Monank Patel, Ws',
+  Nepal: 'Sandeep Lamichhane, Pg',
+  Oman: 'Zeeshan Maqsood, As',
+  'United Arab Emirates': 'Muhammad Waseem, Bs',
+  Canada: 'Saad Bin Zafar, As',
+  Uganda: 'Brian Masaba, Ab',
+  'Papua New Guinea': 'Assad Vala, Ab',
+  'Hong Kong': 'Nizakat Khan, Bb',
+  Kenya: 'Collins Obuya, Ab',
+  Bermuda: 'Delray Rawlins, Ab',
+  Malaysia: 'Virandeep Singh, Ab',
+  Singapore: 'Surendran Chandramohan, Bb',
+  Jersey: 'Charles Perchard, Pb',
+  Italy: 'Wayne Madsen, Bb',
+  Kuwait: 'Ravija Sandaruwan, Bb',
 };
 
 /** The 2027 IPL squads after the December 2026 auction. Players are Indian unless a country follows. */
@@ -383,6 +404,7 @@ const IPL_SQUADS: Record<string, string> = {
     Shreyas Gopal, Ps
     Gurjapneet Singh, Pb`,
   'Delhi Capitals': `
+    Mitchell Starc, Pg, Australia
     Tristan Stubbs, Bg, South Africa
     David Miller, Bg, South Africa
     Ashutosh Sharma, Bs
