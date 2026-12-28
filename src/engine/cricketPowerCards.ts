@@ -1,7 +1,7 @@
 import { CRICKET_POWER_CARDS, isCricketPowerCardId, type CricketPowerCardId } from '../data/cricketConfig.ts';
 import { getCricketPlayer } from '../data/cricketMatch.ts';
 import type { PlayerCard } from '../data/gddData.ts';
-import { normalizeClubName, normalizeNationalityKey } from '../data/playerMetadata.ts';
+import { normalizeNationalityKey } from '../data/playerMetadata.ts';
 import type { SquadMetrics } from './objectiveValidators.ts';
 
 interface QualifyingGroup {
@@ -56,11 +56,9 @@ export function getCricketPowerProgress(
   };
 }
 
-/** Countryman and Clubside only unlock Legends of the country or team that qualified. */
+/** Countryman gives a Legend from the country that qualified. Clubside and Gold Duck give any Legend. */
 export function legendFitsTradeGroup(powerId: string, groupKey: string, legend: PlayerCard): boolean {
   if (!isCricketPowerCardId(powerId)) return true;
-  const { from } = CRICKET_POWER_CARDS[powerId].need;
-  if (from === 'SAME_COUNTRY') return normalizeNationalityKey(legend.nationality) === groupKey;
-  if (from === 'SAME_TEAM') return normalizeClubName(legend.club) === groupKey;
-  return true;
+  if (CRICKET_POWER_CARDS[powerId].need.from !== 'SAME_COUNTRY') return true;
+  return normalizeNationalityKey(legend.nationality) === groupKey;
 }

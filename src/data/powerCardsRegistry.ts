@@ -275,9 +275,7 @@ const CRICKET_ONLY_POWER_CARDS: PowerCardDefinition[] = Object.values(CRICKET_PO
   activationCondition: `${card.need.count} ${card.need.text}`,
   effectDescription:
     card.category === 'TRADE'
-      ? `Trade one of these players for a Legend${
-          card.need.from === 'SAME_COUNTRY' ? ' from that country' : card.need.from === 'SAME_TEAM' ? ' from that team' : ''
-        }.`
+      ? `Trade one of these players for ${card.need.from === 'SAME_COUNTRY' ? 'a Legend from that country' : 'any Legend'}.`
       : `+${card.bonusPoints} points for as long as your squad has these players.`,
   baseBonusPoints: card.bonusPoints,
   // A squad of 11 can never fill more groups than this

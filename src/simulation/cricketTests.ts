@@ -207,7 +207,7 @@ function testPowerCards() {
     for (const [id, squad] of trades) {
       const ev = score(squad).powerEvals[id];
       assert.equal(ev.status, 'READY', id);
-      const belongs = (l: PlayerCard) => (id === 'COUNTRYMAN' ? l.nationality === 'India' : l.club === team);
+      const belongs = (l: PlayerCard) => l.nationality === 'India';
       const group = ev.tradeGroups[0];
       const legends = (key: string, card: PlayerCard) =>
         getMatchingLegendsForReplacement(id, key, card, league, Object.values(squad).filter((c) => c !== null), {
@@ -216,7 +216,7 @@ function testPowerCards() {
       const { slotKey, card } = group.entries.find((entry) => legends(group.groupKey, entry.card).length > 0)!;
       const options = legends(group.groupKey, card);
       assert.ok(options.every((l) => l.league === league && getCricketPlayer(l)?.tier === 'LEGEND'));
-      if (id !== 'GOLD_DUCK') assert.ok(options.every((l) => belongs(l)), `${id} offered another team`);
+      if (id === 'COUNTRYMAN') assert.ok(options.every((l) => belongs(l)), `${id} offered another country`);
       else assert.ok(new Set(options.map((l) => l.club)).size > 1);
 
       const trade = (slot: string, legend: PlayerCard, slots = squad, powers = createInitialMatchPowerState()) =>
@@ -224,9 +224,9 @@ function testPowerCards() {
       const outsider = Object.keys(squad).find((key) => !group.entries.some((entry) => entry.slotKey === key))!;
       const anyLegend = CRICKET_MATCH_LEGENDS[league].find((l) => l.position === squad[outsider]!.position)!;
       assert.equal(trade(outsider, anyLegend).ok, false, 'Only a qualifying player can leave');
-      if (id !== 'GOLD_DUCK') {
+      if (id === 'COUNTRYMAN') {
         const foreign = CRICKET_MATCH_LEGENDS[league].find((l) => l.position === card.position && !belongs(l))!;
-        assert.equal(trade(slotKey, foreign).ok, false, 'The Legend must be from the same team');
+        assert.equal(trade(slotKey, foreign).ok, false, 'The Legend must be from the same country');
       }
       const done = trade(slotKey, options[0]);
       assert.ok(done.ok, done.error);
