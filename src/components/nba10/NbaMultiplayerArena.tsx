@@ -28,6 +28,7 @@ import type {
   Nba10PowerCardId,
   Nba10SlotId,
 } from '../../types/nba10';
+import { RotateGate } from '../GameViewport';
 import { NbaCourtLineup } from './NbaCourtLineup';
 import { NbaPlayerCard } from './NbaPlayerCard';
 import { NbaPowerCardBar } from './NbaPowerCardBar';
@@ -36,6 +37,8 @@ interface NbaMultiplayerArenaProps {
   room: MultiplayerRoomSnapshot;
   match: Nba10MatchSnapshot;
   wsConnected: boolean;
+  serverError: string | null;
+  onDismissError: () => void;
   onSendAction: (msg: ClientWsMessage) => void;
   onLeaveRoom: () => void;
 }
@@ -51,6 +54,8 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   room,
   match,
   wsConnected,
+  serverError,
+  onDismissError,
   onSendAction,
   onLeaveRoom,
 }) => {
@@ -78,12 +83,19 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
 
   const showToast = (msg: string) => setToast(msg);
 
-  const clockOffset = match.serverNow - nowMs;
+  useEffect(() => {
+    if (!serverError) return;
+    setToast(serverError);
+    onDismissError();
+  }, [serverError, onDismissError]);
+
+  // This device's clock can be wrong, so the countdowns follow the server's
+  const clockOffset = useMemo(() => match.serverNow - Date.now(), [match.serverNow]);
+  const serverNowMs = nowMs + clockOffset;
   const remainingMatchSec = Math.max(
     0,
     Math.ceil(
-      (match.matchStartedAt + match.matchDurationSec * 1000 - (nowMs + (Math.abs(clockOffset) > 5000 ? 0 : 0))) /
-        1000
+      (match.matchStartedAt + match.matchDurationSec * 1000 - serverNowMs) / 1000
     )
   );
 
@@ -174,13 +186,24 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       : activeLot.currentBid + activeLot.minIncrement
     : 0;
   const bidSecondsLeft = activeLot
-    ? Math.max(0, Math.ceil((activeLot.bidTurnExpiresAt - nowMs) / 1000))
+    ? Math.max(0, Math.ceil((activeLot.bidTurnExpiresAt - serverNowMs) / 1000))
     : 0;
+  const turnSecondsLeft =
+    activeLot?.phase === 'BIDDING'
+      ? bidSecondsLeft
+      : Math.max(0, Math.ceil((match.turnStartedAt + match.turnDurationSec * 1000 - serverNowMs) / 1000));
+  const turnName = isMyTurn
+    ? 'Your turn'
+    : match.seatSummaries.find((s) => s.seatIndex === match.activeSeatIndex)?.displayName ?? 'Waiting';
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#120E0B] text-slate-100 select-none">
+    <div className="sb-app-root sb-app-root--arena bg-[#120E0B] text-slate-100 select-none">
+      <div className="sm:hidden">
+        <RotateGate onExitToMenu={onLeaveRoom} exitLabel="Leave match" />
+      </div>
+
       {/* TOP BAR */}
-      <header className="shrink-0 h-12 px-3 bg-[#1A130E]/95 border-b border-amber-500/25 flex items-center justify-between gap-2 z-20">
+      <header className="shrink-0 h-12 phone:h-10 px-3 bg-[#1A130E]/95 border-b border-amber-500/25 flex items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -191,14 +214,14 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
             <span className="hidden sm:inline">Leave</span>
           </button>
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40">
-            <span className="text-[11px] font-black tracking-wider text-amber-300 uppercase">
+            <span className="phone:hidden text-[11px] font-black tracking-wider text-amber-300 uppercase">
               NBA 10-Slot
             </span>
-            <span className="text-[10px] font-bold text-amber-100/80 uppercase border-l border-amber-400/30 pl-1.5">
+            <span className="text-[10px] font-bold text-amber-100/80 uppercase border-l phone:border-l-0 border-amber-400/30 pl-1.5 phone:pl-0">
               {match.mode === 'AUCTION' ? 'Auction' : 'Mystery'}
             </span>
           </div>
-          <span className="hidden md:inline text-[11px] font-mono text-slate-400">
+          <span className="hidden md:inline phone:hidden text-[11px] font-mono text-slate-400">
             Room {room.code}
           </span>
         </div>
@@ -209,7 +232,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
             <Trophy className="w-3.5 h-3.5 text-amber-400" />
             <span className="text-sm font-black text-white">{match.myScore.totalScore}</span>
             <span className="text-[10px] font-bold text-slate-400">/ {match.targetScore}</span>
-            <span className="hidden sm:inline text-[10px] text-amber-200/80 ml-1">
+            <span className="hidden sm:inline phone:hidden text-[10px] text-amber-200/80 ml-1">
               ({match.myScore.basePoints}B + {match.myScore.powerBonusPoints}P)
             </span>
           </div>
@@ -223,7 +246,8 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
           >
             <Flame className="w-3.5 h-3.5" />
             <span>
-              Hot {match.myScore.hotTeammateCount}/{match.requiredHotTeammates}
+              Hot {match.myHotPlayer?.franchise_abbreviation} {match.myScore.hotTeammateCount}/
+              {match.requiredHotTeammates}
             </span>
           </div>
 
@@ -241,6 +265,18 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
 
         {/* Right: Clock + Coins (Auction) + WS Status */}
         <div className="flex items-center gap-2">
+          {match.status === 'PLAYING' && (
+            <div
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold ${
+                isMyTurn
+                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                  : 'bg-white/5 border-white/10 text-slate-300'
+              }`}
+            >
+              <span className="max-w-24 truncate">{turnName}</span>
+              <span className="font-mono">{turnSecondsLeft}s</span>
+            </div>
+          )}
           {match.mode === 'AUCTION' && match.auctionState && (
             <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-yellow-500/15 border border-yellow-400/40 text-yellow-200 text-xs font-black">
               <Coins className="w-3.5 h-3.5" />
@@ -267,11 +303,11 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       )}
 
       {/* MAIN WORKSPACE (landscape-first, zero scroll inside court) */}
-      <main className="flex-1 min-h-0 flex gap-2 p-2 overflow-hidden">
+      <main className="flex-1 min-h-0 flex gap-2 p-2 phone:gap-1.5 phone:p-1.5 overflow-hidden">
         {/* LEFT RAIL: Hot Player + Opponents + Activity */}
-        <aside className="hidden lg:flex w-52 shrink-0 flex-col gap-2 min-h-0">
+        <aside className="hidden lg:flex phone:flex w-52 phone:w-32 shrink-0 flex-col gap-2 min-h-0">
           {/* Hot Player Card */}
-          <div className="rounded-xl bg-[#1A1410] border border-orange-500/35 p-2 flex flex-col gap-1.5">
+          <div className="phone:hidden rounded-xl bg-[#1A1410] border border-orange-500/35 p-2 flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-orange-300">
                 <Flame className="w-3.5 h-3.5" /> Hot Player
@@ -323,7 +359,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
               </span>
               <span className="text-slate-400">{match.seatSummaries.length}P</span>
             </div>
-            <div className="flex flex-col gap-1 overflow-y-auto max-h-48">
+            <div className="flex flex-col gap-1 overflow-y-auto max-h-48 phone:max-h-none">
               {match.seatSummaries
                 .slice()
                 .sort((a, b) => b.totalScore - a.totalScore)
@@ -369,7 +405,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
           </div>
 
           {/* Activity Log */}
-          <div className="flex-1 min-h-0 rounded-xl bg-[#1A1410] border border-white/10 p-2 flex flex-col gap-1 overflow-hidden">
+          <div className="phone:hidden flex-1 min-h-0 rounded-xl bg-[#1A1410] border border-white/10 p-2 flex flex-col gap-1 overflow-hidden">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
               Match Feed
             </span>
@@ -390,7 +426,12 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
         <section className="flex-1 min-w-0 min-h-0 flex flex-col gap-2">
           {/* Active placement banner */}
           {activeIncomingPlayer && (
-            <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-400/70 text-emerald-100 text-xs font-bold">
+            <div
+              className={`shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 phone:py-1 rounded-xl bg-emerald-950/80 border border-emerald-400/70 text-emerald-100 text-xs phone:text-[10px] font-bold ${
+                // On a phone the panel beside the court already says this for drawn and won cards
+                tradePowerId || selectedRoulettePlayer ? '' : 'phone:hidden'
+              }`}
+            >
               <span>
                 Select a highlighted slot on the court to place{' '}
                 <strong className="text-white">{activeIncomingPlayer.player_name}</strong> (
@@ -435,9 +476,9 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
         </section>
 
         {/* RIGHT RAIL: Mode Controls (Mystery or Auction) */}
-        <aside className="w-56 xl:w-64 shrink-0 flex flex-col gap-2 min-h-0">
+        <aside className="w-56 xl:w-64 phone:w-48 shrink-0 flex flex-col gap-2 min-h-0">
           {match.mode === 'MYSTERY' && match.mysteryState && (
-            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 flex flex-col gap-2.5 overflow-hidden">
+            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 phone:p-1.5 flex flex-col gap-2.5 phone:gap-1.5 overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
                   Mystery Draft
@@ -455,11 +496,11 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
 
               {/* Drawn Card Preview */}
               {match.mysteryState.drawnCard ? (
-                <div className="flex flex-col items-center gap-2 p-2 rounded-xl bg-black/40 border border-emerald-400/45">
+                <div className="flex flex-col items-center gap-2 phone:gap-1 p-2 phone:p-1.5 rounded-xl bg-black/40 border border-emerald-400/45">
                   <span className="text-[9.5px] font-black uppercase tracking-wider text-emerald-300">
                     Place on Court or Discard
                   </span>
-                  <div className="w-28 h-40">
+                  <div className="w-28 h-40 phone:w-20 phone:h-24">
                     <NbaPlayerCard player={match.mysteryState.drawnCard} />
                   </div>
                   <div className="text-[9.5px] text-slate-300 text-center">
@@ -485,7 +526,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                     type="button"
                     disabled={!isMyTurn}
                     onClick={() => onSendAction({ type: 'NBA10_MYSTERY_DRAW' })}
-                    className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#1B120C] font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                    className="w-full py-3 phone:py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#1B120C] font-black text-xs flex items-center justify-center gap-2 shadow-lg cursor-pointer"
                   >
                     <Layers className="w-4 h-4" />
                     Draw Card ({match.mysteryState.deckCount} left)
@@ -509,7 +550,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                     </span>
                     {match.mysteryState.topDiscard ? (
                       <>
-                        <div className="w-24 h-32">
+                        <div className="w-24 h-32 phone:w-20 phone:h-20">
                           <NbaPlayerCard player={match.mysteryState.topDiscard} compact />
                         </div>
                         <button
@@ -533,10 +574,10 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
           )}
 
           {match.mode === 'AUCTION' && match.auctionState && (
-            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 flex flex-col gap-2 min-h-0 overflow-hidden">
+            <div className="flex-1 rounded-xl bg-[#1A1410] border border-amber-500/25 p-2.5 phone:p-1.5 flex flex-col gap-2 phone:gap-1.5 min-h-0 overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
-                  <Gavel className="w-3.5 h-3.5" /> Auction Floor
+                  <Gavel className="w-3.5 h-3.5" /> Auction<span className="phone:hidden">Floor</span>
                 </span>
                 <button
                   type="button"
@@ -546,7 +587,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                     Boolean(match.auctionState.rouletteSessionId)
                   }
                   onClick={() => onSendAction({ type: 'NBA10_AUCTION_ROULETTE_ACTIVATE' })}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-purple-600/35 hover:bg-purple-600/55 disabled:opacity-35 border border-purple-400/50 text-[9.5px] font-black text-purple-100 cursor-pointer"
+                  className="flex items-center gap-1 px-2 phone:px-1 py-0.5 rounded whitespace-nowrap bg-purple-600/35 hover:bg-purple-600/55 disabled:opacity-35 border border-purple-400/50 text-[9.5px] font-black text-purple-100 cursor-pointer"
                 >
                   <Dices className="w-3 h-3" />
                   Roulette ({match.auctionState.rouletteCost}c)
@@ -554,7 +595,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
               </div>
 
               {activeLot ? (
-                <div className="flex flex-col items-center gap-2 p-2 rounded-xl bg-black/45 border border-amber-400/45">
+                <div className="flex flex-col items-center gap-2 phone:gap-1 p-2 phone:p-1.5 rounded-xl bg-black/45 border border-amber-400/45">
                   <div className="w-full flex items-center justify-between text-[10px]">
                     <span className="font-bold text-amber-200 uppercase">
                       Lot #{activeLot.lotNumber} · {activeLot.phase === 'BIDDING' ? 'Bidding' : 'Assign'}
@@ -563,7 +604,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                       <span className="font-mono font-black text-rose-300">{bidSecondsLeft}s</span>
                     )}
                   </div>
-                  <div className="w-28 h-40">
+                  <div className="w-28 h-40 phone:w-20 phone:h-24">
                     <NbaPlayerCard player={activeLot.player} />
                   </div>
                   <div className="w-full text-center text-[11px] bg-white/5 rounded-lg p-1.5 border border-white/10">
@@ -697,7 +738,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       </main>
 
       {/* BOTTOM: 8 NBA Power Cards Bar */}
-      <footer className="shrink-0 px-2 pb-2 pt-1 bg-[#140F0C] border-t border-white/10">
+      <footer className="shrink-0 px-2 pb-2 pt-1 phone:px-1.5 phone:pb-1.5 bg-[#140F0C] border-t border-white/10">
         <NbaPowerCardBar
           statuses={match.myPowerStatuses}
           disabled={match.status !== 'PLAYING'}
@@ -713,7 +754,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       {/* LEGEND TRADE MODAL */}
       {tradePowerId && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[85vh] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-full max-w-3xl max-h-[calc(var(--sh)*85)] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-black text-amber-300 flex items-center gap-1.5">
@@ -833,7 +874,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       {/* RESULTS / LEADERBOARD / VIEW SQUADS OVERLAY */}
       {match.status === 'ENDED' && match.revealedSquads && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl max-h-[90vh] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-full max-w-5xl max-h-[calc(var(--sh)*90)] rounded-2xl bg-[#1A130E] border border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
             <div className="px-5 py-3 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-transparent border-b border-white/10 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-black text-white flex items-center gap-2">
@@ -958,7 +999,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                       match.revealedSquads.find((x) => x.seatIndex === inspectedSeat) ??
                       match.revealedSquads[0];
                     return (
-                      <div className="h-[460px]">
+                      <div className="h-[460px] phone:h-[270px]">
                         <NbaCourtLineup
                           slots={target.slots}
                           hotTeammateSlotIds={target.score.hotTeammateSlotIds}

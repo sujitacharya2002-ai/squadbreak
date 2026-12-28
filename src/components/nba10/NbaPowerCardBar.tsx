@@ -47,7 +47,7 @@ export const NbaPowerCardBar: React.FC<NbaPowerCardBarProps> = ({
   statuses.forEach((s) => statusMap.set(s.id, s));
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-1.5 w-full">
+    <div className="grid grid-cols-2 phone:grid-cols-8 xl:grid-cols-8 gap-1.5 phone:gap-1 w-full">
       {NBA10_POWER_CARDS.map((def) => {
         const st = statusMap.get(def.id);
         const state = st?.state ?? 'LOCKED';
@@ -73,7 +73,7 @@ export const NbaPowerCardBar: React.FC<NbaPowerCardBarProps> = ({
             onClick={handleClick}
             title={def.description}
             className={[
-              'relative flex flex-col justify-between p-2 rounded-xl border text-left transition-all duration-150 overflow-hidden',
+              'relative flex flex-col justify-between p-2 phone:p-1 rounded-xl phone:rounded-lg border text-left transition-all duration-150 overflow-hidden',
               isActivated
                 ? 'bg-emerald-950/60 border-emerald-500/70 text-emerald-100 cursor-default'
                 : isReady
@@ -88,8 +88,8 @@ export const NbaPowerCardBar: React.FC<NbaPowerCardBarProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between gap-1">
               <div className="flex items-center gap-1 min-w-0">
-                <Icon className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                <span className="text-[10px] font-black tracking-tight truncate">
+                <Icon className="phone:hidden w-3.5 h-3.5 shrink-0 text-amber-300" />
+                <span className="text-[10px] phone:text-[9px] font-black tracking-tight truncate">
                   {def.name}
                 </span>
               </div>
@@ -103,12 +103,12 @@ export const NbaPowerCardBar: React.FC<NbaPowerCardBarProps> = ({
             </div>
 
             {/* Requirement */}
-            <div className="text-[8.5px] leading-tight text-slate-300/90 mt-1 line-clamp-1">
+            <div className="text-[8.5px] leading-tight text-slate-300/90 mt-1 line-clamp-1 phone:hidden">
               {def.requirementText}
             </div>
 
             {/* Progress bar */}
-            <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden mt-1.5">
+            <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden mt-1.5 phone:mt-1">
               <div
                 className={`h-full transition-all duration-300 ${
                   isActivated || isReady ? 'bg-emerald-400' : 'bg-amber-400/80'
@@ -123,7 +123,7 @@ export const NbaPowerCardBar: React.FC<NbaPowerCardBarProps> = ({
                 {isActivated ? 'Activated' : isReady ? 'Activate!' : st?.progressLabel ?? `0/${def.targetCount}`}
               </span>
               <span
-                className={`shrink-0 px-1 py-[1px] rounded text-[8px] font-black ${
+                className={`phone:hidden shrink-0 px-1 py-[1px] rounded text-[8px] font-black ${
                   def.category === 'TRADE'
                     ? 'bg-orange-500/25 text-orange-200 border border-orange-400/40'
                     : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'

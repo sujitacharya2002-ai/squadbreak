@@ -32,11 +32,11 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   {
     id: 'nba',
     name: 'NBA',
-    tagline: 'See the cards',
+    tagline: '2 game modes',
     photo: `${ART}/sport-nba.webp`,
     backdrop: `${ART}/court-night.jpg`,
     accentColor: '#FB923C',
-    playable: false,
+    playable: true,
   },
   {
     id: 'cricket',
@@ -59,3 +59,7 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
 ];
 
 export const getHubSport = (id: HubSportId): HubSportDef => HUB_SPORTS.find((sport) => sport.id === id) ?? HUB_SPORTS[0];
+
+/** A room can only be opened for a sport with matches, so the rest fall back to soccer. */
+export const getRoomSport = (id: HubSportId): 'soccer' | 'nba' | 'cricket' =>
+  id !== 'nfl' && getHubSport(id).playable ? id : 'soccer';

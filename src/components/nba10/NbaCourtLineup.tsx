@@ -170,7 +170,8 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
         onDrop={(e) => handleDrop(e, slotId)}
         className={[
           'relative flex flex-col items-center justify-center rounded-xl transition-all duration-150',
-          'w-[clamp(76px,10.2vw,122px)] h-[clamp(104px,14.2vh,148px)] shrink-0',
+          'w-[calc(var(--vw)*10.2)] h-[calc(var(--vh)*14.5)] shrink-0',
+          'phone:w-[calc(var(--vw)*9.6)] phone:h-[calc(var(--vh)*19)]',
           hasHighlightContext && isEligible
             ? 'ring-2 ring-emerald-400/90 shadow-[0_0_16px_rgba(52,211,153,0.4)]'
             : '',
@@ -227,7 +228,7 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full rounded-2xl border-2 border-[#C28D54]/60 overflow-hidden shadow-2xl flex flex-col justify-evenly px-3 py-3 ${className}`}
+      className={`relative w-full h-full rounded-2xl border-2 border-[#C28D54]/60 overflow-hidden shadow-2xl flex flex-col justify-evenly px-3 py-3 phone:px-1.5 phone:pt-3 phone:pb-1 ${className}`}
       style={{
         background:
           'repeating-linear-gradient(90deg, rgba(160,104,52,0.16) 0px, rgba(160,104,52,0.16) 28px, rgba(120,74,34,0.18) 28px, rgba(120,74,34,0.18) 56px), linear-gradient(180deg, #9B6837 0%, #86572B 50%, #744922 100%)',
@@ -259,30 +260,30 @@ export const NbaCourtLineup: React.FC<NbaCourtLineupProps> = ({
 
       {/* Row 1 — Guards */}
       <div className="relative z-10 flex flex-col items-center gap-1">
-        <div className="text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
+        <div className="phone:hidden text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
           Guards
         </div>
-        <div className="flex items-center justify-center gap-3 md:gap-5 w-full">
+        <div className="flex items-center justify-center gap-3 md:gap-5 phone:gap-3 w-full">
           {NBA10_ROW_1_SLOTS.map(renderSlot)}
         </div>
       </div>
 
       {/* Row 2 — Forwards */}
       <div className="relative z-10 flex flex-col items-center gap-1">
-        <div className="text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
+        <div className="phone:hidden text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
           Forwards
         </div>
-        <div className="flex items-center justify-center gap-3 md:gap-5 w-full">
+        <div className="flex items-center justify-center gap-3 md:gap-5 phone:gap-3 w-full">
           {NBA10_ROW_2_SLOTS.map(renderSlot)}
         </div>
       </div>
 
       {/* Row 3 — Center & Utility */}
       <div className="relative z-10 flex flex-col items-center gap-1">
-        <div className="text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
+        <div className="phone:hidden text-[9px] font-black tracking-[0.2em] uppercase text-amber-100/80 bg-[#1B120C]/55 px-2.5 py-[2px] rounded-full border border-amber-200/20">
           Center &amp; Utility
         </div>
-        <div className="flex items-center justify-center gap-2.5 md:gap-4 w-full">
+        <div className="flex items-center justify-center gap-2.5 md:gap-4 phone:gap-1.5 w-full">
           {NBA10_ROW_3_SLOTS.map(renderSlot)}
         </div>
       </div>

@@ -5,6 +5,7 @@
 @custom-variant md (&:where(html:not([data-screen='portrait']) *));
 @custom-variant lg (&:where(html[data-screen='wide'] *));
 @custom-variant xl (&:where(html[data-screen='wide'] *));
+@custom-variant phone (&:where(html[data-screen='phone'] *));
 @custom-variant 2xl (&:where(html[data-screen='none'] *));
 
 @theme {

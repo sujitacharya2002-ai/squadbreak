@@ -8,6 +8,7 @@ import {
   NBA10_POWER_CARD_BY_ID,
   NBA10_SLOT_IDS,
 } from '../data/nba10Config.ts';
+import { normalizeAuctionBudget } from '../config/auctionConfig.ts';
 import { cloneNba10RosterSnapshot } from '../data/nba10Database.ts';
 import {
   buildRandomValidNba10Lineup,
@@ -89,6 +90,8 @@ export interface InternalNba10Match {
   auctionRarityPrices: Record<Nba10Rarity, number>;
   auctionLotCounter: number;
   auctionNominatorSeatIndex: number;
+  /** Turns in a row that ended without a sale. */
+  auctionTurnsWithoutSale: number;
   auctionActiveLot: Nba10AuctionLot | null;
   auctionMarketListings: Nba10AuctionListing[];
   auctionDiscardMarket: Nba10AuctionDiscardListing[];
@@ -265,7 +268,7 @@ export function createNba10Match(params: {
 
   const startingCoins =
     typeof params.auctionBudget === 'number' && Number.isFinite(params.auctionBudget)
-      ? Math.max(400, Math.min(3000, Math.round(params.auctionBudget)))
+      ? normalizeAuctionBudget(params.auctionBudget)
       : NBA10_AUCTION_CONFIG.defaultStartingCoins;
 
   const rarityPrices = resolveRarityPrices(params.auctionPriceOverrides);
@@ -369,6 +372,7 @@ export function createNba10Match(params: {
     auctionRarityPrices: rarityPrices,
     auctionLotCounter: 0,
     auctionNominatorSeatIndex: firstSeatIndex,
+    auctionTurnsWithoutSale: 0,
     auctionActiveLot: null,
     auctionMarketListings: marketListings,
     auctionDiscardMarket: [],
@@ -431,6 +435,24 @@ function advanceMysteryTurn(match: InternalNba10Match, seats: readonly Nba10Seat
   match.turnStartedAt = Date.now();
 }
 
+/** Rounds without a sale before the warning, and before the match ends. The same as in the soccer auction. */
+const QUIET_ROUNDS_BEFORE_WARNING = 2;
+const QUIET_ROUNDS_BEFORE_END = 3;
+
+function advanceAuctionNominator(match: InternalNba10Match, seats: readonly Nba10SeatMeta[]) {
+  match.auctionTurnsWithoutSale = match.auctionActiveLot?.phase === 'ASSIGN_SLOT' ? 0 : match.auctionTurnsWithoutSale + 1;
+  match.auctionActiveLot = null;
+  match.auctionNominatorSeatIndex = nextSeatIndexInOrder(seats, match.auctionNominatorSeatIndex);
+  match.activeSeatIndex = match.auctionNominatorSeatIndex;
+  match.turnNumber += 1;
+  match.turnStartedAt = Date.now();
+  if (match.auctionTurnsWithoutSale >= seats.length * QUIET_ROUNDS_BEFORE_END) {
+    endNba10Match(match, seats, null, 'Nobody is buying any more. Final standings locked.');
+  } else if (match.auctionTurnsWithoutSale === seats.length * QUIET_ROUNDS_BEFORE_WARNING) {
+    pushLog(match, 'Nobody is buying. The match ends if the next round has no sale.');
+  }
+}
+
 function nextEligibleBidder(
   lot: Nba10AuctionLot,
   fromSeat: number
@@ -456,14 +478,7 @@ function resolveAuctionLotBidding(
     // Unsold — return to deck
     match.deck.push(lot.player);
     pushLog(match, `${lot.player.player_name} went unsold and returned to the draft pool.`);
-    match.auctionActiveLot = null;
-    match.auctionNominatorSeatIndex = nextSeatIndexInOrder(
-      seats,
-      match.auctionNominatorSeatIndex
-    );
-    match.activeSeatIndex = match.auctionNominatorSeatIndex;
-    match.turnNumber += 1;
-    match.turnStartedAt = Date.now();
+    advanceAuctionNominator(match, seats);
     return;
   }
 
@@ -482,14 +497,7 @@ function resolveAuctionLotBidding(
       match,
       `${winnerMeta?.displayName ?? 'Manager'} could not fit ${lot.player.player_name}; lot returned.`
     );
-    match.auctionActiveLot = null;
-    match.auctionNominatorSeatIndex = nextSeatIndexInOrder(
-      seats,
-      match.auctionNominatorSeatIndex
-    );
-    match.activeSeatIndex = match.auctionNominatorSeatIndex;
-    match.turnNumber += 1;
-    match.turnStartedAt = Date.now();
+    advanceAuctionNominator(match, seats);
     return;
   }
 
@@ -838,7 +846,9 @@ export function handleNba10Action(
         return 'Not enough cards left in draft deck for Roulette.';
       }
       seat.coins -= NBA10_AUCTION_CONFIG.rouletteCost;
+      // The offered cards leave the deck, so nobody else can win one before this manager picks
       const options = shuffleArray(match.deck).slice(0, NBA10_AUCTION_CONFIG.rouletteOptionCount);
+      match.deck = match.deck.filter((c) => !options.includes(c));
       seat.rouletteOptions = options;
       seat.rouletteSessionId = `roul-${crypto.randomBytes(4).toString('hex')}`;
       pushLog(match, `${actorName} spun Transfer Roulette (-${NBA10_AUCTION_CONFIG.rouletteCost} coins).`);
@@ -854,7 +864,7 @@ export function handleNba10Action(
       const res = tryReplaceOrInsertInSlot(seat.slots, chosen, msg.slotKey);
       if (!res.ok) return res.reason;
 
-      match.deck = match.deck.filter((c) => c.player_id !== chosen.player_id);
+      match.deck.push(...seat.rouletteOptions!.filter((c) => c !== chosen));
       if (res.displaced) {
         removeOwned(match, res.displaced.player_id);
         match.auctionDiscardMarket.unshift({
@@ -994,14 +1004,7 @@ export function handleNba10Action(
       }
       seat.slots = res.nextSlots;
       addOwned(match, lot.player.player_id);
-      match.auctionActiveLot = null;
-      match.auctionNominatorSeatIndex = nextSeatIndexInOrder(
-        seats,
-        match.auctionNominatorSeatIndex
-      );
-      match.activeSeatIndex = match.auctionNominatorSeatIndex;
-      match.turnNumber += 1;
-      match.turnStartedAt = Date.now();
+      advanceAuctionNominator(match, seats);
       pushLog(
         match,
         `${actorName} placed ${lot.player.player_name} at ${msg.slotKey}${
@@ -1013,6 +1016,52 @@ export function handleNba10Action(
   }
 
   return 'Action not supported in this NBA mode.';
+}
+
+/** When the current turn runs out: the bid clock during bidding, the turn clock the rest of the time. */
+export function getNba10TurnExpiresAt(match: InternalNba10Match): number {
+  const lot = match.auctionActiveLot;
+  if (lot?.phase === 'BIDDING') return lot.bidTurnExpiresAt;
+  return match.turnStartedAt + match.turnDurationSec * 1000;
+}
+
+/** Moves the match on when a manager runs out of time. It never spends an idle manager's coins on a new bid. */
+export function handleNba10TurnTimeout(match: InternalNba10Match, seats: readonly Nba10SeatMeta[]) {
+  if (match.status !== 'PLAYING') return;
+  const seatIndex = match.activeSeatIndex;
+  const seat = getSeatState(match, seatIndex);
+  if (!seat) return;
+  const actorName = seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
+
+  if (match.mode === 'MYSTERY') {
+    if (seat.drawnCard) match.discardPile.push(seat.drawnCard);
+    seat.drawnCard = null;
+    seat.pickedFromDiscardId = null;
+    pushLog(match, `${actorName} ran out of time.`);
+    advanceMysteryTurn(match, seats);
+    return;
+  }
+
+  const lot = match.auctionActiveLot;
+  if (lot?.phase === 'BIDDING') {
+    handleNba10Action(match, seats, seatIndex, { type: 'NBA10_AUCTION_PASS_BID' });
+    return;
+  }
+  if (lot) {
+    const [weakestSlot] = findReplaceableSlotIds(seat.slots, lot.player).sort(
+      (a, b) => (seat.slots[a]?.base_points ?? 0) - (seat.slots[b]?.base_points ?? 0)
+    );
+    if (weakestSlot) {
+      handleNba10Action(match, seats, seatIndex, { type: 'NBA10_AUCTION_ASSIGN_LOT', slotKey: weakestSlot });
+      return;
+    }
+    // The lineup changed after the win and the player no longer fits, so the coins go back
+    seat.coins += lot.currentBid;
+    removeOwned(match, lot.player.player_id);
+    match.deck.push(lot.player);
+  }
+  pushLog(match, `${actorName} ran out of time.`);
+  advanceAuctionNominator(match, seats);
 }
 
 /**

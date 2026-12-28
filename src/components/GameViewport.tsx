@@ -126,6 +126,48 @@ interface GameViewportProps {
   children: React.ReactNode;
 }
 
+/** Covers a match on a phone held upright and asks to turn it. */
+export const RotateGate: React.FC<{ onExitToMenu?: () => void; exitLabel: string }> = ({ onExitToMenu, exitLabel }) => {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Rotate device to landscape"
+      className="sb-rotate-gate"
+    >
+      <div className="w-full max-w-sm rounded-3xl border border-blue-400/45 bg-[#051438]/94 backdrop-blur-xl p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.85)] space-y-5">
+        <div className="relative mx-auto w-20 h-20 rounded-2xl border border-red-400/55 bg-gradient-to-br from-[#C8102E]/65 to-[#041033]/95 flex items-center justify-center shadow-[0_0_32px_rgba(37,99,235,0.32)]">
+          <Smartphone className="w-10 h-10 text-blue-300 -rotate-90 transition-transform duration-700" />
+          <RotateCw className="w-5 h-5 text-red-300 absolute -top-2 -right-2 animate-spin [animation-duration:4s]" />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-red-300">
+            16:9 Landscape Arena
+          </div>
+          <h2 className="font-display text-2xl font-extrabold text-white tracking-tight">
+            Rotate to Landscape
+          </h2>
+          <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
+            Turn your phone sideways to enter the full SquadBreak tactical pitch and command dock.
+          </p>
+        </div>
+
+        {onExitToMenu && (
+          <button
+            type="button"
+            onClick={onExitToMenu}
+            className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-xs font-display font-bold text-white transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{exitLabel}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 /**
  * Centralized Landscape Video Game Viewport.
  * - Default mode: 1920x1080 (16:9) proportional canvas scaling for legacy arenas.
@@ -355,44 +397,7 @@ export const GameViewport: React.FC<GameViewportProps> = ({
         </div>
 
         {/* Portrait Device Gate: Rotate-to-Landscape Message (Preserves Active Match State Underneath) */}
-        {metrics.isPortrait && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Rotate device to landscape"
-            className="sb-rotate-gate"
-          >
-            <div className="w-full max-w-sm rounded-3xl border border-blue-400/45 bg-[#051438]/94 backdrop-blur-xl p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.85)] space-y-5">
-              <div className="relative mx-auto w-20 h-20 rounded-2xl border border-red-400/55 bg-gradient-to-br from-[#C8102E]/65 to-[#041033]/95 flex items-center justify-center shadow-[0_0_32px_rgba(37,99,235,0.32)]">
-                <Smartphone className="w-10 h-10 text-blue-300 -rotate-90 transition-transform duration-700" />
-                <RotateCw className="w-5 h-5 text-red-300 absolute -top-2 -right-2 animate-spin [animation-duration:4s]" />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-red-300">
-                  16:9 Landscape Arena
-                </div>
-                <h2 className="font-display text-2xl font-extrabold text-white tracking-tight">
-                  Rotate to Landscape
-                </h2>
-                <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                  Turn your phone sideways to enter the full SquadBreak tactical pitch and command dock.
-                </p>
-              </div>
-
-              {onExitToMenu && (
-                <button
-                  type="button"
-                  onClick={onExitToMenu}
-                  className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-xs font-display font-bold text-white transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>{exitLabel}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        {metrics.isPortrait && <RotateGate onExitToMenu={onExitToMenu} exitLabel={exitLabel} />}
       </div>
     </GameCanvasContext.Provider>
   );

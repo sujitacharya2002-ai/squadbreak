@@ -32,6 +32,7 @@ import {
 } from '../config/auctionConfig';
 import { CRICKET_LEAGUE_POWER_CARDS, CRICKET_LEAGUES, CRICKET_POWER_CARDS, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
+import { NBA10_AUCTION_CONFIG, NBA10_DEFAULT_AUCTION_PRICES, NBA10_POWER_CARDS } from '../data/nba10Config';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import type { SharedSportModeId } from '../data/sportsConfig';
@@ -50,7 +51,6 @@ import { RewardedAdDialog } from './RewardedAdDialog';
 import { Modal, Stage } from './ui';
 
 const ART = '/assets/squadbreak';
-const DEFAULT_COINS = AUCTION_DEFAULT_CONFIG.startingCoins;
 
 /** Pictures and short names for the three mode cards, in the order they are shown. */
 const MODE_CARDS = [
@@ -231,11 +231,13 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const activeCricketLeague: CricketLeagueId = config.cricketLeague ?? 'INTERNATIONAL';
   const isAuction = activeModeId === 'mode-auction';
   const lockedLeagues = isSoccer ? (soccerMode.lockedLeagues ?? []) : [];
+  const defaultCoins = isBasketball ? NBA10_AUCTION_CONFIG.defaultStartingCoins : AUCTION_DEFAULT_CONFIG.startingCoins;
+  const defaultPrices = isBasketball ? NBA10_DEFAULT_AUCTION_PRICES : AUCTION_DEFAULT_RARITY_PRICES;
   const budget = normalizeAuctionBudget(config.auctionBudget);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
 
-  const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === AUCTION_DEFAULT_RARITY_PRICES[tier]);
-  const customCoins = unlocked.has('coins') || budget !== DEFAULT_COINS;
+  const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === defaultPrices[tier]);
+  const customCoins = unlocked.has('coins') || budget !== defaultCoins;
   const customBids = unlocked.has('bids') || !bidsAreDefault;
 
   const minHumans = config.fillWithBots ? 1 : 2;
@@ -251,21 +253,21 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         soccerRuleIds: [target.id],
         league: (target.lockedLeagues ?? []).includes(config.league) ? target.recommendedLeague : config.league,
         ...(target.id === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          ? { auctionBudget: defaultCoins }
           : {}),
       });
     } else if (isCricket) {
       updateConfig({
         cricketModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          ? { auctionBudget: defaultCoins }
           : {}),
       });
     } else {
       updateConfig({
         basketballModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
-          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          ? { auctionBudget: defaultCoins }
           : {}),
       });
     }
@@ -390,7 +392,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <div role="menu" aria-label="Lobby menu">
               {menuItem(<UserPlus />, 'Join another room', onOpenJoin)}
               {menuItem(<User />, 'Profile', onOpenProfile)}
-              {menuItem(<BookOpen />, 'Rulebook', onOpenRulebook)}
+              {/* The rulebook covers soccer and cricket only */}
+              {!isBasketball && menuItem(<BookOpen />, 'Rulebook', onOpenRulebook)}
               {menuItem(<Settings />, 'Settings', onOpenSettings)}
               {isBrowserFullscreenSupported() &&
                 menuItem(
@@ -408,7 +411,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <section className="lob-col">
           <h2 className="lob-label lob-label--modes">Game mode</h2>
           <div className="lob-modes">
-            {MODE_CARDS.map((card) => (
+            {MODE_CARDS.filter((card) => !isBasketball || card.id !== 'mode-trivia').map((card) => (
               <button
                 key={card.id}
                 type="button"
@@ -505,7 +508,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           {isBasketball && (
             <>
               <div
-                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                className="lob-leagues"
                 role="group"
                 aria-label="Select basketball league"
               >
@@ -515,10 +518,15 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               </div>
               {!isAuction && (
                 <>
-                  <h2 className="lob-label">Rules & power cards</h2>
-                  <p className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--panel)] px-3.5 py-3 text-sm leading-snug text-[#c3d3f5]">
-                    Starting Five game rules and power cards will be added next.
-                  </p>
+                  <h2 className="lob-label">Power cards</h2>
+                  <ul className="lob-powers">
+                    {NBA10_POWER_CARDS.map(({ id, name, category, bonusPoints, accentColor }) => (
+                      <li key={id}>
+                        {name}
+                        <b style={{ color: accentColor }}>{category === 'BONUS' ? `+${bonusPoints}` : 'Legend'}</b>
+                      </li>
+                    ))}
+                  </ul>
                 </>
               )}
             </>
@@ -531,16 +539,16 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 <button
                   type="button"
                   className="lob-btn"
-                  aria-label={`${DEFAULT_COINS} coins`}
-                  aria-pressed={budget === DEFAULT_COINS}
+                  aria-label={`${defaultCoins} coins`}
+                  aria-pressed={budget === defaultCoins}
                   disabled={!isHost}
-                  onClick={() => updateConfig({ auctionBudget: DEFAULT_COINS })}
+                  onClick={() => updateConfig({ auctionBudget: defaultCoins })}
                 >
-                  <b>{DEFAULT_COINS}</b>
+                  <b>{defaultCoins}</b>
                 </button>
                 {customCoins ? (
                   <NumberField
-                    value={budget === DEFAULT_COINS ? null : budget}
+                    value={budget === defaultCoins ? null : budget}
                     min={250}
                     max={10000}
                     disabled={!isHost}
@@ -589,7 +597,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                   type="button"
                   className="lob-btn lob-custom-bids"
                   disabled={!isHost || bidsAreDefault}
-                  onClick={() => updateConfig({ auctionPriceOverrides: { ...AUCTION_DEFAULT_RARITY_PRICES } })}
+                  onClick={() => updateConfig({ auctionPriceOverrides: { ...defaultPrices } })}
                 >
                   Reset bids
                 </button>
@@ -612,7 +620,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <section className="lob-col">
           <h2 className="lob-label">Managers</h2>
           <div className="lob-counts" role="group" aria-label="Player count">
-            {(isBasketball ? [2, 3, 4] : [2, 3, 4, 5]).map((count) => (
+            {[2, 3, 4, 5].map((count) => (
               <button
                 key={count}
                 type="button"

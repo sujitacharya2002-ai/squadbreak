@@ -28,7 +28,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { IntroSequence } from './components/IntroSequence';
 import { AppHeader, Button } from './components/ui';
 import type { LeagueName } from './data/gddData';
-import { getHubSport, type HubSportId } from './data/sportsConfig';
+import { getHubSport, getRoomSport, type HubSportId } from './data/sportsConfig';
 import {
   SinglePlayerState,
   getLevelChallengeProgress,
@@ -382,7 +382,7 @@ export default function App() {
     if (settings.autoFullscreen) {
       tryEnterBrowserFullscreen(true);
     }
-    setSelectedSport(activeView === 'SPORT_HOME' && homeSport === 'cricket' ? 'cricket' : 'soccer');
+    setSelectedSport(activeView === 'SPORT_HOME' && homeSport ? getRoomSport(homeSport) : 'soccer');
     setInitialRoomCode(null);
     setIsMatchPlaying(false);
     setActiveView('MULTIPLAYER');

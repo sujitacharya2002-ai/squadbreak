@@ -644,9 +644,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   if (room.match.kind === 'nba10') {
     return (
       <NbaMultiplayerArena
+        // A rematch starts with nothing picked or open
+        key={room.match.matchStartedAt}
         room={room}
         match={room.match}
         wsConnected={wsConnected}
+        serverError={serverError}
+        onDismissError={onDismissError}
         onSendAction={sendWs}
         onLeaveRoom={onLeaveRoom}
       />

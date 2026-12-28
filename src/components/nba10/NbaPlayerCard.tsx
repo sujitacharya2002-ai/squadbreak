@@ -101,8 +101,8 @@ export const NbaPlayerCard: React.FC<NbaPlayerCardProps> = React.memo(
             <Lock className="w-3 h-3 text-amber-400/70 ml-auto" />
           </div>
           <div className="flex flex-col items-center justify-center gap-1 my-auto">
-            <div className="w-9 h-9 rounded-full border border-amber-500/40 bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/20">
-              <span className="text-[11px] font-black tracking-widest text-amber-300">NBA</span>
+            <div className="w-9 h-9 phone:w-6 phone:h-6 rounded-full border border-amber-500/40 bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/20">
+              <span className="text-[11px] phone:text-[8px] font-black tracking-widest text-amber-300">NBA</span>
             </div>
             <span className="text-[9px] font-bold tracking-wider uppercase text-amber-200/75">
               Tap Reveal
@@ -125,6 +125,9 @@ export const NbaPlayerCard: React.FC<NbaPlayerCardProps> = React.memo(
             .slice(1)
             .join(' ')}`
         : player.player_name;
+
+    // Phone cards only have room for the last name
+    const lastName = player.player_name.split(' ').slice(1).join(' ') || player.player_name;
 
     return (
       <div
@@ -195,9 +198,10 @@ export const NbaPlayerCard: React.FC<NbaPlayerCardProps> = React.memo(
         </div>
 
         {/* Bottom Info Block: Name + Franchise abbr + Rarity */}
-        <div className="z-10 flex flex-col gap-[1px] bg-black/45 rounded-lg px-1.5 py-1 border border-white/10">
+        <div className="z-10 flex flex-col gap-[1px] bg-black/45 rounded-lg px-1.5 py-1 phone:px-1 phone:py-0.5 border border-white/10">
           <div className="text-[10px] font-extrabold text-white leading-tight truncate text-center">
-            {shortName}
+            <span className="phone:hidden">{shortName}</span>
+            <span className="hidden phone:inline">{lastName}</span>
           </div>
           <div className="flex items-center justify-between gap-1 text-[8px] font-bold tracking-wider uppercase leading-none">
             <span className={player.is_legend ? 'text-amber-300' : 'text-slate-300'}>

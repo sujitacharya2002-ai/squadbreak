@@ -82,7 +82,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="sbp-home-actions">
             <p className="sbp-home-soon">
               <strong>{sport.name} matches are coming soon</strong>
-              You can play Soccer and Cricket now.
+              You can play Soccer, NBA and Cricket now.
             </p>
             <button type="button" className="sbp-gold sbp-home-create !justify-between px-[1em]" onClick={topBar.onOpenSports}>
               Choose another sport
