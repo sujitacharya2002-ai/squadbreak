@@ -28,6 +28,7 @@ import {
   TRIVIA_RULES,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
+import { CARD_TIER_RULES } from '../config/rulesConfig';
 import { fitsOverseasLimit } from '../data/cricketMatch';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
@@ -353,6 +354,23 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     );
   }
 
+  const triviaSeats = sm.seatSummaries.map((seat) => ({
+    seatIndex: seat.seatIndex,
+    points: seat.liveScore,
+    teammates: seat.teammatesCount ?? 0,
+  }));
+  const triviaRewards =
+    trivia.privateRewardOptions?.map((card) => {
+      const isTeammate = isSpecialPlayerTeammate(card, sm.specialCard);
+      return {
+        id: card.athleteId,
+        name: card.name,
+        position: positionLabel(card.position),
+        points: CARD_TIER_RULES[getCardRarityKey(card)].points,
+        isTeammate,
+        card: <PlayerTradingCard card={card} isTeammate={isTeammate} disableInspect />,
+      };
+    }) ?? null;
   const selectingSlot = isMyTurn && trivia.turnPhase === 'REWARD_SELECTION' ? selectedRewardCard : null;
 
   return (
@@ -667,15 +685,22 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
           {/* Right: the trivia place */}
           <aside className="sb-auction-right trv-right" aria-label="Trivia">
             <TriviaPanel
-              sm={sm}
               trivia={trivia}
+              mySeatIndex={sm.mySeatIndex}
+              activeSeatIndex={sm.activeSeatIndex}
+              serverNow={sm.serverNow}
+              seats={triviaSeats}
+              pointsTarget={TRIVIA_RULES.winningPointsTarget}
+              teammatesTarget={TRIVIA_RULES.minHotTeammates}
               isMyTurn={isMyTurn}
               revealing={showFormation || squadRevealing}
               activeName={activeSeatName}
-              selectedReward={selectedRewardCard}
-              onSelectReward={(card) => {
+              rewards={triviaRewards}
+              selectedRewardId={selectedRewardCard?.athleteId ?? null}
+              swapTarget={selectedRewardCard ? positionLabel(selectedRewardCard.position) : ''}
+              onSelectReward={(id) => {
                 playCardDraw(settings.soundEnabled);
-                setSelectedRewardId((prev) => (prev === card.athleteId ? null : card.athleteId));
+                setSelectedRewardId((prev) => (prev === id ? null : id));
               }}
               onIntercept={() => {
                 playCardDraw(settings.soundEnabled);

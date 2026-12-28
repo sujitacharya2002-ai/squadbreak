@@ -40,7 +40,7 @@ export const NflPowerCardBar: React.FC<NflPowerCardBarProps> = ({
   const statusMap = new Map(statuses.map((s) => [s.id, s]));
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
+    <div className="grid grid-cols-2 sm:grid-cols-4 phone:grid-cols-8 lg:grid-cols-8 gap-1.5 phone:gap-1">
       {NFL11_POWER_CARDS.map((card) => {
         const st = statusMap.get(card.id);
         const state = st?.state ?? 'LOCKED';
@@ -65,13 +65,13 @@ export const NflPowerCardBar: React.FC<NflPowerCardBarProps> = ({
             disabled={disabled || !isReady}
             onClick={() => onActivate(card.id)}
             title={`${card.name} — ${card.requirementText} → ${card.rewardLabel}`}
-            className={`relative flex flex-col justify-between p-2 rounded-xl border text-left transition-all min-h-[68px] ${stateStyle} ${
+            className={`relative flex flex-col justify-between min-w-0 p-2 phone:p-1 rounded-xl border text-left transition-all min-h-[68px] phone:min-h-0 ${stateStyle} ${
               isReady && !disabled ? 'cursor-pointer hover:scale-[1.03]' : 'cursor-default'
             }`}
           >
             <div className="flex items-center justify-between gap-1 w-full">
               <span
-                className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-black/35 border border-white/15 shrink-0"
+                className="inline-flex items-center justify-center w-5 h-5 phone:w-4 phone:h-4 rounded-md bg-black/35 border border-white/15 shrink-0"
                 style={{ color: isActivated ? '#34D399' : card.accentColor }}
               >
                 {POWER_ICONS[card.id]}
@@ -89,11 +89,11 @@ export const NflPowerCardBar: React.FC<NflPowerCardBarProps> = ({
               </span>
             </div>
 
-            <div className="mt-1">
-              <div className="text-[10px] font-extrabold leading-tight truncate text-white">
+            <div className="mt-1 phone:mt-0.5 min-w-0 w-full">
+              <div className="text-[10px] phone:text-[8.5px] font-extrabold leading-tight truncate text-white">
                 {card.name}
               </div>
-              <div className="flex items-center justify-between gap-1 mt-0.5">
+              <div className="flex items-center justify-between gap-1 mt-0.5 phone:mt-0">
                 <span className="text-[8.5px] font-bold tabular-nums text-white/80 truncate">
                   {st?.progressLabel ?? `0/${card.targetCount}`}
                 </span>

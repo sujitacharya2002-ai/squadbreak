@@ -423,7 +423,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <section className="lob-col">
           <h2 className="lob-label lob-label--modes">Game mode</h2>
           <div className="lob-modes">
-            {MODE_CARDS.filter((card) => !(isBasketball || isNfl) || card.id !== 'mode-trivia').map((card) => (
+            {MODE_CARDS.filter((card) => !isNfl || card.id !== 'mode-trivia').map((card) => (
               <button
                 key={card.id}
                 type="button"
@@ -547,7 +547,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           {isNfl && (
             <>
               <div
-                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                className="lob-leagues"
                 role="group"
                 aria-label="NFL league"
               >

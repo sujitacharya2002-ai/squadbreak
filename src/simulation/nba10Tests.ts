@@ -6,12 +6,14 @@ import { getNbaNationality } from '../data/nba10Nationalities.ts';
 import { findReplaceableSlotIds } from '../engine/nba10Engine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import { createNba10Match, handleNba10Action, handleNba10TurnTimeout, type InternalNba10Match } from '../server/nba10MatchManager.ts';
-import type { Nba10MatchMode, Nba10MatchSnapshot } from '../types/nba10.ts';
+import { isNba10Trivia } from '../server/nba10Trivia.ts';
+import { getNbaTriviaPool, getNbaTriviaQuestionById, isNbaTriviaAnswerCorrect } from '../server/nbaTriviaQuestionBank.ts';
+import type { Nba10MatchMode, Nba10MatchSnapshot, Nba10Player, Nba10SlotId } from '../types/nba10.ts';
 
 type Message = Parameters<MultiplayerRoomManager['handleWsMessage']>[2];
 type Send = (message: Message) => void;
 
-const MODES = { AUCTION: 'mode-auction', MYSTERY: 'mode-mystery' } as const;
+const MODES = { AUCTION: 'mode-auction', MYSTERY: 'mode-mystery', TRIVIA: 'mode-trivia' } as const;
 const STEP_MS = 500;
 
 /** Every card can be in one place only: a lineup, a hand, the deck, a discard pile or the auction block. */
@@ -20,6 +22,7 @@ function assertNoCardTwice(match: InternalNba10Match) {
     ...match.deck,
     ...match.discardPile,
     ...match.auctionDiscardMarket.map((l) => l.player),
+    ...(isNba10Trivia(match) ? match.trivia.rewards ?? [] : []),
     ...(match.auctionActiveLot ? [match.auctionActiveLot.player] : []),
     ...Object.values(match.seatStates).flatMap((s) => [
       ...NBA10_SLOT_IDS.map((id) => s.slots[id]),
@@ -168,23 +171,102 @@ function testIdleNominator() {
   assert.equal(match.seatStates[0].coins, 5000);
 }
 
-function testTriviaIsClosed() {
+/** A full trivia match on a fast clock: a person who misses every fourth question, one who may be idle, and bots. */
+function testTriviaMatch(managers: number, idleGuest: boolean) {
   const mgr = new MultiplayerRoomManager(() => {}, () => {});
   const { room } = mgr.createRoom({ displayName: 'Host', sport: 'nba', basketballModeId: 'mode-trivia' });
-  assert.match(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }) ?? '', /not ready/);
+  mgr.joinRoom(room.code, { displayName: 'Guest' });
+  mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: managers, fillWithBots: true } });
+  mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
+  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
+  const send = (seat: number, msg: Message) => assert.equal(mgr.handleWsMessage(room.code, seat, msg), null, msg.type);
+  send(0, { type: 'TRIVIA_READY' });
+  if (!idleGuest) send(1, { type: 'TRIVIA_READY' });
+
+  let steps = 0;
+  for (; mgr.getSnapshotForSeat(room.code, 0)?.status === 'PLAYING'; steps++) {
+    assert.ok(steps < 14_400, 'The match never ends');
+    for (const seat of [0, 1]) {
+      const match = mgr.getSnapshotForSeat(room.code, seat)?.match;
+      assert.ok(match?.kind === 'nba10' && match.triviaState);
+      const { triviaState: trivia, mySlots: slots } = match;
+      if (match.status !== 'PLAYING') continue;
+      if (match.activeSeatIndex !== seat) {
+        assert.equal(trivia.privateQuestion, null);
+        assert.equal(trivia.privateRewardOptions, null);
+        if (trivia.canIntercept && !idleGuest) send(seat, { type: steps % 3 === 0 ? 'TRIVIA_INTERCEPT' : 'TRIVIA_PASS_INTERCEPT' });
+      } else if (trivia.turnPhase === 'QUESTION_SELECTION') {
+        const bonus = match.myPowerStatuses.find((s) => s.canActivate && s.id !== 'CLUBSIDE' && s.id !== 'GOLDEN_HOOPS');
+        const difficulty = (['HARD', 'MEDIUM', 'EASY'] as const).find((d) => trivia.difficultyAvailability[d].available);
+        assert.ok(difficulty, 'No question to pick');
+        if (bonus) send(seat, { type: 'NBA10_ACTIVATE_BONUS_POWER', powerId: bonus.id });
+        else send(seat, { type: 'TRIVIA_SELECT_DIFFICULTY', difficulty });
+      } else if (trivia.privateQuestion && trivia.turnPhase === 'QUESTION_ACTIVE') {
+        // Nobody has to answer: the clock moves the match on
+        if (seat === 1 && idleGuest) continue;
+        assert.equal(trivia.privateQuestion.correctAnswer, null);
+        const question = getNbaTriviaQuestionById(trivia.privateQuestion.questionId);
+        assert.ok(question);
+        if (trivia.privateQuestion.hotRushAvailable && match.myScore.hotTeammateCount < match.requiredHotTeammates) {
+          send(seat, { type: 'TRIVIA_SET_HOT_RUSH', on: true });
+        }
+        send(seat, { type: 'TRIVIA_SUBMIT_ANSWER', answer: steps % 4 === 0 ? 'nobody' : question.correctAnswer });
+      } else if (trivia.privateRewardOptions) {
+        const swap = trivia.privateRewardOptions
+          .flatMap((player) => findReplaceableSlotIds(slots, player).map((slotKey) => ({ player, slotKey })))
+          .filter(({ slotKey }) => !match.myScore.hotTeammateSlotIds.includes(slotKey))
+          .sort((a, b) => gain(b) - gain(a))[0];
+        function gain({ player, slotKey }: { player: Nba10Player; slotKey: Nba10SlotId }) {
+          return player.base_points - (slots[slotKey]?.base_points ?? 0);
+        }
+        const isHotRush = trivia.privateRewardOptions.length === 1;
+        send(
+          seat,
+          swap && (isHotRush || gain(swap) > 0)
+            ? { type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: swap.player.player_id, slotKey: swap.slotKey }
+            : { type: 'TRIVIA_SKIP_REWARD' }
+        );
+      }
+    }
+    const live = mgr['rooms'].get(room.code)?.match;
+    assert.ok(live?.kind === 'nba10');
+    assertNoCardTwice(live);
+    mock.timers.tick(STEP_MS);
+  }
+  const end = mgr.getSnapshotForSeat(room.code, 0);
+  assert.ok(end?.match?.kind === 'nba10' && end.match.winnerSeatIndex !== null);
+  assert.equal(end.leaderboard.length, managers);
+  const guest = idleGuest ? ', one idle' : '';
+  console.log(`  TRIVIA ${managers}P${guest}: ${end.match.finishReason} ${end.match.turnNumber} turns, ${Math.round((steps * STEP_MS) / 60_000)} minutes`);
+  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'REMATCH' }), null);
+}
+
+/** With both names in the question, one part of the right name is enough, unless both players share it. */
+function testTriviaAnswers() {
+  const pairs = getNbaTriviaPool('MEDIUM').filter((q) => q.prompt.startsWith('Between Jamal Murray and '));
+  const won = pairs.find((q) => q.correctAnswer === 'Jamal Murray' && !q.prompt.includes('Dejounte'));
+  const lost = pairs.find((q) => q.correctAnswer !== 'Jamal Murray' && !q.prompt.includes('Dejounte'));
+  assert.ok(won && lost);
+  assert.ok(isNbaTriviaAnswerCorrect('Murray', won));
+  assert.ok(!isNbaTriviaAnswerCorrect('Murray', lost));
+  assert.ok(!isNbaTriviaAnswerCorrect('Jamal Murray', lost));
 }
 
 testRouletteHoldsItsCards();
 testAuctionListsEveryone();
 testNationalities();
 testIdleNominator();
-testTriviaIsClosed();
+testTriviaAnswers();
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 for (const mode of ['MYSTERY', 'AUCTION'] as const) {
   for (let managers = 2; managers <= NBA10_MAX_PLAYERS; managers++) {
     testFullMatches(mode, managers, false);
     testFullMatches(mode, managers, true);
   }
+}
+for (let managers = 2; managers <= NBA10_MAX_PLAYERS; managers++) {
+  testTriviaMatch(managers, false);
+  testTriviaMatch(managers, true);
 }
 mock.timers.reset();
 console.log('NBA tests passed.');

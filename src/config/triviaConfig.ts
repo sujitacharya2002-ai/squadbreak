@@ -102,7 +102,9 @@ const TRIVIA_BOT_LEAGUES: Record<string, { best: readonly LeagueName[]; weak: re
   Goofy: { best: ['Serie A', 'Champions League'], weak: ['World League', 'Ligue 1', 'Bundesliga'] },
 };
 
-export function getTriviaBotSkill(botName: string, league: LeagueName): TriviaBotSkill {
+export function getTriviaBotSkill(botName: string, league: LeagueName | 'NBA'): TriviaBotSkill {
+  // The list only covers soccer, so every bot is Normal in the NBA
+  if (league === 'NBA') return 'NORMAL';
   const leagues = TRIVIA_BOT_LEAGUES[botName];
   if (leagues?.best.includes(league)) return 'EXPERT';
   if (leagues?.weak.includes(league)) return 'BEGINNER';

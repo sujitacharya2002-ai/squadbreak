@@ -161,6 +161,7 @@ import {
 import {
   buildNba10MatchSnapshot,
   getNba10MarketVersion,
+  getNba10MatchEndsAt,
   createNba10Match,
   endNba10Match,
   executeNba10BotStep,
@@ -169,6 +170,16 @@ import {
   handleNba10TurnTimeout,
   type InternalNba10Match,
 } from './nba10MatchManager.ts';
+import {
+  buildNba10TriviaState,
+  createNba10TriviaMatch,
+  executeNba10TriviaBotStep,
+  getNba10TriviaBotTurn,
+  getNba10TriviaExpiresAt,
+  handleNba10TriviaAction,
+  handleNba10TriviaTimeout,
+  isNba10Trivia,
+} from './nba10Trivia.ts';
 import { calculateNba10Score } from '../engine/nba10Engine.ts';
 import { NBA10_AUCTION_CONFIG, NBA10_DEFAULT_AUCTION_PRICES, NBA10_MAX_PLAYERS } from '../data/nba10Config.ts';
 import type { Nba10MatchSnapshot } from '../types/nba10.ts';
@@ -1413,9 +1424,6 @@ export class MultiplayerRoomManager {
     if (msg.type === 'START_MATCH') {
       if (!seat.isHost) return 'Only the host can start the match.';
       if (room.status === 'PLAYING') return 'Match is already running.';
-      if (room.config.sport === 'nba' && room.config.basketballModeId === 'mode-trivia') {
-        return 'NBA Trivia is not ready yet. Pick Auction or Mystery.';
-      }
       const humans = room.seats.filter((s) => !s.isBot);
       const canFillWithBots =
         room.config.fillWithBots &&
@@ -1504,7 +1512,9 @@ export class MultiplayerRoomManager {
       this.scheduleTurnTimerIfNeeded(room);
       return null;
     } else if (room.match.kind === 'nba10') {
-      const err = handleNba10Action(room.match, room.seats, seatIndex, msg);
+      const err = isNba10Trivia(room.match)
+        ? handleNba10TriviaAction(room.match, room.seats, seatIndex, msg)
+        : handleNba10Action(room.match, room.seats, seatIndex, msg);
       if (err) return err;
       this.afterNba10Step(room, room.match);
       return null;
@@ -2076,6 +2086,8 @@ export class MultiplayerRoomManager {
           ],
         };
       }
+    } else if (room.config.basketballModeId === 'mode-trivia') {
+      room.match = createNba10TriviaMatch(finalSeats);
     } else {
       room.match = createNba10Match({
         mode: room.config.basketballModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY',
@@ -2117,15 +2129,19 @@ export class MultiplayerRoomManager {
 
   /** Waits for whichever comes first in an NBA match: the end of the turn or the end of the match. */
   private scheduleNba10Timer(room: InternalRoom, match: InternalNba10Match) {
-    const matchEndsAt = match.matchStartedAt + match.matchDurationSec * 1000;
-    const wakeAt = Math.min(matchEndsAt, getNba10TurnExpiresAt(match));
+    const matchEndsAt = getNba10MatchEndsAt(match) ?? Infinity;
+    const getTurnEndsAt = () =>
+      isNba10Trivia(match) ? (getNba10TriviaExpiresAt(match) ?? Infinity) : getNba10TurnExpiresAt(match);
+    const wakeAt = Math.min(matchEndsAt, getTurnEndsAt());
+    if (wakeAt === Infinity) return;
     room.turnTimer = setTimeout(() => {
       room.turnTimer = null;
       if (room.status !== 'PLAYING' || room.match !== match) return;
       if (Date.now() >= matchEndsAt) {
         endNba10Match(match, room.seats, null, 'Time is up! Final standings locked.');
-      } else if (Date.now() >= getNba10TurnExpiresAt(match)) {
-        handleNba10TurnTimeout(match, room.seats);
+      } else if (Date.now() >= getTurnEndsAt()) {
+        if (isNba10Trivia(match)) handleNba10TriviaTimeout(match, room.seats);
+        else handleNba10TurnTimeout(match, room.seats);
       }
       this.afterNba10Step(room, match);
     }, Math.max(50, wakeAt - Date.now()));
@@ -6770,6 +6786,21 @@ export class MultiplayerRoomManager {
       return;
     }
 
+    if (room.match.kind === 'nba10' && isNba10Trivia(room.match)) {
+      const match = room.match;
+      const next = getNba10TriviaBotTurn(match, room.seats);
+      if (room.botTimer) clearTimeout(room.botTimer);
+      room.botTimer = null;
+      if (!next) return;
+      room.botTimer = setTimeout(() => {
+        room.botTimer = null;
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        executeNba10TriviaBotStep(match, room.seats, next.seatIndex);
+        this.afterNba10Step(room, match);
+      }, next.delayMs);
+      return;
+    }
+
     // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
     if (room.match.kind === 'soccer' && room.match.triviaData) {
       const trv = room.match.triviaData;
@@ -8000,6 +8031,9 @@ export class MultiplayerRoomManager {
         resolvedSeatIndex,
         options?.includeMarket !== false
       );
+      if (isNba10Trivia(room.match)) {
+        serializedMatch.triviaState = buildNba10TriviaState(room.match, room.seats, resolvedSeatIndex);
+      }
     } else if (room.match && room.match.kind === 'nba' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
       const mySm = m.seatMatches[resolvedSeatIndex];

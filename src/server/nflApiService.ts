@@ -18,6 +18,8 @@ const STATS_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const MANUAL_SYNC_COOLDOWN_MS = 30_000;
 const FETCH_TIMEOUT_MS = 10_000;
 const TEAM_BATCH_SIZE = 8;
+/** The team list and the rosters don't always spell a team the same way. */
+const ROSTER_CODE_FALLBACKS: Record<string, string> = { LAR: 'LA', WAS: 'WSH', WSH: 'WAS' };
 
 const PLAYER_ID_RE = /^[A-Za-z0-9_-]{3,40}$/;
 const TEAM_CODE_RE = /^[A-Z]{2,4}$/;
@@ -212,8 +214,7 @@ async function performLiveSync(season = DEFAULT_ROSTER_SEASON): Promise<NflSyncR
         )) as { data?: Array<Record<string, unknown>> };
         let rows = Array.isArray(res?.data) ? res.data : [];
         if (rows.length === 0) {
-          const fallbackCode =
-            team.short_name === 'LAR' ? 'LA' : team.short_name === 'WAS' ? 'WSH' : null;
+          const fallbackCode = ROSTER_CODE_FALLBACKS[team.short_name];
           if (fallbackCode) {
             const altRes = (await fetchNflJson(
               `/nfl/rosters?team=${encodeURIComponent(fallbackCode)}&season=${season}&limit=200`,

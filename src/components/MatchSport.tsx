@@ -21,9 +21,11 @@ export function usePositionLabel(): (position: Position) => string {
   return useCallback((position: Position) => getPositionLabel(position, cricket), [cricket]);
 }
 
-/** What the Hot Player and teammates share: a club in soccer, a team in the IPL, a country in International. */
+/** What the Hot Player and teammates share: a club in soccer, a team in the NBA and the IPL, a country in International. */
 export function useTeamWord(): 'club' | 'team' | 'country' {
+  const isNba = useContext(MatchLeagueContext) === 'NBA';
   const league = useCricketLeague();
+  if (isNba) return 'team';
   if (!league) return 'club';
   return league === 'IPL' ? 'team' : 'country';
 }

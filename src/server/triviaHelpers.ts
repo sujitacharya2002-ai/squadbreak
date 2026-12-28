@@ -233,13 +233,14 @@ export function chooseTriviaBotDifficulty(params: {
   currentScore: number;
   hotTeammatesCount: number;
   bronzeCount: number;
+  teammatesNeeded?: number;
 }): TriviaDifficulty | null {
   const avail = (['EASY', 'MEDIUM', 'HARD'] as TriviaDifficulty[]).filter(
     (d) => params.availability[d]?.available
   );
   if (avail.length === 0) return null;
 
-  const needTeammates = params.hotTeammatesCount < TRIVIA_RULES.minHotTeammates;
+  const needTeammates = params.hotTeammatesCount < (params.teammatesNeeded ?? TRIVIA_RULES.minHotTeammates);
   const roll = Math.random();
 
   let preferred: TriviaDifficulty;

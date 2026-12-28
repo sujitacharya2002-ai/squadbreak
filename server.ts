@@ -223,15 +223,15 @@ app.get('/api/nba/trivia/stats', (_req, res) => {
   res.json(getNbaTriviaBankStats());
 });
 
-// Warm-sync the live NBA 2K roster and NBA 85,000-question trivia bank on boot without blocking startup.
-void syncNba2kPlayers({ force: false });
-setTimeout(() => {
+// Sync the live NBA 2K roster on boot without blocking startup. The trivia bank is built once, from the roster on disk,
+// so it waits for the sync and asks about today's teams and ratings.
+void syncNba2kPlayers({ force: false }).finally(() => {
   try {
     warmNbaTriviaBank();
   } catch {
     // Non-fatal; bank initializes lazily on first query.
   }
-}, 250);
+});
 
 app.get('/api/nfl/status', (_req, res) => {
   res.json(getNflApiStatus());

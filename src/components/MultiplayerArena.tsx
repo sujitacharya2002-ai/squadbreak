@@ -118,6 +118,7 @@ import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal, Tabs } from './ui';
+import { NBA10_MODE_NAMES } from '../data/nba10Config';
 import { NbaMultiplayerArena } from './nba10/NbaMultiplayerArena';
 import { NflMultiplayerArena } from './nfl11/NflMultiplayerArena';
 
@@ -178,7 +179,7 @@ const MYSTERY_OBJECTIVE_LABELS: Record<string, string> = {
 export const MultiplayerArena: React.FC<MultiplayerArenaProps> = (props) => {
   const { match } = props.room;
   return (
-    <MatchSport league={match?.kind === 'soccer' ? match.league : null}>
+    <MatchSport league={match?.kind === 'soccer' || match?.kind === 'nba10' ? match.league : null}>
       <MatchArena {...props} />
     </MatchSport>
   );
@@ -680,7 +681,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           onLeaveRoom,
           onReturnHome,
           setInspectedSeatIndex,
-          activeRuleLabels: [room.match.mode === 'AUCTION' ? 'Auction Mode' : 'Mystery Mode'],
+          activeRuleLabels: [`${NBA10_MODE_NAMES[room.match.mode]} Mode`],
           leagueInfo: 'NBA',
         })}
       </NbaMultiplayerArena>

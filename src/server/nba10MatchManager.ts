@@ -4,9 +4,11 @@ import {
   NBA10_DEFAULT_AUCTION_PRICES,
   NBA10_DESIGNATED_ALL_STAR_SEASON,
   NBA10_HOT_TEAMMATES_REQUIRED,
+  NBA10_MODE_NAMES,
   NBA10_MYSTERY_CONFIG,
   NBA10_POWER_CARD_BY_ID,
   NBA10_SLOT_IDS,
+  NBA10_TRIVIA_CONFIG,
 } from '../data/nba10Config.ts';
 import { normalizeAuctionBudget } from '../config/auctionConfig.ts';
 import { cloneNba10RosterSnapshot } from '../data/nba10Database.ts';
@@ -69,7 +71,8 @@ export interface InternalNba10Match {
   targetScore: number;
   requiredHotTeammates: number;
   matchStartedAt: number;
-  matchDurationSec: number;
+  /** Null in Trivia: only its questions are timed. */
+  matchDurationSec: number | null;
   turnStartedAt: number;
   turnDurationSec: number;
   turnNumber: number;
@@ -97,6 +100,16 @@ export interface InternalNba10Match {
   seatStates: Record<number, InternalNba10SeatState>;
   logs: string[];
 }
+
+const MODE_CONFIGS = {
+  MYSTERY: NBA10_MYSTERY_CONFIG,
+  AUCTION: NBA10_AUCTION_CONFIG,
+  TRIVIA: NBA10_TRIVIA_CONFIG,
+} as const;
+
+/** When the match clock runs out, or null in Trivia, which has none. */
+export const getNba10MatchEndsAt = (match: InternalNba10Match): number | null =>
+  match.matchDurationSec === null ? null : match.matchStartedAt + match.matchDurationSec * 1000;
 
 function shuffleArray<T>(items: readonly T[]): T[] {
   const arr = items.slice();
@@ -304,10 +317,10 @@ export function createNba10Match(params: {
       seatIndex: meta.seatIndex,
       slots: built.slots,
       hotPlayer,
-      hotPlayerRevealed: mode === 'AUCTION',
+      hotPlayerRevealed: mode !== 'MYSTERY',
       activatedPowerIds: [],
       acquiredLegends: [],
-      revealedSlotIds: mode === 'AUCTION' ? [...NBA10_SLOT_IDS] : [],
+      revealedSlotIds: mode === 'MYSTERY' ? [] : [...NBA10_SLOT_IDS],
       drawnCard: null,
       pickedFromDiscardId: null,
       shufflesRemaining: NBA10_MYSTERY_CONFIG.shufflesPerPlayer,
@@ -324,24 +337,18 @@ export function createNba10Match(params: {
   );
 
   const firstSeatIndex = params.seats[0]?.seatIndex ?? 0;
+  const config = MODE_CONFIGS[mode];
 
   const match: InternalNba10Match = {
     kind: 'nba10',
     mode,
     designatedAllStarSeason: NBA10_DESIGNATED_ALL_STAR_SEASON,
-    targetScore:
-      mode === 'AUCTION' ? NBA10_AUCTION_CONFIG.targetScore : NBA10_MYSTERY_CONFIG.targetScore,
+    targetScore: config.targetScore,
     requiredHotTeammates: NBA10_HOT_TEAMMATES_REQUIRED,
     matchStartedAt: now,
-    matchDurationSec:
-      mode === 'AUCTION'
-        ? NBA10_AUCTION_CONFIG.matchDurationSec
-        : NBA10_MYSTERY_CONFIG.matchDurationSec,
+    matchDurationSec: config.matchDurationSec,
     turnStartedAt: now,
-    turnDurationSec:
-      mode === 'AUCTION'
-        ? NBA10_AUCTION_CONFIG.turnDurationSec
-        : NBA10_MYSTERY_CONFIG.turnDurationSec,
+    turnDurationSec: config.turnDurationSec,
     turnNumber: 1,
     activeSeatIndex: firstSeatIndex,
     status: 'PLAYING',
@@ -361,9 +368,7 @@ export function createNba10Match(params: {
     auctionDiscardMarket: [],
     seatStates,
     logs: [
-      `NBA ${mode === 'AUCTION' ? 'Auction' : 'Mystery'} match started! Build a valid 10-slot lineup, hit ${
-        mode === 'AUCTION' ? NBA10_AUCTION_CONFIG.targetScore : NBA10_MYSTERY_CONFIG.targetScore
-      }+ pts & 2 Hot teammates.`,
+      `NBA ${NBA10_MODE_NAMES[mode]} match started! Build a valid 10-slot lineup, hit ${config.targetScore}+ pts & 2 Hot teammates.`,
     ],
   };
 
@@ -593,7 +598,8 @@ export function handleNba10Action(
   const actorName = seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
 
   // Common: check match timer expiration first
-  if (Date.now() >= match.matchStartedAt + match.matchDurationSec * 1000) {
+  const matchEndsAt = getNba10MatchEndsAt(match);
+  if (matchEndsAt !== null && Date.now() >= matchEndsAt) {
     endNba10Match(match, seats, null, 'Time expired! Final standings locked.');
     return null;
   }
@@ -706,7 +712,7 @@ export function handleNba10Action(
       match,
       seats,
       seatIndex,
-      `${actorName} won NBA ${match.mode === 'AUCTION' ? 'Auction' : 'Mystery'} with ${score.totalScore} pts!`
+      `${actorName} won NBA ${NBA10_MODE_NAMES[match.mode]} with ${score.totalScore} pts!`
     );
     return null;
   }
@@ -1065,29 +1071,10 @@ export function handleNba10TurnTimeout(match: InternalNba10Match, seats: readonl
   advanceAuctionNominator(match, seats);
 }
 
-/**
- * Simple smart AI bot execution for NBA Mystery & Auction modes.
- */
-export function executeNba10BotStep(
-  match: InternalNba10Match,
-  seats: readonly Nba10SeatMeta[],
-  botSeatIndex: number
-) {
-  if (match.status !== 'PLAYING') return;
+/** A bot uses every power card that is ready. */
+export function useReadyNba10Powers(match: InternalNba10Match, seats: readonly Nba10SeatMeta[], botSeatIndex: number) {
   const seat = getSeatState(match, botSeatIndex);
   if (!seat) return;
-  const botName = seats.find((s) => s.seatIndex === botSeatIndex)?.displayName ?? 'Bot';
-
-  // Reveal all slots gradually for bots in Mystery Mode
-  if (match.mode === 'MYSTERY' && seat.revealedSlotIds.length < NBA10_SLOT_IDS.length) {
-    const nextHidden = NBA10_SLOT_IDS.find((id) => !seat.revealedSlotIds.includes(id));
-    if (nextHidden) {
-      seat.revealedSlotIds.push(nextHidden);
-      maybeRevealHotPlayer(match, seat, botName);
-    }
-  }
-
-  // Activate any ready bonus power card
   const statuses = evaluateNba10PowerCards(
     seat.slots,
     seat.activatedPowerIds,
@@ -1121,6 +1108,31 @@ export function executeNba10BotStep(
       }
     }
   }
+}
+
+/**
+ * Simple smart AI bot execution for NBA Mystery & Auction modes.
+ */
+export function executeNba10BotStep(
+  match: InternalNba10Match,
+  seats: readonly Nba10SeatMeta[],
+  botSeatIndex: number
+) {
+  if (match.status !== 'PLAYING') return;
+  const seat = getSeatState(match, botSeatIndex);
+  if (!seat) return;
+  const botName = seats.find((s) => s.seatIndex === botSeatIndex)?.displayName ?? 'Bot';
+
+  // Reveal all slots gradually for bots in Mystery Mode
+  if (match.mode === 'MYSTERY' && seat.revealedSlotIds.length < NBA10_SLOT_IDS.length) {
+    const nextHidden = NBA10_SLOT_IDS.find((id) => !seat.revealedSlotIds.includes(id));
+    if (nextHidden) {
+      seat.revealedSlotIds.push(nextHidden);
+      maybeRevealHotPlayer(match, seat, botName);
+    }
+  }
+
+  useReadyNba10Powers(match, seats, botSeatIndex);
 
   // Finish if eligible
   const score = calculateNba10Score(
@@ -1404,6 +1416,7 @@ export function buildNba10MatchSnapshot(
             rouletteSessionId: viewer.rouletteSessionId,
           }
         : null,
+    triviaState: null,
     revealedSquads,
     logs: match.logs,
   };

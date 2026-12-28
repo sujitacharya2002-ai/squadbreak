@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Shield, Swords, Target } from 'lucide-react';
 import {
   NFL11_OFFENSE_ROW_1,
@@ -16,6 +16,10 @@ const NFL11_OFFENSE_ROWS: readonly (readonly Nfl11SlotId[])[] = [
   NFL11_OFFENSE_ROW_2,
   NFL11_OFFENSE_ROW_3,
 ];
+
+/** The space the four rows need at full card size. A smaller field shrinks to fit. */
+const FIELD_NATURAL_WIDTH = 480;
+const FIELD_NATURAL_HEIGHT = 610;
 
 interface NflFieldLineupProps {
   slots: Nfl11LineupSlots;
@@ -52,6 +56,25 @@ export const NflFieldLineup: React.FC<NflFieldLineupProps> = ({
 }) => {
   const [dragFromSlot, setDragFromSlot] = useState<Nfl11SlotId | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<Nfl11SlotId | null>(null);
+
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    const fit = () => {
+      const { clientWidth, clientHeight } = field;
+      if (!clientWidth || !clientHeight) return;
+      setScale(
+        Math.min(1, clientWidth / FIELD_NATURAL_WIDTH, clientHeight / FIELD_NATURAL_HEIGHT)
+      );
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
 
   const revealedSet = useMemo(() => new Set(revealedSlotIds ?? []), [revealedSlotIds]);
   const hotSet = useMemo(() => new Set(hotTeammateSlotIds), [hotTeammateSlotIds]);
@@ -189,7 +212,18 @@ export const NflFieldLineup: React.FC<NflFieldLineupProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full min-h-0 rounded-2xl border border-emerald-400/35 overflow-hidden shadow-2xl bg-[#103821] flex flex-col justify-between p-2.5 md:p-3">
+    <div
+      ref={fieldRef}
+      className="relative w-full h-full min-h-0 rounded-2xl border border-emerald-400/35 overflow-hidden shadow-2xl bg-[#103821]"
+    >
+      <div
+        className="absolute left-0 top-0 origin-top-left flex flex-col justify-between p-2.5 md:p-3"
+        style={{
+          width: `${100 / scale}%`,
+          height: `${100 / scale}%`,
+          transform: `scale(${scale})`,
+        }}
+      >
       {/* Realistic mowed American football turf stripes */}
       <div
         className="pointer-events-none absolute inset-0"
@@ -272,6 +306,7 @@ export const NflFieldLineup: React.FC<NflFieldLineupProps> = ({
         <div className="flex items-center justify-center gap-2 md:gap-3.5">
           {NFL11_DEFENSE_ROW_4.map((slotId) => renderSlot(slotId))}
         </div>
+      </div>
       </div>
     </div>
   );

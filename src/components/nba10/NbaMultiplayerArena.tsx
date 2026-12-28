@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Brain,
   Check,
   Clock,
   Flame,
@@ -17,7 +18,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { NBA10_LINEUP_SIZE, NBA10_POWER_CARD_BY_ID, NBA10_SLOT_BY_ID } from '../../data/nba10Config';
+import { NBA10_LINEUP_SIZE, NBA10_MODE_NAMES, NBA10_POWER_CARD_BY_ID, NBA10_SLOT_BY_ID } from '../../data/nba10Config';
 import { toNbaTradingCard } from '../../data/nba10Cards';
 import type { ClientWsMessage, MultiplayerRoomSnapshot } from '../../types/multiplayer';
 import type { Nba10MatchSnapshot, Nba10Player, Nba10PowerCardId, Nba10SlotId } from '../../types/nba10';
@@ -35,7 +36,8 @@ import { SpecialHeroCard } from '../PlayerTradingCard';
 import { TransferRouletteButton } from '../TransferRouletteButton';
 import { Button } from '../ui';
 import { NbaBiddingPanel } from './NbaBiddingPanel';
-import { NbaCard } from './NbaCard';
+import { TriviaPanel } from '../TriviaPanel';
+import { NbaCard, nbaPositions } from './NbaCard';
 import { NbaCourt } from './NbaCourt';
 import { NbaCourtLineup } from './NbaCourtLineup';
 import { NbaPlayerPicker } from './NbaPlayerPicker';
@@ -87,11 +89,12 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   const [roulettePick, setRoulettePick] = useState<Nba10Player | null>(null);
   const [rouletteMinimized, setRouletteMinimized] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [rewardId, setRewardId] = useState<string | null>(null);
   const [showHotPlayer, setShowHotPlayer] = useState(false);
   const [showResults, setShowResults] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const { mysteryState: mystery, auctionState: auction, myScore, mySeatIndex: me } = match;
+  const { mysteryState: mystery, auctionState: auction, triviaState: trivia, myScore, mySeatIndex: me } = match;
   const lot = auction?.activeLot ?? null;
   const isEnded = match.status === 'ENDED';
 
@@ -123,10 +126,24 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   const clockOffset = useMemo(() => match.serverNow - Date.now(), [match.serverNow]);
   const secondsUntil = (serverMs: number) =>
     Math.max(0, Math.ceil((serverMs - clockOffset - Math.max(nowMs, Date.now() - 500)) / 1000));
-  const matchSeconds = secondsUntil(match.matchStartedAt + match.matchDurationSec * 1000);
+  const matchSeconds =
+    match.matchDurationSec === null ? null : secondsUntil(match.matchStartedAt + match.matchDurationSec * 1000);
   const turnSeconds = secondsUntil(
     lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : match.turnStartedAt + match.turnDurationSec * 1000
   );
+
+  // Everyone's countdown to the first question starts once every arena is open
+  const kickingOff = !isEnded && trivia?.turnPhase === 'KICKOFF';
+  useEffect(() => {
+    if (kickingOff && wsConnected) onSendAction({ type: 'TRIVIA_READY' });
+  }, [kickingOff, wsConnected, onSendAction]);
+
+  const isMyTrivia = !isEnded && Boolean(trivia) && !kickingOff && match.activeSeatIndex === me;
+  const canUsePowers =
+    !isEnded && (!trivia || (isMyTrivia && (trivia.turnPhase === 'QUESTION_SELECTION' || trivia.turnPhase === 'DIFFICULTY_SELECTION')));
+  const rewards = isMyTrivia ? trivia?.privateRewardOptions ?? null : null;
+  // A Hot Rush player is given, not chosen, so only the swap is left to do
+  const reward = rewards?.find((player) => rewards.length === 1 || player.player_id === rewardId) ?? null;
 
   const isMyPick = !isEnded && Boolean(auction) && !lot && auction?.nominatorSeatIndex === me;
   const isMyMysteryTurn = !isEnded && Boolean(mystery) && match.activeSeatIndex === me;
@@ -134,7 +151,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   const isMyDraw = isMyMysteryTurn && !drawn;
   const wonPlayer = lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === me ? lot.player : null;
   const isBiddingArena = Boolean(auction) && !isEnded && !isMyPick;
-  const turnSeat = isEnded
+  const turnSeat = isEnded || kickingOff
     ? null
     : lot
     ? lot.phase === 'ASSIGN_SLOT'
@@ -148,7 +165,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
   // A roulette session that the server has closed leaves nothing to place
   const rouletteOptions = auction?.rouletteSessionId ? auction.rouletteOptions : null;
   const signing = rouletteOptions ? roulettePick : null;
-  const incoming = isEnded ? null : legend ?? signing ?? wonPlayer ?? drawn;
+  const incoming = isEnded ? null : legend ?? signing ?? wonPlayer ?? drawn ?? reward;
 
   const hotFranchise = match.myHotPlayerRevealed ? match.myHotPlayer?.franchise_abbreviation : undefined;
   const isTeammate = useCallback(
@@ -175,6 +192,9 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
       onSendAction({ type: 'NBA10_AUCTION_ASSIGN_LOT', slotKey });
     } else if (drawn) {
       onSendAction({ type: 'NBA10_MYSTERY_PLACE_DRAWN', slotKey });
+    } else if (reward) {
+      onSendAction({ type: 'TRIVIA_SELECT_REWARD_AND_REPLACE', athleteId: reward.player_id, slotKey });
+      setRewardId(null);
     }
   };
 
@@ -190,6 +210,11 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
     onSendAction({ type: 'NBA10_ACTIVATE_BONUS_POWER', powerId });
   };
 
+  const playTrivia = (msg: ClientWsMessage) => {
+    playCardDraw(soundEnabled);
+    onSendAction(msg);
+  };
+
   const nominate = (playerId: string, openingBid: number) => {
     setMarketOpen(false);
     playCardDraw(soundEnabled);
@@ -198,6 +223,10 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
 
   const turnLabel = isEnded
     ? 'MATCH ENDED'
+    : kickingOff
+    ? 'GET READY'
+    : isMyTrivia
+    ? 'YOUR TURN'
     : lot
     ? lot.phase === 'ASSIGN_SLOT'
       ? `${turnSeat === me ? 'YOU' : turnName} WON`
@@ -321,7 +350,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
     netScore: squad.score.totalScore,
   }));
 
-  const arenaClass = !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
+  const arenaClass = trivia ? 'sb-auction-arena--pick trv-arena' : !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
   const rightClass = mystery
     ? isEnded
       ? ''
@@ -347,10 +376,10 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
           <div className="sb-auction-topbar rounded-xl bg-gradient-to-r from-[#071844] via-[#09215E] to-[#071844] border border-[#2563EB]/60 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center shadow-[0_8px_24px_rgba(2,10,36,0.55)] relative overflow-hidden">
             <div className="flex items-center gap-[clamp(6px,calc(0.55*var(--vw)),10px)] min-w-0">
               <span className="sb-arena-icon inline-flex items-center justify-center rounded-lg bg-[#0A2563] border border-[#3B82F6]/80 text-white shrink-0">
-                {auction ? <Gavel /> : <Shield />}
+                {auction ? <Gavel /> : trivia ? <Brain /> : <Shield />}
               </span>
               <span className="font-display text-[clamp(11px,calc(1.1*var(--vw)),17px)] font-extrabold tracking-tight truncate leading-none text-white">
-                {auction ? 'Auction Mode' : 'Mystery Mode'} <span className="text-[#FF3B5C]">/ NBA</span>
+                {NBA10_MODE_NAMES[match.mode]} Mode <span className="text-[#FF3B5C]">/ NBA</span>
               </span>
             </div>
 
@@ -362,7 +391,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
               }`}
             >
               <span className="truncate">{turnLabel}</span>
-              {!isEnded && (
+              {!isEnded && !trivia && (
                 <span className={`tabular-nums shrink-0 ${turnSeconds <= 5 ? 'text-[#FF8A9B]' : 'text-[#FCD34D]'}`}>
                   {turnSeconds}s
                 </span>
@@ -379,7 +408,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
                   {auction.myCoins.toLocaleString()}
                 </span>
               )}
-              {!isEnded && (
+              {!isEnded && matchSeconds !== null && (
                 <span
                   title="Time left in the match"
                   className={`inline-flex items-center gap-1 font-mono ${TEXT} font-extrabold text-sky-100 tabular-nums leading-none shrink-0`}
@@ -604,9 +633,60 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
             </div>
 
             <div className="h-full min-h-0 min-w-0 rounded-b-xl border-[1.5px] border-t border-[#2563EB]/75 border-t-[#2563EB]/45 bg-gradient-to-r from-[#071844] via-[#092058] to-[#071844] shadow-[0_8px_24px_rgba(2,10,36,0.65)] px-[clamp(6px,calc(0.7*var(--vw)),12px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] flex items-center overflow-hidden">
-              <NbaPowerTray statuses={match.myPowerStatuses} canUse={!isEnded} onOpen={openPower} />
+              <NbaPowerTray statuses={match.myPowerStatuses} canUse={canUsePowers} onOpen={openPower} />
             </div>
           </section>
+
+          {trivia && (
+            <aside className="sb-auction-right trv-right" aria-label="Trivia">
+              <TriviaPanel
+                trivia={trivia}
+                mySeatIndex={me}
+                activeSeatIndex={match.activeSeatIndex}
+                serverNow={match.serverNow}
+                seats={match.seatSummaries.map((seat) => ({
+                  seatIndex: seat.seatIndex,
+                  points: seat.totalScore,
+                  teammates: seat.hotTeammateCount,
+                }))}
+                pointsTarget={match.targetScore}
+                teammatesTarget={match.requiredHotTeammates}
+                isMyTurn={!isEnded && match.activeSeatIndex === me}
+                revealing={false}
+                activeName={match.seatSummaries.find((s) => s.seatIndex === match.activeSeatIndex)?.displayName ?? 'Rival'}
+                rewards={
+                  rewards?.map((player) => ({
+                    id: player.player_id,
+                    name: player.player_name,
+                    position: nbaPositions(player),
+                    points: player.base_points,
+                    isTeammate: isTeammate(player),
+                    card: <NbaCard player={player} isTeammate={isTeammate(player)} />,
+                  })) ?? null
+                }
+                selectedRewardId={reward?.player_id ?? null}
+                swapTarget="card"
+                onSelectReward={(id) => {
+                  playCardDraw(soundEnabled);
+                  setRewardId((current) => (current === id ? null : id));
+                }}
+                onIntercept={() => playTrivia({ type: 'TRIVIA_INTERCEPT' })}
+                onPassIntercept={() => onSendAction({ type: 'TRIVIA_PASS_INTERCEPT' })}
+                onDoubleChance={() => playTrivia({ type: 'TRIVIA_USE_DOUBLE_CHANCE' })}
+                onDifficulty={(difficulty) => playTrivia({ type: 'TRIVIA_SELECT_DIFFICULTY', difficulty })}
+                onHint={() => playTrivia({ type: 'TRIVIA_USE_HINT' })}
+                onHotRush={(on) => playTrivia({ type: 'TRIVIA_SET_HOT_RUSH', on })}
+                onAnswer={(answer) => {
+                  playCardPlace(soundEnabled);
+                  onSendAction({ type: 'TRIVIA_SUBMIT_ANSWER', answer });
+                }}
+                onSkipReward={() => {
+                  playCardPlace(soundEnabled);
+                  onSendAction({ type: 'TRIVIA_SKIP_REWARD' });
+                }}
+              />
+            </aside>
+          )}
 
           {/* Right: Mystery deck and discard */}
           {mystery && (
@@ -874,7 +954,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
               <NbaPowerModal
                 key={status.id}
                 status={status}
-                canUse={!isEnded}
+                canUse={canUsePowers}
                 onUse={() => usePower(status.id)}
                 onClose={() => setOpenPowerId(null)}
               />
@@ -885,7 +965,7 @@ export const NbaMultiplayerArena: React.FC<NbaMultiplayerArenaProps> = ({
             {...hotCard}
             teammates={myScore.hotTeammateCount}
             teammatesNeeded={match.requiredHotTeammates}
-            note={`Reach ${match.targetScore} points too, then blow the final whistle.`}
+            note={`Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
             onClose={() => setShowHotPlayer(false)}
           />
         )}

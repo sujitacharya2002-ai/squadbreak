@@ -828,7 +828,7 @@ function ensureInitialized(): NbaTriviaBankState {
   const featured = players.slice(0, Math.min(200, players.length));
 
   const PROMPT_TEMPLATES: readonly ((a: string, b: string, attrLabel: string) => string)[] = [
-    (a, b, attrLabel) => `Between ${a} and ${b}, who has the higher ${attrLabel} rating in NBA 2K27?`,
+    (a, b, attrLabel) => `Between ${a} and ${b}, who has the higher ${attrLabel.replace(/ rating$/, '')} rating in NBA 2K27?`,
     (a, b, attrLabel) => `Between ${a} and ${b}, which player grades stronger in ${attrLabel}?`,
     (a, b, attrLabel) => `Between ${a} and ${b}, who holds the edge in ${attrLabel} according to 2K27 ratings?`,
     (a, b, attrLabel) => `Between ${a} and ${b}, which NBA player boasts the better ${attrLabel} score?`,
@@ -1010,12 +1010,19 @@ export function isNbaTriviaAnswerCorrect(
   );
   if (exactTargets.has(norm)) return true;
 
+  // "Between Jamal Murray and Julius Randle": "Murray" is clear here, even though other players share the name
+  const pair = TWO_NAMES.exec(question.prompt);
+  if (pair) {
+    const [first, second] = pair.slice(1).map((name) => normalizeNbaTriviaText(name).split(' '));
+    const [right, wrong] = normalizeNbaTriviaText(question.correctAnswer) === first.join(' ') ? [first, second] : [second, first];
+    if (norm.length >= 3 && right.includes(norm) && !wrong.includes(norm)) return true;
+  }
+
   // Strictly reject exact spellings belonging to a different player/team
   const knownOwners = bank.answersBySpelling.get(norm);
   if (knownOwners && !knownOwners.has(question.correctAnswer)) return false;
 
   // Reject losing player on head-to-head questions
-  const pair = TWO_NAMES.exec(question.prompt);
   if (pair) {
     const other = pair.slice(1).find((n) => n !== question.correctAnswer);
     if (other) {

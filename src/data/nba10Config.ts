@@ -1,6 +1,7 @@
 import type {
   Nba10AvatarType,
   Nba10FranchiseDef,
+  Nba10MatchMode,
   Nba10Position,
   Nba10PowerCardDef,
   Nba10PowerCardId,
@@ -40,6 +41,20 @@ export const NBA10_AUCTION_CONFIG = {
   rouletteCost: 200,
   rouletteOptionCount: 3,
 } as const;
+
+/** Only the questions are timed, with the clocks in TRIVIA_RULES. */
+export const NBA10_TRIVIA_CONFIG = {
+  targetScore: 85,
+  requiredHotTeammates: 2,
+  matchDurationSec: null,
+  turnDurationSec: 0,
+} as const;
+
+export const NBA10_MODE_NAMES: Record<Nba10MatchMode, string> = {
+  MYSTERY: 'Mystery',
+  AUCTION: 'Auction',
+  TRIVIA: 'Trivia',
+};
 
 export const NBA10_RARITY_POINTS: Record<Nba10Rarity, 1 | 3 | 5 | 7 | 10> = {
   BRONZE: 1,

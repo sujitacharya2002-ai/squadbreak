@@ -302,7 +302,7 @@ export interface TriviaLiveQuestion {
 
 export interface TriviaPrivateQuestionState {
   questionId: string;
-  league: LeagueName;
+  league: LeagueName | 'NBA';
   category: string;
   difficulty: TriviaDifficulty;
   answerKind: TriviaAnswerKind;
@@ -354,7 +354,8 @@ export interface TriviaPublicOutcome {
   timestamp: number;
 }
 
-export interface TriviaMatchSnapshotState {
+/** `Player` is the sport's own player type. */
+export interface TriviaMatchSnapshotState<Player = PlayerCard> {
   turnPhase: TriviaTurnPhase;
   turnStartedAt: number;
   /** When the clock runs out. Stopped (0) while a manager chooses a question or a player. */
@@ -379,7 +380,7 @@ export interface TriviaMatchSnapshotState {
   /** Strictly populated ONLY for the active seat; always null for all other seats. */
   privateQuestion: TriviaPrivateQuestionState | null;
   /** Strictly populated ONLY for the active seat during REWARD_SELECTION; always null for other seats. */
-  privateRewardOptions: PlayerCard[] | null;
+  privateRewardOptions: Player[] | null;
   /** The right answer to a missed question, for every manager. Strictly null while it can still be won. */
   shownAnswer: { text: string; until: number } | null;
   lastPublicOutcome: TriviaPublicOutcome | null;

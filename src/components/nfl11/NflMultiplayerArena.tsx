@@ -224,7 +224,7 @@ export const NflMultiplayerArena: React.FC<NflMultiplayerArenaProps> = ({
       />
 
       {/* TOP HUD */}
-      <header className="relative z-20 shrink-0 h-13 px-3 md:px-4 border-b border-emerald-400/20 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2">
+      <header className="relative z-20 shrink-0 h-13 phone:h-10 px-3 md:px-4 border-b border-emerald-400/20 bg-black/55 backdrop-blur-md flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -309,7 +309,7 @@ export const NflMultiplayerArena: React.FC<NflMultiplayerArenaProps> = ({
       )}
 
       {/* MAIN 3-COLUMN ARENA */}
-      <main className="relative z-10 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[240px_1fr_270px] gap-2.5 p-2.5 overflow-hidden">
+      <main className="relative z-10 flex-1 min-h-0 grid grid-cols-1 phone:grid-cols-[minmax(0,1fr)_236px] lg:grid-cols-[240px_1fr_270px] gap-2.5 p-2.5 phone:gap-1.5 phone:p-1.5 overflow-hidden">
         {/* LEFT COLUMN: Hot Player + Opponents + Feed */}
         <aside className="hidden lg:flex flex-col gap-2 min-h-0 overflow-hidden">
           {/* Hot Player */}
@@ -423,7 +423,7 @@ export const NflMultiplayerArena: React.FC<NflMultiplayerArenaProps> = ({
         </aside>
 
         {/* CENTER COLUMN: Field + Incoming Banner + 8 Power Cards */}
-        <section className="flex flex-col gap-2 min-h-0 overflow-hidden">
+        <section className="flex flex-col gap-2 phone:gap-1.5 min-w-0 min-h-0 overflow-hidden">
           {/* Active placement banner */}
           {activeIncomingPlayer && (
             <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-300/75 text-amber-100 text-[11px] font-bold">
@@ -503,7 +503,7 @@ export const NflMultiplayerArena: React.FC<NflMultiplayerArenaProps> = ({
         </section>
 
         {/* RIGHT COLUMN: Mystery OR Auction Controls */}
-        <aside className="flex flex-col gap-2 min-h-0 overflow-hidden">
+        <aside className="flex flex-col gap-2 min-h-0 overflow-hidden phone:overflow-y-auto">
           {match.mode === 'MYSTERY' && match.mysteryState && (
             <>
               {/* Turn indicator */}
@@ -745,7 +745,7 @@ export const NflMultiplayerArena: React.FC<NflMultiplayerArenaProps> = ({
               </div>
 
               {/* Market / Discard browser */}
-              <div className="rounded-2xl border border-white/15 bg-black/45 p-2 flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="rounded-2xl border border-white/15 bg-black/45 p-2 flex-1 min-h-0 phone:min-h-[200px] flex flex-col overflow-hidden">
                 <div className="grid grid-cols-2 gap-1 mb-1.5">
                   <button
                     type="button"

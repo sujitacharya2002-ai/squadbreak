@@ -1,21 +1,18 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Brain, Check, Clock, Flame, Lightbulb, SkipForward, X, Zap } from 'lucide-react';
-import { CARD_TIER_RULES } from '../config/rulesConfig';
 import {
   TRIVIA_DIFFICULTY_META,
-  TRIVIA_RULES,
   type TriviaDifficulty,
 } from '../config/triviaConfig';
-import type { PlayerCard } from '../data/gddData';
-import { getCardRarityKey, isSpecialPlayerTeammate } from '../data/playerMetadata';
 import type {
-  SoccerMatchSnapshot,
   TriviaMatchSnapshotState,
   TriviaPrivateQuestionState,
   TriviaPublicOutcome,
 } from '../types/multiplayer';
-import { usePositionLabel, useTeamWord } from './MatchSport';
-import { PlayerTradingCard } from './PlayerTradingCard';
+import { useTeamWord } from './MatchSport';
+
+/** The panel never looks inside a player, so every sport can use it. */
+type TriviaState = TriviaMatchSnapshotState<unknown>;
 
 const DIFFICULTIES: readonly TriviaDifficulty[] = ['EASY', 'MEDIUM', 'HARD'];
 
@@ -34,7 +31,7 @@ function useTimeLeft(expiresAt: number, serverNow: number | undefined, active: b
   return Math.max(0, expiresAt - (Date.now() + offset.current));
 }
 
-const TriviaClock: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: number; active: boolean; bar?: boolean }> = ({
+const TriviaClock: React.FC<{ trivia: TriviaState; serverNow?: number; active: boolean; bar?: boolean }> = ({
   trivia,
   serverNow,
   active,
@@ -61,7 +58,7 @@ const TriviaClock: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: numb
 };
 
 /** The big countdown to the first turn, in a ring that empties. */
-const TriviaCountdown: React.FC<{ trivia: TriviaMatchSnapshotState; serverNow?: number }> = ({ trivia, serverNow }) => {
+const TriviaCountdown: React.FC<{ trivia: TriviaState; serverNow?: number }> = ({ trivia, serverNow }) => {
   const left = useTimeLeft(trivia.turnExpiresAt, serverNow, true);
   const seconds = Math.ceil(left / 1000);
   return (
@@ -114,15 +111,34 @@ const TriviaPrompt: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
+/** A player to win, already in the words and the card of their sport. */
+export interface TriviaReward {
+  id: string;
+  name: string;
+  position: string;
+  points: number;
+  isTeammate: boolean;
+  card: React.ReactNode;
+}
+
 interface TriviaPanelProps {
-  sm: SoccerMatchSnapshot;
-  trivia: TriviaMatchSnapshotState;
+  trivia: TriviaState;
+  mySeatIndex: number;
+  activeSeatIndex: number;
+  serverNow?: number;
+  seats: readonly { seatIndex: number; points: number; teammates: number }[];
+  pointsTarget: number;
+  teammatesTarget: number;
   isMyTurn: boolean;
   /** This manager's own squad is still being shown */
   revealing: boolean;
   activeName: string;
-  selectedReward: PlayerCard | null;
-  onSelectReward: (card: PlayerCard) => void;
+  /** The players this manager can choose from, or null when there is nothing to choose */
+  rewards: readonly TriviaReward[] | null;
+  selectedRewardId: string | null;
+  /** Names the cards on the pitch that the chosen player can replace: "GK", "card" */
+  swapTarget: string;
+  onSelectReward: (id: string) => void;
   onIntercept: () => void;
   onPassIntercept: () => void;
   onDoubleChance: () => void;
@@ -138,8 +154,7 @@ interface TriviaPanelProps {
  * main button of the moment in the Final Whistle's place.
  */
 export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
-  const { sm, trivia, isMyTurn, activeName } = props;
-  const positionLabel = usePositionLabel();
+  const { trivia, isMyTurn, activeName, serverNow, mySeatIndex } = props;
   const phase = trivia.turnPhase;
   const question = trivia.privateQuestion;
   const kickingOff = phase === 'KICKOFF';
@@ -152,12 +167,12 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
   const onSecondTry = question?.onSecondTry;
   useEffect(() => setDraft(''), [questionId, onSecondTry]);
 
-  const me = sm.seatSummaries.find((seat) => seat.seatIndex === sm.mySeatIndex);
+  const me = props.seats.find((seat) => seat.seatIndex === mySeatIndex);
   const goal = (
     <div className="trv-goal">
       <strong>To win</strong>
       <span>
-        {`${me?.liveScore ?? 0}/${TRIVIA_RULES.winningPointsTarget} pts · ${me?.teammatesCount ?? 0}/${TRIVIA_RULES.minHotTeammates} teammates`}
+        {`${me?.points ?? 0}/${props.pointsTarget} pts · ${me?.teammates ?? 0}/${props.teammatesTarget} teammates`}
       </span>
     </div>
   );
@@ -179,7 +194,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
       <>
         <TriviaTitle>Get ready</TriviaTitle>
         {trivia.kickoffCounting ? (
-          <TriviaCountdown trivia={trivia} serverNow={sm.serverNow} />
+          <TriviaCountdown trivia={trivia} serverNow={serverNow} />
         ) : (
           <div className="trv-count">
             <span>{props.revealing || others.length === 0 ? 'Revealing your squad' : `Waiting for ${others.join(', ')}`}</span>
@@ -193,10 +208,10 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
     );
     action = goal;
   } else if (!isMyTurn || intercepting || showingAnswer) {
-    const rival = sm.seatSummaries.find((seat) => seat.seatIndex === sm.activeSeatIndex);
+    const rival = props.seats.find((seat) => seat.seatIndex === props.activeSeatIndex);
     body = (
       <>
-        <TriviaWaiting trivia={trivia} mySeat={sm.mySeatIndex} serverNow={sm.serverNow} score={rival?.liveScore ?? 0} activeName={activeName} />
+        <TriviaWaiting trivia={trivia} mySeat={mySeatIndex} serverNow={serverNow} score={rival?.points ?? 0} activeName={activeName} />
         {lifelines}
       </>
     );
@@ -257,9 +272,8 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         Answer
       </button>
     );
-  } else if (phase === 'REWARD_SELECTION' && trivia.privateRewardOptions) {
-    const chosen = props.selectedReward;
-    const options = trivia.privateRewardOptions;
+  } else if (phase === 'REWARD_SELECTION' && props.rewards) {
+    const options = props.rewards;
     const hotRush = options.length === 1 ? options[0] : null;
     body = (
       <>
@@ -270,40 +284,32 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
           </span>
         </div>
         <TriviaTitle>
-          {chosen ? `Tap a glowing ${positionLabel(chosen.position)}` : 'Pick your player'}
+          {props.selectedRewardId ? `Tap a glowing ${props.swapTarget}` : 'Pick your player'}
         </TriviaTitle>
         {hotRush ? (
           <div className="trv-hot-card">
-            <div>
-              <PlayerTradingCard card={hotRush} isTeammate disableInspect />
-            </div>
+            <div>{hotRush.card}</div>
           </div>
         ) : (
           <div className="trv-rows">
-            {options.map((card) => {
-              const teammate = isSpecialPlayerTeammate(card, sm.specialCard);
-              const points = CARD_TIER_RULES[getCardRarityKey(card)].points;
-              return (
-                <button
-                  key={card.athleteId}
-                  type="button"
-                  className="trv-reward"
-                  aria-pressed={chosen?.athleteId === card.athleteId}
-                  onClick={() => props.onSelectReward(card)}
-                >
-                  <span className="trv-reward-card">
-                    <PlayerTradingCard card={card} isTeammate={teammate} disableInspect />
+            {options.map((reward) => (
+              <button
+                key={reward.id}
+                type="button"
+                className="trv-reward"
+                aria-pressed={props.selectedRewardId === reward.id}
+                onClick={() => props.onSelectReward(reward.id)}
+              >
+                <span className="trv-reward-card">{reward.card}</span>
+                <span className="trv-reward-text">
+                  <strong>{reward.name}</strong>
+                  <span>
+                    {reward.position} · {reward.points} {reward.points === 1 ? 'pt' : 'pts'}
                   </span>
-                  <span className="trv-reward-text">
-                    <strong>{card.name}</strong>
-                    <span>
-                      {positionLabel(card.position)} · {points} {points === 1 ? 'pt' : 'pts'}
-                    </span>
-                    {teammate && <em>Hot teammate</em>}
-                  </span>
-                </button>
-              );
-            })}
+                  {reward.isTeammate && <em>Hot teammate</em>}
+                </span>
+              </button>
+            ))}
           </div>
         )}
       </>
@@ -322,9 +328,9 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
         <div className="trv-hdr">
           <Brain aria-hidden="true" />
           <span>Trivia</span>
-          <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting} />
+          <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting} />
         </div>
-        <TriviaClock trivia={trivia} serverNow={sm.serverNow} active={answering || intercepting || showingAnswer} bar />
+        <TriviaClock trivia={trivia} serverNow={serverNow} active={answering || intercepting || showingAnswer} bar />
         <div className="trv-body">{body}</div>
       </div>
       <div className="trv-action">{action}</div>
@@ -334,7 +340,7 @@ export const TriviaPanel: React.FC<TriviaPanelProps> = (props) => {
 
 /** The four helps of a match. They keep one place in the box, and light up when they can be used. */
 const TriviaLifelines: React.FC<{
-  trivia: TriviaMatchSnapshotState;
+  trivia: TriviaState;
   onHint: () => void;
   onDoubleChance: () => void;
   onIntercept: () => void;
@@ -507,7 +513,7 @@ function outcomeText(outcome: TriviaPublicOutcome, mySeat: number): string {
 
 /** The turn of a rival, or the moment a missed question can be intercepted. */
 const TriviaWaiting: React.FC<{
-  trivia: TriviaMatchSnapshotState;
+  trivia: TriviaState;
   mySeat: number;
   serverNow?: number;
   /** The active manager's points */

@@ -2,6 +2,7 @@
  * SquadBreak Multiplayer — NBA 10-Slot Basketball Types
  * Kept strictly isolated from Soccer and Cricket types.
  */
+import type { TriviaMatchSnapshotState } from './multiplayer.ts';
 
 export type Nba10Position = 'PG' | 'SG' | 'SF' | 'PF' | 'C';
 
@@ -39,7 +40,7 @@ export type Nba10PowerVisualState =
   | 'READY'
   | 'ACTIVATED';
 
-export type Nba10MatchMode = 'MYSTERY' | 'AUCTION';
+export type Nba10MatchMode = 'MYSTERY' | 'AUCTION' | 'TRIVIA';
 
 export type Nba10AvatarType = 'PG_HANDLER' | 'SG_SHOOTER' | 'SF_WING' | 'PF_FORWARD' | 'C_INTERIOR';
 
@@ -236,7 +237,8 @@ export interface Nba10MatchSnapshot {
   targetScore: number;
   requiredHotTeammates: number;
   matchStartedAt: number;
-  matchDurationSec: number;
+  /** Null in Trivia: only its questions are timed. */
+  matchDurationSec: number | null;
   turnStartedAt: number;
   turnDurationSec: number;
   serverNow: number;
@@ -258,6 +260,7 @@ export interface Nba10MatchSnapshot {
   seatSummaries: Nba10SeatSummary[];
   mysteryState: Nba10MysteryState | null;
   auctionState: Nba10AuctionState | null;
+  triviaState: TriviaMatchSnapshotState<Nba10Player> | null;
   revealedSquads: Nba10MatchRevealedSquad[] | null;
   logs: string[];
 }
