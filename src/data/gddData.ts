@@ -7,7 +7,7 @@ import {
   RETIRED_INTL_WC_WINNER_EA_IDS,
   WORLD_CUP_RETIRED_INTL_CHAMPIONS,
   isVerifiedWorldCupWinner,
-  isWorldCup2026Nation,
+  isWorldCup2026SquadPlayer,
 } from './playerMetadata.ts';
 
 export type Position = 'GK' | 'DEF' | 'MID' | 'ATK';
@@ -962,7 +962,7 @@ export function getLeagueCatalog(league: LeagueName, includeLegends = false): Pl
       ? CRICKET_MATCH_CARDS[league]
       : league === 'World Cup'
       ? rawList
-          .filter((r) => isWorldCup2026Nation(r.nat) && !RETIRED_INTL_WC_WINNER_EA_IDS.has(r.id))
+          .filter((r) => isWorldCup2026SquadPlayer(r.id) && !RETIRED_INTL_WC_WINNER_EA_IDS.has(r.id))
           .map((r) => recordToCard(r, 'World Cup'))
       : league === 'Champions League'
       ? rawList.filter((r) => r.ucl === 1).map((r) => recordToCard(r, 'Champions League'))
@@ -1066,9 +1066,9 @@ const LEAGUE_SUMMARY_SEEDS: Array<{
 }> = [
   {
     name: 'World Cup',
-    region: '48 Nations · FIFA World Cup 2026',
+    region: '48 Nations · Official 2026 Squads',
     clubsHighlight: 'Spain · Argentina · France · Brazil · Germany · England · Portugal',
-    description: 'Active players from qualified World Cup 2026 nations + retired international World Cup champion Legends.',
+    description: 'Players from the official 2026 FIFA World Cup squads + retired international World Cup champion Legends.',
   },
   {
     name: 'Premier League',
