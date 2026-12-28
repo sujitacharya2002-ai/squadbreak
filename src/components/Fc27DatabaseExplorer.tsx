@@ -21,7 +21,7 @@ const POS_FILTERS: Array<'ALL' | Position> = ['ALL', 'GK', 'DEF', 'MID', 'ATK'];
 const TIER_FILTERS: ExplorerTierFilter[] = ['ALL', 'LEGEND', 'ELITE', 'GOLDEN', 'SILVER', 'BRONZE'];
 
 export const Fc27DatabaseExplorer: React.FC = () => {
-  const [league, setLeague] = useState<LeagueName>('World League');
+  const [league, setLeague] = useState<LeagueName>('World Cup');
   const [positionFilter, setPositionFilter] = useState<'ALL' | Position>('ALL');
   const [tierFilter, setTierFilter] = useState<ExplorerTierFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');

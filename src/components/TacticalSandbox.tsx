@@ -719,7 +719,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
   const isLeagueLockedForActiveMode = (lg: LeagueName) =>
     Boolean(activeModeDef.lockedLeagues?.includes(lg));
 
-  // Enforce locked leagues (e.g., Champions League & World League remain locked in Balanced Mode even in testing)
+  // Enforce locked leagues (e.g., Champions League & World Cup remain locked in Balanced Mode even in testing)
   useEffect(() => {
     if (activeModeDef.lockedLeagues?.includes(selectedLeague)) {
       setSelectedLeague(activeModeDef.recommendedLeague ?? 'Premier League');
@@ -2199,7 +2199,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             </div>
           </div>
 
-          {/* Middle Section: Clean 7-League Picker (Champions League & World League strictly locked in Balanced Mode) */}
+          {/* Middle Section: Clean 7-League Picker (Champions League & World Cup strictly locked in Balanced Mode) */}
           <div className="shrink-0 rounded-2xl border border-blue-400/30 bg-[#051438]/75 backdrop-blur-md p-2.5 space-y-1.5 shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-mono text-[11px] font-bold text-blue-300">

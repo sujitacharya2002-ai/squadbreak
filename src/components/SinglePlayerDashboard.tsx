@@ -20,7 +20,7 @@ import {
   GAME_MODES,
   GAME_MODE_LEAGUES,
   POWER_CARD_PLACEHOLDERS,
-  getLeagueCatalog,
+  getAllSoccerCatalog,
   type LeagueName,
   type PlayerCard,
   type PowerCardKind,
@@ -256,7 +256,7 @@ export const SinglePlayerDashboard: React.FC<SinglePlayerDashboardProps> = ({
   );
   const duplicateCopyCount = Math.max(0, totalCardCopies - ownedEntries.length);
 
-  const worldCatalog = useMemo(() => getLeagueCatalog('World League', true), []);
+  const worldCatalog = useMemo(() => getAllSoccerCatalog(true), []);
   const ownedAthleteIds = useMemo(
     () => new Set(ownedEntries.map((e) => e.card.athleteId)),
     [ownedEntries]

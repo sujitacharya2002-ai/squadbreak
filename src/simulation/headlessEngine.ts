@@ -1,6 +1,7 @@
 import {
   buildSingleLeagueMatchPool,
   FORMATIONS,
+  getAllCombinedWorldLegends,
   getLeagueCatalog,
   getLeagueLegends,
   type FormationSpec,
@@ -137,7 +138,7 @@ function getCachedMatchPool(league: LeagueName, includeLegends: boolean): Player
 
 function getAllKnownLegendKeys(): { ids: Set<string>; names: Set<string> } {
   if (!cachedAllLegendIds || !cachedAllLegendNames) {
-    const allLegs = getAllAvailableLegendsWithExtended(getLeagueLegends('World League'));
+    const allLegs = getAllAvailableLegendsWithExtended(getAllCombinedWorldLegends());
     cachedAllLegendIds = new Set(allLegs.map((l) => l.athleteId));
     cachedAllLegendNames = new Set(allLegs.map((l) => l.name.trim().toLowerCase()));
   }

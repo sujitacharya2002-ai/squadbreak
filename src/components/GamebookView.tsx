@@ -397,10 +397,10 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
             <div className="lg:col-span-6 rounded-xl border border-white/10 bg-slate-900/70 overflow-hidden">
               <div className="px-5 py-4 border-b border-white/10 bg-slate-900">
                 <h3 className="font-display text-base font-bold text-white">
-                  7 Soccer League Pools (Incl. World League)
+                  7 Soccer League Pools (Incl. World Cup)
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Pick World League for all 3,682+ players &amp; Legends or specialize in any of the 6 competition pools.
+                  Pick World Cup for 2026 qualified players &amp; retired World Cup winner Legends, or specialize in any of the 6 club competition pools.
                 </p>
               </div>
               <div className="divide-y divide-white/10">

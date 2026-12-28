@@ -284,7 +284,7 @@ export const SPECIAL_EDITION_CARDS: SpecialEditionCardDef[] = [
       'messi-wc',
       'Lionel Messi',
       'Argentina',
-      'World League',
+      'World Cup',
       'Inter Miami CF',
       'ATK',
       'RW',
@@ -700,7 +700,7 @@ export const SINGLE_PLAYER_LEVELS: LevelSpec[] = [
     name: 'Global Tactician',
     subtitle: 'Dominate Diverse Mode and deliver a 95+ point tactical performance.',
     requiredXp: 2280,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     recommendedModeId: 'mode-diverse',
     challenges: [
       {
@@ -829,7 +829,7 @@ export const SINGLE_PLAYER_LEVELS: LevelSpec[] = [
     name: 'SquadBreak Icon Trial',
     subtitle: 'Conquer every football league, top 105+ points, and master collections.',
     requiredXp: 6400,
-    recommendedLeague: 'World League',
+    recommendedLeague: 'World Cup',
     recommendedModeId: 'mode-balance',
     challenges: [
       {
@@ -1125,7 +1125,7 @@ export const WEEKLY_CHALLENGE_POOL: WeeklyChallengeTemplate[] = [
     id: 'weekly-ucl-world',
     tier: 'LEGENDS_3',
     title: 'Global & UCL Campaign',
-    description: 'Win 2 matches in Champions League or World League.',
+    description: 'Win 2 matches in Champions League or World Cup.',
     metric: 'LEAGUE_UCL_OR_WORLD_WIN',
     target: 2,
     xpReward: 140,
@@ -1191,7 +1191,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     id: 'ach-all-leagues',
-    title: 'World League Passport',
+    title: 'World Cup Passport',
     description: 'Win a match in every one of the 7 leagues.',
     category: 'CAREER',
     metric: 'DISTINCT_LEAGUE_WINS',

@@ -60,7 +60,7 @@ export const ALL_LEAGUES: LeagueName[] = [
   'Serie A',
   'Ligue 1',
   'Champions League',
-  'World League',
+  'World Cup',
 ];
 
 export const ALL_POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];

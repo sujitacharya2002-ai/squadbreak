@@ -1596,7 +1596,7 @@ export function createBalancedAuctionStartingXIs(params: {
 
   // Fallback helper only if a league has fewer cards in a position than required across all seats
   const fallbackStarters = shuffleWithRng(
-    buildSingleLeagueMatchPool(isCricketLeague(league) ? league : 'World League', false).filter(
+    buildSingleLeagueMatchPool(isCricketLeague(league) ? league : 'World Cup', false).filter(
       (c) =>
         !isLegendCard(c) &&
         c.athleteId !== specialId &&

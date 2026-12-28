@@ -142,7 +142,7 @@ export const UNIVERSAL_STRATEGIC_V1_CONFIG: BotStrategyConfig = {
       objectiveCompletionWeight: 390,
       objectiveProgressWeight: 270,
       legendValue: 220,
-      mandatoryTeammateWeight: 85, // 6+ Elite/Legend + 100 KO does not require 3 sparse World League teammates
+      mandatoryTeammateWeight: 85, // 6+ Elite/Legend + 100 KO does not require 3 sparse World Cup teammates
       clubPairSynergy: 58,
       clubTripleSynergy: 170,
       pointValueWeight: 8.5,

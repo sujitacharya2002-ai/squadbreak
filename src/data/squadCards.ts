@@ -27,7 +27,7 @@ function toTradingCard(player: SquadPlayer, league: 'NBA' | 'NFL', shape: CardKi
       athleteId: player.player_id,
       name: player.player_name,
       nationality: player.nationality,
-      league: 'World League',
+      league: 'World Cup',
       domesticLeague: league,
       club: player.franchise_name ?? `${league} Legend`,
       position: 'ATK',

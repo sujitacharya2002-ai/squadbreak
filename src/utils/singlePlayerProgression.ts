@@ -2,7 +2,7 @@ import {
   GAME_MODES,
   GAME_MODE_LEAGUES,
   POWER_CARD_PLACEHOLDERS,
-  getLeagueCatalog,
+  getAllSoccerCatalog,
   type LeagueName,
   type PlayerCard,
   type PowerCardKind,
@@ -958,7 +958,7 @@ function updatePeriodChallengeBucket(
         break;
       case 'LEAGUE_UCL_OR_WORLD_WIN':
         delta =
-          input.won && (input.league === 'Champions League' || input.league === 'World League')
+          input.won && (input.league === 'Champions League' || input.league === 'World Cup')
             ? 1
             : 0;
         break;
@@ -1165,7 +1165,7 @@ export function processSinglePlayerMatchResult(
   let weeklyPowerUnlockedTitle: string | null = null;
 
   if (weeklyRes.newlyCompleted.length > 0) {
-    const worldCatalog = getLeagueCatalog('World League', true);
+    const worldCatalog = getAllSoccerCatalog(true);
     const legendPool = worldCatalog.filter((c) => c.tier === 'LEGEND');
 
     for (const tpl of weeklyRes.newlyCompleted) {
@@ -1471,7 +1471,7 @@ export function claimDailyReward(): {
   let rewardCard: PlayerCard | null = null;
 
   if (spec.cardTier) {
-    const tierPool = getLeagueCatalog('World League', true).filter((c) => c.tier === spec.cardTier);
+    const tierPool = getAllSoccerCatalog(true).filter((c) => c.tier === spec.cardTier);
     const unowned = tierPool.filter((c) => !nextCollection[c.athleteId]);
     const pool = unowned.length > 0 ? unowned : tierPool;
     if (pool.length > 0) {
