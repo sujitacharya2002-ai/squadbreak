@@ -129,9 +129,18 @@ import {
   OVERSEAS_LIMIT_MESSAGE,
 } from '../data/cricketMatch.ts';
 import type { SharedSportModeId } from '../data/sportsConfig.ts';
+import type { Nfl11MatchSnapshot } from '../types/nfl11.ts';
+import {
+  buildNfl11MatchSnapshot,
+  createNfl11Match,
+  executeNfl11BotStep,
+  handleNfl11Action,
+  type InternalNfl11Match,
+} from './nfl11MatchManager.ts';
 
 const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
 const VALID_SHARED_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
+const VALID_NFL_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery'];
 import {
   SNATCH_REQUIRED_BONUS_POWERS,
   findEligibleSnatchCandidates,
@@ -513,7 +522,7 @@ interface InternalRoom {
   leaderboard: RoomLeaderboardEntry[];
   config: MultiplayerRoomConfig;
   seats: InternalSeat[];
-  match: InternalSoccerMatch | InternalNbaMatch | null;
+  match: InternalSoccerMatch | InternalNbaMatch | InternalNfl11Match | null;
   createdAt: number;
   updatedAt: number;
   botTimer: ReturnType<typeof setTimeout> | null;
@@ -583,6 +592,9 @@ export class MultiplayerRoomManager {
             : 'mode-mystery',
           basketballModeId: VALID_SHARED_MODES.includes(item.config?.basketballModeId as SharedSportModeId)
             ? (item.config?.basketballModeId as SharedSportModeId)
+            : 'mode-mystery',
+          nflModeId: VALID_NFL_MODES.includes(item.config?.nflModeId as SharedSportModeId)
+            ? (item.config?.nflModeId as SharedSportModeId)
             : 'mode-mystery',
           auctionBudget: normalizeAuctionBudget(item.config?.auctionBudget),
           auctionPriceOverrides: item.config?.auctionPriceOverrides
@@ -897,13 +909,20 @@ export class MultiplayerRoomManager {
     cricketLeague?: CricketLeagueId;
     cricketModeId?: SharedSportModeId;
     basketballModeId?: SharedSportModeId;
+    nflModeId?: SharedSportModeId;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
   }) {
     this.pruneOldRooms();
     const code = this.generateUniqueCode();
     const sport: RoomSport =
-      params.sport === 'nba' ? 'nba' : params.sport === 'cricket' ? 'cricket' : 'soccer';
+      params.sport === 'nba'
+        ? 'nba'
+        : params.sport === 'cricket'
+          ? 'cricket'
+          : params.sport === 'nfl'
+            ? 'nfl'
+            : 'soccer';
     const initialSoccerMode = resolveSoccerModeId(params.soccerMode);
     const initialModeDef = getMultiplayerSoccerModeDef(initialSoccerMode);
     const requestedLeague: LeagueName = VALID_LEAGUES.includes(params.league as LeagueName)
@@ -921,6 +940,9 @@ export class MultiplayerRoomManager {
       : 'mode-mystery';
     const basketballModeId: SharedSportModeId = VALID_SHARED_MODES.includes(params.basketballModeId as SharedSportModeId)
       ? (params.basketballModeId as SharedSportModeId)
+      : 'mode-mystery';
+    const nflModeId: SharedSportModeId = VALID_NFL_MODES.includes(params.nflModeId as SharedSportModeId)
+      ? (params.nflModeId as SharedSportModeId)
       : 'mode-mystery';
 
     const playerId = `p-${crypto.randomBytes(6).toString('hex')}`;
@@ -956,6 +978,7 @@ export class MultiplayerRoomManager {
         cricketLeague,
         cricketModeId,
         basketballModeId,
+        nflModeId,
         maxPlayers: sport === 'nba' ? 4 : 4,
         fillWithBots: true,
         auctionBudget: normalizeAuctionBudget(params.auctionBudget),
@@ -1293,7 +1316,12 @@ export class MultiplayerRoomManager {
       if (!seat.isHost) return 'Only the room host can change match settings.';
       if (room.status !== 'LOBBY') return 'Cannot edit settings during an active match.';
       const patch = msg.patch || {};
-      if (patch.sport === 'soccer' || patch.sport === 'nba' || patch.sport === 'cricket') {
+      if (
+        patch.sport === 'soccer' ||
+        patch.sport === 'nba' ||
+        patch.sport === 'cricket' ||
+        patch.sport === 'nfl'
+      ) {
         room.config.sport = patch.sport;
         const cap = patch.sport === 'nba' ? 4 : 5;
         if (room.config.maxPlayers > cap) room.config.maxPlayers = cap;
@@ -1312,6 +1340,9 @@ export class MultiplayerRoomManager {
       }
       if (patch.basketballModeId && VALID_SHARED_MODES.includes(patch.basketballModeId)) {
         room.config.basketballModeId = patch.basketballModeId;
+      }
+      if (patch.nflModeId && VALID_NFL_MODES.includes(patch.nflModeId)) {
+        room.config.nflModeId = patch.nflModeId;
       }
       if (typeof patch.auctionBudget === 'number') {
         room.config.auctionBudget = normalizeAuctionBudget(patch.auctionBudget);
@@ -1379,7 +1410,13 @@ export class MultiplayerRoomManager {
       if (unreadyGuests.length > 0) {
         return `Waiting for ${unreadyGuests.map((g) => g.displayName).join(', ')} to ready up.`;
       }
-      this.startMatchInternal(room);
+      try {
+        this.startMatchInternal(room);
+      } catch (err) {
+        room.status = 'LOBBY';
+        room.match = null;
+        return err instanceof Error ? err.message : 'Unable to start match right now.';
+      }
       this.ensureHotRushTimers(room);
       this.schedulePersistRooms(true);
       this.onRoomChanged(code);
@@ -1447,6 +1484,14 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       this.scheduleSoccerTurnTimerIfNeeded(room);
       return null;
+    } else if (room.match.kind === 'nfl11') {
+      const err = handleNfl11Action(room.match, room.seats, seatIndex, msg);
+      if (err) return err;
+      const ended = this.syncNfl11FinishState(room, room.match);
+      this.schedulePersistRooms(ended);
+      this.onRoomChanged(code);
+      this.scheduleBotIfNeeded(room);
+      return null;
     } else {
       const err = this.handleNbaAction(room, room.match, seatIndex, msg);
       if (err) return err;
@@ -1455,6 +1500,27 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       return null;
     }
+  }
+
+  private syncNfl11FinishState(room: InternalRoom, match: InternalNfl11Match): boolean {
+    if (match.status !== 'ENDED') return false;
+    room.status = 'ENDED';
+    if (!match.leaderboardRecorded) {
+      match.leaderboardRecorded = true;
+      const snap = buildNfl11MatchSnapshot(match, room.seats, room.seats[0]?.seatIndex ?? 0);
+      this.recordRoomLeaderboard(
+        room,
+        room.seats.map((s) => {
+          const sum = snap.seatSummaries.find((x) => x.seatIndex === s.seatIndex);
+          return {
+            seat: s,
+            score: sum?.totalScore ?? 0,
+            won: match.winnerSeatIndex === s.seatIndex,
+          };
+        })
+      );
+    }
+    return true;
   }
 
   private startMatchInternal(room: InternalRoom) {
@@ -1488,6 +1554,17 @@ export class MultiplayerRoomManager {
     room.rematchVotes = [];
     room.matchNumber = (room.matchNumber || 0) + 1;
     room.status = 'PLAYING';
+
+    if (room.config.sport === 'nfl') {
+      const mode = room.config.nflModeId === 'mode-auction' ? 'AUCTION' : 'MYSTERY';
+      room.match = createNfl11Match({
+        mode,
+        seats: finalSeats,
+        auctionBudget: room.config.auctionBudget,
+        auctionPriceOverrides: room.config.auctionPriceOverrides,
+      });
+      return;
+    }
 
     if (room.config.sport !== 'nba') {
       const isCricket = room.config.sport === 'cricket';
@@ -6621,6 +6698,33 @@ export class MultiplayerRoomManager {
   private scheduleBotIfNeeded(room: InternalRoom) {
     if (room.status !== 'PLAYING' || !room.match) return;
 
+    if (room.match.kind === 'nfl11') {
+      const nfl = room.match;
+      const actorSeatIndex =
+        nfl.mode === 'AUCTION' && nfl.auctionActiveLot
+          ? nfl.auctionActiveLot.phase === 'BIDDING'
+            ? nfl.auctionActiveLot.activeBidderSeatIndex
+            : nfl.auctionActiveLot.winnerSeatIndex
+          : nfl.mode === 'AUCTION'
+            ? nfl.auctionNominatorSeatIndex
+            : nfl.activeSeatIndex;
+      const actorSeat =
+        actorSeatIndex !== null ? room.seats.find((s) => s.seatIndex === actorSeatIndex) : undefined;
+      if (!actorSeat || !actorSeat.isBot) return;
+      if (room.botTimer) clearTimeout(room.botTimer);
+      const delayMs = nfl.mode === 'AUCTION' ? 950 : 1050;
+      room.botTimer = setTimeout(() => {
+        room.botTimer = null;
+        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'nfl11') return;
+        executeNfl11BotStep(room.match, room.seats, actorSeat.seatIndex);
+        const ended = this.syncNfl11FinishState(room, room.match);
+        this.schedulePersistRooms(ended);
+        this.onRoomChanged(room.code);
+        this.scheduleBotIfNeeded(room);
+      }, delayMs);
+      return;
+    }
+
     // Trivia Mode: step-by-step bot engine with realistic difficulty-scaled answer delays
     if (room.match.kind === 'soccer' && room.match.triviaData) {
       const trv = room.match.triviaData;
@@ -6793,7 +6897,7 @@ export class MultiplayerRoomManager {
       if (room.status !== 'PLAYING' || !room.match) return;
       if (room.match.kind === 'soccer') {
         this.executeSoccerBotTurn(room, room.match, activeSeat.seatIndex);
-      } else {
+      } else if (room.match.kind === 'nba') {
         this.executeNbaBotTurn(room, room.match, activeSeat.seatIndex);
       }
       if (room.status === 'PLAYING') this.schedulePersistRooms();
@@ -7342,7 +7446,7 @@ export class MultiplayerRoomManager {
       formationId: s.formationId,
     }));
 
-    let serializedMatch: SoccerMatchSnapshot | NbaMatchSnapshot | null = null;
+    let serializedMatch: SoccerMatchSnapshot | NbaMatchSnapshot | Nfl11MatchSnapshot | null = null;
     if (room.match && room.match.kind === 'soccer' && room.match.seatMatches[resolvedSeatIndex]) {
       const m = room.match;
       const modeDef = getSoccerModeDef(m.ruleIds, m.league);
@@ -7921,6 +8025,8 @@ export class MultiplayerRoomManager {
         revealedLineups,
         logs: m.logs,
       };
+    } else if (room.match && room.match.kind === 'nfl11') {
+      serializedMatch = buildNfl11MatchSnapshot(room.match, room.seats, resolvedSeatIndex);
     }
 
     return {

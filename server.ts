@@ -20,6 +20,14 @@ import {
   getNba2kPlayersFiltered,
   syncNba2kPlayers,
 } from './src/server/nba2kApiService.ts';
+import {
+  getNflApiStatus,
+  getNflGames,
+  getNflPlayerStats,
+  getNflTeams,
+  searchNflPlayers,
+  syncNflDatasets,
+} from './src/server/nflApiService.ts';
 import type { ClientWsMessage, ServerWsMessage } from './src/types/multiplayer.ts';
 
 interface SocketBinding {
@@ -210,18 +218,86 @@ app.post('/api/nba/sync', async (_req, res) => {
 // Warm-sync the live NBA 2K roster on boot without blocking server startup.
 void syncNba2kPlayers({ force: false });
 
+app.get('/api/nfl/status', (_req, res) => {
+  res.json(getNflApiStatus());
+});
+
+app.get('/api/nfl/teams', async (_req, res) => {
+  try {
+    await syncNflDatasets({ force: false });
+    const teams = getNflTeams();
+    res.json({ count: teams.length, data: teams });
+  } catch {
+    res.status(502).json({ error: 'Unable to load NFL teams right now.' });
+  }
+});
+
+app.get('/api/nfl/players', async (req, res) => {
+  try {
+    await syncNflDatasets({ force: false });
+    res.json(
+      searchNflPlayers({
+        team: req.query.team,
+        position: req.query.position,
+        status: req.query.status,
+        search: req.query.search,
+        offset: req.query.offset,
+        limit: req.query.limit,
+      })
+    );
+  } catch {
+    res.status(502).json({ error: 'Unable to load NFL players right now.' });
+  }
+});
+
+app.get('/api/nfl/players/:playerId/stats', async (req, res) => {
+  try {
+    const result = await getNflPlayerStats(req.params.playerId || '', req.query.season);
+    res.json(result);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'INVALID_PLAYER_ID') {
+      res.status(400).json({ error: 'Invalid NFL player ID format.' });
+      return;
+    }
+    res.status(502).json({ error: 'Unable to load NFL player stats right now.' });
+  }
+});
+
+app.get('/api/nfl/games', async (req, res) => {
+  try {
+    const result = await getNflGames(req.query.season);
+    res.json(result);
+  } catch {
+    res.status(502).json({ error: 'Unable to load NFL games right now.' });
+  }
+});
+
+app.post('/api/nfl/sync', async (_req, res) => {
+  try {
+    const result = await syncNflDatasets({ force: true });
+    res.status(result.ok ? 200 : 502).json(result);
+  } catch {
+    res.status(502).json({ ok: false, error: 'Unable to sync NFL datasets.' });
+  }
+});
+
+// Warm-sync the live NFL rosters on boot without blocking server startup.
+void syncNflDatasets({ force: false });
+
 app.post('/api/rooms', (req, res) => {
   try {
     const body = (req.body || {}) as {
       displayName?: string;
       roomName?: string;
-      sport?: 'soccer' | 'nba' | 'cricket';
+      sport?: 'soccer' | 'nba' | 'cricket' | 'nfl';
       league?: string;
       soccerMode?: string;
       nbaMode?: string;
       cricketLeague?: string;
       cricketModeId?: string;
       basketballModeId?: string;
+      nflModeId?: string;
       auctionBudget?: number;
       auctionPriceOverrides?: Record<string, number>;
     };
@@ -235,6 +311,7 @@ app.post('/api/rooms', (req, res) => {
       cricketLeague: body.cricketLeague as any,
       cricketModeId: body.cricketModeId as any,
       basketballModeId: body.basketballModeId as any,
+      nflModeId: body.nflModeId as any,
       auctionBudget: body.auctionBudget,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
     });

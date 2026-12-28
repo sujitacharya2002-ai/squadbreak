@@ -122,7 +122,7 @@ type AppView =
   | 'PLAY'
   | 'NBA'
   | 'MULTIPLAYER';
-type PlayableSport = 'soccer' | 'nba' | 'cricket';
+type PlayableSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
 function getInitialRoomCodeFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
@@ -278,6 +278,12 @@ export default function App() {
     playCardPlace(settings.soundEnabled);
     setHubNotice(null);
     setSelectedSport(sport);
+    if (sport === 'nfl') {
+      setInitialRoomCode(null);
+      setIsMatchPlaying(false);
+      setActiveView('MULTIPLAYER');
+      return;
+    }
     setActiveView('SPORT_MENU');
   };
 
@@ -349,6 +355,10 @@ export default function App() {
       setPlayNonce((n) => n + 1);
       setIsMatchPlaying(false);
       setActiveView('PLAY');
+    } else if (selectedSport === 'nfl') {
+      setInitialRoomCode(null);
+      setIsMatchPlaying(false);
+      setActiveView('MULTIPLAYER');
     } else {
       setNbaPracticeMode(isPractice);
       setNbaNonce((n) => n + 1);
@@ -714,13 +724,13 @@ export default function App() {
                   </div>
                 </button>
 
-                {/* 4. FOOTBALL */}
+                {/* 4. FOOTBALL (NFL STARTING 11) */}
                 <button
                   type="button"
-                  onClick={() => setHubNotice('Football gridiron draft mode is coming soon.')}
-                  className="sb-hub-card group rounded-2xl overflow-hidden border border-sky-300/35 bg-[#10203A]/90 shadow-xl hover:border-sky-200/55 transition-all text-left cursor-pointer"
+                  onClick={() => handleSelectSport('nfl')}
+                  className="sb-hub-card group rounded-2xl overflow-hidden border border-emerald-400/60 bg-[#0B1E14]/90 shadow-[0_18px_48px_rgba(16,185,129,0.22)] hover:border-emerald-300 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
                 >
-                  <div className="sb-hub-card-media bg-gradient-to-br from-blue-800 via-slate-900 to-indigo-950">
+                  <div className="sb-hub-card-media bg-gradient-to-br from-emerald-800 via-slate-900 to-indigo-950">
                     <img
                       src={SPORT_NFL_IMG}
                       alt="American football player sprinting into the end zone under stadium lights"
@@ -729,19 +739,19 @@ export default function App() {
                     />
                     <div
                       aria-hidden="true"
-                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#10203A] via-[#10203A]/65 to-transparent"
+                      className="sb-hub-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-20 bg-gradient-to-t from-[#0B1E14] via-[#0B1E14]/65 to-transparent"
                     />
                   </div>
-                  <div className="sb-hub-card-footer bg-[#10203A]">
+                  <div className="sb-hub-card-footer bg-[#0B1E14]">
                     <div className="min-w-0">
-                      <div className="sb-hub-card-kicker font-mono font-bold text-sky-200/80 flex items-center gap-1">
-                        <Clock className="w-3 h-3 shrink-0" />
-                        <span className="truncate">Coming Soon</span>
+                      <div className="sb-hub-card-kicker font-mono font-bold text-emerald-300 truncate">
+                        Starting 11 · NFL
                       </div>
                       <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
                         Football
                       </h2>
                     </div>
+                    <ArrowRight className="sb-hub-card-arrow w-5 h-5 text-emerald-300 shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </div>
                 </button>
               </div>
@@ -1262,7 +1272,7 @@ export default function App() {
             onOpenSettings={() => setShowSettings(true)}
             onOpenProfile={() => setShowProfile(true)}
             onBackToSports={
-              MULTIPLAYER_ONLY_LAUNCH || initialRoomCode
+              MULTIPLAYER_ONLY_LAUNCH || initialRoomCode || selectedSport === 'nfl'
                 ? handleReturnHome
                 : handleBackToSportMenu
             }

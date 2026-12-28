@@ -119,6 +119,7 @@ import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal, Tabs } from './ui';
 import { NbaMultiplayerArena } from './nba10/NbaMultiplayerArena';
+import { NflMultiplayerArena } from './nfl11/NflMultiplayerArena';
 
 interface MultiplayerArenaProps {
   room: MultiplayerRoomSnapshot;
@@ -501,7 +502,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   }, [settings.autoFullscreen]);
 
   useEffect(() => {
-    if (isEnded && room.match && room.match.kind !== 'nba10') {
+    if (isEnded && room.match && room.match.kind !== 'nba10' && room.match.kind !== 'nfl11') {
       setResultsTab('match');
       setShowResultsModal(true);
       const matchKey = `mp-${room.code}-${room.matchNumber}-${room.match.kind}-${room.createdAt}-${room.match.turnNumber}`;
@@ -644,6 +645,18 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   if (room.match.kind === 'nba10') {
     return (
       <NbaMultiplayerArena
+        room={room}
+        match={room.match}
+        wsConnected={wsConnected}
+        onSendAction={sendWs}
+        onLeaveRoom={onLeaveRoom}
+      />
+    );
+  }
+
+  if (room.match.kind === 'nfl11') {
+    return (
+      <NflMultiplayerArena
         room={room}
         match={room.match}
         wsConnected={wsConnected}
@@ -2970,7 +2983,8 @@ function renderMenuAndResultsModals(params: {
     careerXpToast,
   } = params;
 
-  const legacyMatch = room.match && room.match.kind !== 'nba10' ? room.match : null;
+  const legacyMatch =
+    room.match && room.match.kind !== 'nba10' && room.match.kind !== 'nfl11' ? room.match : null;
   const rankedSeats = legacyMatch
     ? [...legacyMatch.seatSummaries].sort((a, b) => b.liveScore - a.liveScore)
     : [];

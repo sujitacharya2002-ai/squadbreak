@@ -733,6 +733,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           cricketLeague: 'INTERNATIONAL',
           cricketModeId: 'mode-mystery',
           basketballModeId: 'mode-mystery',
+          nflModeId: 'mode-mystery',
         }),
       });
       const data = await readJsonSafely(res);

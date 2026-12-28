@@ -35,6 +35,7 @@ import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
 import type { SharedSportModeId } from '../data/sportsConfig';
+import { NFL11_POWER_CARDS } from '../data/nfl11Config';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import {
   isBrowserFullscreenActive,
@@ -218,6 +219,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const isSoccer = config.sport === 'soccer';
   const isCricket = config.sport === 'cricket';
   const isBasketball = config.sport === 'nba';
+  const isNfl = config.sport === 'nfl';
   const humans = room.seats.filter((s) => !s.isBot);
   const mySeat = room.seats.find((s) => s.seatIndex === room.mySeatIndex);
   const waitingFor = humans.filter((s) => !s.isHost && !s.ready);
@@ -227,6 +229,8 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
     ? (soccerMode.id === 'mode-auction' || soccerMode.id === 'mode-trivia' ? soccerMode.id : 'mode-mystery')
     : isCricket
     ? (config.cricketModeId ?? 'mode-mystery')
+    : isNfl
+    ? (config.nflModeId === 'mode-auction' ? 'mode-auction' : 'mode-mystery')
     : (config.basketballModeId ?? 'mode-mystery');
   const activeCricketLeague: CricketLeagueId = config.cricketLeague ?? 'INTERNATIONAL';
   const isAuction = activeModeId === 'mode-auction';
@@ -257,6 +261,14 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
     } else if (isCricket) {
       updateConfig({
         cricketModeId: modeId,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
+      });
+    } else if (isNfl) {
+      if (modeId !== 'mode-auction' && modeId !== 'mode-mystery') return;
+      updateConfig({
+        nflModeId: modeId,
         ...(modeId === 'mode-auction' && !config.auctionBudget
           ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
           : {}),
@@ -408,7 +420,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <section className="lob-col">
           <h2 className="lob-label lob-label--modes">Game mode</h2>
           <div className="lob-modes">
-            {MODE_CARDS.map((card) => (
+            {MODE_CARDS.filter((card) => !isNfl || card.id !== 'mode-trivia').map((card) => (
               <button
                 key={card.id}
                 type="button"
@@ -519,6 +531,35 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                   <p className="rounded-[var(--r)] border border-[var(--line)] bg-[var(--panel)] px-3.5 py-3 text-sm leading-snug text-[#c3d3f5]">
                     Starting Five game rules and power cards will be added next.
                   </p>
+                </>
+              )}
+            </>
+          )}
+
+          {isNfl && (
+            <>
+              <div
+                className={`lob-leagues ${isAuction ? '' : 'lob-leagues--list'}`}
+                role="group"
+                aria-label="NFL league"
+              >
+                <button type="button" className="lob-btn" aria-pressed={true} disabled={!isHost}>
+                  NFL · Starting 11
+                </button>
+              </div>
+              {!isAuction && (
+                <>
+                  <h2 className="lob-label">Power cards ({NFL11_POWER_CARDS.length})</h2>
+                  <ul className="lob-powers">
+                    {NFL11_POWER_CARDS.map(({ id, name, requirementText, category, bonusPoints, accentColor }) => (
+                      <li key={id} title={requirementText}>
+                        <span>{name}</span>
+                        <b style={{ color: accentColor }}>
+                          {category === 'TRADE' ? 'Legend' : `+${bonusPoints}`}
+                        </b>
+                      </li>
+                    ))}
+                  </ul>
                 </>
               )}
             </>
@@ -704,7 +745,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               {wsConnected && canStart ? (
                 <>
                   <Play fill="currentColor" />
-                  {isSoccer ? 'Kick off' : isCricket ? 'First ball' : 'Tip off'}
+                  {isSoccer ? 'Kick off' : isCricket ? 'First ball' : isNfl ? 'Kickoff' : 'Tip off'}
                 </>
               ) : (
                 <span className="lob-wait">{statusLine}</span>
