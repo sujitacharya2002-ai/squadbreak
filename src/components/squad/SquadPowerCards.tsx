@@ -15,17 +15,20 @@ interface SquadPowerCardProps {
 
 const SquadPowerCard: React.FC<SquadPowerCardProps> = ({ sport, def, status, canUse, onClick }) => {
   const isBonus = def.category === 'BONUS';
-  const isUsed = status.state === 'ACTIVATED';
-  const isReady = !isBonus && status.canActivate && canUse;
+  const isFlipped = Boolean(status.flipped);
+  const isUsed = !isFlipped && status.state === 'ACTIVATED';
+  const isReady = !isFlipped && !isBonus && status.canActivate && canUse;
   const progress = `${Math.min(status.current, status.target)}/${status.target}`;
   return (
     <PowerCardFace
       title={def.name}
       {...sport.powerLooks[def.id]}
-      runtimeStatus={isUsed ? (isBonus ? 'ACTIVE' : 'USED') : isReady ? 'READY' : 'UNAVAILABLE'}
-      chip={isUsed ? (isBonus ? `+${def.bonusPoints}` : 'USED') : isReady ? 'USE' : progress}
+      runtimeStatus={isFlipped ? 'USED' : isUsed ? (isBonus ? 'ACTIVE' : 'USED') : isReady ? 'READY' : 'UNAVAILABLE'}
+      chip={isFlipped ? 'FLIPPED' : isUsed ? (isBonus ? `+${def.bonusPoints}` : 'USED') : isReady ? 'USE' : progress}
       tooltip={
-        isBonus
+        isFlipped
+          ? `${def.name}: Converted into a Hot teammate via Power Flip.`
+          : isBonus
           ? `${def.name}: ${def.requirementText}, ${def.rewardLabel} (automatic)`
           : `${def.name}: ${def.requirementText}, ${def.rewardLabel}`
       }
@@ -79,8 +82,9 @@ interface SquadPowerModalProps {
 /** What a power card needs, what it gives, and the button to use it. */
 export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, status, canUse, onUse, onClose }) => {
   const isBonus = def.category === 'BONUS';
-  const isUsed = status.state === 'ACTIVATED';
-  const isReady = !isBonus && status.canActivate && canUse;
+  const isFlipped = Boolean(status.flipped);
+  const isUsed = !isFlipped && status.state === 'ACTIVATED';
+  const isReady = !isFlipped && !isBonus && status.canActivate && canUse;
   return (
     <Modal
       ariaLabel={def.name}
@@ -94,7 +98,7 @@ export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, st
           <Button variant="secondary" size="md" onClick={onClose}>
             Close
           </Button>
-          {!isBonus && (
+          {!isBonus && !isFlipped && (
             <Button variant="gold" size="md" disabled={!isReady} onClick={onUse}>
               {isUsed ? 'Used' : 'Choose a Legend'}
             </Button>
@@ -110,7 +114,9 @@ export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, st
           <p>{def.description}</p>
           <p className="font-display text-2xl font-black text-[#FDE047]">{def.rewardLabel}</p>
           <p className="font-bold text-white">
-            {isBonus
+            {isFlipped
+              ? 'Converted into a Hot teammate via Power Flip.'
+              : isBonus
               ? isUsed
                 ? `Active automatically — +${def.bonusPoints} pts added while your squad qualifies.`
                 : `Activates automatically when met · Progress: ${status.progressLabel.replace(' | ', ', ')}`

@@ -216,6 +216,10 @@ export type SoccerTelemetryEventType =
   | 'HOT_RUSH_SIGN'
   | 'HOT_RUSH_SKIP'
   | 'HOT_RUSH_END'
+  | 'POWER_FLIP_START'
+  | 'POWER_FLIP_SIGN'
+  | 'POWER_FLIP_SKIP'
+  | 'POWER_FLIP_END'
   | 'SNATCH_SUCCESS'
   | 'SNATCH_FAILED'
   | 'AUCTION_BUY_MARKET'
@@ -269,6 +273,28 @@ export interface HotRushMatchSnapshotState {
   myUsed: boolean;
   canTrigger: boolean;
   activeEvent: HotRushEventSnapshot | null;
+}
+
+export interface PowerFlipEventSnapshot {
+  eventId: string;
+  eventNumber: number;
+  triggeredBySeat: number;
+  triggeredByName: string;
+  flippedPowerId: PowerCardId;
+  startedAt: number;
+  status: HotRushStatus;
+  /** The teammate dealt to you; null when another manager triggered the event */
+  myCard: PlayerCard | null;
+}
+
+export interface PowerFlipMatchSnapshotState {
+  eventNumber: number;
+  usedBySeats: number[];
+  myUsed: boolean;
+  canTrigger: boolean;
+  eligiblePowerIds: PowerCardId[];
+  flippedPowerIds: PowerCardId[];
+  activeEvent: PowerFlipEventSnapshot | null;
 }
 
 export type SnatchButtonState = 'LOCKED' | 'PROGRESS' | 'READY' | 'USED';
@@ -520,6 +546,7 @@ export interface SoccerMatchSnapshot {
   > | null;
   auctionState?: AuctionMatchSnapshotState | null;
   hotRush?: HotRushMatchSnapshotState | null;
+  powerFlip?: PowerFlipMatchSnapshotState | null;
   snatch?: SnatchMatchSnapshotState | null;
   myShield?: MysteryShieldSnapshot | null;
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
@@ -649,6 +676,10 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
   | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
+  // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)
+  | { type: 'MYSTERY_POWER_FLIP_TRIGGER'; powerId: PowerCardId }
+  | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT'; eventId: string; slotKey: string }
+  | { type: 'MYSTERY_POWER_FLIP_REJECT'; eventId: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }

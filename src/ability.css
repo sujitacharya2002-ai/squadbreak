@@ -328,29 +328,41 @@ html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px
 .abl-bar--shield small { font-size: 0.68em; letter-spacing: 0.02em; }
 .abl-bar--shield.is-live { border-color: #a5f3fc; background: linear-gradient(180deg, #06b6d4, #0e7490); color: #fff; box-shadow: 0 0 18px rgba(34, 211, 238, 0.45); }
 .abl-bar--shield.is-shield-active { border-color: #67e8f9; background: linear-gradient(180deg, #0e7490, #164e63); color: #cffafe; box-shadow: 0 0 14px rgba(34, 211, 238, 0.35); }
-/* Three buttons share the row: the state goes under the name, or into the colour and icon where the row is too low */
+
+/* Power Flip button — convert an active/ready power card into a Hot teammate */
+.abl-bar--flip { padding: 0 0.45em; font-size: 13px; gap: 0.25em; }
+.abl-bar--flip > span { text-align: center; }
+.abl-bar--flip small { font-size: 0.68em; letter-spacing: 0.02em; }
+.abl-bar--flip.is-progress { border-color: #34d399; background: linear-gradient(180deg, #065f46, #064e3b); color: #ecfdf5; }
+.abl-bar--flip.is-progress > svg { color: #6ee7b7; }
+.abl-bar--flip.is-live { border-color: #a7f3d0; background: linear-gradient(180deg, #10b981, #047857); color: #fff; box-shadow: 0 0 18px rgba(16, 185, 129, 0.45); }
+
+/* Four buttons share the 2x2 grid: Hot Rush, Snatch, Shield, Power Flip */
 .sb-mystery-ability-row .abl-bar {
   display: grid;
   grid-template-columns: auto auto;
   place-content: center;
   align-items: center;
   gap: 1px 5px;
-  padding: 0 4px;
-  font-size: 14px;
-  line-height: 1.05;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.02;
 }
 .sb-mystery-ability-row .abl-bar svg { grid-row: span 2; }
 .sb-mystery-ability-row .abl-bar > span { text-align: left; }
-.sb-mystery-ability-row .abl-bar small { font-size: 10.5px; white-space: nowrap; }
-.sb-mystery-ability-row .sb-rush-btn.is-locked { gap: 4px; font-size: 14px; letter-spacing: 0; }
-html[data-screen='phone'] .sb-mystery-ability-row .sb-rush-btn.is-locked { font-size: 11.5px; }
-html[data-screen='phone'] .sb-mystery-ability-row .abl-bar { font-size: 11.5px; }
+.sb-mystery-ability-row .abl-bar small { font-size: 9.5px; white-space: nowrap; }
+.sb-mystery-ability-row .sb-rush-btn { border-radius: 10px; font-size: 15px; }
+.sb-mystery-ability-row .sb-rush-btn.is-locked { gap: 4px; font-size: 13px; letter-spacing: 0; }
+html[data-screen='phone'] .sb-mystery-ability-row .sb-rush-btn { border-radius: 8px; font-size: 12px; }
+html[data-screen='phone'] .sb-mystery-ability-row .sb-rush-btn.is-locked { font-size: 11px; }
+html[data-screen='phone'] .sb-mystery-ability-row .abl-bar { border-radius: 8px; font-size: 11px; padding: 0 4px; }
 html[data-screen='phone'] .sb-mystery-ability-row .abl-bar small { display: none; }
 .abl-card-pick { background: transparent; border: 0; padding: 0; cursor: pointer; transition: transform 140ms ease, filter 140ms ease; }
 .abl-card-pick:hover:not(:disabled) { transform: scale(1.04); }
 .abl-card-pick.is-selected { filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.78)); transform: scale(1.05); }
-html[data-screen='phone'] .abl-bar--shield { font-size: 11px; }
-html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield) { padding: 0 0.35em; }
+html[data-screen='phone'] :is(.abl-bar--shield, .abl-bar--flip) { font-size: 10.5px; }
+html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip) { padding: 0 0.35em; }
 
 /* Double-height bar at the top of the Auction Mode column */
 .abl-bar--roulette { padding: 0 0.6em; font-size: 20.5px; letter-spacing: 0.02em; }

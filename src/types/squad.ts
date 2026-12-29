@@ -58,6 +58,7 @@ export interface SquadPowerStatus {
   target: number;
   progressLabel: string;
   canActivate: boolean;
+  flipped?: boolean;
 }
 
 export interface SquadScore {
@@ -194,6 +195,14 @@ export interface SquadMystery {
   };
   snatch: SquadSnatch;
   shield: SquadShield;
+  powerFlip: {
+    used: boolean;
+    canTrigger: boolean;
+    eligiblePowerIds: string[];
+    flippedPowerIds: string[];
+    powerId: string | null;
+    card: SquadPlayer | null;
+  };
   finalObjective: MysteryFinalObjectiveStatus;
 }
 
@@ -250,6 +259,9 @@ export type SquadClientMessage =
   | { type: 'SQUAD_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'SQUAD_SNATCH_SWAP'; attemptId: string; slotKey: string }
   | { type: 'SQUAD_SHIELD_SET'; slotKey: string }
+  | { type: 'SQUAD_POWER_FLIP'; powerId: string }
+  | { type: 'SQUAD_POWER_FLIP_PLACE'; slotKey: string }
+  | { type: 'SQUAD_POWER_FLIP_RETURN' }
   | { type: 'SQUAD_PICK_RANDOM' }
   | { type: 'SQUAD_NOMINATE'; playerId: string; openingBid?: number }
   | { type: 'SQUAD_DIRECT_PURCHASE'; playerId: string }

@@ -102,7 +102,7 @@ const MODES: Record<
       {
         icon: <CircleHelp color={PURPLE} />,
         title: 'Reveal the Hot Player',
-        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This also unlocks Hot Rush, Snatch and Shield.`,
+        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This unlocks Hot Rush, Snatch, Shield and Power Flip (convert a power card into a Hot teammate).`,
       },
       {
         icon: <Star color={PURPLE} />,

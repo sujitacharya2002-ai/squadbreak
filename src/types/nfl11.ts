@@ -135,4 +135,6 @@ export interface Nfl11PowerCardStatus {
   qualifyingFranchiseIds?: string[];
   distinctFranchiseCount?: number;
   canActivate: boolean;
+  /** Permanently sacrificed via Power Flip */
+  flipped?: boolean;
 }

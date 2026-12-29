@@ -106,6 +106,8 @@ import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
 import { ShieldOverlay } from './ShieldOverlay';
+import { PowerFlipButton } from './PowerFlipButton';
+import { PowerFlipOverlay } from './PowerFlipOverlay';
 import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
@@ -243,6 +245,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [revealedInHotRush, setRevealedInHotRush] = useState(false);
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
+  const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
@@ -301,6 +304,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   useEffect(() => {
     setShowSnatchOverlay(false);
     setShowShieldOverlay(false);
+    setShowPowerFlipPicker(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
   }, [room.code, room.matchNumber]);
@@ -309,6 +313,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     if (room.status !== 'PLAYING') {
       setShowSnatchOverlay(false);
       setShowShieldOverlay(false);
+      setShowPowerFlipPicker(false);
     }
   }, [room.status]);
 
@@ -318,6 +323,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   useEffect(() => {
     if (pendingSnatchId) setShowSnatchOverlay(true);
   }, [pendingSnatchId]);
+
+  const pendingPowerFlipId =
+    room.match?.kind === 'soccer' ? room.match.powerFlip?.activeEvent?.eventId ?? null : null;
+  useEffect(() => {
+    if (pendingPowerFlipId) setShowPowerFlipPicker(false);
+  }, [pendingPowerFlipId]);
 
   // Notify targeted manager when an opponent snatches or is blocked by their Shield
   useEffect(() => {
@@ -360,11 +371,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery' &&
     Boolean(room.match.hotRush?.activeEvent);
 
+  const soccerPowerFlipActive =
+    room.status === 'PLAYING' &&
+    room.match?.kind === 'soccer' &&
+    room.match.modeId === 'mode-mystery' &&
+    Boolean(room.match.powerFlip?.activeEvent);
+
+  const soccerAbilityBusy = soccerHotRushActive || soccerPowerFlipActive;
+
   const soccerDeckCounts = room.match?.kind === 'soccer' ? room.match.deckCounts : null;
 
   useEffect(() => {
-    if (!soccerIsMyDraw || soccerHotRushActive || !soccerDeckCounts) return;
-    if (showMenuModal || showRulebook || selectingPowerId || showMatchIntro) {
+    if (!soccerIsMyDraw || soccerAbilityBusy || !soccerDeckCounts) return;
+    if (showMenuModal || showRulebook || selectingPowerId || showMatchIntro || showPowerFlipPicker) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -388,12 +407,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     soccerIsMyDraw,
-    soccerHotRushActive,
+    soccerAbilityBusy,
     soccerDeckCounts,
     showMenuModal,
     showRulebook,
     selectingPowerId,
     showMatchIntro,
+    showPowerFlipPicker,
     settings.soundEnabled,
     sendWs,
   ]);
@@ -972,7 +992,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       const card = displayedSlots[slotKey] ?? null;
       const canSwap =
         isMySwap &&
-        !soccerHotRushActive &&
+        !isMysteryAbilityBusy &&
         !inspectedRevealed &&
         Boolean(
           sm.myDrawnCard &&
@@ -1388,13 +1408,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     };
 
     const hotRushEvent = isMysteryMode && !isEnded ? sm.hotRush?.activeEvent ?? null : null;
+    const powerFlipEvent = isMysteryMode && !isEnded ? sm.powerFlip?.activeEvent ?? null : null;
     const isHotRushActive = Boolean(hotRushEvent);
+    const isPowerFlipActive = Boolean(powerFlipEvent);
+    const isMysteryAbilityBusy = isHotRushActive || isPowerFlipActive;
     const totalMysteryDeckCount = POSITIONS.reduce(
       (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
       0
     );
     const isMysteryPickAllowed =
-      isMyDraw && !isEnded && !isHotRushActive && totalMysteryDeckCount > 0;
+      isMyDraw && !isEnded && !isMysteryAbilityBusy && totalMysteryDeckCount > 0;
 
     const handleDirectPositionDraw = (pos: Position) => {
       if (!isMysteryPickAllowed) return;
@@ -1435,6 +1458,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     ? `${posLabel} deck is empty`
                     : isHotRushActive
                     ? 'Complete Hot Rush first'
+                    : isPowerFlipActive
+                    ? 'Complete Power Flip first'
                     : isMySwap
                     ? 'Swap or throw your drawn card first'
                     : `Wait for your turn (${count} ${posLabel} left)`
@@ -1595,7 +1620,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
               <div className="sb-auction-topbar-info flex items-center justify-center gap-2 min-w-0 max-w-[calc(46*var(--vw))]">
                 <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
-                  {hotRushEvent ? `HOT RUSH · ${hotRushEvent.myCard ? 'YOU' : hotRushEvent.triggeredByName}` : turnLabel}
+                  {hotRushEvent
+                    ? `HOT RUSH · ${hotRushEvent.myCard ? 'YOU' : hotRushEvent.triggeredByName}`
+                    : powerFlipEvent
+                    ? `POWER FLIP · ${powerFlipEvent.myCard ? 'YOU' : powerFlipEvent.triggeredByName}`
+                    : turnLabel}
                 </span>
               </div>
 
@@ -1778,12 +1807,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             {/* Right: pick deck, open discard or drawn card, final whistle */}
             <aside
               className={`sb-auction-right sb-dock-stage ${
-                isMysteryMode && !isEnded && (sm.hotRush || sm.snatch)
+                isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip)
                   ? 'sb-auction-right--rush'
                   : ''
               }`}
             >
-              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield) && (
+              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip) && (
                 <div className="sb-mystery-ability-row">
                   {sm.hotRush && (
                     <HotRushButton
@@ -1798,7 +1827,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                   {sm.snatch && (
                     <SnatchButton
                       snatch={sm.snatch}
-                      hotRushActive={isHotRushActive}
+                      hotRushActive={isMysteryAbilityBusy}
                       onOpenOverlay={() => {
                         playCardPlace(settings.soundEnabled);
                         onDismissError();
@@ -1810,11 +1839,25 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     <ShieldButton
                       shield={sm.myShield}
                       hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      hotRushActive={isHotRushActive}
+                      hotRushActive={isMysteryAbilityBusy}
                       onOpenOverlay={() => {
                         playCardPlace(settings.soundEnabled);
                         onDismissError();
                         setShowShieldOverlay(true);
+                      }}
+                    />
+                  )}
+                  {sm.powerFlip && (
+                    <PowerFlipButton
+                      used={sm.powerFlip.myUsed}
+                      canTrigger={sm.powerFlip.canTrigger}
+                      hasEligiblePower={sm.powerFlip.eligiblePowerIds.length > 0}
+                      hotPlayerRevealed={sm.myHotPlayerRevealed}
+                      busy={isMysteryAbilityBusy || Boolean(sm.snatch?.myPending)}
+                      onOpenOverlay={() => {
+                        playCardPlace(settings.soundEnabled);
+                        onDismissError();
+                        setShowPowerFlipPicker(true);
                       }}
                     />
                   )}
@@ -1828,6 +1871,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     ? 'ENDED'
                     : isHotRushActive
                     ? 'HOT RUSH'
+                    : isPowerFlipActive
+                    ? 'POWER FLIP'
                     : isMySwap
                     ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
@@ -2037,6 +2082,61 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               onClose={() => setShowShieldOverlay(false)}
             />
           )}
+
+          {isMysteryMode &&
+            !isEnded &&
+            sm.powerFlip &&
+            (showPowerFlipPicker || (powerFlipEvent?.myCard && powerFlipEvent.status !== 'RETURNED')) && (
+              <PowerFlipOverlay
+                choices={sm.powerFlip.eligiblePowerIds.map((pid) => {
+                  const def = POWER_CARD_BY_ID[pid];
+                  const ev = myLiveScore.powerEvals[pid];
+                  const status = ev?.status ?? 'UNAVAILABLE';
+                  return {
+                    powerId: pid,
+                    title: def.title,
+                    categoryLabel: def.category === 'BONUS' ? 'Bonus Power' : 'Trade Power',
+                    cardNode: (
+                      <SpecPowerTradingCard
+                        powerId={pid}
+                        runtimeStatus={status}
+                        chip={getPowerCardChip(ev, true)}
+                        progressText={ev?.progressText}
+                        matchPlayerAspect
+                      />
+                    ),
+                  };
+                })}
+                event={
+                  powerFlipEvent
+                    ? {
+                        eventId: powerFlipEvent.eventId,
+                        status: powerFlipEvent.status,
+                        flippedPowerTitle:
+                          POWER_CARD_BY_ID[powerFlipEvent.flippedPowerId]?.title ??
+                          powerFlipEvent.flippedPowerId,
+                        myCard: powerFlipEvent.myCard,
+                      }
+                    : null
+                }
+                myPitchSlots={sm.myPitchSlots}
+                serverError={serverError}
+                onTriggerFlip={(powerId) => {
+                  playCardPlace(settings.soundEnabled);
+                  onDismissError();
+                  sendWs({ type: 'MYSTERY_POWER_FLIP_TRIGGER', powerId: powerId as PowerCardId });
+                }}
+                onAssignSlot={(eventId, slotKey) => {
+                  playCardPlace(settings.soundEnabled);
+                  sendWs({ type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT', eventId, slotKey });
+                }}
+                onRejectCard={(eventId) => {
+                  playCardDiscard(settings.soundEnabled);
+                  sendWs({ type: 'MYSTERY_POWER_FLIP_REJECT', eventId });
+                }}
+                onClosePicker={() => setShowPowerFlipPicker(false)}
+              />
+            )}
 
           {isMysteryMode && !isEnded && incomingSnatchNotice && (
             <div className="sb-snatch-incoming-toast" role="status" aria-live="polite">

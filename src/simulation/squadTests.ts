@@ -80,6 +80,7 @@ function assertNoCardTwice(match: InternalSquadMatch) {
       ...Object.values(s.slots),
       s.drawnCard,
       s.hotRushCard,
+      s.powerFlipCard,
       ...(s.roulette?.options ?? []),
     ]),
   ].flatMap((card) => (card ? [card.player_id] : []));
@@ -396,6 +397,87 @@ function testHotRush(kind: Kind) {
   assertNoCardTwice(match);
 }
 
+function testPowerFlip(kind: Kind) {
+  const rules = SQUAD_RULES[kind];
+
+  // 1) Flipping an active BONUS card sacrifices its bonus points & POWER_PLAY credit permanently
+  const bonusGame = setUp(kind, 'MYSTERY');
+  const seat0 = bonusGame.match.seatStates[0];
+  seat0.hotPlayerRevealed = false;
+  seat0.mysteryFinalObjectiveId = 'POWER_PLAY';
+  setTeammates(bonusGame.match, 0, 3);
+  grantTwoAutoBonusPowers(bonusGame.match, 0);
+  const eligibleBeforeReveal = buildSquadSnapshot(bonusGame.match, SEATS, 0).mysteryState!.powerFlip;
+  assert.equal(eligibleBeforeReveal.canTrigger, false);
+  bonusGame.refused(0, { type: 'SQUAD_POWER_FLIP', powerId: 'ELITEMAN' });
+
+  seat0.hotPlayerRevealed = true;
+  const beforeScore = getSquadScore(bonusGame.match, 0);
+  assert.equal(beforeScore.powerBonusPoints > 0, true);
+  const beforeObj = buildSquadSnapshot(bonusGame.match, SEATS, 0).mysteryState!.finalObjective;
+  assert.ok(beforeObj.current >= 2, 'Two active bonus cards count before Power Flip');
+
+  bonusGame.ok(0, { type: 'SQUAD_POWER_FLIP', powerId: 'ELITEMAN' });
+  assert.ok(seat0.powerFlipCard && isHotTeammate(seat0.powerFlipCard, bonusGame.match.hotPlayer));
+  assertNoCardTwice(bonusGame.match);
+
+  const afterFlipScore = getSquadScore(bonusGame.match, 0);
+  assert.equal(afterFlipScore.powerBonusPoints, beforeScore.powerBonusPoints - 5, 'Flipped bonus points are removed');
+  const flippedStatus = buildSquadSnapshot(bonusGame.match, SEATS, 0).myPowerStatuses.find((s) => s.id === 'ELITEMAN')!;
+  assert.equal(flippedStatus.flipped, true);
+  assert.equal(flippedStatus.state, 'LOCKED');
+  const afterObj = buildSquadSnapshot(bonusGame.match, SEATS, 0).mysteryState!.finalObjective;
+  assert.equal(afterObj.current, beforeObj.current - 1, 'Flipped bonus card no longer counts toward POWER_PLAY');
+
+  // Cannot draw or use a second Power Flip while Power Flip card is pending
+  const pfCard = seat0.powerFlipCard!;
+  bonusGame.refused(0, { type: 'SQUAD_DRAW', deckId: deckOf(rules, bonusGame.match.deck[0]) });
+  const compatibleSlots = rules.findSlots(seat0.slots, pfCard);
+  const targetSlot =
+    compatibleSlots.find((id) => !isHotTeammate(seat0.slots[id]!, bonusGame.match.hotPlayer)) ??
+    compatibleSlots[0];
+  const replacedWasHot = isHotTeammate(seat0.slots[targetSlot]!, bonusGame.match.hotPlayer);
+  bonusGame.ok(0, { type: 'SQUAD_POWER_FLIP_PLACE', slotKey: targetSlot });
+  assert.ok(Object.values(seat0.slots).includes(pfCard));
+  assert.equal(seat0.replacedStartingPlayerIds?.length, 1);
+  assert.equal(getSquadScore(bonusGame.match, 0).hotTeammateCount, replacedWasHot ? 3 : 4);
+  bonusGame.refused(0, { type: 'SQUAD_POWER_FLIP', powerId: 'CONFERENCE' });
+  assertNoCardTwice(bonusGame.match);
+
+  // 2) Flipping a ready TRADE card + Return card without refund
+  const tradeGame = setUp(kind, 'MYSTERY');
+  const seat1 = tradeGame.match.seatStates[1];
+  seat1.hotPlayerRevealed = true;
+  const tradeDef = rules.powerCards.find((p) => p.category === 'TRADE' && p.id === 'CLUBSIDE')!;
+  setTeammates(tradeGame.match, 1, 3);
+  const deckBefore = tradeGame.match.deck.length;
+  const eligibleTrade = buildSquadSnapshot(tradeGame.match, SEATS, 1).mysteryState!.powerFlip.eligiblePowerIds;
+  assert.ok(eligibleTrade.includes(tradeDef.id), 'CLUBSIDE is eligible to flip when 3 active teammates share a franchise');
+
+  tradeGame.ok(1, { type: 'SQUAD_POWER_FLIP', powerId: tradeDef.id });
+  const dealt = seat1.powerFlipCard!;
+  assert.ok(dealt && isHotTeammate(dealt, tradeGame.match.hotPlayer));
+  assert.equal(tradeGame.match.deck.length, deckBefore - 1);
+  assertNoCardTwice(tradeGame.match);
+
+  // Return card returns it to the deck without refunding Power Flip or the flipped trade card
+  tradeGame.ok(1, { type: 'SQUAD_POWER_FLIP_RETURN' });
+  assert.equal(seat1.powerFlipCard, null);
+  assert.equal(tradeGame.match.deck.length, deckBefore);
+  assert.ok(tradeGame.match.deck.includes(dealt));
+  assert.equal(seat1.powerFlipUsed, true);
+  assert.ok(seat1.flippedPowerIds?.includes(tradeDef.id));
+  const legend = getAvailableLegends(tradeGame.match)[0];
+  tradeGame.refused(1, {
+    type: 'SQUAD_TRADE_LEGEND',
+    powerId: tradeDef.id,
+    slotKey: rules.findSlots(seat1.slots, legend)[0],
+    legendId: legend.player_id,
+  });
+  tradeGame.refused(1, { type: 'SQUAD_POWER_FLIP', powerId: tradeDef.id });
+  assertNoCardTwice(tradeGame.match);
+}
+
 /** A Legend is a joker: a Hot teammate for whoever has them, but not one a rival can snatch. */
 function testLegendJoker(kind: Kind) {
   const rules = SQUAD_RULES[kind];
@@ -684,6 +766,7 @@ for (const kind of KINDS) {
   testFinish(kind);
   testReveal(kind);
   testHotRush(kind);
+  testPowerFlip(kind);
   testLegendJoker(kind);
   testSnatch(kind);
   testMysteryFinish(kind);

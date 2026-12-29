@@ -45,6 +45,9 @@ import { SnatchButton } from '../SnatchButton';
 import { SnatchOverlay } from '../SnatchOverlay';
 import { ShieldButton } from '../ShieldButton';
 import { ShieldOverlay } from '../ShieldOverlay';
+import { PowerFlipButton } from '../PowerFlipButton';
+import { PowerFlipOverlay } from '../PowerFlipOverlay';
+import { PowerCardFace } from '../PowerTradingCard';
 import { SquadRulesPage } from '../SquadRulesPage';
 import { TransferRouletteButton } from '../TransferRouletteButton';
 import { TriviaPanel } from '../TriviaPanel';
@@ -118,6 +121,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const [marketOpen, setMarketOpen] = useState(false);
   const [snatchOpen, setSnatchOpen] = useState(false);
   const [shieldOpen, setShieldOpen] = useState(false);
+  const [powerFlipOpen, setPowerFlipOpen] = useState(false);
   const [rewardId, setRewardId] = useState<string | null>(null);
   const [showHotPlayer, setShowHotPlayer] = useState(false);
   const [showResults, setShowResults] = useState(true);
@@ -159,6 +163,11 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     }
     wasRevealed.current = match.myHotPlayerRevealed;
   }, [match.myHotPlayerRevealed, soundEnabled]);
+
+  const powerFlipDealtId = mystery?.powerFlip?.card?.player_id ?? null;
+  useEffect(() => {
+    if (isEnded || powerFlipDealtId) setPowerFlipOpen(false);
+  }, [isEnded, powerFlipDealtId]);
 
   // Tell the manager who lost a player to a Snatch
   const lastSnatch = mystery?.snatch.latestResult ?? null;
@@ -804,6 +813,19 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                       }}
                     />
                   )}
+                  {mystery.powerFlip && (
+                    <PowerFlipButton
+                      used={mystery.powerFlip.used}
+                      canTrigger={mystery.powerFlip.canTrigger}
+                      hasEligiblePower={mystery.powerFlip.eligiblePowerIds.length > 0}
+                      hotPlayerRevealed={match.myHotPlayerRevealed}
+                      busy={busySeat !== null || Boolean(snatch?.pending)}
+                      onOpenOverlay={() => {
+                        playCardPlace(soundEnabled);
+                        setPowerFlipOpen(true);
+                      }}
+                    />
+                  )}
                 </div>
               )}
               <ArenaPanel
@@ -1213,6 +1235,64 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               setShieldOpen(false);
             }}
             onClose={() => setShieldOpen(false)}
+          />
+        )}
+
+        {mystery?.powerFlip && !isEnded && (powerFlipOpen || mystery.powerFlip.card) && (
+          <PowerFlipOverlay
+            choices={mystery.powerFlip.eligiblePowerIds.map((pid) => {
+              const def = rules.powerCards.find((p) => p.id === pid);
+              const isBonus = def?.category === 'BONUS';
+              return {
+                powerId: pid,
+                title: def?.name ?? pid,
+                categoryLabel: isBonus ? 'Bonus Power' : 'Trade Power',
+                cardNode: (
+                  <PowerCardFace
+                    title={def?.name ?? pid}
+                    {...sport.powerLooks[pid]}
+                    runtimeStatus={isBonus ? 'ACTIVE' : 'READY'}
+                    chip={isBonus ? `+${def?.bonusPoints ?? 0}` : 'USE'}
+                    matchPlayerAspect
+                  />
+                ),
+              };
+            })}
+            event={
+              mystery.powerFlip.card
+                ? {
+                    eventId: mystery.powerFlip.card.player_id,
+                    status: 'DEALT',
+                    flippedPowerTitle:
+                      rules.powerCards.find((p) => p.id === mystery.powerFlip.powerId)?.name ??
+                      mystery.powerFlip.powerId ??
+                      'Power Card',
+                    myCard: sport.toTradingCard(mystery.powerFlip.card).card,
+                  }
+                : null
+            }
+            myPitchSlots={myPitchSlots}
+            slotKeys={
+              mystery.powerFlip.card
+                ? rules.findSlots(match.mySlots, mystery.powerFlip.card)
+                : undefined
+            }
+            image={sport.backdrop}
+            serverError={toast}
+            onTriggerFlip={(powerId) => {
+              playCardPlace(soundEnabled);
+              setToast(null);
+              act({ type: 'SQUAD_POWER_FLIP', powerId });
+            }}
+            onAssignSlot={(_, slotKey) => {
+              playCardPlace(soundEnabled);
+              act({ type: 'SQUAD_POWER_FLIP_PLACE', slotKey });
+            }}
+            onRejectCard={() => {
+              playCardDiscard(soundEnabled);
+              act({ type: 'SQUAD_POWER_FLIP_RETURN' });
+            }}
+            onClosePicker={() => setPowerFlipOpen(false)}
           />
         )}
 
