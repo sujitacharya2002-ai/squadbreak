@@ -8,6 +8,8 @@ import { CricketGround } from './CricketPitch';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import type { MatchRankingRow } from './GameOverlays';
 import { useIsCricket, usePositionLabel } from './MatchSport';
+import type { RoomSeatInfo, RoomSeriesState } from '../types/multiplayer';
+import { getSeriesStandingForSeat } from '../utils/series';
 import { PlayerTradingCard } from './PlayerTradingCard';
 
 /** The part of a final standing that the result pages show. */
@@ -136,6 +138,8 @@ export interface MatchResultsProps {
   renderSquad?: (row: MatchResultRow) => React.ReactNode;
   backdrop?: string;
   inspectLabel?: string;
+  series?: RoomSeriesState | null;
+  seriesSeats?: ReadonlyArray<Pick<RoomSeatInfo, 'seatIndex' | 'displayName' | 'isBot' | 'playerId'>>;
 }
 
 /** The two pages after a match: the result, and Inspect Pitch with one manager's squad and points. */
@@ -154,6 +158,8 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   renderSquad,
   backdrop = '/assets/squadbreak/stadium-night.jpg',
   inspectLabel = 'Inspect pitch',
+  series,
+  seriesSeats,
 }) => {
   const [inspectedSeat, setInspectedSeat] = useState<number | null>(null);
   const portalTarget = useGameCanvasPortalTarget();
@@ -164,6 +170,25 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
     inspectedSeat === null ? null : rows.find((r) => r.seatIndex === inspectedSeat) ?? you;
   const winner = rows.find((r) => r.seatIndex === winnerSeatIndex);
   const seatName = (row: MatchResultRow) => (row.seatIndex === mySeatIndex ? 'You' : plainName(row));
+  const hasSeries = Boolean(series && series.bestOf > 1);
+  const seriesSubtitle =
+    series && series.bestOf > 1
+      ? series.status === 'COMPLETE'
+        ? series.championName
+          ? `${series.championName} won Best of ${series.bestOf} (${series.gamesPlayed} games)`
+          : `Best of ${series.bestOf} complete`
+        : `Best of ${series.bestOf} · Game ${series.gamesPlayed} (first to ${series.winsNeeded})`
+      : null;
+  const winsForRow = (row: MatchResultRow) => {
+    if (!series || series.bestOf <= 1) return null;
+    const seat = seriesSeats?.find((s) => s.seatIndex === row.seatIndex);
+    return getSeriesStandingForSeat(
+      series,
+      seat?.displayName ?? plainName(row),
+      Boolean(seat?.isBot),
+      seat?.playerId
+    );
+  };
 
   const rematchButton = (
     <button type="button" className="sb-ft-btn sb-ft-btn--red" onClick={onRematch}>
@@ -212,8 +237,21 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   ) : (
     <div className="sb-ft-board sb-ft-result">
       <header>
-        <h1>{isPracticeMode ? 'Full time' : youWon ? 'Victory!' : 'Defeat'}</h1>
-        <p>{!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel}</p>
+        <h1>
+          {series?.status === 'COMPLETE'
+            ? series.championPlayerId &&
+              seriesSeats?.find((s) => s.seatIndex === mySeatIndex)?.playerId === series.championPlayerId
+              ? 'Series win!'
+              : 'Series over'
+            : isPracticeMode
+            ? 'Full time'
+            : youWon
+            ? 'Victory!'
+            : 'Defeat'}
+        </h1>
+        <p>
+          {seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
+        </p>
       </header>
       <PointsPanel row={you} isMe isWinner={youWon} />
       <div className="sb-ft-actions">
@@ -225,25 +263,35 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         </button>
       </div>
       <section className="sb-ft-panel sb-ft-standings">
-        <h2 className="sb-ft-label">Standings</h2>
+        <h2 className="sb-ft-label">{hasSeries ? `Standings · Bo${series!.bestOf}` : 'Standings'}</h2>
         <ol>
-          {rows.map((row, index) => (
-            <li key={row.seatIndex}>
-              <button
-                type="button"
-                className="sb-ft-seat"
-                aria-pressed={row.seatIndex === mySeatIndex}
-                aria-label={`${index + 1}. ${seatName(row)}, ${row.netScore} points. See the squad`}
-                onClick={() => setInspectedSeat(row.seatIndex)}
-              >
-                <b className={index === 0 ? 'text-[#FACC15]' : ''}>{index + 1}</b>
-                <span className="truncate">{seatName(row)}</span>
-                {isEliminated(row) && <small>OUT</small>}
-                <strong>{row.netScore}</strong>
-                <Eye aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+          {rows.map((row, index) => {
+            const standing = winsForRow(row);
+            return (
+              <li key={row.seatIndex}>
+                <button
+                  type="button"
+                  className="sb-ft-seat"
+                  aria-pressed={row.seatIndex === mySeatIndex}
+                  aria-label={`${index + 1}. ${seatName(row)}, ${row.netScore} points${
+                    standing ? `, ${standing.wins} series wins` : ''
+                  }. See the squad`}
+                  onClick={() => setInspectedSeat(row.seatIndex)}
+                >
+                  <b className={index === 0 ? 'text-[#FACC15]' : ''}>{index + 1}</b>
+                  <span className="truncate">{seatName(row)}</span>
+                  {standing && (
+                    <small className="text-[#FFD23F]">
+                      {standing.wins}/{series!.winsNeeded}W
+                    </small>
+                  )}
+                  {isEliminated(row) && <small>OUT</small>}
+                  <strong>{row.netScore}</strong>
+                  <Eye aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
         </ol>
       </section>
     </div>

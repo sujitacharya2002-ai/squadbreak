@@ -375,6 +375,7 @@ app.post('/api/rooms', (req, res) => {
       cricketModeId?: string;
       basketballModeId?: string;
       nflModeId?: string;
+      seriesLength?: 1 | 3 | 5;
       auctionBudget?: number;
       auctionPriceOverrides?: Record<string, number>;
     };
@@ -389,6 +390,7 @@ app.post('/api/rooms', (req, res) => {
       cricketModeId: body.cricketModeId as any,
       basketballModeId: body.basketballModeId as any,
       nflModeId: body.nflModeId as any,
+      seriesLength: body.seriesLength,
       auctionBudget: body.auctionBudget,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
     });

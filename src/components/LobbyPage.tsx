@@ -45,6 +45,7 @@ import {
   type GameSettings,
 } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
+import { normalizeSeriesLength, SERIES_OPTIONS } from '../utils/series';
 import { CricketLineupPage } from './CricketLineupPage';
 import { RewardedAdDialog } from './RewardedAdDialog';
 import { Modal, Stage } from './ui';
@@ -282,6 +283,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const minHumans = config.fillWithBots ? 1 : 2;
   const canStart = isHost && humans.length >= minHumans && waitingFor.length === 0;
+  const activeSeries = normalizeSeriesLength(config.seriesLength);
 
   const updateConfig = (patch: Partial<MultiplayerRoomConfig>) => sendWs({ type: 'UPDATE_CONFIG', patch });
 
@@ -330,6 +332,12 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const selectCricketLeague = (cricketLeague: CricketLeagueId) => {
     if (!isHost || activeCricketLeague === cricketLeague) return;
     updateConfig({ cricketLeague });
+    playCardPlace(settings.soundEnabled);
+  };
+
+  const selectSeries = (seriesLength: 1 | 3 | 5) => {
+    if (!isHost || activeSeries === seriesLength) return;
+    updateConfig({ seriesLength });
     playCardPlace(settings.soundEnabled);
   };
 
@@ -691,6 +699,23 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          <h2 className="lob-label">Series</h2>
+          <div className="lob-counts lob-series" role="group" aria-label="Series format">
+            {SERIES_OPTIONS.map(({ value, label, aria }) => (
+              <button
+                key={value}
+                type="button"
+                className="lob-btn"
+                aria-label={aria}
+                aria-pressed={activeSeries === value}
+                disabled={!isHost}
+                onClick={() => selectSeries(value)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <button
