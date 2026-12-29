@@ -29,6 +29,8 @@ interface SquadPlayerPickerProps {
   confirmLabel: (item: SquadPickerItem) => string;
   /** Shown beside the confirm button, for a second way to pick */
   extraAction?: React.ReactNode;
+  /** Shown beside the confirm button based on the currently highlighted player */
+  secondaryAction?: (item: SquadPickerItem | null) => React.ReactNode;
   /** Off for a list where everyone has the same rank */
   hasRanks?: boolean;
   /** Adds a filter for the Hot Player's teammates */
@@ -123,6 +125,7 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   hint,
   confirmLabel,
   extraAction,
+  secondaryAction,
   hasRanks = true,
   hasTeammates = false,
   onConfirm,
@@ -272,6 +275,7 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {extraAction}
+            {secondaryAction?.(picked)}
             <Button
               variant="gold"
               size="md"

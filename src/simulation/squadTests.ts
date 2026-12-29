@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { SQUAD_ABSENT_MANAGER_SEC, SQUAD_CLOCKS_ON } from '../config/squadConfig.ts';
 import { AUCTION_RULES, MODE_SCORING_RULES } from '../config/rulesConfig.ts';
-import { NBA10_FRANCHISES } from '../data/nba10Config.ts';
+import { NBA10_DESIGNATED_ALL_STAR_SEASON, NBA10_FRANCHISES, NBA10_POWER_CARDS } from '../data/nba10Config.ts';
 import { setNba10LiveActivePlayers } from '../data/nba10Database.ts';
 import { getNbaNationality } from '../data/nba10Nationalities.ts';
-import { NFL11_FRANCHISES } from '../data/nfl11Config.ts';
+import { NFL11_DESIGNATED_PRO_BOWL_SEASON, NFL11_FRANCHISES, NFL11_POWER_CARDS } from '../data/nfl11Config.ts';
 import { getNfl11ActivePlayers, setNfl11LiveActivePlayers } from '../data/nfl11Database.ts';
 import { deckOf, isHotTeammate, scoreSquad, SQUAD_RULES } from '../engine/squadEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
@@ -21,6 +21,8 @@ import {
   type InternalSquadMatch,
 } from '../server/squadMatchManager.ts';
 import { isSquadTrivia } from '../server/squadTrivia.ts';
+import type { Nba10Player } from '../types/nba10.ts';
+import type { Nfl11Player } from '../types/nfl11.ts';
 import type { SquadClientMessage, SquadMatch, SquadMode, SquadPlayer } from '../types/squad.ts';
 
 /** NBA and NFL matches: the rules of the soccer modes, and full matches of every mode on a fast clock. */
@@ -108,6 +110,116 @@ function setGold(match: InternalSquadMatch, seat: number, count: number) {
   Object.values(match.seatStates[seat].slots).forEach((player, i) => {
     player!.base_points = i < count ? 5 : 3;
   });
+}
+
+/** Qualifies a squad for two automatic bonus cards (Conference + Eliteman) without altering base_points or franchise_id. */
+function grantTwoAutoBonusPowers(match: InternalSquadMatch, seat: number) {
+  const conf = match.kind === 'nba10' ? 'EAST' : 'AFC';
+  Object.values(match.seatStates[seat].slots).forEach((player, i) => {
+    player!.is_active = true;
+    player!.is_legend = false;
+    (player as { conference: string }).conference = conf;
+    if (i < 3) player!.rarity = 'ELITE';
+  });
+}
+
+/** Qualifies a squad for Conference + Eliteman + All-Stars/Pro Bowl bonus cards and strong base points to reach target score. */
+function grantFinishBonusPowers(match: InternalSquadMatch, seat: number) {
+  grantTwoAutoBonusPowers(match, seat);
+  Object.values(match.seatStates[seat].slots).forEach((player, i) => {
+    player!.base_points = 7;
+    if (i < 2) {
+      if (match.kind === 'nba10') {
+        (player as Nba10Player).all_star_seasons = [NBA10_DESIGNATED_ALL_STAR_SEASON];
+      } else {
+        (player as Nfl11Player).pro_bowl_seasons = [NFL11_DESIGNATED_PRO_BOWL_SEASON];
+      }
+    }
+  });
+}
+
+function testFranchiseTourRemoved() {
+  assert.equal(NBA10_POWER_CARDS.length, 7);
+  assert.ok(!NBA10_POWER_CARDS.some((p) => (p.id as string) === 'FRANCHISE_TOUR'));
+  assert.equal(NFL11_POWER_CARDS.length, 8);
+  assert.ok(NFL11_POWER_CARDS.some((p) => p.id === 'FRANCHISE_TOUR'));
+}
+
+function testAutoBonusPowers(kind: Kind) {
+  const rules = SQUAD_RULES[kind];
+  const { match, refused } = setUp(kind, 'MYSTERY');
+  const seat = match.seatStates[0];
+  Object.values(seat.slots).forEach((player) => {
+    player!.is_active = true;
+    player!.is_legend = false;
+    player!.rarity = 'GOLD';
+  });
+  const sumActiveBonus = () => {
+    const statuses = rules.powers(seat.slots, []);
+    return rules.powerCards
+      .filter((p) => p.category === 'BONUS' && statuses.find((s) => s.id === p.id)?.state === 'ACTIVATED')
+      .reduce((sum, p) => sum + p.bonusPoints, 0);
+  };
+  const baseBonus = scoreSquad(rules, seat.slots, [], match.hotPlayer).powerBonusPoints;
+  assert.equal(baseBonus, sumActiveBonus());
+  const before = rules.powers(seat.slots, []).find((p) => p.id === 'ELITEMAN')!;
+  assert.equal(before.state, 'LOCKED');
+  assert.equal(before.canActivate, false);
+
+  const slots = Object.values(seat.slots);
+  slots[0]!.rarity = 'ELITE';
+  slots[1]!.rarity = 'ELITE';
+  slots[2]!.rarity = 'ELITE';
+
+  const active = rules.powers(seat.slots, []).find((p) => p.id === 'ELITEMAN')!;
+  assert.equal(active.state, 'ACTIVATED');
+  assert.equal(active.canActivate, false);
+  const afterBonus = scoreSquad(rules, seat.slots, [], match.hotPlayer).powerBonusPoints;
+  assert.equal(afterBonus, sumActiveBonus());
+  assert.ok(afterBonus >= baseBonus + 5);
+
+  // Manual activation is refused/no-op for bonus cards when not yet active
+  slots[2]!.rarity = 'GOLD';
+  const inactive = rules.powers(seat.slots, []).find((p) => p.id === 'ELITEMAN')!;
+  assert.equal(inactive.state, 'IN_PROGRESS');
+  assert.equal(inactive.canActivate, false);
+  refused(0, { type: 'SQUAD_USE_POWER', powerId: 'ELITEMAN' });
+  assert.equal(scoreSquad(rules, seat.slots, [], match.hotPlayer).powerBonusPoints, sumActiveBonus());
+}
+
+function testDirectPurchase(kind: Kind) {
+  const { match, ok, refused, placeFor } = setUp(kind, 'AUCTION');
+  const auction = match.auction!;
+  const snap0 = buildSquadSnapshot(match, SEATS, 0).auctionState!;
+  assert.equal(snap0.directPurchaseUsed, false);
+  assert.deepEqual(snap0.directPurchasePrices, AUCTION_RULES.directPurchasePrices);
+
+  const gold = match.deck.find((p) => p.rarity === 'GOLD' && !p.is_legend)!;
+  const price = AUCTION_RULES.directPurchasePrices.GOLD!;
+  const startCoins = match.seatStates[0].coins;
+
+  refused(1, { type: 'SQUAD_DIRECT_PURCHASE', playerId: gold.player_id });
+  ok(0, { type: 'SQUAD_DIRECT_PURCHASE', playerId: gold.player_id });
+
+  assert.equal(match.seatStates[0].coins, startCoins - price);
+  assert.equal(match.seatStates[0].directPurchaseUsed, true);
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).auctionState!.directPurchaseUsed, true);
+  assert.equal(auction.activeLot?.player, gold);
+  assert.equal(auction.activeLot?.phase, 'ASSIGN_SLOT');
+  assert.equal(auction.activeLot?.winnerSeatIndex, 0);
+  assert.equal(auction.activeLot?.currentBid, price);
+
+  const slotKey = placeFor(0, gold);
+  const displaced = match.seatStates[0].slots[slotKey]!;
+  ok(0, { type: 'SQUAD_ASSIGN_LOT', slotKey });
+  assert.equal(auction.activeLot?.player, displaced);
+  assertNoCardTwice(match);
+
+  while (auction.activeLot) ok(match.activeSeatIndex, { type: 'SQUAD_PASS' });
+  // Advance back to seat 0 and verify direct purchase can only be used once per match
+  while (auction.nominatorSeatIndex !== 0) ok(auction.nominatorSeatIndex, { type: 'SQUAD_PASS' });
+  const another = match.deck.find((p) => p.rarity === 'BRONZE' && !p.is_legend)!;
+  refused(0, { type: 'SQUAD_DIRECT_PURCHASE', playerId: another.player_id });
 }
 
 function testAuctionRules(kind: Kind) {
@@ -229,7 +341,7 @@ function testFinish(kind: Kind) {
   const { match, ok, refused } = setUp(kind, 'AUCTION');
   refused(0, { type: 'SQUAD_CALL_FINISH' });
   setTeammates(match, 0, 5);
-  match.seatStates[0].activatedPowerIds = SQUAD_RULES[kind].powerCards.map((p) => p.id);
+  grantFinishBonusPowers(match, 0);
   const before = [0, 1].map((seat) => getSquadScore(match, seat).totalScore);
   assert.equal(getSquadScore(match, 0).teammateBonusPoints, 20);
   ok(0, { type: 'SQUAD_CALL_FINISH' });
@@ -301,7 +413,7 @@ function testLegendJoker(kind: Kind) {
 
   Object.values(match.seatStates[0].slots).forEach((player) => (player!.base_points = legend.base_points));
   match.seatStates[0].hotPlayerRevealed = true;
-  match.seatStates[0].activatedPowerIds = rules.powerCards.filter((p) => p.category === 'BONUS').slice(0, 2).map((p) => p.id);
+  grantTwoAutoBonusPowers(match, 0);
   ok(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
   assert.equal(match.latestSnatchResult?.success, false);
 }
@@ -319,7 +431,7 @@ function testSnatch(kind: Kind) {
     setGold(match, 0, mySquad === 'weaker' ? 0 : rules.slotIds.length);
     refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
     mine.hotPlayerRevealed = true;
-    mine.activatedPowerIds = rules.powerCards.filter((p) => p.category === 'BONUS').slice(0, 2).map((p) => p.id);
+    grantTwoAutoBonusPowers(match, 0);
     ok(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
     return { ...game, wanted, wantedSlot };
   };
@@ -353,7 +465,7 @@ function testKnockout(kind: Kind) {
   const { match, ok } = setUp(kind, 'MYSTERY');
   match.seatStates[0].hotPlayerRevealed = true;
   setTeammates(match, 0, 4);
-  match.seatStates[0].activatedPowerIds = SQUAD_RULES[kind].powerCards.map((p) => p.id);
+  grantFinishBonusPowers(match, 0);
   assert.ok(getSquadScore(match, 0).canFinishMatch);
   ok(0, { type: 'SQUAD_HOT_RUSH' });
   const card = match.seatStates[0].hotRushCard!;
@@ -388,12 +500,6 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
     assert.ok(!trivia?.privateQuestion && !trivia?.privateRewardOptions);
     return;
   }
-
-  const canUsePowers = trivia ? trivia.turnPhase === 'QUESTION_SELECTION' : !auction?.activeLot;
-  const bonus = match.myPowerStatuses.find(
-    (s) => s.canActivate && rules.powerCards.some((p) => p.id === s.id && p.category === 'BONUS')
-  );
-  if (bonus && canUsePowers) return send({ type: 'SQUAD_USE_POWER', powerId: bonus.id });
 
   if (mystery) {
     if (mystery.drawnCard) {
@@ -537,7 +643,10 @@ function testTriviaAnswers() {
 useTestRosters();
 testNationalities();
 testTriviaAnswers();
+testFranchiseTourRemoved();
 for (const kind of KINDS) {
+  testAutoBonusPowers(kind);
+  testDirectPurchase(kind);
   testAuctionRules(kind);
   testOutOfCoins(kind);
   testNobodyBuys(kind);

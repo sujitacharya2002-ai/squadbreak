@@ -48,7 +48,6 @@ const NBA: SquadSport = {
     ELITEMAN: { theme: SPEC_POWER_THEMES.ELITE_SQUAD, art: `${ART}/power_elite_squad_1797570217875.jpg` },
     BACKCOURT_KINGS: { theme: SPEC_POWER_THEMES.RISING_SUN, art: `${ART}/power_nba_backcourt_kings.jpg` },
     FRONTCOURT_FORCE: { theme: SPEC_POWER_THEMES.CHEMISTRY, art: `${ART}/power_nba_frontcourt_force.jpg` },
-    FRANCHISE_TOUR: { theme: SPEC_POWER_THEMES.EURO_GLORY, art: `${ART}/power_nba_franchise_tour.jpg` },
   },
 };
 

@@ -11,12 +11,12 @@ import {
   Minimize2,
   RotateCcw,
   Shield,
-  Shuffle,
   Sparkles,
   Trophy,
   Wifi,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
 import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
 import { MODE_SCORING_RULES } from '../../config/rulesConfig';
@@ -192,11 +192,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const drawn = isMyMysteryTurn ? mystery?.drawnCard ?? null : null;
   const isMyDraw = isMyMysteryTurn && !drawn;
   const canUsePower = ({ category }: SquadPowerDef) =>
-    trivia
+    category === 'TRADE' &&
+    (trivia
       ? isMyTrivia && (trivia.turnPhase === 'QUESTION_SELECTION' || trivia.turnPhase === 'DIFFICULTY_SELECTION')
       : auction
       ? isMyPick
-      : isMyMysteryTurn && (category === 'BONUS' || !drawn);
+      : isMyMysteryTurn && !drawn);
   const wonPlayer = lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === me ? lot.player : null;
   const isBiddingArena = Boolean(auction) && !isEnded && !isMyPick;
   const turnSeat = isEnded || kickingOff
@@ -247,10 +248,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     if (rules.powerCards.find((power) => power.id === powerId)?.category === 'TRADE') {
       setLegend(null);
       setTradePowerId(powerId);
-      return;
     }
-    playCardPlace(soundEnabled);
-    act({ type: 'SQUAD_USE_POWER', powerId });
   };
 
   const playTrivia = (msg: ClientWsMessage) => {
@@ -262,6 +260,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     setMarketOpen(false);
     playCardDraw(soundEnabled);
     act({ type: 'SQUAD_NOMINATE', playerId, openingBid });
+  };
+
+  const directPurchase = (playerId: string) => {
+    setMarketOpen(false);
+    playCardPlace(soundEnabled);
+    act({ type: 'SQUAD_DIRECT_PURCHASE', playerId });
   };
 
   const turnLabel = isEnded
@@ -951,10 +955,27 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             title="Pick a player to auction"
             hasTeammates
             headerRight={
-              <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
-                <GoldenCoinIcon className="w-4 h-4" />
-                {auction.myCoins}
-              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  title={
+                    auction.directPurchaseUsed
+                      ? 'Direct Purchase already used in this match'
+                      : 'Direct Purchase (1 per match, skips bidding): Bronze 100C · Silver 200C · Gold 350C · Elite 500C'
+                  }
+                  className={`hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border font-mono text-xs font-extrabold uppercase tracking-wide whitespace-nowrap ${
+                    auction.directPurchaseUsed
+                      ? 'border-white/15 bg-white/5 text-slate-400'
+                      : 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                  {auction.directPurchaseUsed ? 'Direct Buy Used' : 'Direct Buy · 1 Left'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
+                  <GoldenCoinIcon className="w-4 h-4" />
+                  {auction.myCoins}
+                </span>
+              </div>
             }
             lists={[
               { id: 'market', label: 'Players', items: auction.marketListings, empty: 'No players are left.' },
@@ -968,24 +989,47 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 isTeammate: isTeammate(player),
               })),
             }))}
-            hint="Pick a player to start the bid"
+            hint="Pick a player to start the bid or buy directly"
             confirmLabel={(item) => `Start bid (${item.price} coins)`}
-            extraAction={
-              auction.deckCount > 0 && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  leftIcon={<Shuffle />}
-                  onClick={() => {
-                    setMarketOpen(false);
-                    playCardDraw(soundEnabled);
-                    act({ type: 'SQUAD_PICK_RANDOM' });
-                  }}
+            secondaryAction={(item) => {
+              const directPrice = item && !item.player.is_legend ? auction.directPurchasePrices[item.player.rarity] ?? null : null;
+              const canDirectBuy =
+                Boolean(item) && !auction.directPurchaseUsed && directPrice !== null && auction.myCoins >= directPrice;
+              return (
+                <button
+                  type="button"
+                  disabled={!canDirectBuy}
+                  onClick={() => item && canDirectBuy && directPurchase(item.player.player_id)}
+                  title={
+                    auction.directPurchaseUsed
+                      ? 'You already used your 1 Direct Purchase for this match'
+                      : !item
+                      ? 'Pick a player to use Direct Purchase (1 per match, skips bidding)'
+                      : directPrice === null
+                      ? 'Legends are not available for Direct Purchase'
+                      : auction.myCoins < directPrice
+                      ? `Need ${directPrice} coins for Direct Purchase (you have ${auction.myCoins}C)`
+                      : `Buy ${item.player.player_name} immediately for ${directPrice} coins (no bidding · 1 per match)`
+                  }
+                  className={`h-10 px-3.5 sm:px-4 rounded-xl border font-display text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                    canDirectBuy
+                      ? 'border-emerald-300 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-slate-950 shadow-[0_0_18px_rgba(16,185,129,0.45)] hover:brightness-110 cursor-pointer'
+                      : 'border-white/15 bg-white/5 text-slate-400 opacity-60 cursor-not-allowed'
+                  }`}
                 >
-                  Random player
-                </Button>
-              )
-            }
+                  <Zap className="w-4 h-4 shrink-0" />
+                  <span>
+                    {auction.directPurchaseUsed
+                      ? 'Direct Buy Used'
+                      : !item
+                      ? 'Direct Buy'
+                      : directPrice === null
+                      ? 'Direct Buy N/A'
+                      : `Direct Buy (${directPrice}C)`}
+                  </span>
+                </button>
+              );
+            }}
             onConfirm={(item) => nominate(item.player.player_id, item.price ?? 0)}
             onClose={() => setMarketOpen(false)}
           />

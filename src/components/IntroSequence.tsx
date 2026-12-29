@@ -152,7 +152,7 @@ export const IntroSequence: React.FC<IntroSequenceProps> = ({
             <div className="sb-splash-board">
               <motion.img
                 src={assets.logo}
-                alt="SquadBreak, built the best"
+                alt="SquadBreak"
                 className="sb-splash-logo"
                 initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.72 }}
                 animate={{ opacity: 1, scale: 1 }}

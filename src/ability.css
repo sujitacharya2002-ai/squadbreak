@@ -135,7 +135,7 @@ html[data-screen='phone'] .abl-pill--right { right: 16px; }
   border: max(1px, calc(2 * var(--k))) solid rgba(255, 217, 107, 0.55);
   border-radius: calc(9 * var(--k));
 }
-.abl-back img { position: relative; width: 98%; height: auto; filter: drop-shadow(0 calc(8 * var(--k)) calc(14 * var(--k)) rgba(0, 4, 16, 0.8)); }
+.abl-back img { position: absolute; left: -7%; top: 50%; transform: translateY(-50%); width: 114%; max-width: none; height: auto; filter: drop-shadow(0 calc(8 * var(--k)) calc(14 * var(--k)) rgba(0, 4, 16, 0.8)); }
 .abl-back :is(b, em) {
   position: absolute;
   left: 0;

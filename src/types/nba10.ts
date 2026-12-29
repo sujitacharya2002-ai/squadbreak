@@ -28,8 +28,7 @@ export type Nba10PowerCardId =
   | 'GOLDEN_HOOPS'
   | 'ELITEMAN'
   | 'BACKCOURT_KINGS'
-  | 'FRONTCOURT_FORCE'
-  | 'FRANCHISE_TOUR';
+  | 'FRONTCOURT_FORCE';
 
 export type Nba10PowerCategory = 'BONUS' | 'TRADE';
 
@@ -108,8 +107,6 @@ export interface Nba10PowerCardStatus {
   qualifyingSlotIds: Nba10SlotId[];
   /** For Clubside: franchise IDs with 3+ active players. */
   qualifyingFranchiseIds?: string[];
-  /** For Franchise Tour: unique active franchise count. */
-  distinctFranchiseCount?: number;
   /** Whether the activation requirement is currently met (and not yet used). */
   canActivate: boolean;
 }

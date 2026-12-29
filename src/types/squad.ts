@@ -125,6 +125,8 @@ export interface SquadAuction {
   rouletteCost: number;
   rouletteOptions: SquadPlayer[] | null;
   rouletteSessionId: string | null;
+  directPurchaseUsed: boolean;
+  directPurchasePrices: Record<SquadRarity, number | null>;
 }
 
 export interface SquadSnatchResult {
@@ -227,6 +229,7 @@ export type SquadClientMessage =
   | { type: 'SQUAD_SNATCH_SWAP'; attemptId: string; slotKey: string }
   | { type: 'SQUAD_PICK_RANDOM' }
   | { type: 'SQUAD_NOMINATE'; playerId: string; openingBid?: number }
+  | { type: 'SQUAD_DIRECT_PURCHASE'; playerId: string }
   | { type: 'SQUAD_BID'; amount: number }
   | { type: 'SQUAD_PASS' }
   | { type: 'SQUAD_ASSIGN_LOT'; slotKey: string }

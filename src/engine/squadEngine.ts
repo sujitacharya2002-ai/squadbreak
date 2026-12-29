@@ -94,10 +94,12 @@ export function scoreSquad(
   const hotTeammateSlotIds = filled.filter(({ player }) => isHotTeammate(player, hotPlayer)).map(({ slotId }) => slotId);
   const hotTeammateCount = hotTeammateSlotIds.length;
   const basePoints = filled.reduce((sum, { player }) => sum + player.base_points, 0);
-  const powerBonusPoints = rules.powerCards.reduce(
-    (sum, power) => sum + (activatedIds.includes(power.id) ? power.bonusPoints : 0),
-    0
-  );
+  const liveStatuses = rules.powers(slots, activatedIds);
+  const powerBonusPoints = rules.powerCards.reduce((sum, power) => {
+    if (power.category !== 'BONUS') return sum;
+    const status = liveStatuses.find((s) => s.id === power.id);
+    return sum + (status?.state === 'ACTIVATED' ? power.bonusPoints : 0);
+  }, 0);
   const teammateBonusPoints = computeTeammateBonusPoints(hotTeammateCount);
   const points = basePoints + powerBonusPoints + teammateBonusPoints;
   const isValidLineup = rules.isValid(slots);

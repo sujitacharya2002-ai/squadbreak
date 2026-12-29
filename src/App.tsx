@@ -92,8 +92,8 @@ function ViewLoading() {
   );
 }
 
-const SQUADBREAK_LOGO = '/assets/aistudio/image_1c7f44a0.png';
-const SPLASH_LOGO = '/assets/squadbreak/splash-logo.webp';
+const SQUADBREAK_LOGO = '/assets/aistudio/image_4fc29623.png';
+const SPLASH_LOGO = '/assets/aistudio/image_4fc29623.png';
 const SPLASH_BACKDROP = '/assets/squadbreak/stadium-night.jpg';
 const STADIUM_BACKDROP = '/assets/squadbreak/stadium-night.jpg';
 const SPORT_SOCCER_IMG = '/assets/aistudio/image_11ceaed5.png';
@@ -521,22 +521,24 @@ export default function App() {
             className="px-0.5 py-0.5 min-h-0"
             left={
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <img
-                  src={SQUADBREAK_LOGO}
-                  alt={MULTIPLAYER_ONLY_LAUNCH ? 'SquadBreak Multiplayer' : 'SquadBreak'}
-                  referrerPolicy="no-referrer"
-                  className="sb-hub-logo h-11 sm:h-14 w-auto object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] shrink-0"
-                />
+                <div className="inline-flex flex-col items-center shrink-0">
+                  <img
+                    src={SQUADBREAK_LOGO}
+                    alt={MULTIPLAYER_ONLY_LAUNCH ? 'SquadBreak Multiplayer' : 'SquadBreak'}
+                    referrerPolicy="no-referrer"
+                    className="sb-hub-logo h-11 sm:h-14 w-auto object-contain -translate-x-[0.56%] -mt-1.5 -mb-2 sm:-mt-2 sm:-mb-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] shrink-0"
+                  />
+                  {MULTIPLAYER_ONLY_LAUNCH && (
+                    <span className="relative z-10 w-full text-center font-display text-[0.65rem] sm:text-xs font-extrabold uppercase tracking-[0.12em] leading-none text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                      Multiplayer
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-col min-w-0">
                   <h1 className="sb-hub-brand font-display sb-title-xl font-extrabold tracking-tight leading-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                     <span className="text-white">Squad</span>
                     <span className="text-[#38BDF8] drop-shadow-[0_0_12px_rgba(56,189,248,0.55)]">B</span>
                     <span className="text-[#EF4444] drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">reak</span>
-                    {MULTIPLAYER_ONLY_LAUNCH && (
-                      <span className="ml-2 font-mono text-[clamp(0.72rem,calc(1.4*var(--vw)),1.05rem)] font-extrabold uppercase tracking-[0.2em] text-amber-300 align-middle">
-                        Multiplayer
-                      </span>
-                    )}
                   </h1>
                 </div>
               </div>

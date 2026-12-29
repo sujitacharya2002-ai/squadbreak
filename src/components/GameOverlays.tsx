@@ -133,10 +133,10 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
       title={
         <div className="flex items-center gap-3.5 min-w-0">
           <img
-            src="/src/assets/images/squadbreak_logo_emblem_1797579188629.jpg"
-            alt="SquadBreak emblem"
+            src="/assets/aistudio/image_4fc29623.png"
+            alt="SquadBreak logo"
             referrerPolicy="no-referrer"
-            className="w-11 h-11 rounded-xl object-cover border border-blue-400/55 shrink-0"
+            className="h-12 w-auto object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
           />
           <div className="min-w-0">
             <div className="font-mono text-xs sm:text-sm font-semibold text-amber-300 truncate">

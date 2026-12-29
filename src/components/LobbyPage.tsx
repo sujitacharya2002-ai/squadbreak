@@ -34,7 +34,7 @@ import { CRICKET_LEAGUES, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
-import { getHubSport, type SharedSportModeId } from '../data/sportsConfig';
+import { type SharedSportModeId } from '../data/sportsConfig';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import {
   isBrowserFullscreenActive,
@@ -57,6 +57,17 @@ const MODE_CARDS = [
   { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
   { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/mode-trivia.jpg`, accent: 'trivia' },
 ] as const;
+
+/** Playful flag & trophy artwork for every soccer league (no official logos). */
+const SOCCER_LEAGUE_PHOTOS: Readonly<Partial<Record<LeagueName, string>>> = {
+  'World Cup': `${ART}/league-world-cup.jpg?v=2`,
+  'Premier League': `${ART}/league-premier-league.jpg?v=2`,
+  'Serie A': `${ART}/league-serie-a.jpg?v=2`,
+  'La Liga': `${ART}/league-la-liga.jpg?v=2`,
+  Bundesliga: `${ART}/league-bundesliga.jpg?v=2`,
+  'Ligue 1': `${ART}/league-ligue-1.jpg?v=2`,
+  'Champions League': `${ART}/league-champions-league.jpg?v=2`,
+};
 
 const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: string }> = [
   { tier: 'BRONZE', label: 'Bronze', color: '#F0A06A' },
@@ -166,12 +177,18 @@ const LeagueCard: React.FC<{
   photo: string;
   selected: boolean;
   disabled?: boolean;
+  locked?: boolean;
   onSelect?: () => void;
-}> = ({ name, photo, selected, disabled, onSelect }) => {
+}> = ({ name, photo, selected, disabled, locked, onSelect }) => {
   const content = (
     <>
       <img src={photo} alt="" />
       <strong>{name}</strong>
+      {locked && (
+        <span className="lob-league-lock" aria-label="Locked in this mode">
+          <Lock />
+        </span>
+      )}
     </>
   );
   return onSelect ? (
@@ -476,17 +493,15 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
               {GAME_MODE_LEAGUES.map((league) => {
                 const locked = lockedLeagues.includes(league.name);
                 return (
-                  <button
+                  <LeagueCard
                     key={league.name}
-                    type="button"
-                    className="lob-btn"
-                    aria-pressed={config.league === league.name}
+                    name={league.name}
+                    photo={SOCCER_LEAGUE_PHOTOS[league.name] ?? `${ART}/league-world-cup.jpg`}
+                    selected={config.league === league.name}
                     disabled={!isHost || locked}
-                    onClick={() => selectLeague(league.name)}
-                  >
-                    {league.name}
-                    {locked && <Lock aria-label="Locked in this mode" />}
-                  </button>
+                    locked={locked}
+                    onSelect={() => selectLeague(league.name)}
+                  />
                 );
               })}
             </div>
@@ -519,7 +534,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
           {(isBasketball || isNfl) && (
             <div className="lob-league-cards">
-              <LeagueCard name={getHubSport(config.sport).name} photo={`${ART}/league-${config.sport}.jpg`} selected />
+              <LeagueCard name={isBasketball ? 'NBA' : 'NFL'} photo={`${ART}/league-${config.sport}.jpg?v=2`} selected />
             </div>
           )}
 

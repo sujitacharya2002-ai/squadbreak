@@ -16,7 +16,7 @@ interface SquadPowerCardProps {
 const SquadPowerCard: React.FC<SquadPowerCardProps> = ({ sport, def, status, canUse, onClick }) => {
   const isBonus = def.category === 'BONUS';
   const isUsed = status.state === 'ACTIVATED';
-  const isReady = status.canActivate && canUse;
+  const isReady = !isBonus && status.canActivate && canUse;
   const progress = `${Math.min(status.current, status.target)}/${status.target}`;
   return (
     <PowerCardFace
@@ -24,7 +24,11 @@ const SquadPowerCard: React.FC<SquadPowerCardProps> = ({ sport, def, status, can
       {...sport.powerLooks[def.id]}
       runtimeStatus={isUsed ? (isBonus ? 'ACTIVE' : 'USED') : isReady ? 'READY' : 'UNAVAILABLE'}
       chip={isUsed ? (isBonus ? `+${def.bonusPoints}` : 'USED') : isReady ? 'USE' : progress}
-      tooltip={`${def.name}: ${def.requirementText}, ${def.rewardLabel}`}
+      tooltip={
+        isBonus
+          ? `${def.name}: ${def.requirementText}, ${def.rewardLabel} (automatic)`
+          : `${def.name}: ${def.requirementText}, ${def.rewardLabel}`
+      }
       matchPlayerAspect
       onClick={onClick}
     />
@@ -38,7 +42,7 @@ interface SquadPowerTrayProps {
   onOpen: (powerId: string) => void;
 }
 
-/** The eight power cards under the squad. */
+/** The power cards under the squad. */
 export const SquadPowerTray: React.FC<SquadPowerTrayProps> = ({ sport, statuses, canUse, onOpen }) => (
   <div className="sb-auction-power-scroll flex-1 min-w-0 h-full min-h-0">
     <div className="sb-auction-power-row flex flex-nowrap items-center">
@@ -74,8 +78,9 @@ interface SquadPowerModalProps {
 
 /** What a power card needs, what it gives, and the button to use it. */
 export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, status, canUse, onUse, onClose }) => {
+  const isBonus = def.category === 'BONUS';
   const isUsed = status.state === 'ACTIVATED';
-  const isReady = status.canActivate && canUse;
+  const isReady = !isBonus && status.canActivate && canUse;
   return (
     <Modal
       ariaLabel={def.name}
@@ -89,9 +94,11 @@ export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, st
           <Button variant="secondary" size="md" onClick={onClose}>
             Close
           </Button>
-          <Button variant="gold" size="md" disabled={!isReady} onClick={onUse}>
-            {isUsed ? 'Used' : def.category === 'TRADE' ? 'Choose a Legend' : `Add ${def.bonusPoints} points`}
-          </Button>
+          {!isBonus && (
+            <Button variant="gold" size="md" disabled={!isReady} onClick={onUse}>
+              {isUsed ? 'Used' : 'Choose a Legend'}
+            </Button>
+          )}
         </div>
       }
     >
@@ -103,7 +110,13 @@ export const SquadPowerModal: React.FC<SquadPowerModalProps> = ({ sport, def, st
           <p>{def.description}</p>
           <p className="font-display text-2xl font-black text-[#FDE047]">{def.rewardLabel}</p>
           <p className="font-bold text-white">
-            {isUsed ? 'You have used this card.' : `Progress: ${status.progressLabel.replace(' | ', ', ')}`}
+            {isBonus
+              ? isUsed
+                ? `Active automatically — +${def.bonusPoints} pts added while your squad qualifies.`
+                : `Activates automatically when met · Progress: ${status.progressLabel.replace(' | ', ', ')}`
+              : isUsed
+              ? 'You have used this card.'
+              : `Progress: ${status.progressLabel.replace(' | ', ', ')}`}
           </p>
         </div>
       </div>
