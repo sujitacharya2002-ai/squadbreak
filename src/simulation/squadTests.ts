@@ -420,7 +420,7 @@ function testLegendJoker(kind: Kind) {
 
 function testSnatch(kind: Kind) {
   const rules = SQUAD_RULES[kind];
-  const start = (mySquad: 'weaker' | 'equal') => {
+  const start = (mySquad: 'weaker' | 'equal', shielded = false) => {
     const game = setUp(kind, 'MYSTERY');
     const { match, ok, refused } = game;
     const mine = match.seatStates[0];
@@ -429,8 +429,14 @@ function testSnatch(kind: Kind) {
     const wanted = match.seatStates[1].slots[wantedSlot]!;
     wanted.base_points = 5;
     setGold(match, 0, mySquad === 'weaker' ? 0 : rules.slotIds.length);
+    mine.hotPlayerRevealed = false; // A lucky deal can reveal it at once
     refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
     mine.hotPlayerRevealed = true;
+    if (shielded) {
+      match.seatStates[1].hotPlayerRevealed = true;
+      ok(1, { type: 'SQUAD_SHIELD_SET', slotKey: wantedSlot });
+      refused(1, { type: 'SQUAD_SHIELD_SET', slotKey: wantedSlot });
+    }
     grantTwoAutoBonusPowers(match, 0);
     ok(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
     return { ...game, wanted, wantedSlot };
@@ -440,6 +446,12 @@ function testSnatch(kind: Kind) {
   assert.equal(missed.match.pendingSnatch, null, 'A weaker player cannot be given');
   assert.equal(missed.match.latestSnatchResult?.success, false);
   missed.refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
+
+  const blocked = start('equal', true);
+  assert.equal(blocked.match.pendingSnatch, null);
+  assert.equal(blocked.match.latestSnatchResult?.blockedByShield, true);
+  assert.equal(blocked.match.seatStates[1].slots[blocked.wantedSlot], blocked.wanted, 'The shielded player stays');
+  blocked.refused(0, { type: 'SQUAD_SNATCH', targetSeatIndex: 1 });
 
   const { match, ok, wanted } = start('equal');
   const pending = match.pendingSnatch!;
@@ -461,18 +473,27 @@ function testSnatch(kind: Kind) {
   assertNoCardTwice(late.match);
 }
 
-function testKnockout(kind: Kind) {
-  const { match, ok } = setUp(kind, 'MYSTERY');
-  match.seatStates[0].hotPlayerRevealed = true;
+/** Mystery only ends with a Final Whistle, and that needs three teammates and the hidden final objective. */
+function testMysteryFinish(kind: Kind) {
+  const { match, ok, refused } = setUp(kind, 'MYSTERY');
+  const me = match.seatStates[0];
+  me.mysteryFinalObjectiveId = 'HIGHRATE';
+  me.hotPlayerRevealed = true;
   setTeammates(match, 0, 4);
+  Object.values(me.slots).forEach((player) => (player!.base_points = 1));
+  assert.ok(!getSquadScore(match, 0).canFinishMatch);
+  refused(0, { type: 'SQUAD_CALL_FINISH' });
+
   grantFinishBonusPowers(match, 0);
   assert.ok(getSquadScore(match, 0).canFinishMatch);
   ok(0, { type: 'SQUAD_HOT_RUSH' });
-  const card = match.seatStates[0].hotRushCard!;
+  const card = me.hotRushCard!;
   const slotKey = SQUAD_RULES[kind]
-    .findSlots(match.seatStates[0].slots, card)
-    .sort((a, b) => match.seatStates[0].slots[a]!.base_points - match.seatStates[0].slots[b]!.base_points)[0];
+    .findSlots(me.slots, card)
+    .sort((a, b) => me.slots[a]!.base_points - me.slots[b]!.base_points)[0];
   ok(0, { type: 'SQUAD_HOT_RUSH_PLACE', slotKey });
+  assert.equal(match.status, 'PLAYING', 'A high score does not end the match by itself');
+  ok(0, { type: 'SQUAD_CALL_FINISH' });
   assert.equal(match.status, 'ENDED');
   assert.equal(match.winnerSeatIndex, 0);
 }
@@ -489,7 +510,10 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
 
   if (mystery?.hotRush.card) return send({ type: 'SQUAD_HOT_RUSH_PLACE', slotKey: weakest(mystery.hotRush.card) });
   if (mystery?.snatch.pending) {
-    const { attemptId, compatibleGiveSlotIds } = mystery.snatch.pending;
+    const { attemptId, compatibleGiveSlotIds, phase, targetCandidates } = mystery.snatch.pending;
+    if (phase === 'PICK_TARGET') {
+      return send({ type: 'SQUAD_SNATCH_PICK_TARGET', attemptId, targetSlotKey: targetCandidates![0].slotKey });
+    }
     return send({ type: 'SQUAD_SNATCH_SWAP', attemptId, slotKey: compatibleGiveSlotIds[0] });
   }
   if (typeof mystery?.busySeatIndex === 'number') return;
@@ -506,6 +530,7 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
       const card = mystery.drawnCard;
       return send(helps(card) ? { type: 'SQUAD_PLACE_DRAWN', slotKey: weakest(card) } : { type: 'SQUAD_THROW_DRAWN' });
     }
+    if (match.myScore.canFinishMatch) return send({ type: 'SQUAD_CALL_FINISH' });
     if (mystery.hotRush.canTrigger) return send({ type: 'SQUAD_HOT_RUSH' });
     if (mystery.snatch.canActivate) {
       const rival = match.seatSummaries.find((s) => s.seatIndex !== me)!;
@@ -657,7 +682,7 @@ for (const kind of KINDS) {
   testHotRush(kind);
   testLegendJoker(kind);
   testSnatch(kind);
-  testKnockout(kind);
+  testMysteryFinish(kind);
 }
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 for (const kind of KINDS) {

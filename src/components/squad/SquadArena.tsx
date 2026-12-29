@@ -591,15 +591,15 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                     meta={`${stepsDone}/4`}
                     bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
                   >
-                    <ArenaMeter label="1. Random Squad" done progress={1} value="DONE" />
+                    <ArenaMeter label="1. Squad" done progress={1} value="DONE" />
                     <ArenaMeter
-                      label="2. Reveal (5 Gold+)"
+                      label="2. 5 Gold+"
                       done={match.myHotPlayerRevealed}
                       progress={match.myHotPlayerRevealed ? 1 : Math.min(1, mystery.goldPlusCount / GOLD_TO_REVEAL)}
                       value={match.myHotPlayerRevealed ? 'DONE' : `${mystery.goldPlusCount}/${GOLD_TO_REVEAL}`}
                     />
                     <ArenaMeter
-                      label="3. 3 Hot Teammates"
+                      label="3. Teammates"
                       done={match.myHotPlayerRevealed && myScore.hotRequirementMet}
                       progress={match.myHotPlayerRevealed ? Math.min(1, myScore.hotTeammateCount / match.requiredHotTeammates) : 0}
                       value={
@@ -617,7 +617,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                       className="space-y-1"
                     >
                       <ArenaMeter
-                        label={mObj?.revealed ? `4. ${mObj.name}` : '4. Final Objective'}
+                        label={mObj?.revealed ? `4. ${mObj.name}` : '4. Final goal'}
                         done={Boolean(mObj?.passed)}
                         progress={mObj?.revealed ? Math.min(1, mObj.current / Math.max(1, mObj.target)) : 0}
                         value={

@@ -61,7 +61,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <WhistleIcon color="#2EE8B5" />,
     title: 'Blow the final whistle',
-    text: `Reach ${MYSTERY.winningPointsTarget}+ points (before victory bonus) with ${TEAMMATES} teammates, or win at once with ${MYSTERY.koThreshold} KO.`,
+    text: `Your ${TEAMMATES} teammates show your final goal. Finish it, then end the match for ${MYSTERY.callerBonus} bonus points.`,
   },
 ];
 

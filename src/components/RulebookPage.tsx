@@ -112,12 +112,12 @@ const MODES: Record<
       {
         icon: <WhistleIcon color={GREEN} />,
         title: 'Blow the final whistle',
-        text: `Reach ${MYSTERY.winningPointsTarget}+ points (before victory bonus), ${MYSTERY.goldPlusToReveal} top cards, and ${TEAMMATES} teammates.`,
+        text: `Your ${TEAMMATES} teammates show your final goal. Finish it, then end the match for ${MYSTERY.callerBonus} bonus points.`,
       },
       {
         icon: <Trophy color={YELLOW} />,
-        title: 'Or win by knockout',
-        text: `Reach ${MYSTERY.koThreshold} points (before victory bonus) and the match ends at once.`,
+        title: 'Avoid the penalties',
+        text: `If a rival ends the match, you lose ${MYSTERY.unrevealedHotPlayerPenalty} points with a hidden Hot Player, or ${MYSTERY.missingTeammatesPenalty} with fewer than ${TEAMMATES} teammates.`,
       },
     ],
   },

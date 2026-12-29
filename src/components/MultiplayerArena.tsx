@@ -1137,15 +1137,15 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         meta={`${mysteryStepsCompleted}/4`}
         bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
       >
-        <ArenaMeter label="1. Random Squad" done progress={1} value="DONE" />
+        <ArenaMeter label="1. Squad" done progress={1} value="DONE" />
         <ArenaMeter
-          label="2. Reveal (5 Gold+)"
+          label="2. 5 Gold+"
           done={Boolean(sm.myHotPlayerRevealed)}
           progress={sm.myHotPlayerRevealed ? 1 : Math.min(1, myLiveScore.metrics.goldOrHigherCount / 5)}
           value={sm.myHotPlayerRevealed ? 'DONE' : `${myLiveScore.metrics.goldOrHigherCount}/5`}
         />
         <ArenaMeter
-          label="3. 3 Hot Teammates"
+          label="3. Teammates"
           done={Boolean(sm.myHotPlayerRevealed && myLiveScore.metrics.specialTeammatesCount >= 3)}
           progress={
             sm.myHotPlayerRevealed
@@ -1167,7 +1167,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           className="space-y-1"
         >
           <ArenaMeter
-            label={mysteryObj?.revealed ? `4. ${mysteryObj.name}` : '4. Final Objective'}
+            label={mysteryObj?.revealed ? `4. ${mysteryObj.name}` : '4. Final goal'}
             done={Boolean(mysteryObj?.passed)}
             progress={
               mysteryObj?.revealed
