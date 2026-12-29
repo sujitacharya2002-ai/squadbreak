@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CricketLeagueId } from '../data/cricketConfig.ts';
+import type { CricketFormat, CricketFormatStats } from '../types/cricketRanking.ts';
 
 /**
  * Server-only reader for the locally synced Cricsheet + Hugging Face
@@ -28,6 +29,7 @@ export interface CricketDbPlayerRecord {
   legalBallsBowled: number;
   runsConceded: number;
   economy: number;
+  formatStats?: Partial<Record<CricketFormat, CricketFormatStats>>;
 }
 
 interface CricketDbPayload {
@@ -190,4 +192,14 @@ export function getCricketLocalPlayerRecords(idRaw: string): CricketDbPlayerReco
       (p.cricsheetId && p.cricsheetId.toLowerCase() === clean) ||
       (p.keyCricinfo && p.keyCricinfo.toLowerCase() === clean)
   );
+}
+
+export function getAllCricketLocalDbRecords(): {
+  available: boolean;
+  generatedAt: string | null;
+  players: CricketDbPlayerRecord[];
+} {
+  const db = loadDb();
+  if (!db) return { available: false, generatedAt: null, players: [] };
+  return { available: true, generatedAt: db.generatedAt, players: db.players };
 }

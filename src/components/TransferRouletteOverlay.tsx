@@ -26,6 +26,7 @@ interface TransferRouletteOverlayProps {
   hasLiveAuction: boolean;
   submitting?: boolean;
   onConfirmSigning: (sessionId: string, athleteId: string, slotKey: string) => void;
+  onSkip: (sessionId: string) => void;
   onMinimize: () => void;
 }
 
@@ -42,6 +43,7 @@ export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = (
   hasLiveAuction,
   submitting = false,
   onConfirmSigning,
+  onSkip,
   onMinimize,
 }) => {
   const positionLabel = usePositionLabel();
@@ -176,6 +178,20 @@ export const TransferRouletteOverlay: React.FC<TransferRouletteOverlayProps> = (
           )}
         </React.Fragment>
       ))}
+      {revealed && (
+        <AbilityActions>
+          <button
+            type="button"
+            className="abl-btn abl-btn--dark"
+            disabled={submitting}
+            title="Skip all 3 players and keep your squad. The 200 coins are not refunded."
+            aria-label="Skip all 3 players and keep your squad. The 200 coins are not refunded."
+            onClick={() => onSkip(session.sessionId)}
+          >
+            SKIP
+          </button>
+        </AbilityActions>
+      )}
     </AbilityStage>
   );
 };

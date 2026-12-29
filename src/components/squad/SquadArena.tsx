@@ -1019,6 +1019,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             isTeammate={isTeammate}
             onMinimize={() => setRouletteMinimized(true)}
             onPick={setRoulettePick}
+            onSkip={() => {
+              playCardDiscard(soundEnabled);
+              act({ type: 'SQUAD_ROULETTE_SKIP', sessionId: auction.rouletteSessionId! });
+              setRoulettePick(null);
+              setRouletteMinimized(false);
+            }}
           />
         )}
 

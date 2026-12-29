@@ -3394,6 +3394,40 @@ export class MultiplayerRoomManager {
     return null;
   }
 
+  private handleAuctionTransferRouletteSkip(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    msg: Extract<ClientWsMessage, { type: 'AUCTION_TRANSFER_ROULETTE_SKIP' }>
+  ): string | null {
+    const auc = match.auctionData;
+    if (!auc) return 'Auction state unavailable.';
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return 'Invalid player seat.';
+    const session = sm.transferRouletteSession;
+    if (!session || session.sessionId !== msg.sessionId) {
+      return 'No active Transfer Roulette selection found.';
+    }
+
+    // Return all 3 offered players to the available pool; coins stay deducted and Roulette stays used.
+    for (const opt of session.options) {
+      this.returnCardToAuctionAvailablePool(auc, opt);
+    }
+
+    sm.transferRouletteSession = null;
+
+    this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_TRANSFER_ROULETTE_SKIP', {
+      sessionId: session.sessionId,
+      optionIds: session.options.map((c) => c.athleteId),
+    });
+    match.logs.unshift(`Transfer Roulette: ${actorName} skipped all 3 options.`);
+    match.logs = match.logs.slice(0, 14);
+
+    this.evaluateAuctionBankruptcyForSeat(room, match, seatIndex, false);
+    return null;
+  }
+
   private resolveBotTransferRouletteSession(
     room: InternalRoom,
     match: InternalSoccerMatch,
@@ -3448,7 +3482,13 @@ export class MultiplayerRoomManager {
       }
     }
 
-    if (!bestChoice) return false;
+    if (!bestChoice) {
+      const skipErr = this.handleAuctionTransferRouletteSkip(room, match, seatIndex, botName, {
+        type: 'AUCTION_TRANSFER_ROULETTE_SKIP',
+        sessionId: session.sessionId,
+      });
+      return !skipErr;
+    }
     const err = this.handleAuctionTransferRouletteConfirm(room, match, seatIndex, botName, {
       type: 'AUCTION_TRANSFER_ROULETTE_CONFIRM',
       sessionId: session.sessionId,
@@ -4821,6 +4861,10 @@ export class MultiplayerRoomManager {
 
       if (msg.type === 'AUCTION_TRANSFER_ROULETTE_CONFIRM') {
         return this.handleAuctionTransferRouletteConfirm(room, match, seatIndex, actorName, msg);
+      }
+
+      if (msg.type === 'AUCTION_TRANSFER_ROULETTE_SKIP') {
+        return this.handleAuctionTransferRouletteSkip(room, match, seatIndex, actorName, msg);
       }
 
       if (msg.type === 'AUCTION_NOMINATE_PLAYER') {

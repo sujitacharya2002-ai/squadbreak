@@ -26,6 +26,18 @@ import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
 import { getCricketTriviaPool, getCricketTriviaQuestionById } from '../server/cricketTriviaQuestionBank.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import { isTriviaAnswerCorrect, pickTriviaQuestion } from '../server/triviaQuestions.ts';
+import {
+  CRICKET_BASE_ROLE_WEIGHTS,
+  CRICKET_FORMATS,
+  CRICKET_LEGEND_MIN_SCORE,
+  CRICKET_LEGEND_WEIGHTS,
+  CRICKET_ROLE_LIST,
+  classifyActiveRarity,
+  computeCricketRankings,
+  evaluateCricketLegend,
+  getFormatRoleWeights,
+} from '../engine/cricketRankingEngine.ts';
+import { buildBaselineCricketStatsInputs } from '../server/cricketStatsBaseline.ts';
 
 const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'ATK'];
 const MAX_MANAGERS = 5;
@@ -391,6 +403,117 @@ function testTriviaMatches() {
   mock.timers.reset();
 }
 
+function testCricketRankingSystem() {
+  // 1. Exact base role weights & legend weights sum to 1.00
+  for (const role of CRICKET_ROLE_LIST) {
+    const sum = Object.values(CRICKET_BASE_ROLE_WEIGHTS[role]).reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(sum - 1) < 1e-6, `${role} base weights sum to ${sum}`);
+    for (const fmt of CRICKET_FORMATS) {
+      const fSum = Object.values(getFormatRoleWeights(fmt, role)).reduce((a, b) => a + b, 0);
+      assert.ok(Math.abs(fSum - 1) < 1e-3, `${fmt} ${role} weights sum to ${fSum}`);
+    }
+  }
+  const legSum = Object.values(CRICKET_LEGEND_WEIGHTS).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(legSum - 1) < 1e-6, `Legend weights sum to ${legSum}`);
+
+  // 2. Format specialization: Test weights battingAvg > strikeRate; T20I/IPL emphasize strikeRate & economy
+  const testBat = getFormatRoleWeights('TEST', 'BAT');
+  const t20Bat = getFormatRoleWeights('T20I', 'BAT');
+  const iplBat = getFormatRoleWeights('IPL', 'BAT');
+  assert.ok(testBat.battingAvg > testBat.strikeRate);
+  assert.ok(t20Bat.strikeRate > testBat.strikeRate);
+  assert.ok(iplBat.strikeRate > t20Bat.battingAvg);
+  const testBowl = getFormatRoleWeights('TEST', 'BOWL');
+  const iplBowl = getFormatRoleWeights('IPL', 'BOWL');
+  assert.ok(iplBowl.economy > testBowl.economy);
+
+  // 3. Exact rarity bands & points (0-59 Bronze 1pt, 60-74 Silver 3pt, 75-84 Gold 5pt, 85-100 Elite 7pt)
+  assert.deepEqual(classifyActiveRarity(0), { rarity: 'BRONZE', points: 1 });
+  assert.deepEqual(classifyActiveRarity(59), { rarity: 'BRONZE', points: 1 });
+  assert.deepEqual(classifyActiveRarity(60), { rarity: 'SILVER', points: 3 });
+  assert.deepEqual(classifyActiveRarity(74), { rarity: 'SILVER', points: 3 });
+  assert.deepEqual(classifyActiveRarity(75), { rarity: 'GOLD', points: 5 });
+  assert.deepEqual(classifyActiveRarity(84), { rarity: 'GOLD', points: 5 });
+  assert.deepEqual(classifyActiveRarity(85), { rarity: 'ELITE', points: 7 });
+  assert.deepEqual(classifyActiveRarity(100), { rarity: 'ELITE', points: 7 });
+
+  // 4. Legend gating: active players can never qualify, weak retired players stay below Legend threshold
+  assert.equal(
+    evaluateCricketLegend(false, {
+      careerPerformance: 99,
+      peakPerformance: 99,
+      longevity: 99,
+      majorTournamentPerformance: 99,
+      historicalAchievements: 99,
+    }).eligible,
+    false
+  );
+  const weakRetired = evaluateCricketLegend(true, {
+    careerPerformance: 55,
+    peakPerformance: 60,
+    longevity: 50,
+    majorTournamentPerformance: 45,
+    historicalAchievements: 40,
+  });
+  assert.equal(weakRetired.eligible, false);
+  assert.ok(weakRetired.overallLegendScore < CRICKET_LEGEND_MIN_SCORE);
+
+  // 5. Full calibrated distribution check across International & IPL
+  const inputs = buildBaselineCricketStatsInputs();
+  const snapshot = computeCricketRankings(inputs, 'baseline-profile');
+  assert.equal(snapshot.report.totalPlayers, inputs.length);
+  for (const league of ['INTERNATIONAL', 'IPL'] as const) {
+    const dist = snapshot.report.distributions[league];
+    const readiness = snapshot.report.modeReadiness[league];
+    assert.ok(readiness.eliteRoleMinimumsMet, `${league} Elite role warning: ${readiness.warnings.join('; ')}`);
+    assert.ok(readiness.goldPoolSufficient, `${league} Gold pool warning: ${readiness.warnings.join('; ')}`);
+    assert.ok(readiness.silverPoolSufficient, `${league} Silver pool warning: ${readiness.warnings.join('; ')}`);
+    assert.ok(readiness.bronzePoolSufficient, `${league} Bronze pool warning: ${readiness.warnings.join('; ')}`);
+    console.log(`  ${league} calibrated distribution:`, dist.counts, dist.activePercentages);
+  }
+  // Ensure every single Bronze cricket card in match engine scores 1 pt (not 2)
+  for (const league of ['International', 'IPL'] as const) {
+    for (const card of CRICKET_MATCH_CARDS[league]) {
+      if (card.tier === 'BRONZE') assert.equal(card.points, 1, `${card.name} bronze points`);
+    }
+  }
+  // 6. Small sample shrinkage: a 1-match debutant with monster average cannot outrank a qualified star
+  const peerInputs = inputs.filter((p) => !p.retired && p.league === 'IPL' && p.role === 'BAT');
+  const debutant = {
+    ...peerInputs[0],
+    id: 'test-debut-fluke',
+    name: 'One Match Wonder',
+    formatStats: {
+      IPL: {
+        ...peerInputs[0].formatStats.IPL!,
+        matches: 1,
+        innings: 1,
+        runs: 110,
+        battingAvg: 110,
+        strikeRate: 220,
+        runsPerInnings: 110,
+        consistencyScore: 99,
+        recentFormScore: 99,
+        yearsActive: 1,
+      },
+    },
+  };
+  const shrunkSnap = computeCricketRankings([...peerInputs, debutant], 'baseline-profile');
+  const wonder = shrunkSnap.players.find((p) => p.id === 'test-debut-fluke')!;
+  const qualifiedTop = shrunkSnap.players
+    .filter((p) => p.id !== 'test-debut-fluke' && p.formatRatings.IPL?.qualified)
+    .sort((a, b) => b.overallRating - a.overallRating)[0];
+  assert.ok(
+    (wonder.formatRatings.IPL?.sampleReliability ?? 1) < 0.55,
+    `Debutant reliability too high: ${wonder.formatRatings.IPL?.sampleReliability}`
+  );
+  assert.ok(
+    wonder.overallRating < qualifiedTop.overallRating,
+    `Small-sample debutant (${wonder.overallRating}) should not beat qualified top bat (${qualifiedTop.overallRating})`
+  );
+}
+
+testCricketRankingSystem();
 testPlayerList();
 testTriviaAnswers();
 testTriviaMatches();

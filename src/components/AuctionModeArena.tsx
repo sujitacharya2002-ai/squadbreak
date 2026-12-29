@@ -65,7 +65,7 @@ import {
   subscribeBrowserFullscreen,
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
-import { playCardDraw, playCardPlace } from '../utils/soundFx';
+import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
 import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
@@ -1137,6 +1137,17 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       sessionId,
       athleteId,
       slotKey,
+    });
+  };
+
+  const handleSkipTransferRoulette = (sessionId: string) => {
+    if (!activeRouletteSession || rouletteSubmitting) return;
+    playCardDiscard(settings.soundEnabled);
+    setRouletteSubmitting(true);
+    setRouletteMinimized(false);
+    sendWs({
+      type: 'AUCTION_TRANSFER_ROULETTE_SKIP',
+      sessionId,
     });
   };
 
@@ -2461,6 +2472,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             hasLiveAuction={Boolean(activeLot)}
             submitting={rouletteSubmitting}
             onConfirmSigning={handleConfirmTransferRoulette}
+            onSkip={handleSkipTransferRoulette}
             onMinimize={() => setRouletteMinimized(true)}
           />
         )}

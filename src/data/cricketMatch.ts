@@ -51,10 +51,10 @@ export function getPositionLabel(position: Position, cricket: boolean): string {
   return position === 'ATK' ? 'ATT' : position;
 }
 
-/** Stand-in ratings that keep cards in rank order for the bots. They are never shown. */
-const RANK_ORDER = { LEGEND: 95, ELITE: 88, GOLD: 82, SILVER: 74, BRONZE: 64 } as const;
+/** Stand-in ratings that keep cards in rank order for the bots until backend rankings run. They are never shown. */
+const RANK_ORDER = { LEGEND: 95, ELITE: 88, GOLD: 82, SILVER: 74, BRONZE: 52 } as const;
 const ENGINE_TIER = { LEGEND: 'LEGEND', ELITE: 'GOLDEN', GOLD: 'GOLDEN', SILVER: 'SILVER', BRONZE: 'BRONZE' } as const;
-const ENGINE_POINTS = { LEGEND: 10, ELITE: 7, GOLD: 5, SILVER: 3, BRONZE: 2 } as const;
+const ENGINE_POINTS = { LEGEND: 10, ELITE: 7, GOLD: 5, SILVER: 3, BRONZE: 1 } as const;
 
 const playerByAthleteId = new Map<string, CricketCatalogPlayer>();
 
@@ -101,6 +101,48 @@ export const CRICKET_MATCH_LEGENDS = {
   International: cardsOf('International', true),
   IPL: cardsOf('IPL', true),
 };
+
+/**
+ * Applies backend-calculated ratings and rarities to active cricket match cards.
+ * Keeps Legend classifications locked and never exposes numeric ratings on card UI.
+ */
+export function applyComputedCricketRankings(
+  updates: ReadonlyArray<{
+    id: string;
+    overallRating: number;
+    rarity: 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
+    points: 1 | 3 | 5 | 7 | 10;
+  }>
+): number {
+  const byId = new Map(updates.map((u) => [u.id, u]));
+  let updated = 0;
+
+  for (const card of matchCards) {
+    const u = byId.get(card.athleteId);
+    if (!u) continue;
+    // Never downgrade or alter an established Legend card during active ranking refreshes.
+    if (card.tier === 'LEGEND' || u.rarity === 'LEGEND') {
+      card.fifaRating = Math.max(85, Math.min(100, Math.round(u.overallRating)));
+      continue;
+    }
+    card.fifaRating = Math.max(0, Math.min(100, Math.round(u.overallRating)));
+    card.tier = ENGINE_TIER[u.rarity];
+    card.points = ENGINE_POINTS[u.rarity];
+    card.stats = [card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating];
+
+    const catalogPlayer = playerByAthleteId.get(card.athleteId);
+    if (catalogPlayer && catalogPlayer.tier !== 'LEGEND') {
+      playerByAthleteId.set(card.athleteId, {
+        ...catalogPlayer,
+        tier: u.rarity,
+        tierPoints: u.points as 1 | 3 | 5 | 7,
+      });
+    }
+    updated += 1;
+  }
+
+  return updated;
+}
 
 /** The cricket player on a match card, or null for a soccer card. */
 export function getCricketPlayer(card: PlayerCard): CricketCatalogPlayer | null {
