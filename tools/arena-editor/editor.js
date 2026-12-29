@@ -192,7 +192,11 @@ const buttons = () => {
 /* ---------- Changing the design ---------- */
 const keep = () => {
   try { localStorage.setItem(DRAFT, JSON.stringify(design)); } catch { /* works without a draft */ }
+  saveSoon();
 };
+/* Every change saves itself a moment later, so that nothing depends on the button. */
+let soon = 0;
+const saveSoon = () => { clearTimeout(soon); soon = setTimeout(save, 1200); };
 const tidy = (e) => {
   for (const k of ['x', 'y', 'w', 'h']) { if (e[k] !== undefined) e[k] = Math.round(e[k] * 100) / 100; if (!e[k]) delete e[k]; }
   if (e.size !== undefined) e.size = Math.round(e.size * 1000) / 1000;
@@ -209,7 +213,7 @@ const remember = (key) => {
   future = [];
   touched = true;
   $('design-text').hidden = true;
-  say('Not saved yet.');
+  say('Saving soon.');
 };
 const change = (key, fn, redraw = true) => {
   remember(key);
@@ -231,7 +235,7 @@ const step = (from, to) => {
   last = { key: '', at: 0 };
   touched = true;
   $('design-text').hidden = true;
-  say('Not saved yet.');
+  say('Saving soon.');
   paint(); keep(); controls();
 };
 const limit = (n, most) => Math.max(-most, Math.min(most, n));
@@ -353,6 +357,7 @@ const self_claude = () => window.claude;
 let queue = Promise.resolve();
 const save = () => {
   const text = JSON.stringify(design);
+  clearTimeout(soon);
   $('save').disabled = true;
   say('Saving');
   queue = queue.then(async () => {
@@ -361,7 +366,8 @@ const save = () => {
       if (!db) throw new Error('storage is not available');
       const done = await Promise.race([db.doc(SAVED).set({ design: text, savedAt: new Date().toISOString() }).then(() => true), wait(15000)]);
       if (!done) throw new Error('no answer');
-      say(JSON.stringify(design) === text ? 'Saved. Write "done" in the thread to put this design in the game.' : 'Saved, but you changed something after that. Save again.');
+      try { localStorage.setItem(`${DRAFT}-saved`, text); } catch { /* it only saves once more next time */ }
+      if (JSON.stringify(design) === text) say('Saved. Write "done" in the thread to put this design in the game.');
     } catch (error) {
       store = null;
       $('design-text').value = text;
@@ -398,6 +404,10 @@ const start = (state) => {
   if (state?.design || draft) { design = clean(state?.design ?? draft); touched = true; }
   if (state) { mode = MODES.some(([m]) => m === state.mode) ? state.mode : mode; size = SCREEN[state.size] ? state.size : size; picked = part(state.picked) ? state.picked : picked; everywhere = state.everywhere !== false; $(everywhere ? 'scope-all' : 'scope-one').checked = true; }
   show();
+  let savedHere = '';
+  try { savedHere = localStorage.getItem(`${DRAFT}-saved`); } catch { /* no draft either */ }
+  // Changes from an earlier visit that never reached the storage
+  if (touched && JSON.stringify(design) !== savedHere) save();
   // A design saved from another device shows only where nothing was changed yet
   getStore().then((db) => db?.doc(SAVED).get()).then((saved) => {
     const text = saved?.exists && saved.data().design;
