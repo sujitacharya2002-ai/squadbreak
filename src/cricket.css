@@ -135,22 +135,41 @@
   writing-mode: vertical-rl;
   rotate: 180deg;
 }
+/* Where each line of cards sits in a match, from the arena editor */
+.sb-pitch-stage .cric-zone:nth-child(1) > div {
+  scale: 1.032;
+  translate: calc(-0.38 * var(--vw)) calc(0.76 * var(--vh));
+}
+.sb-pitch-stage .cric-zone:nth-child(2) > div {
+  scale: 1.101;
+  translate: calc(-0.67 * var(--vw)) calc(-0.25 * var(--vh));
+}
+.sb-pitch-stage .cric-zone:nth-child(3) > div {
+  scale: 1.012;
+  translate: 0 calc(-0.93 * var(--vh));
+}
+/* Small, in the top right corner of the ground */
 .sb-pitch-stage .cric-formation-tag.cric-formation-tag {
-  top: 1.6%;
+  top: 4.9%;
+  right: 3.4%;
   bottom: auto;
-  left: calc(clamp(17px, calc(1.9 * var(--vw)), 26px) + 6px);
-  max-width: 15%;
-  padding: 5px 7px;
-  font-size: clamp(10px, calc(1.05 * var(--vw)), 15px);
+  left: auto;
+  max-width: 10.5%;
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-size: clamp(8.5px, calc(0.68 * var(--vw)), 10px);
   line-height: 1.1;
 }
+.sb-auction-arena--bid .sb-pitch-stage .cric-formation-tag.cric-formation-tag {
+  right: 1.6%;
+}
 .sb-pitch-stage .cric-formation-tag.sb-auction-formation-tag--below-banner {
-  top: calc(1.6% + 44px);
+  top: calc(4.9% + 44px);
 }
 .cric-formation-tag span {
   display: block;
-  margin-top: 4px;
-  font-size: 11px;
+  margin-top: 2px;
+  font-size: 1em;
 }
 .cric-formation-tag [data-full='true'] {
   color: #fde047;
