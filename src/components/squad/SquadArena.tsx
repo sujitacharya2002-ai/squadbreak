@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
+import { getMysteryStep } from '../../config/mysteryObjectives';
 import { MODE_SCORING_RULES } from '../../config/rulesConfig';
 import { getShowcaseCards } from '../../data/showcaseCards';
 import { isHotTeammate } from '../../engine/squadEngine';
@@ -29,6 +30,7 @@ import { isBrowserFullscreenSupported } from '../../utils/gameSettings';
 import { getSeriesRematchLabel } from '../../utils/series';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundFx';
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
+import { MysteryObjectives } from '../MysteryObjectives';
 import { WhistleIcon } from '../ArenaVisuals';
 import { BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
@@ -333,6 +335,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   );
   const hotCard = match.myHotPlayer ? sport.toTradingCard(match.myHotPlayer) : null;
   const canFinish = myScore.canFinishMatch && !isEnded;
+  const mysteryStep = getMysteryStep({
+    hotPlayerRevealed: match.myHotPlayerRevealed,
+    goldPlusCount: mystery?.goldPlusCount ?? 0,
+    hotTeammateCount: myScore.hotTeammateCount,
+    finalObjective: mystery?.finalObjective ?? null,
+  });
   const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
 
   const buzzer = isEnded ? (
@@ -378,9 +386,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         canFinish
           ? 'End the match now and win (+20 PTS)'
           : mystery
-          ? mystery.finalObjective?.revealed
-            ? `Complete ${mystery.finalObjective.name}: ${mystery.finalObjective.requirement}`
-            : 'Reveal Hot Player & collect 3 Hot Teammates to unlock your Final Objective'
+          ? `${mysteryStep.title} first`
           : `Needs ${match.targetScore} points and ${match.requiredHotTeammates} Hot Player teammates`
       }
       className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -406,11 +412,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         {canFinish
           ? `CALL NOW · +${auction ? MODE_SCORING_RULES.AUCTION.callerBonus : MODE_SCORING_RULES.MYSTERY.callerBonus}P`
           : mystery
-          ? !match.myHotPlayerRevealed
-            ? `${mystery.goldPlusCount}/${GOLD_TO_REVEAL} GOLD+`
-            : mystery.finalObjective?.revealed
-            ? `${mystery.finalObjective.name}: ${mystery.finalObjective.current}/${mystery.finalObjective.target}`
-            : `${myScore.hotTeammateCount}/${match.requiredHotTeammates} HOT TM`
+          ? mysteryStep.shortLabel
           : `${myScore.totalScore}/${match.targetScore} PTS · ${
               match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : `0/${GOLD_TO_REVEAL} GOLD+`
             }`}
@@ -578,72 +580,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             </div>
 
             {mystery ? (
-              (() => {
-                const mObj = mystery.finalObjective;
-                const stepsDone =
-                  1 +
-                  (match.myHotPlayerRevealed ? 1 : 0) +
-                  (match.myHotPlayerRevealed && myScore.hotRequirementMet ? 1 : 0) +
-                  (mObj?.passed ? 1 : 0);
-                return (
-                  <ArenaPanel
-                    title="OBJECTIVES"
-                    meta={`${stepsDone}/4`}
-                    bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
-                  >
-                    <ArenaMeter label="1. Squad" done progress={1} value="DONE" />
-                    <ArenaMeter
-                      label="2. 5 Gold+"
-                      done={match.myHotPlayerRevealed}
-                      progress={match.myHotPlayerRevealed ? 1 : Math.min(1, mystery.goldPlusCount / GOLD_TO_REVEAL)}
-                      value={match.myHotPlayerRevealed ? 'DONE' : `${mystery.goldPlusCount}/${GOLD_TO_REVEAL}`}
-                    />
-                    <ArenaMeter
-                      label="3. Teammates"
-                      done={match.myHotPlayerRevealed && myScore.hotRequirementMet}
-                      progress={match.myHotPlayerRevealed ? Math.min(1, myScore.hotTeammateCount / match.requiredHotTeammates) : 0}
-                      value={
-                        !match.myHotPlayerRevealed ? (
-                          <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
-                        ) : myScore.hotRequirementMet ? (
-                          'DONE'
-                        ) : (
-                          `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`
-                        )
-                      }
-                    />
-                    <div
-                      title={mObj?.revealed ? `${mObj.name} (${mObj.difficulty}): ${mObj.requirement}` : 'Collect 3 Hot Teammates to reveal your Final Objective'}
-                      className="space-y-1"
-                    >
-                      <ArenaMeter
-                        label={mObj?.revealed ? `4. ${mObj.name}` : '4. Final goal'}
-                        done={Boolean(mObj?.passed)}
-                        progress={mObj?.revealed ? Math.min(1, mObj.current / Math.max(1, mObj.target)) : 0}
-                        value={
-                          !mObj?.revealed ? (
-                            <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
-                          ) : mObj.passed ? (
-                            'DONE'
-                          ) : (
-                            `${mObj.current}/${mObj.target}`
-                          )
-                        }
-                      />
-                      {mObj?.revealed && (
-                        <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] leading-tight text-sky-200/85">
-                          <span className="truncate">{mObj.requirement}</span>
-                          <span className="shrink-0 font-mono font-bold uppercase text-amber-300">{mObj.difficulty}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/80">
-                      <span>No Reveal: -20P</span>
-                      <span>&lt;3 TM: -10P</span>
-                    </div>
-                  </ArenaPanel>
-                );
-              })()
+              <MysteryObjectives step={mysteryStep} finalObjective={mystery.finalObjective} />
             ) : (
               <ArenaPanel
                 title="OBJECTIVES"

@@ -118,7 +118,9 @@ import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
+import { getMysteryStep } from '../config/mysteryObjectives';
 import { MODE_SCORING_RULES } from '../config/rulesConfig';
+import { MysteryObjectives } from './MysteryObjectives';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
@@ -173,12 +175,6 @@ async function copyShareUrl(code: string): Promise<boolean> {
     return false;
   }
 }
-
-const MYSTERY_OBJECTIVE_LABELS: Record<string, string> = {
-  GOLD_OR_HIGHER: 'Gold+ cards',
-  MIN_TOTAL_POINTS: 'Points',
-  SPECIAL_TEAMMATES: 'Teammates',
-};
 
 /** The live match, for every sport and mode. */
 export const MultiplayerArena: React.FC<MultiplayerArenaProps> = (props) => {
@@ -1124,83 +1120,15 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     });
 
     const mysteryObj = sm.myMysteryObjective ?? null;
-    const mysteryStepsCompleted = isMysteryMode
-      ? 1 +
-        (sm.myHotPlayerRevealed ? 1 : 0) +
-        (sm.myHotPlayerRevealed && myLiveScore.metrics.specialTeammatesCount >= 3 ? 1 : 0) +
-        (mysteryObj?.passed ? 1 : 0)
-      : 0;
+    const mysteryStep = getMysteryStep({
+      hotPlayerRevealed: Boolean(sm.myHotPlayerRevealed),
+      goldPlusCount: myLiveScore.metrics.goldOrHigherCount,
+      hotTeammateCount: myLiveScore.metrics.specialTeammatesCount,
+      finalObjective: mysteryObj,
+    });
 
     const objectivePanel = isMysteryMode ? (
-      <ArenaPanel
-        title="OBJECTIVES"
-        meta={`${mysteryStepsCompleted}/4`}
-        bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
-      >
-        <ArenaMeter label="1. Squad" done progress={1} value="DONE" />
-        <ArenaMeter
-          label="2. 5 Gold+"
-          done={Boolean(sm.myHotPlayerRevealed)}
-          progress={sm.myHotPlayerRevealed ? 1 : Math.min(1, myLiveScore.metrics.goldOrHigherCount / 5)}
-          value={sm.myHotPlayerRevealed ? 'DONE' : `${myLiveScore.metrics.goldOrHigherCount}/5`}
-        />
-        <ArenaMeter
-          label="3. Teammates"
-          done={Boolean(sm.myHotPlayerRevealed && myLiveScore.metrics.specialTeammatesCount >= 3)}
-          progress={
-            sm.myHotPlayerRevealed
-              ? Math.min(1, myLiveScore.metrics.specialTeammatesCount / 3)
-              : 0
-          }
-          value={
-            !sm.myHotPlayerRevealed ? (
-              <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
-            ) : myLiveScore.metrics.specialTeammatesCount >= 3 ? (
-              'DONE'
-            ) : (
-              `${myLiveScore.metrics.specialTeammatesCount}/3`
-            )
-          }
-        />
-        <div
-          title={mysteryObj?.revealed ? `${mysteryObj.name} (${mysteryObj.difficulty}): ${mysteryObj.requirement}` : 'Collect 3 Hot Teammates to reveal your Final Objective'}
-          className="space-y-1"
-        >
-          <ArenaMeter
-            label={mysteryObj?.revealed ? `4. ${mysteryObj.name}` : '4. Final goal'}
-            done={Boolean(mysteryObj?.passed)}
-            progress={
-              mysteryObj?.revealed
-                ? Math.min(1, mysteryObj.current / Math.max(1, mysteryObj.target))
-                : 0
-            }
-            value={
-              !mysteryObj?.revealed ? (
-                <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
-              ) : mysteryObj.passed ? (
-                'DONE'
-              ) : (
-                `${mysteryObj.current}/${mysteryObj.target}`
-              )
-            }
-          />
-          {mysteryObj?.revealed && (
-            <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] leading-tight text-sky-200/85">
-              <span className="truncate">{mysteryObj.requirement}</span>
-              <span className="shrink-0 font-mono font-bold uppercase text-amber-300">
-                {mysteryObj.difficulty}
-              </span>
-            </div>
-          )}
-        </div>
-        <div
-          title="End-of-match Mystery deductions"
-          className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/80"
-        >
-          <span>No Reveal: -20P</span>
-          <span>&lt;3 TM: -10P</span>
-        </div>
-      </ArenaPanel>
+      <MysteryObjectives step={mysteryStep} finalObjective={mysteryObj} />
     ) : (
       <ArenaPanel
         title="OBJECTIVES"
@@ -1212,7 +1140,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           return (
             <ArenaMeter
               key={obj.rule.id}
-              label={(isMysteryMode && MYSTERY_OBJECTIVE_LABELS[obj.rule.kind]) || obj.rule.label}
+              label={obj.rule.label}
               done={done}
               progress={done ? 1 : obj.current / Math.max(1, obj.target)}
               value={
@@ -2006,9 +1934,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       finalWhistleUnlocked
                         ? 'Call the final whistle now (+20 PTS)'
                         : isMysteryMode
-                        ? sm.myMysteryObjective?.revealed
-                          ? `Complete ${sm.myMysteryObjective.name}: ${sm.myMysteryObjective.requirement}`
-                          : 'Reveal Hot Player & collect 3 Hot Teammates to unlock your Final Objective'
+                        ? `${mysteryStep.title} first`
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -2036,11 +1962,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       {finalWhistleUnlocked
                         ? `CALL NOW · +${isBalancedMode || isMysteryMode ? 20 : 15}P`
                         : isMysteryMode
-                        ? !isHotRevealed
-                          ? `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+`
-                          : sm.myMysteryObjective?.revealed
-                          ? `${sm.myMysteryObjective.name}: ${sm.myMysteryObjective.current}/${sm.myMysteryObjective.target}`
-                          : `${myLiveScore.metrics.specialTeammatesCount}/3 HOT TM`
+                        ? mysteryStep.shortLabel
                         : `${myObjectivesCompleted}/${myObjectivesTotal} OBJECTIVES`}
                     </span>
                   </button>

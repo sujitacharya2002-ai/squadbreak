@@ -102,7 +102,7 @@ const MODES: Record<
       {
         icon: <CircleHelp color={PURPLE} />,
         title: 'Reveal the Hot Player',
-        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. Your turn ends there.`,
+        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This also unlocks Hot Rush, Snatch and Shield.`,
       },
       {
         icon: <Star color={PURPLE} />,
@@ -112,7 +112,7 @@ const MODES: Record<
       {
         icon: <WhistleIcon color={GREEN} />,
         title: 'Blow the final whistle',
-        text: `Your ${TEAMMATES} teammates show your final goal. Finish it, then end the match for ${MYSTERY.callerBonus} bonus points.`,
+        text: `Your ${TEAMMATES} teammates show your final objective. Finish it with all ${TEAMMATES} still in your squad, then end the match for ${MYSTERY.callerBonus} bonus points.`,
       },
       {
         icon: <Trophy color={YELLOW} />,

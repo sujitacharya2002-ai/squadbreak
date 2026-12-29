@@ -205,6 +205,7 @@ function evaluateSquadMysteryObjective(
   return evaluateMysteryFinalObjective({
     id: seat.mysteryFinalObjectiveId,
     revealed: Boolean(seat.mysteryFinalObjectiveRevealed),
+    hasTeammates: baseScore.hotTeammateCount >= SQUAD_TEAMMATES_REQUIRED,
     goldCount,
     activeBonusPowerCount: activeBonusCount(match, seat),
     replacedExistingCount,

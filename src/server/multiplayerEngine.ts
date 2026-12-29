@@ -2414,6 +2414,7 @@ export class MultiplayerRoomManager {
     return evaluateMysteryFinalObjective({
       id: objId,
       revealed,
+      hasTeammates: metrics.specialTeammatesCount >= 3,
       goldCount: metrics.goldCount,
       activeBonusPowerCount: activeBonusIds.length,
       replacedExistingCount,

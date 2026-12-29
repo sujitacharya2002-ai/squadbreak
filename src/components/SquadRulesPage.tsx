@@ -51,7 +51,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Reveal the Hot Player',
-    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards to see who it is.`,
+    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This also unlocks Hot Rush, Snatch and Shield.`,
   },
   {
     icon: <Star color="#C9A2FF" />,
@@ -61,7 +61,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <WhistleIcon color="#2EE8B5" />,
     title: 'Blow the final whistle',
-    text: `Your ${TEAMMATES} teammates show your final goal. Finish it, then end the match for ${MYSTERY.callerBonus} bonus points.`,
+    text: `Your ${TEAMMATES} teammates show your final objective. Finish it with all ${TEAMMATES} still in your squad, then end the match for ${MYSTERY.callerBonus} bonus points.`,
   },
 ];
 

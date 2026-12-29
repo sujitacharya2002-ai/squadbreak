@@ -371,3 +371,119 @@ html[data-screen='phone'] .abl-bar--roulette { font-size: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .abl *, .abl *::before { animation: none !important; transition: none !important; }
 }
+
+/* Mystery Mode: the one objective to work on now */
+.sb-mystery-goal {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, calc(0.9 * var(--vh)), 9px);
+  padding: clamp(6px, calc(1 * var(--vh)), 11px) clamp(8px, calc(0.75 * var(--vw)), 12px);
+}
+
+.sb-mystery-goal-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.sb-mystery-goal-steps i {
+  height: 4px;
+  border-radius: 99px;
+  background: #1a3a7c;
+}
+
+.sb-mystery-goal-steps i[data-state='done'] {
+  background: #fde047;
+}
+
+.sb-mystery-goal-steps i[data-state='now'] {
+  background: #60a5fa;
+}
+
+.sb-mystery-goal-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(3px, calc(0.6 * var(--vh)), 6px);
+  min-height: clamp(66px, calc(12.5 * var(--vh)), 116px);
+  animation: sb-mystery-goal-in 0.35s ease-out;
+}
+
+.sb-mystery-goal-now strong {
+  color: #fff;
+  font-size: clamp(14px, calc(1.25 * var(--vw)), 21px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.sb-mystery-goal-now[data-step='WHISTLE'] strong {
+  color: #fde047;
+}
+
+.sb-mystery-goal-tag {
+  color: #fde047;
+  font-size: clamp(12px, calc(0.95 * var(--vw)), 15px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.sb-mystery-goal-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sb-mystery-goal-progress b {
+  color: #fff;
+  font-size: clamp(14px, calc(1.25 * var(--vw)), 20px);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-mystery-goal-bar {
+  flex: 1;
+  min-width: 0;
+  height: clamp(7px, calc(1 * var(--vh)), 10px);
+  overflow: hidden;
+  border: 1px solid rgba(37, 99, 235, 0.55);
+  border-radius: 99px;
+  background: #020a22;
+}
+
+.sb-mystery-goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  transition: width 0.3s;
+}
+
+.sb-mystery-goal-hint {
+  color: #a9c2f0;
+  font-size: clamp(12px, calc(0.9 * var(--vw)), 15px);
+  line-height: 1.2;
+}
+
+@keyframes sb-mystery-goal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-mystery-goal-now {
+    animation: none;
+  }
+}
+
+html[data-screen='phone'] .sb-mystery-goal-now {
+  min-height: 74px;
+}
+
+html[data-screen='phone'] .sb-mystery-goal-hint {
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}

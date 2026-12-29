@@ -25,7 +25,7 @@ export const MYSTERY_FINAL_OBJECTIVES: readonly MysteryFinalObjectiveDef[] = [
   {
     id: 'POWER_PLAY',
     name: 'Power Play',
-    requirement: 'Have 2 bonus power cards active simultaneously',
+    requirement: 'Have 2 bonus power cards active',
     difficulty: 'Hard',
     target: 2,
   },
@@ -73,6 +73,8 @@ export interface MysteryFinalObjectiveStatus {
 export function evaluateMysteryFinalObjective(params: {
   id: MysteryFinalObjectiveId;
   revealed: boolean;
+  /** Final objective only counts while the squad still has its 3 Hot teammates. */
+  hasTeammates: boolean;
   goldCount: number;
   activeBonusPowerCount: number;
   replacedExistingCount: number;
@@ -94,7 +96,7 @@ export function evaluateMysteryFinalObjective(params: {
       current = params.squadPoints;
       break;
   }
-  const passed = params.revealed && current >= def.target;
+  const passed = params.revealed && params.hasTeammates && current >= def.target;
   return {
     id: def.id,
     name: def.name,
@@ -104,6 +106,69 @@ export function evaluateMysteryFinalObjective(params: {
     current,
     target: def.target,
     passed,
+  };
+}
+
+export const MYSTERY_GOLD_TARGET = 5;
+export const MYSTERY_TEAMMATE_TARGET = 3;
+
+export type MysteryStepId = 'GOLD' | 'TEAMMATES' | 'FINAL' | 'WHISTLE';
+
+export interface MysteryStep {
+  id: MysteryStepId;
+  title: string;
+  hint: string;
+  /** Short progress for the whistle button. */
+  shortLabel: string;
+  current: number;
+  target: number;
+}
+
+/** The one objective a player is working on now: 5 Gold, then 3 Hot teammates, then the final objective. */
+export function getMysteryStep(params: {
+  hotPlayerRevealed: boolean;
+  goldPlusCount: number;
+  hotTeammateCount: number;
+  finalObjective: MysteryFinalObjectiveStatus | null;
+}): MysteryStep {
+  const { finalObjective: goal } = params;
+  if (!params.hotPlayerRevealed) {
+    return {
+      id: 'GOLD',
+      title: `Collect ${MYSTERY_GOLD_TARGET} Gold players`,
+      hint: 'Elite, Legend count',
+      shortLabel: `${params.goldPlusCount}/${MYSTERY_GOLD_TARGET} GOLD`,
+      current: params.goldPlusCount,
+      target: MYSTERY_GOLD_TARGET,
+    };
+  }
+  if (params.hotTeammateCount < MYSTERY_TEAMMATE_TARGET || !goal?.revealed) {
+    return {
+      id: 'TEAMMATES',
+      title: `Collect ${MYSTERY_TEAMMATE_TARGET} Hot teammates`,
+      hint: 'Next: final objective',
+      shortLabel: `${params.hotTeammateCount}/${MYSTERY_TEAMMATE_TARGET} TEAMMATES`,
+      current: params.hotTeammateCount,
+      target: MYSTERY_TEAMMATE_TARGET,
+    };
+  }
+  if (!goal.passed) {
+    return {
+      id: 'FINAL',
+      title: goal.requirement,
+      hint: goal.id === 'GOLDEN_TOUCH' ? 'Only Gold rank counts' : 'Keep all 3 teammates',
+      shortLabel: `${goal.name} ${goal.current}/${goal.target}`,
+      current: goal.current,
+      target: goal.target,
+    };
+  }
+  return {
+    id: 'WHISTLE',
+    title: 'Blow the final whistle',
+    hint: 'Keep all 3 teammates',
+    shortLabel: 'READY',
+    current: 1,
+    target: 1,
   };
 }
 

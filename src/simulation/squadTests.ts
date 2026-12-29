@@ -486,6 +486,10 @@ function testMysteryFinish(kind: Kind) {
 
   grantFinishBonusPowers(match, 0);
   assert.ok(getSquadScore(match, 0).canFinishMatch);
+  setTeammates(match, 0, 2);
+  assert.ok(!getSquadScore(match, 0).canFinishMatch, 'No final whistle with fewer than 3 teammates');
+  refused(0, { type: 'SQUAD_CALL_FINISH' });
+  setTeammates(match, 0, 4);
   ok(0, { type: 'SQUAD_HOT_RUSH' });
   const card = me.hotRushCard!;
   const slotKey = SQUAD_RULES[kind]
