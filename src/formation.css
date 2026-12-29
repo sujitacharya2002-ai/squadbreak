@@ -122,7 +122,7 @@ html[data-screen='phone'] .frm-deck { left: calc(649px - 224 * var(--c)); }
   border: max(1px, 2 * var(--c)) solid rgba(255, 217, 107, 0.6);
   border-radius: calc(12 * var(--c));
 }
-.frm-back-title { position: absolute; left: 0; right: 0; top: calc(32 * var(--c)); font-size: calc(54 * var(--c)); line-height: calc(58 * var(--c)); letter-spacing: 0.04em; }
+.frm-back-title { position: absolute; left: 0; right: 0; top: calc(32 * var(--c)); font-size: calc(54 * var(--c)); line-height: calc(58 * var(--c)); letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* TAP TO REVEAL is printed on the card in the same gold foil as its frame, with a light passing over it */
 .frm-tap {

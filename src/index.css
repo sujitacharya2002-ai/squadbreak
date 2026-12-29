@@ -4301,17 +4301,18 @@ html[data-screen='portrait'] .sb-splash {
 
 .sb-splash-logo {
   position: absolute;
-  left: -12.7%;
-  top: calc(108 * var(--s));
-  width: 601.181px;
-  height: 235.179px;
-  object-fit: contain;
+  /* The picture has empty space around the artwork, which is as wide as the board and centred on it */
+  left: calc(-83 * var(--s));
+  top: calc(82 * var(--s));
+  width: calc(714 * var(--s));
+  max-width: none;
+  height: auto;
   filter: drop-shadow(0 calc(16 * var(--s)) calc(26 * var(--s)) rgba(0, 4, 16, 0.85));
 }
 
 .sb-splash-mode {
   position: absolute;
-  inset: calc(418 * var(--s)) 0 auto;
+  inset: calc(422 * var(--s)) 0 auto;
   color: #fff;
   font: 400 calc(40 * var(--s)) / 1 'Bebas Neue', var(--font-display);
   letter-spacing: 0.08em;
@@ -4321,7 +4322,7 @@ html[data-screen='portrait'] .sb-splash {
 
 .sb-splash-tap {
   position: absolute;
-  inset: calc(547 * var(--s)) 0 auto;
+  inset: calc(520 * var(--s)) 0 auto;
   color: #8fb6ff;
   font: 800 calc(34 * var(--s)) / calc(68 * var(--s)) var(--font-display);
   letter-spacing: 0.1em;

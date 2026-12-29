@@ -67,7 +67,7 @@ const c = (px: number) => `calc(${px} * var(--c))`;
 
 const FAN = ['far-left', 'far-right', 'near-left', 'near-right'];
 
-const CardBack: React.FC<{ className: string; children?: React.ReactNode }> = ({ className, children }) => (
+const CardBack: React.FC<{ title: string; className: string; children?: React.ReactNode }> = ({ title, className, children }) => (
   <span aria-hidden="true" className={`frm-back ${className}`}>
     <span className="frm-back-face">
       <svg viewBox="0 0 430 613">
@@ -82,7 +82,7 @@ const CardBack: React.FC<{ className: string; children?: React.ReactNode }> = ({
       </svg>
       <span className="frm-back-line" />
       <img src="/assets/aistudio/image_4fc29623.png" alt="" />
-      <span className="frm-back-title">FORMATION</span>
+      <span className="frm-back-title">{title}</span>
       {children}
     </span>
   </span>
@@ -122,6 +122,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
 }) => {
   const cricket = isCricketFormation(formation);
   // Batsmen, all-rounders and bowlers, the way soccer counts a formation without its keeper
+  const planName = cricket ? 'squad plan' : 'formation';
   const code = cricket ? `${formation.slots.DEF}-${formation.slots.MID}-${formation.slots.ATK}` : formation.code;
 
   useEffect(() => {
@@ -133,7 +134,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
     <Stage
       key={revealKey}
       overlay={asOverlay}
-      label={revealed ? 'Your formation' : 'Draw your formation'}
+      label={`${revealed ? 'Your' : 'Draw your'} ${planName}`}
       image={`${ART}/${cricket ? 'cricket' : 'stadium'}-night.jpg`}
       shadeClass="lob-shade"
       className={`frm ${revealed ? 'frm--front' : ''}`}
@@ -151,7 +152,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
         <h1>
           {revealed ? 'Your' : 'Draw your'}
           <br />
-          formation
+          {planName}
         </h1>
       </div>
 
@@ -203,13 +204,13 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
           type="button"
           onClick={onDraw}
           disabled={isDrawing}
-          aria-label="Tap to reveal your formation"
+          aria-label={`Tap to reveal your ${planName}`}
           className={`frm-deck ${isDrawing ? 'is-drawing' : ''}`}
         >
           {FAN.map((side) => (
-            <CardBack key={side} className={`frm-back--${side}`} />
+            <CardBack key={side} title={planName} className={`frm-back--${side}`} />
           ))}
-          <CardBack className="frm-back--top">
+          <CardBack title={planName} className="frm-back--top">
             <span className="frm-tap">
               <span>TAP TO REVEAL</span>
             </span>

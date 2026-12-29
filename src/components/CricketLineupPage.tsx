@@ -44,7 +44,7 @@ export const CricketLineupPage: React.FC<CricketLineupPageProps> = ({ league, on
         </button>
         <h1>{leagueName} XI</h1>
         <select
-          aria-label="Formation"
+          aria-label="Squad plan"
           value={formation.id}
           onChange={(e) => setFormation(CRICKET_FORMATIONS.find((f) => f.id === e.target.value) ?? CRICKET_FORMATIONS[0])}
         >
