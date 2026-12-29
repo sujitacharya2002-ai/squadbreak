@@ -76,7 +76,7 @@ const CardBack: React.FC<{ className: string; children?: React.ReactNode }> = ({
         </g>
       </svg>
       <span className="frm-back-line" />
-      <img src={`${ART}/splash-logo.webp`} alt="" />
+      <img src="/assets/aistudio/image_4fc29623.png" alt="" />
       <span className="frm-back-title">FORMATION</span>
       {children}
     </span>

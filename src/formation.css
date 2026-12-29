@@ -110,9 +110,9 @@ html[data-screen='phone'] .frm-deck { left: calc(649px - 224 * var(--c)); }
 .frm-back-face > svg { position: absolute; left: 0; top: 0; width: calc(430 * var(--c)); height: calc(613 * var(--c)); }
 .frm-back-face > img {
   position: absolute;
-  left: calc(36 * var(--c));
+  left: calc(-20 * var(--c));
   top: calc(176 * var(--c));
-  width: calc(354 * var(--c));
+  width: calc(452 * var(--c));
   height: auto;
   filter: drop-shadow(0 calc(10 * var(--c)) calc(18 * var(--c)) rgba(0, 4, 16, 0.8));
 }

@@ -147,8 +147,8 @@ export const NBA10_FRANCHISE_BY_NAME: Record<string, Nba10FranchiseDef> = NBA10_
 );
 
 /**
- * Exactly 8 NBA-specific power cards.
- * Maximum theoretical bonus from the 6 bonus cards = 10 + 10 + 5 + 10 + 10 + 20 = 65 pts.
+ * Exactly 7 NBA-specific power cards.
+ * Maximum theoretical bonus from the 5 bonus cards = 10 + 10 + 5 + 10 + 10 = 45 pts.
  */
 export const NBA10_POWER_CARDS: readonly Nba10PowerCardDef[] = [
   {
@@ -227,17 +227,6 @@ export const NBA10_POWER_CARDS: readonly Nba10PowerCardDef[] = [
     targetCount: 2,
     description: 'Field at least two Elite-tier players eligible at SF, PF, or C (including F, C, or UTIL slots).',
     accentColor: '#2EE8B5',
-  },
-  {
-    id: 'FRANCHISE_TOUR',
-    name: 'Franchise Tour',
-    category: 'BONUS',
-    requirementText: '10 active, 10 franchises',
-    rewardLabel: '+20 pts',
-    bonusPoints: 20,
-    targetCount: 10,
-    description: 'Fill all 10 lineup slots with active players representing 10 different NBA franchises.',
-    accentColor: '#60A5FA',
   },
 ] as const;
 

@@ -28,7 +28,7 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   },
   {
     id: 'nba',
-    name: 'NBA',
+    name: 'Basketball',
     photo: `${ART}/sport-nba.webp`,
     backdrop: `${ART}/court-night.jpg`,
     accentColor: '#FB923C',
@@ -44,7 +44,7 @@ export const HUB_SPORTS: readonly HubSportDef[] = [
   },
   {
     id: 'nfl',
-    name: 'NFL',
+    name: 'American Football',
     photo: `${ART}/sport-nfl.webp`,
     backdrop: `${ART}/field-night.jpg`,
     accentColor: '#F87171',

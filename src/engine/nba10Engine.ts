@@ -353,7 +353,8 @@ export function buildRandomValidNba10Lineup(
 }
 
 /**
- * Evaluates all 8 NBA Power Cards strictly according to match rules.
+ * Evaluates all 7 NBA Power Cards strictly according to match rules.
+ * Bonus cards activate automatically whenever their requirement is met.
  */
 export function evaluateNba10PowerCards(
   slots: Nba10LineupSlots,
@@ -370,22 +371,18 @@ export function evaluateNba10PowerCards(
   const eliteBackcourtSlots: Nba10SlotId[] = [];
   const eliteFrontcourtSlots: Nba10SlotId[] = [];
   const activeSlotsByFranchise = new Map<string, Nba10SlotId[]>();
-  const activeFranchises = new Set<string>();
-  const activeSlots: Nba10SlotId[] = [];
 
   for (const slotId of NBA10_SLOT_IDS) {
     const p = slots[slotId];
     if (!p) continue;
 
     if (p.is_active && !p.is_legend) {
-      activeSlots.push(slotId);
       if (p.all_star_seasons.includes(designatedAllStarSeason)) {
         allStarSlots.push(slotId);
       }
       if (p.conference === 'EAST') eastSlots.push(slotId);
       if (p.conference === 'WEST') westSlots.push(slotId);
       if (p.franchise_id) {
-        activeFranchises.add(p.franchise_id);
         const list = activeSlotsByFranchise.get(p.franchise_id) ?? [];
         list.push(slotId);
         activeSlotsByFranchise.set(p.franchise_id, list);
@@ -423,7 +420,12 @@ export function evaluateNba10PowerCards(
     }
   }
 
-  const resolveState = (id: Nba10PowerCardId, current: number, target: number) => {
+  const resolveState = (id: Nba10PowerCardId, category: 'BONUS' | 'TRADE', current: number, target: number) => {
+    if (category === 'BONUS') {
+      if (current >= target) return 'ACTIVATED' as const;
+      if (current > 0) return 'IN_PROGRESS' as const;
+      return 'LOCKED' as const;
+    }
     if (activatedSet.has(id)) return 'ACTIVATED' as const;
     if (current >= target) return 'READY' as const;
     if (current > 0) return 'IN_PROGRESS' as const;
@@ -436,7 +438,7 @@ export function evaluateNba10PowerCards(
     switch (def.id) {
       case 'ALL_STARS': {
         const current = allStarSlots.length;
-        const state = resolveState(def.id, current, def.targetCount);
+        const state = resolveState(def.id, def.category, current, def.targetCount);
         return {
           id: def.id,
           state,
@@ -444,14 +446,14 @@ export function evaluateNba10PowerCards(
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: allStarSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'CONFERENCE': {
         const east = eastSlots.length;
         const west = westSlots.length;
         const best = Math.max(east, west);
-        const state = resolveState(def.id, best, def.targetCount);
+        const state = resolveState(def.id, def.category, best, def.targetCount);
         return {
           id: def.id,
           state,
@@ -461,11 +463,11 @@ export function evaluateNba10PowerCards(
           eastCount: east,
           westCount: west,
           qualifyingSlotIds: east >= west ? eastSlots : westSlots,
-          canActivate: !alreadyUsed && best >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'CLUBSIDE': {
-        const state = resolveState(def.id, bestFranchiseCount, def.targetCount);
+        const state = resolveState(def.id, def.category, bestFranchiseCount, def.targetCount);
         return {
           id: def.id,
           state,
@@ -479,7 +481,7 @@ export function evaluateNba10PowerCards(
       }
       case 'GOLDEN_HOOPS': {
         const current = goldSlots.length;
-        const state = resolveState(def.id, current, def.targetCount);
+        const state = resolveState(def.id, def.category, current, def.targetCount);
         return {
           id: def.id,
           state,
@@ -492,7 +494,7 @@ export function evaluateNba10PowerCards(
       }
       case 'ELITEMAN': {
         const current = eliteSlots.length;
-        const state = resolveState(def.id, current, def.targetCount);
+        const state = resolveState(def.id, def.category, current, def.targetCount);
         return {
           id: def.id,
           state,
@@ -500,12 +502,12 @@ export function evaluateNba10PowerCards(
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: eliteSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'BACKCOURT_KINGS': {
         const current = eliteBackcourtSlots.length;
-        const state = resolveState(def.id, current, def.targetCount);
+        const state = resolveState(def.id, def.category, current, def.targetCount);
         return {
           id: def.id,
           state,
@@ -513,12 +515,12 @@ export function evaluateNba10PowerCards(
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: eliteBackcourtSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'FRONTCOURT_FORCE': {
         const current = eliteFrontcourtSlots.length;
-        const state = resolveState(def.id, current, def.targetCount);
+        const state = resolveState(def.id, def.category, current, def.targetCount);
         return {
           id: def.id,
           state,
@@ -526,30 +528,7 @@ export function evaluateNba10PowerCards(
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: eliteFrontcourtSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
-        };
-      }
-      case 'FRANCHISE_TOUR': {
-        const filledAllActive = activeSlots.length === NBA10_LINEUP_SIZE;
-        const uniqueCount = activeFranchises.size;
-        const current = uniqueCount;
-        const ready = filledAllActive && uniqueCount === NBA10_LINEUP_SIZE;
-        const state = alreadyUsed
-          ? 'ACTIVATED'
-          : ready
-          ? 'READY'
-          : current > 0
-          ? 'IN_PROGRESS'
-          : 'LOCKED';
-        return {
-          id: def.id,
-          state,
-          current: Math.min(current, def.targetCount),
-          target: def.targetCount,
-          progressLabel: `${uniqueCount}/${def.targetCount}`,
-          distinctFranchiseCount: uniqueCount,
-          qualifyingSlotIds: activeSlots,
-          canActivate: !alreadyUsed && ready,
+          canActivate: false,
         };
       }
     }

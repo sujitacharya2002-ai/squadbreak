@@ -83,7 +83,7 @@ export const RouletteCardBack: React.FC<{ footer: string }> = ({ footer }) => (
   <span className="abl-back" aria-hidden="true">
     <span className="abl-back-face">
       <span className="abl-back-line" />
-      <img src={`${ART}/splash-logo.webp`} alt="" />
+      <img src="/assets/aistudio/image_4fc29623.png" alt="" />
       <b>TRANSFER</b>
       <em>{footer}</em>
     </span>
@@ -137,7 +137,7 @@ export const SnatchCardBack: React.FC<{ footer?: string }> = ({ footer }) => (
       <Claws />
       <Crosshairs className="abl-back-ring" />
       <span className="abl-back-line" />
-      <img src={`${ART}/splash-logo.webp`} alt="" />
+      <img src="/assets/aistudio/image_4fc29623.png" alt="" />
       <b>SNATCH</b>
       {footer && <em>{footer}</em>}
     </span>

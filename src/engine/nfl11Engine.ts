@@ -329,7 +329,12 @@ export function evaluateNfl11PowerCards(
     }
   }
 
-  const resolveState = (id: Nfl11PowerCardId, current: number, target: number) => {
+  const resolveState = (id: Nfl11PowerCardId, category: 'BONUS' | 'TRADE', current: number, target: number) => {
+    if (category === 'BONUS') {
+      if (current >= target) return 'ACTIVATED' as const;
+      if (current > 0) return 'IN_PROGRESS' as const;
+      return 'LOCKED' as const;
+    }
     if (activatedSet.has(id)) return 'ACTIVATED' as const;
     if (current >= target) return 'READY' as const;
     if (current > 0) return 'IN_PROGRESS' as const;
@@ -344,12 +349,12 @@ export function evaluateNfl11PowerCards(
         const current = proBowlSlots.length;
         return {
           id: def.id,
-          state: resolveState(def.id, current, def.targetCount),
+          state: resolveState(def.id, def.category, current, def.targetCount),
           current: Math.min(current, def.targetCount),
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: proBowlSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'CONFERENCE': {
@@ -358,20 +363,20 @@ export function evaluateNfl11PowerCards(
         const best = Math.max(afc, nfc);
         return {
           id: def.id,
-          state: resolveState(def.id, best, def.targetCount),
+          state: resolveState(def.id, def.category, best, def.targetCount),
           current: Math.min(best, def.targetCount),
           target: def.targetCount,
           progressLabel: `AFC ${afc}/7 | NFC ${nfc}/7`,
           afcCount: afc,
           nfcCount: nfc,
           qualifyingSlotIds: afc >= nfc ? afcSlots : nfcSlots,
-          canActivate: !alreadyUsed && best >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'CLUBSIDE': {
         return {
           id: def.id,
-          state: resolveState(def.id, bestFranchiseCount, def.targetCount),
+          state: resolveState(def.id, def.category, bestFranchiseCount, def.targetCount),
           current: Math.min(bestFranchiseCount, def.targetCount),
           target: def.targetCount,
           progressLabel: `${bestFranchiseCount}/${def.targetCount}`,
@@ -384,7 +389,7 @@ export function evaluateNfl11PowerCards(
         const current = goldSlots.length;
         return {
           id: def.id,
-          state: resolveState(def.id, current, def.targetCount),
+          state: resolveState(def.id, def.category, current, def.targetCount),
           current: Math.min(current, def.targetCount),
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
@@ -396,12 +401,12 @@ export function evaluateNfl11PowerCards(
         const current = eliteSlots.length;
         return {
           id: def.id,
-          state: resolveState(def.id, current, def.targetCount),
+          state: resolveState(def.id, def.category, current, def.targetCount),
           current: Math.min(current, def.targetCount),
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: eliteSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'TOUCHDOWN_DUO': {
@@ -410,26 +415,26 @@ export function evaluateNfl11PowerCards(
         const current = (qbReady ? 1 : 0) + (wrReady ? 1 : 0);
         return {
           id: def.id,
-          state: resolveState(def.id, current, 2),
+          state: resolveState(def.id, def.category, current, 2),
           current,
           target: 2,
           progressLabel: `QB ${qbReady ? 1 : 0}/1 | WR ${wrReady ? 1 : 0}/1`,
           qbReady,
           wrReady,
           qualifyingSlotIds: [...eliteQbSlots, ...eliteWrSlots],
-          canActivate: !alreadyUsed && qbReady && wrReady,
+          canActivate: false,
         };
       }
       case 'IRON_DEFENSE': {
         const current = eliteDefSlots.length;
         return {
           id: def.id,
-          state: resolveState(def.id, current, def.targetCount),
+          state: resolveState(def.id, def.category, current, def.targetCount),
           current: Math.min(current, def.targetCount),
           target: def.targetCount,
           progressLabel: `${current}/${def.targetCount}`,
           qualifyingSlotIds: eliteDefSlots,
-          canActivate: !alreadyUsed && current >= def.targetCount,
+          canActivate: false,
         };
       }
       case 'FRANCHISE_TOUR': {
@@ -438,10 +443,8 @@ export function evaluateNfl11PowerCards(
         const ready = allActive && uniqueCount >= 10;
         return {
           id: def.id,
-          state: alreadyUsed
+          state: ready
             ? 'ACTIVATED'
-            : ready
-            ? 'READY'
             : uniqueCount > 0
             ? 'IN_PROGRESS'
             : 'LOCKED',
@@ -450,7 +453,7 @@ export function evaluateNfl11PowerCards(
           progressLabel: `${uniqueCount}/10`,
           distinctFranchiseCount: uniqueCount,
           qualifyingSlotIds: activeSlots,
-          canActivate: !alreadyUsed && ready,
+          canActivate: false,
         };
       }
     }

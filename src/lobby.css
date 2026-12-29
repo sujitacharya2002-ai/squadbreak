@@ -448,17 +448,74 @@ html[data-screen='portrait'] .lob-modes {
 .lob-leagues > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
-/* Mystery has no other settings, so the leagues fill the column */
+/* Mystery & Trivia have no other settings, so the 7 pictured leagues fill the column in a 2-col grid */
 html:not([data-screen='portrait']) .lob-leagues--list {
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
 }
-html[data-screen='wide'] .lob-leagues--list .lob-btn {
-  font-size: 22px;
+.lob-leagues .lob-league {
+  border-width: 2px;
+  cursor: pointer;
 }
-html[data-screen='phone'] .lob-leagues--list .lob-btn {
-  font-size: 14px;
+.lob-leagues .lob-league:disabled {
+  cursor: default;
+}
+.lob-leagues .lob-league img {
+  object-position: 50% 42%;
+  opacity: 0.72;
+}
+.lob-leagues .lob-league:disabled:not([aria-pressed='true']) img {
+  opacity: 0.4;
+  filter: grayscale(0.35);
+}
+.lob-leagues .lob-league strong {
+  padding: 0.9em 10px 7px;
+  background: linear-gradient(transparent, rgba(2, 10, 34, 0.88) 70%, rgba(2, 10, 34, 0.96));
+  font-size: 13.5px;
+  line-height: 1.05;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lob-leagues--list .lob-league strong {
+  padding: 1.1em 12px 10px;
+  font-size: 16px;
+}
+.lob-leagues > :last-child:nth-child(odd) img {
+  object-position: 50% 45%;
+}
+.lob-league-lock {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(2, 10, 34, 0.82);
+  color: rgba(255, 255, 255, 0.9);
+}
+.lob-league-lock .lucide {
+  width: 11px;
+  height: 11px;
+}
+html[data-screen='phone'] .lob-leagues .lob-league strong {
+  padding: 0.7em 7px 4px;
+  font-size: 9.5px;
+}
+html[data-screen='phone'] .lob-leagues--list .lob-league strong {
+  padding: 0.8em 8px 6px;
+  font-size: 11px;
+}
+html[data-screen='portrait'] .lob-leagues .lob-league strong {
+  padding: 0.8em 10px 6px;
+  font-size: 12.5px;
+}
+html[data-screen='portrait'] .lob-leagues {
+  grid-auto-rows: 58px;
 }
 .lob-lineup {
   flex: none;

@@ -69,6 +69,7 @@ export interface SquadSeatState {
   isOut: boolean;
   rouletteUsed: boolean;
   roulette: { sessionId: string; options: SquadPlayer[] } | null;
+  directPurchaseUsed: boolean;
 }
 
 interface PendingSnatch {
@@ -84,6 +85,7 @@ interface PendingSnatch {
 
 interface AuctionData {
   prices: Record<SquadRarity, number>;
+  directPurchasePrices: Record<SquadRarity, number | null>;
   lotCounter: number;
   nominatorSeatIndex: number;
   /** Whose regular turn comes next, however many discarded players are sold before it */
@@ -214,6 +216,7 @@ export function createSquadMatch(params: {
       isOut: false,
       rouletteUsed: false,
       roulette: null,
+      directPurchaseUsed: false,
     };
   }
 
@@ -242,6 +245,7 @@ export function createSquadMatch(params: {
       mode === 'AUCTION'
         ? {
             prices: { ...AUCTION_RULES.rarityPrices, ...params.prices },
+            directPurchasePrices: { ...AUCTION_RULES.directPurchasePrices },
             lotCounter: 0,
             nominatorSeatIndex: firstSeat,
             nextNominatorSeatIndex: firstSeat,
@@ -362,9 +366,13 @@ function returnHotRushCard(match: InternalSquadMatch, seat: SquadSeatState) {
   seat.hotRushCard = null;
 }
 
-const activeBonusCount = (match: InternalSquadMatch, seat: SquadSeatState) =>
-  rulesOf(match).powerCards.filter(({ id, category }) => category === 'BONUS' && seat.activatedPowerIds.includes(id))
-    .length;
+const activeBonusCount = (match: InternalSquadMatch, seat: SquadSeatState) => {
+  const rules = rulesOf(match);
+  const statuses = rules.powers(seat.slots, seat.activatedPowerIds);
+  return rules.powerCards.filter(
+    ({ id, category }) => category === 'BONUS' && statuses.some((s) => s.id === id && s.state === 'ACTIVATED')
+  ).length;
+};
 
 /** Which players a Snatch could take from a rival, and who can go in exchange: someone of the same rank or better. */
 function findSnatches(match: InternalSquadMatch, seatIndex: number, targetSeatIndex: number) {
@@ -560,6 +568,9 @@ function handleBusy(
 
 const priceOf = (auction: AuctionData, player: SquadPlayer) => auction.prices[player.rarity];
 
+const directPurchasePriceOf = (auction: AuctionData, player: SquadPlayer) =>
+  player.is_legend ? null : (auction.directPurchasePrices[player.rarity] ?? null);
+
 const playersForSale = (match: InternalSquadMatch, auction: AuctionData) => [...match.deck, ...auction.discardMarket];
 
 const cheapestPrice = (match: InternalSquadMatch, auction: AuctionData) =>
@@ -729,7 +740,7 @@ function handleAuctionTurn(
   match: InternalSquadMatch,
   seats: Seats,
   seatIndex: number,
-  msg: Msg<'SQUAD_PICK_RANDOM' | 'SQUAD_NOMINATE' | 'SQUAD_PASS'>
+  msg: Msg<'SQUAD_PICK_RANDOM' | 'SQUAD_NOMINATE' | 'SQUAD_DIRECT_PURCHASE' | 'SQUAD_PASS'>
 ): string | null {
   const auction = match.auction!;
   if (auction.activeLot) return 'Finish the current auction first.';
@@ -766,6 +777,34 @@ function handleAuctionTurn(
     openLot(match, seats, { player, source: 'DECK', excludedSeatIndex: null });
     // The manager who drew the player bids first
     continueBidding(match, seats, seatIndex - 1);
+    return null;
+  }
+
+  if (msg.type === 'SQUAD_DIRECT_PURCHASE') {
+    const seat = match.seatStates[seatIndex];
+    if (seat.directPurchaseUsed) return 'You have already used your 1 Direct Purchase for this match.';
+    const player = playersForSale(match, auction).find((p) => p.player_id === msg.playerId);
+    if (!player) return 'That player is no longer for sale.';
+    if (player.is_legend) return 'Legends are not available for Direct Purchase.';
+    const directPrice = directPurchasePriceOf(auction, player);
+    if (directPrice === null) return 'This card tier is not available for Direct Purchase.';
+    if (seat.coins < directPrice) return `You need ${directPrice} coins for a Direct Purchase of ${player.player_name}.`;
+    const source = match.deck.includes(player) ? 'DECK' : 'DISCARD';
+    match.deck = match.deck.filter((p) => p !== player);
+    auction.discardMarket = auction.discardMarket.filter((p) => p !== player);
+    seat.coins -= directPrice;
+    seat.directPurchaseUsed = true;
+    auction.nextNominatorSeatIndex = nextNominator;
+    openLot(match, seats, { player, source, excludedSeatIndex: null, opener: { seatIndex, amount: directPrice } });
+    const lot = auction.activeLot!;
+    lot.basePrice = directPrice;
+    lot.phase = 'ASSIGN_SLOT';
+    lot.winnerSeatIndex = seatIndex;
+    lot.eligibleSeatIndices = [seatIndex];
+    lot.activeBidderSeatIndex = null;
+    lot.bidTurnExpiresAt = null;
+    match.activeSeatIndex = seatIndex;
+    log(match, `${actorName} bought ${player.player_name} directly for ${directPrice} coins.`);
     return null;
   }
 
@@ -862,6 +901,7 @@ function handleAuction(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
       return handleRoulette(match, seats, seatIndex, msg);
     case 'SQUAD_PICK_RANDOM':
     case 'SQUAD_NOMINATE':
+    case 'SQUAD_DIRECT_PURCHASE':
       return handleAuctionTurn(match, seats, seatIndex, msg);
     case 'SQUAD_PASS':
       if (!lot) return handleAuctionTurn(match, seats, seatIndex, msg);
@@ -921,6 +961,10 @@ function usePower(
   const isTrade = msg.type === 'SQUAD_TRADE_LEGEND';
   const power = rules.powerCards.find((p) => p.id === msg.powerId);
   if (!power || (power.category === 'TRADE') !== isTrade) return 'Unknown power card.';
+  if (!isTrade) {
+    const status = rules.powers(seat.slots, seat.activatedPowerIds).find((s) => s.id === power.id);
+    return status?.state === 'ACTIVATED' ? null : 'Bonus power cards activate automatically when met.';
+  }
   const problem = powerCardProblem(match, seatIndex, isTrade);
   if (problem) return problem;
   if (seat.activatedPowerIds.includes(power.id)) return null;
@@ -1071,11 +1115,8 @@ export function useReadyPowers(match: InternalSquadMatch, seatIndex: number, act
   const rules = rulesOf(match);
   for (const power of rules.powerCards) {
     if (match.status !== 'PLAYING' || match.activeSeatIndex !== seatIndex) return;
+    if (power.category !== 'TRADE') continue;
     if (!rules.powers(seat.slots, seat.activatedPowerIds).some((s) => s.id === power.id && s.canActivate)) continue;
-    if (power.category === 'BONUS') {
-      act({ type: 'SQUAD_USE_POWER', powerId: power.id });
-      continue;
-    }
     const best = findBestSigning(match, seatIndex, getAvailableLegends(match));
     if (best) act({ type: 'SQUAD_TRADE_LEGEND', powerId: power.id, slotKey: best.slotId, legendId: best.player.player_id });
   }
@@ -1304,6 +1345,8 @@ export function buildSquadSnapshot(
           rouletteCost: ROULETTE_COST,
           rouletteOptions: viewer.roulette?.options ?? null,
           rouletteSessionId: viewer.roulette?.sessionId ?? null,
+          directPurchaseUsed: viewer.directPurchaseUsed,
+          directPurchasePrices: auction.directPurchasePrices,
         }
       : null,
     triviaState: null,

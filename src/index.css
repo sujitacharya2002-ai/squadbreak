@@ -4301,18 +4301,22 @@ html[data-screen='portrait'] .sb-splash {
 
 .sb-splash-logo {
   position: absolute;
-  left: 0;
-  top: calc(110 * var(--s));
-  width: 100%;
-  height: calc(322 * var(--s));
+  left: -12.7%;
+  top: calc(108 * var(--s));
+  width: 601.181px;
+  height: 235.179px;
+  object-fit: contain;
   filter: drop-shadow(0 calc(16 * var(--s)) calc(26 * var(--s)) rgba(0, 4, 16, 0.85));
 }
 
 .sb-splash-mode {
   position: absolute;
-  inset: calc(450 * var(--s)) 0 auto;
+  inset: calc(418 * var(--s)) 0 auto;
   color: #fff;
   font: 400 calc(40 * var(--s)) / 1 'Bebas Neue', var(--font-display);
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+  text-shadow: 0 calc(2 * var(--s)) calc(12 * var(--s)) rgba(0, 4, 16, 0.9);
 }
 
 .sb-splash-tap {

@@ -27,7 +27,7 @@ export const HomeTopBar: React.FC<HomeTopBarProps> = ({
 }) => (
   <header className="sbp-topbar">
     <div className="sbp-brand">
-      <img src="/assets/squadbreak/logo.webp" alt="SquadBreak" />
+      <img src="/assets/aistudio/image_4fc29623.png" alt="SquadBreak" />
       <span>Multiplayer</span>
     </div>
     <nav aria-label="Main" className="sbp-nav">
