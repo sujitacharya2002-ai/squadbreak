@@ -124,6 +124,7 @@ function loadCacheFromDisk() {
         source: 'cache',
         season: cachedSeason,
         syncedAt: cachedSyncedAt ?? new Date().toISOString(),
+        preferMadden27: true,
       });
     }
   } catch {
@@ -276,6 +277,7 @@ async function performLiveSync(season = DEFAULT_ROSTER_SEASON): Promise<NflSyncR
     source: 'live-api',
     season,
     syncedAt,
+    preferMadden27: true,
   });
 
   try {

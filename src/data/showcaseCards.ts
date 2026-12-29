@@ -22,7 +22,12 @@ export interface ShowcaseCard {
   tierLabel: string;
 }
 
-const TIER_POINTS: Record<CardTier, PlayerCard['points']> = { BRONZE: 2, SILVER: 3, GOLD: 5, ELITE: 7, LEGEND: 10 };
+type ShowcaseTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
+
+const TIER_POINTS: Record<ShowcaseTier, PlayerCard['points']> = { BRONZE: 2, SILVER: 3, GOLD: 5, ELITE: 7, LEGEND: 10 };
+
+const toCardTier = (tier: ShowcaseTier): CardTier =>
+  tier === 'SILVER' || tier === 'BRONZE' || tier === 'LEGEND' ? tier : 'GOLDEN';
 
 /** The hot player comes first and starts on top, then one card of each rank takes its turn. */
 const LINEUP = ['Hot Player card', 'Elite card', 'Legend card', 'Silver card', 'Bronze card', 'Gold card'];
@@ -30,12 +35,18 @@ const LINEUP = ['Hot Player card', 'Elite card', 'Legend card', 'Silver card', '
 const showcase = (entries: Array<{ card: PlayerCard; kit?: CardKit }>): ShowcaseCard[] =>
   entries.map((entry, i) => ({ ...entry, isHot: i === 0, tierLabel: LINEUP[i] }));
 
-function pick(pool: readonly PlayerCard[], name: string, tier: CardTier): PlayerCard {
+function pick(pool: readonly PlayerCard[], name: string, tier: ShowcaseTier): PlayerCard {
   const wanted = name.toLowerCase();
-  return pool.find((p) => p.name.toLowerCase().includes(wanted)) ?? pool.find((p) => p.tier === tier) ?? pool[0];
+  return (
+    pool.find((p) => p.name.toLowerCase().includes(wanted)) ??
+    pool.find((p) =>
+      tier === 'LEGEND' ? p.tier === 'LEGEND' : tier === 'BRONZE' ? p.points <= 2 : p.points === TIER_POINTS[tier]
+    ) ??
+    pool[0]
+  );
 }
 
-type KitPlayer = [name: string, position: string, number: number, team: string, country: string, tier: CardTier];
+type KitPlayer = [name: string, position: string, number: number, team: string, country: string, tier: ShowcaseTier];
 
 /** NBA and NFL players have no match cards yet, so only what the card face shows is real here. */
 function kitCard(shape: CardKit['shape'], [name, position, number, team, country, tier]: KitPlayer) {
@@ -51,7 +62,7 @@ function kitCard(shape: CardKit['shape'], [name, position, number, team, country
     position: 'ATK',
     fc27Position: position,
     fifaRating: 0,
-    tier,
+    tier: toCardTier(tier),
     points: TIER_POINTS[tier],
     preferredFoot: 'Right',
     skillMoves: 0,
