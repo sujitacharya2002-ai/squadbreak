@@ -1,3 +1,4 @@
+import { getCricketCustomRating } from './cricketCustomRatings.ts';
 import { CRICKET_IPL_PLAYERS, CRICKET_LEGENDS, CRICKET_NATIONAL_PLAYERS } from './cricketPlayers.ts';
 import type { SharedSportModeId } from './sportsConfig.ts';
 
@@ -318,18 +319,23 @@ function buildCatalog(league: CricketLeagueId): CricketCatalogPlayer[] {
     })
   );
   const active = (league === 'IPL' ? CRICKET_IPL_PLAYERS : CRICKET_NATIONAL_PLAYERS).map(
-    (p): CricketCatalogPlayer => ({
-      id: playerId(league, p.name),
-      name: p.name,
-      country: p.country,
-      isAsian: isAsianCricketCountry(p.country),
-      league,
-      iplTeam: p.iplTeam,
-      role: p.role,
-      tier: p.tier,
-      tierPoints: TIER_POINTS[p.tier],
-      source: 'catalog',
-    })
+    (p): CricketCatalogPlayer => {
+      const custom = getCricketCustomRating(p.name);
+      const tier: Exclude<CricketTier, 'LEGEND'> =
+        custom && custom.tier !== 'LEGEND' ? custom.tier : p.tier;
+      return {
+        id: playerId(league, p.name),
+        name: p.name,
+        country: p.country,
+        isAsian: isAsianCricketCountry(p.country),
+        league,
+        iplTeam: p.iplTeam,
+        role: p.role,
+        tier,
+        tierPoints: TIER_POINTS[tier],
+        source: 'catalog',
+      };
+    }
   );
   return [...legends, ...active];
 }

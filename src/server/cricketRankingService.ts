@@ -1,15 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CRICKET_CATALOG_PLAYERS, type CricketLeagueId, type CricketRole, type CricketTier } from '../data/cricketConfig.ts';
+import { getCanonicalCricketPlayerId, getCricketCustomRating } from '../data/cricketCustomRatings.ts';
 import { applyComputedCricketRankings } from '../data/cricketMatch.ts';
 import { computeCricketRankings } from '../engine/cricketRankingEngine.ts';
 import type {
   CricketCalibrationReport,
   CricketFormat,
+  CricketModeReadiness,
   CricketPlayerRankingRecord,
   CricketPlayerStatsInput,
   CricketRankingDataSource,
   CricketRankingsSnapshot,
+  CricketRarityDistribution,
 } from '../types/cricketRanking.ts';
 import { getAllCricketLocalDbRecords } from './cricketPlayerDb.ts';
 import { buildBaselineCricketStatsInputs } from './cricketStatsBaseline.ts';
@@ -111,9 +114,128 @@ function indexSnapshot(snapshot: CricketRankingsSnapshot): void {
   );
 }
 
+function buildDistributionForRecords(records: readonly CricketPlayerRankingRecord[]): CricketRarityDistribution {
+  const counts: Record<CricketTier, number> = { BRONZE: 0, SILVER: 0, GOLD: 0, ELITE: 0, LEGEND: 0 };
+  const byRole: Record<CricketRole, Record<CricketTier, number>> = {
+    WK: { BRONZE: 0, SILVER: 0, GOLD: 0, ELITE: 0, LEGEND: 0 },
+    BAT: { BRONZE: 0, SILVER: 0, GOLD: 0, ELITE: 0, LEGEND: 0 },
+    ALL: { BRONZE: 0, SILVER: 0, GOLD: 0, ELITE: 0, LEGEND: 0 },
+    BOWL: { BRONZE: 0, SILVER: 0, GOLD: 0, ELITE: 0, LEGEND: 0 },
+  };
+  for (const r of records) {
+    counts[r.rarity] += 1;
+    byRole[r.role][r.rarity] += 1;
+  }
+  const activeTotal = counts.BRONZE + counts.SILVER + counts.GOLD + counts.ELITE || 1;
+  const pct = (n: number) => Math.round((n / activeTotal) * 10000) / 100;
+  return {
+    counts,
+    activePercentages: {
+      BRONZE: pct(counts.BRONZE),
+      SILVER: pct(counts.SILVER),
+      GOLD: pct(counts.GOLD),
+      ELITE: pct(counts.ELITE),
+    },
+    byRole,
+  };
+}
+
+function buildReadinessForDistribution(
+  league: CricketLeagueId,
+  dist: CricketRarityDistribution
+): CricketModeReadiness {
+  const warnings: string[] = [];
+  const eliteRoleMinimumsMet =
+    dist.byRole.WK.ELITE >= 1 &&
+    dist.byRole.BAT.ELITE >= 2 &&
+    dist.byRole.ALL.ELITE >= 2 &&
+    dist.byRole.BOWL.ELITE >= 2;
+  if (!eliteRoleMinimumsMet) {
+    warnings.push(`${league} Elite role counts are low for role-based power cards.`);
+  }
+  const goldPoolSufficient = dist.counts.GOLD >= 25;
+  const silverPoolSufficient = dist.counts.SILVER >= 25;
+  const bronzePoolSufficient = dist.counts.BRONZE >= 15;
+  return {
+    league,
+    eliteRoleMinimumsMet,
+    goldPoolSufficient,
+    silverPoolSufficient,
+    bronzePoolSufficient,
+    warnings,
+  };
+}
+
+/**
+ * Deduplicates International & IPL records into ONE canonical ranking entry per
+ * unique player and applies the curated ratings/tier overrides verbatim.
+ */
+function applyUnifiedCuratedRankings(baseSnapshot: CricketRankingsSnapshot): CricketRankingsSnapshot {
+  const byCanonicalId = new Map<string, CricketPlayerRankingRecord>();
+
+  for (const rec of baseSnapshot.players) {
+    const canonicalId = getCanonicalCricketPlayerId(rec.name);
+    const custom = getCricketCustomRating(rec.name);
+    const existing = byCanonicalId.get(canonicalId);
+
+    if (!existing) {
+      byCanonicalId.set(canonicalId, {
+        ...rec,
+        id: canonicalId,
+        league: rec.league,
+        leagues: [rec.league],
+        dataSource: custom ? 'custom-curated' : rec.dataSource,
+        overallRating: custom ? custom.rating : rec.overallRating,
+        rarity: custom ? custom.tier : rec.rarity,
+        points: custom ? custom.points : rec.points,
+      });
+    } else {
+      const nextLeagues = new Set<CricketLeagueId>([...(existing.leagues ?? [existing.league]), rec.league]);
+      byCanonicalId.set(canonicalId, {
+        ...existing,
+        // Prefer INTERNATIONAL as primary display league if player plays both, while keeping iplTeam
+        league: nextLeagues.has('INTERNATIONAL') ? 'INTERNATIONAL' : existing.league,
+        leagues: Array.from(nextLeagues),
+        iplTeam: existing.iplTeam ?? rec.iplTeam,
+        formatRatings: { ...existing.formatRatings, ...rec.formatRatings },
+        rawStats: { ...existing.rawStats, ...rec.rawStats },
+        legendEvaluation: existing.legendEvaluation ?? rec.legendEvaluation,
+      });
+    }
+  }
+
+  const unifiedPlayers = Array.from(byCanonicalId.values()).sort(
+    (a, b) => b.overallRating - a.overallRating || a.name.localeCompare(b.name)
+  );
+  const intlRecords = unifiedPlayers.filter((p) => p.leagues?.includes('INTERNATIONAL'));
+  const iplRecords = unifiedPlayers.filter((p) => p.leagues?.includes('IPL'));
+  const intlDist = buildDistributionForRecords(intlRecords);
+  const iplDist = buildDistributionForRecords(iplRecords);
+  const legendPlayers = unifiedPlayers.filter((p) => p.rarity === 'LEGEND').length;
+
+  return {
+    report: {
+      ...baseSnapshot.report,
+      dataSource: 'custom-curated',
+      totalPlayers: unifiedPlayers.length,
+      activePlayers: unifiedPlayers.length - legendPlayers,
+      legendPlayers,
+      distributions: {
+        INTERNATIONAL: intlDist,
+        IPL: iplDist,
+      },
+      modeReadiness: {
+        INTERNATIONAL: buildReadinessForDistribution('INTERNATIONAL', intlDist),
+        IPL: buildReadinessForDistribution('IPL', iplDist),
+      },
+    },
+    players: unifiedPlayers,
+  };
+}
+
 /**
  * Recalculates all SquadBreak Cricket player rankings, persists `.data/cricket_rankings.json`,
- * and updates server-side match card rarities & points.
+ * and updates server-side match card rarities & points with one unified record per player.
  */
 export function recalculateCricketRankings(opts: { persist?: boolean } = {}): {
   snapshot: CricketRankingsSnapshot;
@@ -121,7 +243,8 @@ export function recalculateCricketRankings(opts: { persist?: boolean } = {}): {
 } {
   const baselineInputs = buildBaselineCricketStatsInputs();
   const { inputs, dataSource, dbGeneratedAt, matchedCount } = mergeCricsheetFormatStats(baselineInputs);
-  const snapshot = computeCricketRankings(inputs, dataSource, new Date().toISOString());
+  const rawSnapshot = computeCricketRankings(inputs, dataSource, new Date().toISOString());
+  const snapshot = applyUnifiedCuratedRankings(rawSnapshot);
   cachedDbGeneratedAt = dbGeneratedAt;
   indexSnapshot(snapshot);
   if (opts.persist !== false) {
@@ -200,7 +323,10 @@ export function listCricketRankings(filters: {
 
   const filtered = snapshot.players
     .filter((p) => {
-      if (filters.league && filters.league !== 'ALL' && p.league !== filters.league) return false;
+      if (filters.league && filters.league !== 'ALL') {
+        const belongs = p.leagues ? p.leagues.includes(filters.league) : p.league === filters.league;
+        if (!belongs) return false;
+      }
       if (filters.role && filters.role !== 'ALL' && p.role !== filters.role) return false;
       if (filters.rarity && filters.rarity !== 'ALL' && p.rarity !== filters.rarity) return false;
       if (filters.format && filters.format !== 'ALL') {
@@ -240,7 +366,8 @@ export function getCricketPlayerRanking(idOrName: string): CricketPlayerRankingR
   const snapshot = ensureSnapshot();
   const clean = idOrName.trim().toLowerCase();
   if (!clean) return null;
-  const exact = cachedById.get(clean);
+  const normalizedLegacy = clean.replace(/^cric-(?:intl|ipl)-/, 'cric-');
+  const exact = cachedById.get(clean) ?? cachedById.get(normalizedLegacy);
   if (exact) return exact;
   return snapshot.players.find((p) => p.name.trim().toLowerCase() === clean) ?? null;
 }
