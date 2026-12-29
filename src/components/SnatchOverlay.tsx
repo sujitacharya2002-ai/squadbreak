@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Crosshair, Timer, X } from 'lucide-react';
+import { ArrowLeftRight, Crosshair, Shield, Timer, X } from 'lucide-react';
 import type { PlayerCard } from '../data/gddData';
 import type {
   MultiplayerSeatSummary,
@@ -44,6 +44,7 @@ interface SnatchOverlayProps {
   /** The arena behind the cards, instead of the soccer stadium */
   image?: string;
   onAttemptSnatch: (targetSeatIndex: number) => void;
+  onPickTarget?: (attemptId: string, targetSlotKey: string) => void;
   onConfirmSwap: (attemptId: string, slotKey: string) => void;
   onClose: () => void;
 }
@@ -120,6 +121,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   cardRules,
   image,
   onAttemptSnatch,
+  onPickTarget,
   onConfirmSwap,
   onClose,
 }) => {
@@ -128,6 +130,8 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   const [targetSeat, setTargetSeat] = useState<number | null>(opponents[0]?.seatIndex ?? null);
   const [attempted, setAttempted] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [pickedTargetSlotKey, setPickedTargetSlotKey] = useState('');
+  const [pickingTarget, setPickingTarget] = useState(false);
   const [slotKey, setSlotKey] = useState('');
   const [swapping, setSwapping] = useState(false);
 
@@ -143,6 +147,8 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
       ? 'SEARCH'
       : result
       ? 'RESULT'
+      : pending?.phase === 'PICK_TARGET'
+      ? 'PICK_TARGET'
       : pending
       ? 'CHOOSE'
       : 'SELECT';
@@ -159,6 +165,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
     if (!serverError) return;
     setAttempted(false);
     setSearching(false);
+    setPickingTarget(false);
     setSwapping(false);
   }, [serverError]);
 
@@ -199,7 +206,54 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
     );
   }
 
-  if (stage === 'CHOOSE' && pending) {
+  if (stage === 'PICK_TARGET' && pending && pending.targetCandidates) {
+    const candidates = pending.targetCandidates;
+    const chosenCand =
+      candidates.find((c) => c.slotKey === pickedTargetSlotKey) ?? candidates[0] ?? null;
+    return (
+      <AbilityStage image={image} tone="red" title={`PICK FROM ${firstWord(pending.targetName)}`}>
+        {pending.msLeft !== null && <ChoiceTimer msLeft={pending.msLeft} />}
+        <div role="radiogroup" aria-label="Choose a Hot Teammate to snatch">
+          {candidates.map((cand, i) => {
+            const isSelected = chosenCand?.slotKey === cand.slotKey;
+            return (
+              <button
+                key={cand.slotKey}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                aria-label={`Target ${cand.card.name}`}
+                disabled={pickingTarget}
+                onClick={() => setPickedTargetSlotKey(cand.slotKey)}
+                className={`sbp-b abl-card-pick ${isSelected ? 'is-selected' : ''}`}
+                style={onBoards((b, laptop) =>
+                  cardRow(candidates.length, i, laptop, laptop ? b : { ...b, top: 62, height: 258 }, 5 / 7)
+                )}
+              >
+                <PlayerTradingCard card={cand.card} isTeammate disableInspect />
+              </button>
+            );
+          })}
+        </div>
+        <AbilityActions>
+          <ConfirmButton
+            tone="red"
+            disabled={pickingTarget || !chosenCand || !onPickTarget}
+            onClick={() => {
+              if (!chosenCand || !onPickTarget) return;
+              setPickingTarget(true);
+              onPickTarget(pending.attemptId, chosenCand.slotKey);
+            }}
+          >
+            <Crosshair strokeWidth={2.6} aria-hidden="true" />
+            <span>TARGET {chosenCand ? surname(chosenCand.card) : ''}</span>
+          </ConfirmButton>
+        </AbilityActions>
+      </AbilityStage>
+    );
+  }
+
+  if (stage === 'CHOOSE' && pending && pending.snatchedCard) {
     const { snatchedCard } = pending;
     const chosenSlot = pending.slotKeys.includes(slotKey) ? slotKey : pending.slotKeys[0];
     const leaving = myPitchSlots[chosenSlot];
@@ -256,6 +310,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
   if (stage === 'RESULT' && result) {
     const { snatchedCard, givenCard } = result;
     const won = result.success && snatchedCard && givenCard;
+    const blocked = !won && Boolean(result.blockedByShield);
     const swapBox = (side: 0 | 1) => (laptop: boolean, width: number): Box => {
       const h = laptop ? 420 : 236;
       const w = (h * 5) / 7;
@@ -263,7 +318,11 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
       return [(width - 2 * w - gap) / 2 + side * (w + gap), laptop ? 172 : 86, w, h];
     };
     return (
-      <AbilityStage image={image} tone={won ? 'blue' : 'grey'} title={won ? 'SNATCHED!' : 'MISSED!'}>
+      <AbilityStage
+        image={image}
+        tone={won ? 'blue' : 'grey'}
+        title={won ? 'SNATCHED!' : blocked ? 'SHIELDED!' : 'MISSED!'}
+      >
         {won ? (
           <>
             {([
@@ -298,6 +357,26 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
             >
               <ArrowLeftRight strokeWidth={2.8} />
             </div>
+          </>
+        ) : blocked ? (
+          <>
+            <CardFan fan={MISS_FAN} laptopSize={[380, 390]} phoneSize={[206, 226]} footer="BLOCKED" />
+            <div
+              aria-hidden="true"
+              className="sbp-b flex items-center justify-center rounded-full border-4 border-cyan-300 bg-cyan-500/20 text-cyan-200 shadow-[0_0_40px_rgba(34,211,238,0.65)]"
+              style={onBoards((b, laptop) => {
+                const size = laptop ? 164 : 95;
+                return centred(size, b.width / 2, laptop ? 380 : 206, size);
+              })}
+            >
+              <Shield className="w-[58%] h-[58%]" strokeWidth={2.6} />
+            </div>
+            <p
+              className="sbp-b abl-label"
+              style={onBoards((b, laptop) => [b.margin, laptop ? 592 : 321, b.width - 2 * b.margin, 28, laptop ? 22 : 13])}
+            >
+              {firstWord(result.targetName)}&apos;s Shield blocked your Snatch — both Shield and Snatch are consumed.
+            </p>
           </>
         ) : (
           <>

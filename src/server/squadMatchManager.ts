@@ -11,6 +11,13 @@ import { cloneNba10RosterSnapshot } from '../data/nba10Database.ts';
 import { cloneNfl11RosterSnapshot } from '../data/nfl11Database.ts';
 import { deckOf, isGoldPlus, isHotTeammate, scoreSquad, SQUAD_RULES, type SquadRules } from '../engine/squadEngine.ts';
 import type { ClientWsMessage } from '../types/multiplayer.ts';
+import {
+  computeMysteryPenalty,
+  evaluateMysteryFinalObjective,
+  pickRandomMysteryFinalObjectiveId,
+  type MysteryFinalObjectiveId,
+  type MysteryFinalObjectiveStatus,
+} from '../config/mysteryObjectives.ts';
 import type {
   SquadClientMessage,
   SquadListing,
@@ -20,6 +27,7 @@ import type {
   SquadPlayer,
   SquadRarity,
   SquadScore,
+  SquadShield,
   SquadSlots,
   SquadSnatchResult,
 } from '../types/squad.ts';
@@ -64,6 +72,12 @@ export interface SquadSeatState {
   /** The teammate dealt by a Hot Rush, until it is placed or returned */
   hotRushCard: SquadPlayer | null;
   snatchUsed: boolean;
+  mysteryFinalObjectiveId?: MysteryFinalObjectiveId;
+  mysteryFinalObjectiveRevealed?: boolean;
+  startingPlayerIds?: string[];
+  replacedStartingPlayerIds?: string[];
+  shieldUsed?: boolean;
+  shieldedPlayerId?: string | null;
   // Auction
   coins: number;
   isOut: boolean;
@@ -76,8 +90,10 @@ interface PendingSnatch {
   attemptId: string;
   initiatorSeatIndex: number;
   targetSeatIndex: number;
+  phase?: 'PICK_TARGET' | 'CHOOSE_SWAP';
   targetSlotId: string;
-  snatchedPlayer: SquadPlayer;
+  targetSlotIds?: string[];
+  snatchedPlayer: SquadPlayer | null;
   /** The players who can leave in exchange, smartest choice first */
   giveSlotIds: string[];
   expiresAt: number | null;
@@ -147,9 +163,118 @@ export function log(match: InternalSquadMatch, message: string) {
   match.logs.length = Math.min(match.logs.length, MAX_LOGS);
 }
 
+function recordSquadReplacement(seat: SquadSeatState, outgoing: SquadPlayer | null | undefined) {
+  if (!outgoing) return;
+  if (seat.shieldedPlayerId && seat.shieldedPlayerId === outgoing.player_id) {
+    seat.shieldedPlayerId = null;
+  }
+  const startingSet = new Set(seat.startingPlayerIds ?? []);
+  if (!startingSet.has(outgoing.player_id)) return;
+  if (!seat.replacedStartingPlayerIds) seat.replacedStartingPlayerIds = [];
+  if (!seat.replacedStartingPlayerIds.includes(outgoing.player_id)) {
+    seat.replacedStartingPlayerIds.push(outgoing.player_id);
+  }
+}
+
+function evaluateSquadMysteryObjective(
+  match: InternalSquadMatch,
+  seat: SquadSeatState
+): MysteryFinalObjectiveStatus {
+  if (!seat.mysteryFinalObjectiveId) {
+    seat.mysteryFinalObjectiveId = pickRandomMysteryFinalObjectiveId();
+  }
+  const baseScore = scoreSquad(
+    rulesOf(match),
+    seat.slots,
+    seat.activatedPowerIds,
+    seat.hotPlayerRevealed ? match.hotPlayer : null,
+    0
+  );
+  if (
+    seat.hotPlayerRevealed &&
+    baseScore.hotTeammateCount >= SQUAD_TEAMMATES_REQUIRED &&
+    !seat.mysteryFinalObjectiveRevealed
+  ) {
+    seat.mysteryFinalObjectiveRevealed = true;
+  }
+  const goldCount = Object.values(seat.slots).filter((p) => p !== null && p.rarity === 'GOLD').length;
+  const startingSet = new Set(seat.startingPlayerIds ?? []);
+  const replacedExistingCount = (seat.replacedStartingPlayerIds ?? []).filter((id) =>
+    startingSet.has(id)
+  ).length;
+  return evaluateMysteryFinalObjective({
+    id: seat.mysteryFinalObjectiveId,
+    revealed: Boolean(seat.mysteryFinalObjectiveRevealed),
+    goldCount,
+    activeBonusPowerCount: activeBonusCount(match, seat),
+    replacedExistingCount,
+    squadPoints: baseScore.totalScore,
+  });
+}
+
+function getMySquadShield(match: InternalSquadMatch, seat: SquadSeatState): SquadShield {
+  let shieldedSlotKey: string | null = null;
+  if (seat.shieldedPlayerId) {
+    for (const [k, p] of Object.entries(seat.slots)) {
+      if (p && p.player_id === seat.shieldedPlayerId) {
+        shieldedSlotKey = k;
+        break;
+      }
+    }
+  }
+  const active = Boolean(shieldedSlotKey && seat.shieldedPlayerId);
+  const used = Boolean(seat.shieldUsed);
+  const hasEligible =
+    seat.hotPlayerRevealed &&
+    Object.values(seat.slots).some((p) => p !== null && !p.is_legend && isHotTeammate(p, match.hotPlayer));
+  return {
+    used,
+    active,
+    shieldedSlotKey: active ? shieldedSlotKey : null,
+    shieldedPlayerId: active ? seat.shieldedPlayerId ?? null : null,
+    canActivate: match.status === 'PLAYING' && !used && seat.hotPlayerRevealed && hasEligible,
+  };
+}
+
 export function getSquadScore(match: InternalSquadMatch, seatIndex: number): SquadScore {
   const seat = match.seatStates[seatIndex];
   const { callerBonus, defeatPenalty } = MODE_SCORING_RULES[match.mode];
+  if (match.mode === 'MYSTERY') {
+    const objStatus = evaluateSquadMysteryObjective(match, seat);
+    const raw = scoreSquad(
+      rulesOf(match),
+      seat.slots,
+      seat.activatedPowerIds,
+      seat.hotPlayerRevealed ? match.hotPlayer : null,
+      0
+    );
+    const isMatchEnded = match.status === 'ENDED';
+    let finishPoints = 0;
+    if (isMatchEnded) {
+      if (match.finisherSeatIndex === seatIndex) {
+        finishPoints = callerBonus;
+      } else {
+        const pen = computeMysteryPenalty({
+          hotPlayerRevealed: seat.hotPlayerRevealed,
+          hotTeammateCount: raw.hotTeammateCount,
+          requiredTeammates: SQUAD_TEAMMATES_REQUIRED,
+          unrevealedPenalty: MODE_SCORING_RULES.MYSTERY.unrevealedHotPlayerPenalty,
+          missingTeammatesPenalty: MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty,
+        });
+        finishPoints = -pen.penaltyPoints;
+      }
+    }
+    return {
+      ...raw,
+      finishPoints,
+      totalScore: raw.totalScore + finishPoints,
+      canFinishMatch:
+        raw.isValidLineup &&
+        seat.hotPlayerRevealed &&
+        raw.hotTeammateCount >= SQUAD_TEAMMATES_REQUIRED &&
+        objStatus.passed,
+    };
+  }
   const finishPoints =
     match.finisherSeatIndex === null ? 0 : match.finisherSeatIndex === seatIndex ? callerBonus : -defeatPenalty;
   return scoreSquad(
@@ -202,6 +327,9 @@ export function createSquadMatch(params: {
     const dealt = rules.deal(activePlayers, taken);
     if (!dealt) throw new Error(`Not enough ${rules.name} players to deal every squad.`);
     for (const id of dealt.pickedIds) taken.add(id);
+    const startingPlayerIds = Object.values(dealt.slots)
+      .filter((p): p is SquadPlayer => p !== null)
+      .map((p) => p.player_id);
     seatStates[seatIndex] = {
       slots: dealt.slots,
       activatedPowerIds: [],
@@ -212,6 +340,12 @@ export function createSquadMatch(params: {
       hotRushUsed: false,
       hotRushCard: null,
       snatchUsed: false,
+      mysteryFinalObjectiveId: mode === 'MYSTERY' ? pickRandomMysteryFinalObjectiveId() : undefined,
+      mysteryFinalObjectiveRevealed: false,
+      startingPlayerIds,
+      replacedStartingPlayerIds: [],
+      shieldUsed: false,
+      shieldedPlayerId: null,
       coins: startingCoins,
       isOut: false,
       rouletteUsed: false,
@@ -256,7 +390,11 @@ export function createSquadMatch(params: {
           }
         : null,
     seatStates,
-    logs: [`The match starts. Reach ${SQUAD_TARGET_SCORE} points with ${SQUAD_TEAMMATES_REQUIRED} Hot Player teammates.`],
+    logs: [
+      mode === 'MYSTERY'
+        ? 'Step 1: Randomized squad dealt! Step 2: Reach 5 Gold+ to reveal the Hot Player.'
+        : `The match starts. Reach ${SQUAD_TARGET_SCORE} points with ${SQUAD_TEAMMATES_REQUIRED} Hot Player teammates.`,
+    ],
   };
 }
 
@@ -299,14 +437,9 @@ function rankSeats(match: InternalSquadMatch, seats: Seats, firstSeat: number | 
     .map(({ seatIndex }) => seatIndex);
 }
 
-/** Mystery ends by itself as soon as a squad reaches the goals. */
-function endIfKnockout(match: InternalSquadMatch, seats: Seats, seatIndex: number): boolean {
-  if (match.mode !== 'MYSTERY') return false;
-  const score = getSquadScore(match, seatIndex);
-  const isKnockout = score.isValidLineup && score.totalScore >= MODE_SCORING_RULES.MYSTERY.koThreshold;
-  if (!isKnockout && !score.canFinishMatch) return false;
-  endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won the match!`);
-  return true;
+/** Mystery Mode now uses the 4-step Final Whistle plan (no automatic knockout bypass). */
+function endIfKnockout(_match: InternalSquadMatch, _seats: Seats, _seatIndex: number): boolean {
+  return false;
 }
 
 function nextSeat(match: InternalSquadMatch, seats: Seats, after: number): number {
@@ -406,11 +539,52 @@ function findSnatches(match: InternalSquadMatch, seatIndex: number, targetSeatIn
   });
 }
 
+function setSquadShield(match: InternalSquadMatch, seats: Seats, seatIndex: number, slotKey: string): string | null {
+  const seat = match.seatStates[seatIndex];
+  if (!seat.hotPlayerRevealed) return 'Reveal your Hot Player before activating your Shield.';
+  if (seat.shieldUsed) return 'You have already used your Shield in this match.';
+  const target = seat.slots[slotKey];
+  if (!target || target.is_legend || !isHotTeammate(target, match.hotPlayer)) {
+    return 'Select one of your non-Legend Hot Teammates to shield.';
+  }
+  seat.shieldUsed = true;
+  seat.shieldedPlayerId = target.player_id;
+  log(match, `${nameOf(seats, seatIndex)} placed a Shield on a Hot Teammate.`);
+  return null;
+}
+
+function resolveSquadShieldBlock(
+  match: InternalSquadMatch,
+  seats: Seats,
+  attemptId: string,
+  initiatorSeatIndex: number,
+  targetSeatIndex: number,
+  wanted: SquadPlayer
+): null {
+  const rival = match.seatStates[targetSeatIndex];
+  rival.shieldedPlayerId = null;
+  match.pendingSnatch = null;
+  const [initiatorName, targetName] = [nameOf(seats, initiatorSeatIndex), nameOf(seats, targetSeatIndex)];
+  match.latestSnatchResult = {
+    attemptId,
+    initiatorSeatIndex,
+    initiatorName,
+    targetSeatIndex,
+    targetName,
+    success: false,
+    blockedByShield: true,
+    timestamp: Date.now(),
+    snatchedPlayer: wanted,
+  };
+  log(match, `${targetName}'s Shield blocked ${initiatorName}'s Snatch!`);
+  return null;
+}
+
 function startSnatch(match: InternalSquadMatch, seats: Seats, seatIndex: number, targetSeatIndex: number): string | null {
   const seat = match.seatStates[seatIndex];
   if (seat.snatchUsed) return 'You have already used your Snatch in this match.';
   if (!seat.hotPlayerRevealed) return 'Reveal the Hot Player before you try a Snatch.';
-  if (activeBonusCount(match, seat) < SNATCH_REQUIRED_BONUS_POWERS) {
+  if (SNATCH_REQUIRED_BONUS_POWERS > 0 && activeBonusCount(match, seat) < SNATCH_REQUIRED_BONUS_POWERS) {
     return `Use ${SNATCH_REQUIRED_BONUS_POWERS} bonus power cards to unlock Snatch.`;
   }
   if (targetSeatIndex === seatIndex || !match.seatStates[targetSeatIndex]) return 'Choose a rival to snatch from.';
@@ -432,11 +606,30 @@ function startSnatch(match: InternalSquadMatch, seats: Seats, seatIndex: number,
     log(match, `${initiatorName} tried to snatch from ${targetName} and got nobody.`);
     return null;
   }
-  const { targetSlotId, wanted, giveSlotIds } = pickOne(options);
+  if (options.length >= 2) {
+    match.pendingSnatch = {
+      attemptId,
+      initiatorSeatIndex: seatIndex,
+      targetSeatIndex,
+      phase: 'PICK_TARGET',
+      targetSlotId: '',
+      targetSlotIds: options.map((o) => o.targetSlotId),
+      snatchedPlayer: null,
+      giveSlotIds: [],
+      expiresAt: SQUAD_CLOCKS_ON ? Date.now() + SQUAD_SNATCH_CHOICE_SEC * 1000 : null,
+    };
+    return null;
+  }
+  const { targetSlotId, wanted, giveSlotIds } = options[0];
+  const rival = match.seatStates[targetSeatIndex];
+  if (rival.shieldedPlayerId && rival.shieldedPlayerId === wanted.player_id) {
+    return resolveSquadShieldBlock(match, seats, attemptId, seatIndex, targetSeatIndex, wanted);
+  }
   match.pendingSnatch = {
     attemptId,
     initiatorSeatIndex: seatIndex,
     targetSeatIndex,
+    phase: 'CHOOSE_SWAP',
     targetSlotId,
     snatchedPlayer: wanted,
     giveSlotIds,
@@ -445,9 +638,40 @@ function startSnatch(match: InternalSquadMatch, seats: Seats, seatIndex: number,
   return null;
 }
 
+function pickSnatchTarget(match: InternalSquadMatch, seats: Seats, targetSlotKey: string): string | null {
+  const pending = match.pendingSnatch;
+  if (!pending || pending.phase !== 'PICK_TARGET') return 'No Snatch target choice is pending.';
+  if (!pending.targetSlotIds?.includes(targetSlotKey)) return 'Choose one of the eligible Hot Teammates.';
+  const option = findSnatches(match, pending.initiatorSeatIndex, pending.targetSeatIndex).find(
+    (o) => o.targetSlotId === targetSlotKey
+  );
+  if (!option) return 'Selected Hot Teammate is no longer eligible.';
+  const rival = match.seatStates[pending.targetSeatIndex];
+  if (rival.shieldedPlayerId && rival.shieldedPlayerId === option.wanted.player_id) {
+    return resolveSquadShieldBlock(
+      match,
+      seats,
+      pending.attemptId,
+      pending.initiatorSeatIndex,
+      pending.targetSeatIndex,
+      option.wanted
+    );
+  }
+  pending.phase = 'CHOOSE_SWAP';
+  pending.targetSlotId = option.targetSlotId;
+  pending.targetSlotIds = undefined;
+  pending.snatchedPlayer = option.wanted;
+  pending.giveSlotIds = option.giveSlotIds;
+  pending.expiresAt = SQUAD_CLOCKS_ON ? Date.now() + SQUAD_SNATCH_CHOICE_SEC * 1000 : null;
+  return null;
+}
+
 function finishSnatch(match: InternalSquadMatch, seats: Seats, giveSlotId: string): string | null {
   const pending = match.pendingSnatch;
-  if (!pending?.giveSlotIds.includes(giveSlotId)) return 'Choose one of the glowing cards to give away.';
+  if (!pending || pending.phase === 'PICK_TARGET' || !pending.snatchedPlayer) {
+    return 'Choose who leaves in the Snatch first.';
+  }
+  if (!pending.giveSlotIds.includes(giveSlotId)) return 'Choose one of the glowing cards to give away.';
   const { initiatorSeatIndex, targetSeatIndex, targetSlotId, snatchedPlayer } = pending;
   const rules = rulesOf(match);
   const me = match.seatStates[initiatorSeatIndex];
@@ -456,6 +680,8 @@ function finishSnatch(match: InternalSquadMatch, seats: Seats, giveSlotId: strin
   const mine = rules.place(me.slots, snatchedPlayer, giveSlotId);
   const theirs = rules.place(rival.slots, given, targetSlotId);
   if (!mine.ok || !theirs.ok) return 'That card cannot be given away.';
+  recordSquadReplacement(me, given);
+  recordSquadReplacement(rival, snatchedPlayer);
   me.slots = mine.nextSlots;
   rival.slots = theirs.nextSlots;
   match.pendingSnatch = null;
@@ -474,7 +700,8 @@ function finishSnatch(match: InternalSquadMatch, seats: Seats, giveSlotId: strin
   };
   log(match, `${initiatorName} snatched ${snatchedPlayer.player_name} from ${targetName}!`);
   revealHotPlayer(match, seats, targetSeatIndex);
-  if (!endIfKnockout(match, seats, initiatorSeatIndex)) endIfKnockout(match, seats, targetSeatIndex);
+  evaluateSquadMysteryObjective(match, me);
+  evaluateSquadMysteryObjective(match, rival);
   return null;
 }
 
@@ -488,6 +715,8 @@ function handleMystery(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
       return startHotRush(match, seats, seatIndex);
     case 'SQUAD_SNATCH':
       return startSnatch(match, seats, seatIndex, msg.targetSeatIndex);
+    case 'SQUAD_SHIELD_SET':
+      return setSquadShield(match, seats, seatIndex, msg.slotKey);
     case 'SQUAD_DRAW':
     case 'SQUAD_TAKE_DISCARD': {
       if (match.activeSeatIndex !== seatIndex) return 'Wait for your turn.';
@@ -509,13 +738,15 @@ function handleMystery(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
       const card = seat.drawnCard;
       const placed = rulesOf(match).place(seat.slots, card, msg.slotKey);
       if (!placed.ok) return placed.reason;
+      recordSquadReplacement(seat, placed.displaced);
       seat.slots = placed.nextSlots;
       if (placed.displaced && !placed.displaced.is_legend) match.discardPile.push(placed.displaced);
       seat.drawnCard = null;
       seat.pickedFromDiscardId = null;
       log(match, `${actorName} signed ${card.player_name}.`);
       revealHotPlayer(match, seats, seatIndex);
-      if (!endIfKnockout(match, seats, seatIndex)) endMysteryTurn(match, seats);
+      evaluateSquadMysteryObjective(match, seat);
+      endMysteryTurn(match, seats);
       return null;
     }
     case 'SQUAD_THROW_DRAWN': {
@@ -544,6 +775,12 @@ function handleBusy(
   const seat = match.seatStates[seatIndex];
   const card = seat.hotRushCard;
   if (!card) {
+    if (match.pendingSnatch?.phase === 'PICK_TARGET') {
+      if (msg.type !== 'SQUAD_SNATCH_PICK_TARGET' || msg.attemptId !== match.pendingSnatch.attemptId) {
+        return 'Choose which Hot Teammate to snatch first.';
+      }
+      return pickSnatchTarget(match, seats, msg.targetSlotKey);
+    }
     if (msg.type !== 'SQUAD_SNATCH_SWAP' || msg.attemptId !== match.pendingSnatch?.attemptId) {
       return 'Choose who leaves in the Snatch first.';
     }
@@ -556,11 +793,12 @@ function handleBusy(
   if (msg.type !== 'SQUAD_HOT_RUSH_PLACE') return 'Place or return your Hot Rush card first.';
   const placed = rulesOf(match).place(seat.slots, card, msg.slotKey);
   if (!placed.ok) return placed.reason;
+  recordSquadReplacement(seat, placed.displaced);
   seat.slots = placed.nextSlots;
   seat.hotRushCard = null;
   if (placed.displaced && !placed.displaced.is_legend) match.discardPile.push(placed.displaced);
   log(match, `${nameOf(seats, seatIndex)} signed ${card.player_name} in a Hot Rush.`);
-  endIfKnockout(match, seats, seatIndex);
+  evaluateSquadMysteryObjective(match, seat);
   return null;
 }
 
@@ -977,6 +1215,7 @@ function usePower(
     if (!legend) return 'That Legend is no longer available.';
     const placed = rules.place(seat.slots, legend, msg.slotKey);
     if (!placed.ok) return placed.reason;
+    if (match.mode === 'MYSTERY') recordSquadReplacement(seat, placed.displaced);
     seat.slots = placed.nextSlots;
     // In Auction a traded player leaves the match for good
     if (placed.displaced && !placed.displaced.is_legend) {
@@ -992,7 +1231,8 @@ function usePower(
 
   if (match.mode === 'MYSTERY') {
     const isRevealed = revealHotPlayer(match, seats, seatIndex);
-    if (!endIfKnockout(match, seats, seatIndex) && isRevealed) endMysteryTurn(match, seats);
+    evaluateSquadMysteryObjective(match, seat);
+    if (isRevealed) endMysteryTurn(match, seats);
   }
   if (match.mode === 'AUCTION') afterSquadChange(match, seats, seatIndex);
   return null;
@@ -1026,6 +1266,12 @@ export function handleSquadAction(
   if (msg.type === 'SQUAD_CALL_FINISH') {
     const score = getSquadScore(match, seatIndex);
     if (!score.canFinishMatch) {
+      if (match.mode === 'MYSTERY') {
+        const obj = evaluateSquadMysteryObjective(match, seat);
+        return obj.revealed
+          ? `Complete your Final Objective (${obj.name}: ${obj.requirement}) before calling Final Whistle.`
+          : 'Reveal your Hot Player and collect 3 Hot Teammates to unlock your Final Objective.';
+      }
       return `You need ${SQUAD_TARGET_SCORE} points and ${SQUAD_TEAMMATES_REQUIRED} Hot Player teammates to finish.`;
     }
     endSquadMatch(match, seats, seatIndex, `${nameOf(seats, seatIndex)} won the match!`);
@@ -1053,7 +1299,20 @@ export function skipSquadManager(match: InternalSquadMatch, seats: Seats) {
   const seatIndex = getWaitingSeat(match);
   const seat = match.seatStates[seatIndex];
   if (match.pendingSnatch) {
-    finishSnatch(match, seats, match.pendingSnatch.giveSlotIds[0]);
+    if (match.pendingSnatch.phase === 'PICK_TARGET') {
+      const targetSlot = match.pendingSnatch.targetSlotIds?.[0];
+      if (targetSlot) {
+        pickSnatchTarget(match, seats, targetSlot);
+        const afterPick = match.pendingSnatch as PendingSnatch | null;
+        if (afterPick && afterPick.phase === 'CHOOSE_SWAP') {
+          finishSnatch(match, seats, afterPick.giveSlotIds[0]);
+        }
+      } else {
+        match.pendingSnatch = null;
+      }
+    } else {
+      finishSnatch(match, seats, match.pendingSnatch.giveSlotIds[0]);
+    }
   } else if (seat.hotRushCard) {
     returnHotRushCard(match, seat);
   } else if (match.mode === 'MYSTERY') {
@@ -1138,6 +1397,13 @@ function playBotMystery(
 ) {
   const seat = match.seatStates[seatIndex];
   if (match.pendingSnatch) {
+    if (match.pendingSnatch.phase === 'PICK_TARGET') {
+      const ids = match.pendingSnatch.targetSlotIds ?? [];
+      if (ids.length > 0) {
+        act({ type: 'SQUAD_SNATCH_PICK_TARGET', attemptId: match.pendingSnatch.attemptId, targetSlotKey: pickOne(ids) });
+      }
+      return;
+    }
     act({ type: 'SQUAD_SNATCH_SWAP', attemptId: match.pendingSnatch.attemptId, slotKey: match.pendingSnatch.giveSlotIds[0] });
     return;
   }
@@ -1147,9 +1413,27 @@ function playBotMystery(
     return;
   }
 
+  if (getSquadScore(match, seatIndex).canFinishMatch) {
+    act({ type: 'SQUAD_CALL_FINISH' });
+    return;
+  }
+
   if (!seat.drawnCard) {
     useReadyPowers(match, seatIndex, act);
     if (match.status !== 'PLAYING' || match.activeSeatIndex !== seatIndex) return;
+    if (getSquadScore(match, seatIndex).canFinishMatch) {
+      act({ type: 'SQUAD_CALL_FINISH' });
+      return;
+    }
+    // Bot optionally shields one of its Hot Teammates once revealed
+    if (seat.hotPlayerRevealed && !seat.shieldUsed && Math.random() < 0.5) {
+      const hotSlots = Object.entries(seat.slots).filter(
+        ([, p]) => p !== null && !p.is_legend && isHotTeammate(p, match.hotPlayer)
+      );
+      if (hotSlots.length > 0) {
+        act({ type: 'SQUAD_SHIELD_SET', slotKey: pickOne(hotSlots)[0] });
+      }
+    }
     const needsTeammates = seat.hotPlayerRevealed && !getSquadScore(match, seatIndex).hotRequirementMet;
     if (
       needsTeammates &&
@@ -1160,12 +1444,7 @@ function playBotMystery(
     ) {
       return;
     }
-    if (
-      needsTeammates &&
-      !seat.snatchUsed &&
-      activeBonusCount(match, seat) >= SNATCH_REQUIRED_BONUS_POWERS &&
-      Math.random() < SNATCH_BOT_CHANCE
-    ) {
+    if (needsTeammates && !seat.snatchUsed && Math.random() < SNATCH_BOT_CHANCE) {
       const rivals = seats
         .filter((s) => s.seatIndex !== seatIndex)
         .map((s) => ({ seatIndex: s.seatIndex, teammates: getSquadScore(match, s.seatIndex).hotTeammateCount }))
@@ -1310,23 +1589,55 @@ export function buildSquadSnapshot(
               requiredBonusPowers: SNATCH_REQUIRED_BONUS_POWERS,
               activeBonusPowerCount: bonusCount,
               canActivate: canSnatch && busySeatIndex === null,
-              buttonState: viewer.snatchUsed ? 'USED' : canSnatch ? 'READY' : bonusCount > 0 ? 'PROGRESS' : 'LOCKED',
+              buttonState: viewer.snatchUsed ? 'USED' : viewer.hotPlayerRevealed ? 'READY' : 'LOCKED',
               pending:
                 pendingSnatch?.initiatorSeatIndex === viewerSeatIndex
-                  ? {
-                      attemptId: pendingSnatch.attemptId,
-                      targetSeatIndex: pendingSnatch.targetSeatIndex,
-                      targetName: nameOf(seats, pendingSnatch.targetSeatIndex),
-                      snatchedPlayer: pendingSnatch.snatchedPlayer,
-                      compatibleGiveSlotIds: pendingSnatch.giveSlotIds,
-                      expiresAt: pendingSnatch.expiresAt,
-                    }
+                  ? pendingSnatch.phase === 'PICK_TARGET'
+                    ? {
+                        attemptId: pendingSnatch.attemptId,
+                        targetSeatIndex: pendingSnatch.targetSeatIndex,
+                        targetName: nameOf(seats, pendingSnatch.targetSeatIndex),
+                        phase: 'PICK_TARGET',
+                        targetCandidates: (pendingSnatch.targetSlotIds ?? [])
+                          .map((k) => {
+                            const p = match.seatStates[pendingSnatch.targetSeatIndex]?.slots[k];
+                            return p ? { slotKey: k, player: p } : null;
+                          })
+                          .filter((x): x is { slotKey: string; player: SquadPlayer } => x !== null),
+                        snatchedPlayer: null,
+                        compatibleGiveSlotIds: [],
+                        expiresAt: pendingSnatch.expiresAt,
+                      }
+                    : {
+                        attemptId: pendingSnatch.attemptId,
+                        targetSeatIndex: pendingSnatch.targetSeatIndex,
+                        targetName: nameOf(seats, pendingSnatch.targetSeatIndex),
+                        phase: 'CHOOSE_SWAP',
+                        snatchedPlayer: pendingSnatch.snatchedPlayer,
+                        compatibleGiveSlotIds: pendingSnatch.giveSlotIds,
+                        expiresAt: pendingSnatch.expiresAt,
+                      }
                   : null,
               latestResult:
                 latestSnatchResult && !wasInSnatch
                   ? { ...latestSnatchResult, snatchedPlayer: undefined, givenPlayer: undefined }
                   : latestSnatchResult,
             },
+            shield: getMySquadShield(match, viewer),
+            finalObjective: (() => {
+              const rawObj = evaluateSquadMysteryObjective(match, viewer);
+              if (rawObj.revealed || isEnded) return rawObj;
+              return {
+                id: rawObj.id,
+                name: 'Hidden Objective',
+                requirement: 'Collect 3 Hot Teammates to reveal your Final Objective',
+                difficulty: rawObj.difficulty,
+                revealed: false,
+                current: 0,
+                target: 1,
+                passed: false,
+              };
+            })(),
           }
         : null,
     auctionState: auction

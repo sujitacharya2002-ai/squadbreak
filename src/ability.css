@@ -322,6 +322,18 @@ html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px
 .abl-bar--snatch.is-progress > svg { color: #c99bff; }
 .abl-bar--snatch.is-live { border-color: #e0c2ff; background: linear-gradient(180deg, #a044ff, #6a1bd1); box-shadow: 0 0 18px rgba(160, 68, 255, 0.55); }
 
+/* Shield button — Mystery Mode protection */
+.abl-bar--shield { padding: 0 0.45em; font-size: 13px; gap: 0.25em; }
+.abl-bar--shield > span { text-align: center; }
+.abl-bar--shield small { font-size: 0.68em; letter-spacing: 0.02em; }
+.abl-bar--shield.is-live { border-color: #a5f3fc; background: linear-gradient(180deg, #06b6d4, #0e7490); color: #fff; box-shadow: 0 0 18px rgba(34, 211, 238, 0.45); }
+.abl-bar--shield.is-shield-active { border-color: #67e8f9; background: linear-gradient(180deg, #0e7490, #164e63); color: #cffafe; box-shadow: 0 0 14px rgba(34, 211, 238, 0.35); }
+.abl-card-pick { background: transparent; border: 0; padding: 0; cursor: pointer; transition: transform 140ms ease, filter 140ms ease; }
+.abl-card-pick:hover:not(:disabled) { transform: scale(1.04); }
+.abl-card-pick.is-selected { filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.78)); transform: scale(1.05); }
+html[data-screen='phone'] .abl-bar--shield { font-size: 11px; }
+html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield) { padding: 0 0.35em; }
+
 /* Double-height bar at the top of the Auction Mode column */
 .abl-bar--roulette { padding: 0 0.6em; font-size: 20.5px; letter-spacing: 0.02em; }
 .abl-bar--roulette svg { width: 1.4em; height: 1.4em; }
