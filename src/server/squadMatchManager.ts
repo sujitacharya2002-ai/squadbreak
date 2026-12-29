@@ -79,6 +79,10 @@ export interface SquadSeatState {
   hotRushUsed: boolean;
   /** The teammate dealt by a Hot Rush, until it is placed or returned */
   hotRushCard: SquadPlayer | null;
+  flippedPowerIds?: string[];
+  powerFlipUsed?: boolean;
+  powerFlipPowerId?: string | null;
+  powerFlipCard?: SquadPlayer | null;
   snatchUsed: boolean;
   mysteryFinalObjectiveId?: MysteryFinalObjectiveId;
   mysteryFinalObjectiveRevealed?: boolean;
@@ -200,7 +204,8 @@ function evaluateSquadMysteryObjective(
     seat.slots,
     seat.activatedPowerIds,
     seat.hotPlayerRevealed ? match.hotPlayer : null,
-    0
+    0,
+    seat.flippedPowerIds ?? []
   );
   if (
     seat.hotPlayerRevealed &&
@@ -259,7 +264,8 @@ export function getSquadScore(match: InternalSquadMatch, seatIndex: number): Squ
       seat.slots,
       seat.activatedPowerIds,
       seat.hotPlayerRevealed ? match.hotPlayer : null,
-      0
+      0,
+      seat.flippedPowerIds ?? []
     );
     const isMatchEnded = match.status === 'ENDED';
     let finishPoints = 0;
@@ -294,7 +300,8 @@ export function getSquadScore(match: InternalSquadMatch, seatIndex: number): Squ
       seat.slots,
       seat.activatedPowerIds,
       match.hotPlayer,
-      0
+      0,
+      seat.flippedPowerIds ?? []
     );
     const missingPenalty =
       match.status === 'ENDED' && raw.hotTeammateCount < AUCTION_RULES.minHotTeammates
@@ -316,7 +323,8 @@ export function getSquadScore(match: InternalSquadMatch, seatIndex: number): Squ
     seat.slots,
     seat.activatedPowerIds,
     seat.hotPlayerRevealed ? match.hotPlayer : null,
-    finishPoints
+    finishPoints,
+    seat.flippedPowerIds ?? []
   );
 }
 
@@ -374,6 +382,10 @@ export function createSquadMatch(params: {
       pickedFromDiscardId: null,
       hotRushUsed: false,
       hotRushCard: null,
+      flippedPowerIds: [],
+      powerFlipUsed: false,
+      powerFlipPowerId: null,
+      powerFlipCard: null,
       snatchUsed: false,
       mysteryFinalObjectiveId: mode === 'MYSTERY' ? pickRandomMysteryFinalObjectiveId() : undefined,
       mysteryFinalObjectiveRevealed: false,
@@ -448,6 +460,8 @@ export function endSquadMatch(
 ) {
   for (const seat of Object.values(match.seatStates)) {
     seat.hotRushCard = null;
+    seat.powerFlipCard = null;
+    seat.powerFlipPowerId = null;
     seat.roulette = null;
   }
   match.pendingSnatch = null;
@@ -529,10 +543,12 @@ function revealHotPlayer(match: InternalSquadMatch, seats: Seats, seatIndex: num
   return true;
 }
 
-/** Who everyone waits for, in the middle of a Hot Rush or a Snatch. */
+/** Who everyone waits for, in the middle of a Hot Rush, Power Flip, or a Snatch. */
 function getBusySeat(match: InternalSquadMatch): number | null {
   if (match.pendingSnatch) return match.pendingSnatch.initiatorSeatIndex;
-  const dealt = Object.entries(match.seatStates).find(([, seat]) => seat.hotRushCard);
+  const dealt = Object.entries(match.seatStates).find(
+    ([, seat]) => seat.hotRushCard || seat.powerFlipCard
+  );
   return dealt ? Number(dealt[0]) : null;
 }
 
@@ -561,11 +577,60 @@ function returnHotRushCard(match: InternalSquadMatch, seat: SquadSeatState) {
 
 const activeBonusCount = (match: InternalSquadMatch, seat: SquadSeatState) => {
   const rules = rulesOf(match);
-  const statuses = rules.powers(seat.slots, seat.activatedPowerIds);
+  const statuses = rules.powers(seat.slots, seat.activatedPowerIds, seat.flippedPowerIds ?? []);
   return rules.powerCards.filter(
     ({ id, category }) => category === 'BONUS' && statuses.some((s) => s.id === id && s.state === 'ACTIVATED')
   ).length;
 };
+
+function getEligibleSquadPowerFlipIds(match: InternalSquadMatch, seat: SquadSeatState): string[] {
+  const rules = rulesOf(match);
+  const flipped = new Set(seat.flippedPowerIds ?? []);
+  const statuses = rules.powers(seat.slots, seat.activatedPowerIds, seat.flippedPowerIds ?? []);
+  return rules.powerCards
+    .filter((def) => {
+      if (flipped.has(def.id)) return false;
+      const st = statuses.find((s) => s.id === def.id);
+      if (!st || st.flipped) return false;
+      return def.category === 'BONUS' ? st.state === 'ACTIVATED' : st.canActivate;
+    })
+    .map((def) => def.id);
+}
+
+function startPowerFlip(
+  match: InternalSquadMatch,
+  seats: Seats,
+  seatIndex: number,
+  powerId: string
+): string | null {
+  const seat = match.seatStates[seatIndex];
+  if (!seat.hotPlayerRevealed) return 'Reveal the Hot Player first to unlock Power Flip.';
+  if (seat.powerFlipUsed) return 'You have already used your Power Flip in this match.';
+  const eligiblePowerIds = getEligibleSquadPowerFlipIds(match, seat);
+  if (!eligiblePowerIds.includes(powerId)) {
+    return 'Select one of your active bonus or ready trade power cards to flip.';
+  }
+  const rules = rulesOf(match);
+  const pool = getHotRushPool(match).filter((player) => rules.findSlots(seat.slots, player).length > 0);
+  if (pool.length === 0) return 'No Hot Player teammates are left in the decks.';
+  const card = pickOne(pool);
+  match.deck = match.deck.filter((player) => player !== card);
+  seat.powerFlipUsed = true;
+  if (!seat.flippedPowerIds) seat.flippedPowerIds = [];
+  if (!seat.flippedPowerIds.includes(powerId)) seat.flippedPowerIds.push(powerId);
+  seat.powerFlipPowerId = powerId;
+  seat.powerFlipCard = card;
+  const powerName = rules.powerCards.find((p) => p.id === powerId)?.name ?? powerId;
+  evaluateSquadMysteryObjective(match, seat);
+  log(match, `${nameOf(seats, seatIndex)} used Power Flip (${powerName}) and drew a Hot Player teammate.`);
+  return null;
+}
+
+function returnPowerFlipCard(match: InternalSquadMatch, seat: SquadSeatState) {
+  if (seat.powerFlipCard) match.deck = shuffle([...match.deck, seat.powerFlipCard]);
+  seat.powerFlipCard = null;
+  seat.powerFlipPowerId = null;
+}
 
 /** Which players a Snatch could take from a rival, and who can go in exchange: someone of the same rank or better. */
 function findSnatches(match: InternalSquadMatch, seatIndex: number, targetSeatIndex: number) {
@@ -773,6 +838,8 @@ function handleMystery(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
   switch (msg.type) {
     case 'SQUAD_HOT_RUSH':
       return startHotRush(match, seats, seatIndex);
+    case 'SQUAD_POWER_FLIP':
+      return startPowerFlip(match, seats, seatIndex, msg.powerId);
     case 'SQUAD_SNATCH':
       return startSnatch(match, seats, seatIndex, msg.targetSeatIndex);
     case 'SQUAD_SHIELD_SET':
@@ -823,7 +890,7 @@ function handleMystery(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
   }
 }
 
-/** The one thing everyone waits for in the middle of a Hot Rush or a Snatch. */
+/** The one thing everyone waits for in the middle of a Hot Rush, Power Flip, or a Snatch. */
 function handleBusy(
   match: InternalSquadMatch,
   seats: Seats,
@@ -833,6 +900,24 @@ function handleBusy(
 ): string | null {
   if (busySeat !== seatIndex) return `Wait for ${nameOf(seats, busySeat)} to choose.`;
   const seat = match.seatStates[seatIndex];
+  const pfCard = seat.powerFlipCard;
+  if (pfCard) {
+    if (msg.type === 'SQUAD_POWER_FLIP_RETURN') {
+      returnPowerFlipCard(match, seat);
+      return null;
+    }
+    if (msg.type !== 'SQUAD_POWER_FLIP_PLACE') return 'Place or return your Power Flip card first.';
+    const placed = rulesOf(match).place(seat.slots, pfCard, msg.slotKey);
+    if (!placed.ok) return placed.reason;
+    recordSquadReplacement(seat, placed.displaced);
+    seat.slots = placed.nextSlots;
+    seat.powerFlipCard = null;
+    seat.powerFlipPowerId = null;
+    if (placed.displaced && !placed.displaced.is_legend) match.discardPile.push(placed.displaced);
+    log(match, `${nameOf(seats, seatIndex)} signed ${pfCard.player_name} via Power Flip!`);
+    evaluateSquadMysteryObjective(match, seat);
+    return null;
+  }
   const card = seat.hotRushCard;
   if (!card) {
     if (match.pendingSnatch?.phase === 'PICK_TARGET') {
@@ -1259,14 +1344,21 @@ function usePower(
   const isTrade = msg.type === 'SQUAD_TRADE_LEGEND';
   const power = rules.powerCards.find((p) => p.id === msg.powerId);
   if (!power || (power.category === 'TRADE') !== isTrade) return 'Unknown power card.';
+  if ((seat.flippedPowerIds ?? []).includes(power.id)) {
+    return `${power.name} was permanently converted via Power Flip.`;
+  }
   if (!isTrade) {
-    const status = rules.powers(seat.slots, seat.activatedPowerIds).find((s) => s.id === power.id);
+    const status = rules
+      .powers(seat.slots, seat.activatedPowerIds, seat.flippedPowerIds ?? [])
+      .find((s) => s.id === power.id);
     return status?.state === 'ACTIVATED' ? null : 'Bonus power cards activate automatically when met.';
   }
   const problem = powerCardProblem(match, seatIndex, isTrade);
   if (problem) return problem;
   if (seat.activatedPowerIds.includes(power.id)) return null;
-  const status = rules.powers(seat.slots, seat.activatedPowerIds).find((s) => s.id === power.id);
+  const status = rules
+    .powers(seat.slots, seat.activatedPowerIds, seat.flippedPowerIds ?? [])
+    .find((s) => s.id === power.id);
   if (!status?.canActivate) return `${power.name} is not ready yet (${status?.progressLabel ?? 'locked'}).`;
 
   const actorName = nameOf(seats, seatIndex);
@@ -1376,6 +1468,8 @@ export function skipSquadManager(match: InternalSquadMatch, seats: Seats) {
     } else {
       finishSnatch(match, seats, match.pendingSnatch.giveSlotIds[0]);
     }
+  } else if (seat.powerFlipCard) {
+    returnPowerFlipCard(match, seat);
   } else if (seat.hotRushCard) {
     returnHotRushCard(match, seat);
   } else if (match.mode === 'MYSTERY') {
@@ -1472,6 +1566,11 @@ function playBotMystery(
     act({ type: 'SQUAD_SNATCH_SWAP', attemptId: match.pendingSnatch.attemptId, slotKey: match.pendingSnatch.giveSlotIds[0] });
     return;
   }
+  if (seat.powerFlipCard) {
+    const best = findBestPlace(match, seatIndex, seat.powerFlipCard);
+    act(best && best.gain > 0 ? { type: 'SQUAD_POWER_FLIP_PLACE', slotKey: best.slotId } : { type: 'SQUAD_POWER_FLIP_RETURN' });
+    return;
+  }
   if (seat.hotRushCard) {
     const best = findBestPlace(match, seatIndex, seat.hotRushCard);
     act(best && best.gain > 0 ? { type: 'SQUAD_HOT_RUSH_PLACE', slotKey: best.slotId } : { type: 'SQUAD_HOT_RUSH_RETURN' });
@@ -1500,6 +1599,30 @@ function playBotMystery(
       }
     }
     const needsTeammates = seat.hotPlayerRevealed && !getSquadScore(match, seatIndex).hotRequirementMet;
+    if (
+      needsTeammates &&
+      !seat.powerFlipUsed &&
+      match.turnNumber >= HOT_RUSH_BOT_FROM_TURN &&
+      Math.random() < 0.3
+    ) {
+      const eligible = getEligibleSquadPowerFlipIds(match, seat);
+      const rules = rulesOf(match);
+      const curBonus = activeBonusCount(match, seat);
+      const safeChoices = eligible.filter((id) => {
+        const def = rules.powerCards.find((p) => p.id === id);
+        if (!def) return false;
+        if (def.category === 'BONUS' && seat.mysteryFinalObjectiveId === 'POWER_PLAY' && curBonus <= 2) {
+          return false;
+        }
+        return true;
+      });
+      const pickFlip =
+        safeChoices.find((id) => rules.powerCards.find((p) => p.id === id)?.category === 'TRADE') ??
+        safeChoices[0];
+      if (pickFlip && act({ type: 'SQUAD_POWER_FLIP', powerId: pickFlip }) === null) {
+        return;
+      }
+    }
     if (
       needsTeammates &&
       !seat.hotRushUsed &&
@@ -1682,7 +1805,7 @@ export function buildSquadSnapshot(
     mySlots: viewer.slots,
     myHotPlayer: viewer.hotPlayerRevealed || isEnded ? match.hotPlayer : null,
     myHotPlayerRevealed: viewer.hotPlayerRevealed || isEnded,
-    myPowerStatuses: rules.powers(viewer.slots, viewer.activatedPowerIds),
+    myPowerStatuses: rules.powers(viewer.slots, viewer.activatedPowerIds, viewer.flippedPowerIds ?? []),
     myScore: getSquadScore(match, viewerSeatIndex),
     availableLegends: getAvailableLegends(match),
     seatSummaries: (() => {
@@ -1775,6 +1898,27 @@ export function buildSquadSnapshot(
                   : latestSnatchResult,
             },
             shield: getMySquadShield(match, viewer),
+            powerFlip: (() => {
+              const eligiblePowerIds = getEligibleSquadPowerFlipIds(match, viewer);
+              const used = Boolean(viewer.powerFlipUsed);
+              const hasPool =
+                getHotRushPool(match).filter((player) => rules.findSlots(viewer.slots, player).length > 0)
+                  .length > 0;
+              return {
+                used,
+                canTrigger:
+                  match.status === 'PLAYING' &&
+                  viewer.hotPlayerRevealed &&
+                  !used &&
+                  busySeatIndex === null &&
+                  eligiblePowerIds.length > 0 &&
+                  hasPool,
+                eligiblePowerIds,
+                flippedPowerIds: [...(viewer.flippedPowerIds ?? [])],
+                powerId: viewer.powerFlipPowerId ?? null,
+                card: viewer.powerFlipCard ?? null,
+              };
+            })(),
             finalObjective: (() => {
               const rawObj = evaluateSquadMysteryObjective(match, viewer);
               if (rawObj.revealed || isEnded) return rawObj;

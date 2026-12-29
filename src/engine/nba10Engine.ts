@@ -359,9 +359,11 @@ export function buildRandomValidNba10Lineup(
 export function evaluateNba10PowerCards(
   slots: Nba10LineupSlots,
   activatedPowerIds: readonly Nba10PowerCardId[],
-  designatedAllStarSeason = NBA10_DESIGNATED_ALL_STAR_SEASON
+  designatedAllStarSeason = NBA10_DESIGNATED_ALL_STAR_SEASON,
+  flippedPowerIds: readonly Nba10PowerCardId[] = []
 ): Nba10PowerCardStatus[] {
   const activatedSet = new Set<Nba10PowerCardId>(activatedPowerIds);
+  const flippedSet = new Set<Nba10PowerCardId>(flippedPowerIds);
 
   const allStarSlots: Nba10SlotId[] = [];
   const eastSlots: Nba10SlotId[] = [];
@@ -433,6 +435,19 @@ export function evaluateNba10PowerCards(
   };
 
   return NBA10_POWER_CARDS.map((def): Nba10PowerCardStatus => {
+    if (flippedSet.has(def.id)) {
+      return {
+        id: def.id,
+        state: 'LOCKED',
+        current: 0,
+        target: def.targetCount,
+        progressLabel: 'FLIPPED',
+        qualifyingSlotIds: [],
+        canActivate: false,
+        flipped: true,
+      };
+    }
+
     const alreadyUsed = activatedSet.has(def.id);
 
     switch (def.id) {

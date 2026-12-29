@@ -271,9 +271,11 @@ export function buildRandomValidNfl11Lineup(
 export function evaluateNfl11PowerCards(
   slots: Nfl11LineupSlots,
   activatedPowerIds: readonly Nfl11PowerCardId[],
-  designatedProBowlSeason = NFL11_DESIGNATED_PRO_BOWL_SEASON
+  designatedProBowlSeason = NFL11_DESIGNATED_PRO_BOWL_SEASON,
+  flippedPowerIds: readonly Nfl11PowerCardId[] = []
 ): Nfl11PowerCardStatus[] {
   const activatedSet = new Set(activatedPowerIds);
+  const flippedSet = new Set(flippedPowerIds);
 
   const proBowlSlots: Nfl11SlotId[] = [];
   const afcSlots: Nfl11SlotId[] = [];
@@ -342,6 +344,19 @@ export function evaluateNfl11PowerCards(
   };
 
   return NFL11_POWER_CARDS.map((def): Nfl11PowerCardStatus => {
+    if (flippedSet.has(def.id)) {
+      return {
+        id: def.id,
+        state: 'LOCKED',
+        current: 0,
+        target: def.targetCount,
+        progressLabel: 'FLIPPED',
+        qualifyingSlotIds: [],
+        canActivate: false,
+        flipped: true,
+      };
+    }
+
     const alreadyUsed = activatedSet.has(def.id);
 
     switch (def.id) {

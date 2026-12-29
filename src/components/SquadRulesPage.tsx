@@ -55,7 +55,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Reveal the Hot Player',
-    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This also unlocks Hot Rush, Snatch and Shield.`,
+    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This unlocks Hot Rush, Snatch, Shield and Power Flip (convert a power card into a Hot teammate).`,
   },
   {
     icon: <Star color="#C9A2FF" />,

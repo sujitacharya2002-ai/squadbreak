@@ -1683,6 +1683,7 @@ const CHIP_COLORS: Partial<Record<PowerRuntimeStatus, [string, string]>> = {
 
 /** What the tag says: progress, then USE for a trade that is ready, or the points of a bonus that is on. */
 export function getPowerCardChip(ev: PowerCardEvaluation | undefined, canUseNow: boolean): string | undefined {
+  if (ev?.disabledReason === 'Converted via Power Flip') return 'FLIPPED';
   if (!ev?.progress) return undefined;
   if (ev.status === 'USED') return 'USED';
   if (ev.status === 'ACTIVE') return `+${ev.effectiveBonusPoints}`;
@@ -1746,6 +1747,7 @@ export const PowerCardFace: React.FC<PowerCardFaceProps> = React.memo(({
   const isReady = runtimeStatus === 'READY';
   const isSelecting = runtimeStatus === 'SELECTING';
   const isUsed = runtimeStatus === 'USED';
+  const isFlipped = chip === 'FLIPPED';
   const isUnavailable = runtimeStatus === 'UNAVAILABLE';
   const isNoTrade = runtimeStatus === 'NO_ELIGIBLE_TRADE';
   const isRestricted = runtimeStatus === 'RESTRICTED';
@@ -1754,7 +1756,7 @@ export const PowerCardFace: React.FC<PowerCardFaceProps> = React.memo(({
   const isDimmed = isUnavailable || isRestricted || isNoTrade || (isUsed && Boolean(chip));
   const dimClass = 'opacity-50 saturate-[0.45] brightness-[0.72]';
 
-  const shouldGlow = isActive || (glowMode === 'activated' ? isUsed : isReady);
+  const shouldGlow = isActive || (glowMode === 'activated' ? isUsed && !isFlipped : isReady);
 
   const titleText = title.toUpperCase();
 
@@ -1762,7 +1764,7 @@ export const PowerCardFace: React.FC<PowerCardFaceProps> = React.memo(({
     ? ['#FFFBEB', '#FDE047', '#F59E0B']
     : isSelecting
     ? ['#A5F3FC', '#22D3EE', '#0E7490']
-    : isUsed
+    : isUsed && !isFlipped
     ? ['#A7F3D0', '#10B981', '#065F46']
     : theme.outerStops;
   const [plateLight, plateDark] = isActive

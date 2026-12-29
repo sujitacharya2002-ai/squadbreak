@@ -3230,22 +3230,22 @@ html[data-screen='phone'] .sb-ft-side .sb-ft-points {
   transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
-/* Hot Rush | Player's Deck | Open Discard | Final Whistle, spaced as on the design board */
+/* Mystery Abilities (2x2) | Player's Deck | Open Discard | Final Whistle */
 .sb-auction-right--rush {
-  --right-gap: 9px;
-  grid-template-rows: 42px minmax(0, 1fr) minmax(0, min(51.4%, 370px)) clamp(40px, calc(8*var(--vh)), 76px);
+  --right-gap: 8px;
+  grid-template-rows: 80px minmax(0, 1fr) minmax(0, min(48%, 350px)) clamp(40px, calc(8*var(--vh)), 76px);
   gap: var(--right-gap);
-  padding-top: var(--right-gap);
+  padding-top: 4px;
 }
 
 .sb-auction-right--rush > .sb-rush-btn + * {
-  margin-top: calc(var(--right-gap) * 0.67);
+  margin-top: calc(var(--right-gap) * 0.5);
   height: auto;
 }
 
 html[data-screen='phone'] .sb-auction-right--rush {
-  --right-gap: 6px;
-  grid-template-rows: 36px minmax(0, 1fr) minmax(0, min(50%, 330px)) 44px;
+  --right-gap: 5px;
+  grid-template-rows: 62px minmax(0, 1fr) minmax(0, min(46%, 300px)) 44px;
 }
 
 /* The discard has no box: a red title strip, the card, and its button */
@@ -4354,11 +4354,12 @@ html[data-screen='portrait'] .sb-splash {
    SNATCH — MYSTERY MODE MULTIPLAYER ONLY
    ============================================================================ */
 
-/* Mystery Mode triple action bar above Player's Deck: Hot Rush | Snatch | Shield */
+/* Mystery Mode 2x2 action grid above Player's Deck: Hot Rush | Snatch / Shield | Power Flip */
 .sb-mystery-ability-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5px 6px;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -4366,12 +4367,12 @@ html[data-screen='portrait'] .sb-splash {
 }
 
 .sb-auction-right--rush > .sb-mystery-ability-row + * {
-  margin-top: calc(var(--right-gap) * 0.67);
+  margin-top: calc(var(--right-gap) * 0.35);
   height: auto;
 }
 
 html[data-screen='phone'] .sb-mystery-ability-row {
-  gap: 5px;
+  gap: 4px 5px;
 }
 
 /* Non-blocking incoming Snatch toast for the targeted opponent */

@@ -78,6 +78,8 @@ export interface MatchPowerState {
   usedCountrymenCountries: string[];
   /** Groups already traded for same-group prevention */
   usedTradeKeysByCard: Partial<Record<PowerCardId, string[]>>;
+  /** Power cards permanently sacrificed via Power Flip */
+  flippedPowerIds?: PowerCardId[];
   /** Activation log entries */
   activationHistory: Array<{
     cardId: PowerCardId;
@@ -103,6 +105,7 @@ export function createInitialMatchPowerState(): MatchPowerState {
     bonusPointsByCard,
     usedCountrymenCountries: [],
     usedTradeKeysByCard: {},
+    flippedPowerIds: [],
     activationHistory: [],
   };
 }
@@ -327,6 +330,7 @@ export function evaluateAllPowerCards(
   const allowedSet = new Set<PowerCardId>(
     limits.allowAllPowersTemporarily ? POWER_CARDS_REGISTRY.map((p) => p.id) : mode.allowedPowerCards
   );
+  const flippedSet = new Set<PowerCardId>(powerState.flippedPowerIds ?? []);
 
   const results = {} as Record<PowerCardId, PowerCardEvaluation>;
   let autoBonusConsumed = 0;
@@ -335,6 +339,7 @@ export function evaluateAllPowerCards(
     const usesCount = powerState.usageCounts[def.id] ?? 0;
     const accruedBonus = powerState.bonusPointsByCard[def.id] ?? 0;
     const isAllowedInMode = allowedSet.has(def.id);
+    const isFlipped = flippedSet.has(def.id);
     const restrictForCard = shouldRestrictLegendsToSelectedLeagueForPower(mode, league, def.id);
     const cardLegendOptions = {
       restrictToSelectedLeague: restrictForCard,
@@ -489,6 +494,25 @@ export function evaluateAllPowerCards(
     }
 
     if (def.category === 'BONUS') {
+      if (isAllowedInMode && isFlipped) {
+        results[def.id] = {
+          id: def.id,
+          status: 'USED',
+          conditionMet: false,
+          progressText,
+          progress,
+          usesCount: 1,
+          maxUses: def.maxUsesPerMatch,
+          nominalBonusPoints: nominalBonus,
+          effectiveBonusPoints: 0,
+          wasTruncatedByCap: false,
+          accruedBonusPoints: 0,
+          tradeGroups,
+          eligibleTradeCandidatesCount: 0,
+          disabledReason: 'Converted via Power Flip',
+        };
+        continue;
+      }
       const remainingAutoBonus = Math.max(0, limits.maxDirectBonus - autoBonusConsumed);
       const bonusEffective = conditionMet ? Math.min(nominalBonus, remainingAutoBonus) : 0;
       const bonusTruncated = conditionMet && nominalBonus > 0 && bonusEffective < nominalBonus;
@@ -535,6 +559,11 @@ export function evaluateAllPowerCards(
     if (!isAllowedInMode) {
       status = 'UNAVAILABLE';
       disabledReason = `Available at Lv.${def.firstAvailableLevel}+`;
+    } else if (isFlipped) {
+      status = 'USED';
+      conditionMet = false;
+      eligibleCandidatesCount = 0;
+      disabledReason = 'Converted via Power Flip';
     } else if (usesCount >= def.maxUsesPerMatch) {
       status = 'USED';
       disabledReason = 'Used in this match';
@@ -564,7 +593,7 @@ export function evaluateAllPowerCards(
       conditionMet,
       progressText,
       progress,
-      usesCount,
+      usesCount: isFlipped ? def.maxUsesPerMatch : usesCount,
       maxUses: def.maxUsesPerMatch,
       nominalBonusPoints: nominalBonus,
       effectiveBonusPoints,

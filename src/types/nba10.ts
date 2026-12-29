@@ -109,4 +109,6 @@ export interface Nba10PowerCardStatus {
   qualifyingFranchiseIds?: string[];
   /** Whether the activation requirement is currently met (and not yet used). */
   canActivate: boolean;
+  /** Permanently sacrificed via Power Flip */
+  flipped?: boolean;
 }

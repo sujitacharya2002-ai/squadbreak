@@ -113,6 +113,7 @@ import type {
   MultiplayerSeatSummary,
   MysteryShieldSnapshot,
   NbaMatchSnapshot,
+  PowerFlipMatchSnapshotState,
   RoomLeaderboardEntry,
   RoomSeatInfo,
   RoomSeriesState,
@@ -475,6 +476,24 @@ interface InternalHotRushState {
   activeEvent: InternalHotRushEvent | null;
 }
 
+interface InternalPowerFlipEvent {
+  eventId: string;
+  eventNumber: number;
+  triggeredBySeat: number;
+  triggeredByName: string;
+  flippedPowerId: PowerCardId;
+  startedAt: number;
+  /** The random Hot Player teammate dealt to the manager who triggered Power Flip */
+  card: PlayerCard;
+  status: HotRushStatus;
+}
+
+interface InternalPowerFlipState {
+  eventNumber: number;
+  usedBySeats: number[];
+  activeEvent: InternalPowerFlipEvent | null;
+}
+
 interface InternalSnatchPending {
   attemptId: string;
   seatIndex: number;
@@ -554,6 +573,7 @@ interface InternalSoccerMatch {
   telemetryEvents: SoccerTelemetryEvent[];
   auctionData?: InternalAuctionMatchData;
   hotRush?: InternalHotRushState;
+  powerFlip?: InternalPowerFlipState;
   snatch?: InternalSnatchState;
   triviaData?: InternalTriviaMatchData;
   logs: string[];
@@ -606,6 +626,8 @@ interface InternalRoom {
   turnTimer: ReturnType<typeof setTimeout> | null;
   hotRushBotTimer: ReturnType<typeof setTimeout> | null;
   hotRushCloseTimer: ReturnType<typeof setTimeout> | null;
+  powerFlipBotTimer: ReturnType<typeof setTimeout> | null;
+  powerFlipCloseTimer: ReturnType<typeof setTimeout> | null;
   snatchTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -702,6 +724,8 @@ export class MultiplayerRoomManager {
           turnTimer: null,
           hotRushBotTimer: null,
           hotRushCloseTimer: null,
+          powerFlipBotTimer: null,
+          powerFlipCloseTimer: null,
           snatchTimer: null,
         };
         const squadMatch = room.match?.kind === 'nba10' || room.match?.kind === 'nfl11' ? room.match : null;
@@ -757,6 +781,12 @@ export class MultiplayerRoomManager {
               usedBySeats: Array.isArray(prevHr?.usedBySeats) ? prevHr.usedBySeats : [],
               activeEvent: prevHr?.activeEvent?.card ? prevHr.activeEvent : null,
             };
+            const prevPf = room.match.powerFlip as Partial<InternalPowerFlipState> | undefined;
+            room.match.powerFlip = {
+              eventNumber: typeof prevPf?.eventNumber === 'number' ? prevPf.eventNumber : 0,
+              usedBySeats: Array.isArray(prevPf?.usedBySeats) ? prevPf.usedBySeats : [],
+              activeEvent: prevPf?.activeEvent?.card ? prevPf.activeEvent : null,
+            };
             const prevSnatch = room.match.snatch as Partial<InternalSnatchState> | undefined;
             room.match.snatch = {
               usedBySeats: Array.isArray(prevSnatch?.usedBySeats) ? prevSnatch.usedBySeats : [],
@@ -772,6 +802,7 @@ export class MultiplayerRoomManager {
             };
           } else if (loadedModeId !== 'mode-mystery') {
             room.match.hotRush = undefined;
+            room.match.powerFlip = undefined;
             room.match.snatch = undefined;
           }
         }
@@ -806,6 +837,8 @@ export class MultiplayerRoomManager {
             turnTimer: _tt,
             hotRushBotTimer: _hrb,
             hotRushCloseTimer: _hrc,
+            powerFlipBotTimer: _pfb,
+            powerFlipCloseTimer: _pfc,
             snatchTimer: _st,
             ...rest
           }) => rest
@@ -923,6 +956,17 @@ export class MultiplayerRoomManager {
     }
   }
 
+  private clearPowerFlipTimers(room: InternalRoom) {
+    if (room.powerFlipCloseTimer) {
+      clearTimeout(room.powerFlipCloseTimer);
+      room.powerFlipCloseTimer = null;
+    }
+    if (room.powerFlipBotTimer) {
+      clearTimeout(room.powerFlipBotTimer);
+      room.powerFlipBotTimer = null;
+    }
+  }
+
   private clearRoomTimers(room: InternalRoom) {
     if (room.botTimer) {
       clearTimeout(room.botTimer);
@@ -933,6 +977,7 @@ export class MultiplayerRoomManager {
       room.turnTimer = null;
     }
     this.clearHotRushTimers(room);
+    this.clearPowerFlipTimers(room);
     this.clearSnatchTimer(room);
   }
 
@@ -1125,6 +1170,8 @@ export class MultiplayerRoomManager {
       turnTimer: null,
       hotRushBotTimer: null,
       hotRushCloseTimer: null,
+      powerFlipBotTimer: null,
+      powerFlipCloseTimer: null,
       snatchTimer: null,
     };
 
@@ -1267,6 +1314,7 @@ export class MultiplayerRoomManager {
     room.updatedAt = Date.now();
     if (room.status === 'PLAYING') {
       this.ensureHotRushTimers(room);
+      this.ensurePowerFlipTimers(room);
       this.scheduleSnatchTimeout(room);
       this.scheduleBotIfNeeded(room);
       this.scheduleTurnTimerIfNeeded(room);
@@ -1297,6 +1345,7 @@ export class MultiplayerRoomManager {
     seat.disconnectedAt = Date.now();
     room.updatedAt = Date.now();
     this.autoSkipDisconnectedSeatInHotRush(room, seat.seatIndex);
+    this.autoSkipDisconnectedSeatInPowerFlip(room, seat.seatIndex);
     const kind = room.match?.kind;
     if (room.status === 'PLAYING' && (kind === 'nba10' || kind === 'nfl11')) this.scheduleTurnTimerIfNeeded(room);
   }
@@ -1555,6 +1604,7 @@ export class MultiplayerRoomManager {
         return err instanceof Error ? err.message : 'Unable to start match right now.';
       }
       this.ensureHotRushTimers(room);
+      this.ensurePowerFlipTimers(room);
       this.schedulePersistRooms(true);
       this.onRoomChanged(code);
       this.scheduleBotIfNeeded(room);
@@ -1574,6 +1624,7 @@ export class MultiplayerRoomManager {
       if (seat.isHost) {
         this.startMatchInternal(room);
         this.ensureHotRushTimers(room);
+        this.ensurePowerFlipTimers(room);
         this.schedulePersistRooms(true);
         this.onRoomChanged(code);
         this.scheduleBotIfNeeded(room);
@@ -2201,6 +2252,14 @@ export class MultiplayerRoomManager {
                   activeEvent: null,
                 }
               : undefined,
+          powerFlip:
+            modeDef.id === 'mode-mystery'
+              ? {
+                  eventNumber: 0,
+                  usedBySeats: [],
+                  activeEvent: null,
+                }
+              : undefined,
           snatch:
             modeDef.id === 'mode-mystery'
               ? {
@@ -2464,7 +2523,14 @@ export class MultiplayerRoomManager {
       active,
       shieldedSlotKey: active ? shieldedSlotKey : null,
       shieldedAthleteId: active ? sm.shieldedAthleteId ?? null : null,
-      canActivate: !isEnded && !used && Boolean(sm.hotPlayerRevealed) && hasEligibleTeammate,
+      canActivate:
+        !isEnded &&
+        !used &&
+        Boolean(sm.hotPlayerRevealed) &&
+        hasEligibleTeammate &&
+        !match.hotRush?.activeEvent &&
+        !match.powerFlip?.activeEvent &&
+        !match.snatch?.pending,
     };
   }
 
@@ -2626,6 +2692,9 @@ export class MultiplayerRoomManager {
     }
     if (hr.activeEvent) {
       return 'A Hot Rush is already in progress.';
+    }
+    if (match.powerFlip?.activeEvent) {
+      return 'Finish the active Power Flip event first.';
     }
     if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
     if (hr.usedBySeats.includes(triggeredBySeat)) {
@@ -2895,6 +2964,417 @@ export class MultiplayerRoomManager {
     return 'Unsupported Hot Rush action.';
   }
 
+  // ============================================================================
+  // POWER FLIP ENGINE — STRICTLY MYSTERY MODE ONLY (ONCE PER PLAYER PER MATCH)
+  // ============================================================================
+
+  private ensurePowerFlipTimers(room: InternalRoom) {
+    if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') {
+      this.clearPowerFlipTimers(room);
+      return;
+    }
+    const modeDef = getSoccerModeDef(room.match.ruleIds, room.match.league);
+    if (modeDef.id !== 'mode-mystery') {
+      this.clearPowerFlipTimers(room);
+      return;
+    }
+    const match = room.match;
+    if (!match.powerFlip) {
+      match.powerFlip = {
+        eventNumber: 0,
+        usedBySeats: [],
+        activeEvent: null,
+      };
+    }
+
+    const active = match.powerFlip.activeEvent;
+    if (!active) return;
+    if (active.status !== 'DEALT') {
+      this.closePowerFlipSoon(room, active);
+    } else if (
+      !room.powerFlipBotTimer &&
+      room.seats.find((s) => s.seatIndex === active.triggeredBySeat)?.isBot
+    ) {
+      this.schedulePowerFlipBot(room, active.eventId);
+    }
+  }
+
+  private autoSkipDisconnectedSeatInPowerFlip(room: InternalRoom, seatIndex: number) {
+    if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+    const active = room.match.powerFlip?.activeEvent;
+    if (!active || active.triggeredBySeat !== seatIndex || active.status !== 'DEALT') return;
+    active.status = 'RETURNED';
+    this.closePowerFlipSoon(room, active);
+  }
+
+  private getEligiblePowerFlipIds(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    modeDef: GameModeDefinition,
+    seatIndex: number,
+    sm: InternalSoccerSeatMatch,
+    frm: FormationSpec,
+    powerState: MatchPowerState,
+    unavailablePool?: MatchUnavailablePool | null
+  ): PowerCardId[] {
+    if (modeDef.id !== 'mode-mystery' || !sm.hotPlayerRevealed) return [];
+    const pool = unavailablePool ?? this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+    const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
+    const evals = evaluateAllPowerCards(
+      modeDef,
+      match.league,
+      metrics,
+      powerState,
+      null,
+      pool,
+      match.specialCard
+    );
+    const flipped = new Set<PowerCardId>(powerState.flippedPowerIds ?? []);
+    const out: PowerCardId[] = [];
+    for (const id of modeDef.allowedPowerCards) {
+      if (flipped.has(id)) continue;
+      const ev = evals[id];
+      if (ev && (ev.status === 'ACTIVE' || ev.status === 'READY')) {
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  private startPowerFlipEvent(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    triggeredBySeat: number,
+    triggeredByName: string,
+    powerId: PowerCardId
+  ): string | null {
+    if (room.status !== 'PLAYING') return 'Match is not active.';
+    const modeDef = getSoccerModeDef(match.ruleIds, match.league);
+    if (modeDef.id !== 'mode-mystery') {
+      return 'Power Flip is only available in Mystery Mode.';
+    }
+    if (!match.powerFlip) {
+      match.powerFlip = {
+        eventNumber: 0,
+        usedBySeats: [],
+        activeEvent: null,
+      };
+    }
+    const pf = match.powerFlip;
+    const sm = match.seatMatches[triggeredBySeat];
+    if (!sm || !sm.hotPlayerRevealed) {
+      return 'Reveal the Hot Player first to unlock Power Flip.';
+    }
+    if (match.hotRush?.activeEvent) {
+      return 'Finish the active Hot Rush event first.';
+    }
+    if (pf.activeEvent) {
+      return 'A Power Flip is already in progress.';
+    }
+    if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
+    if (pf.usedBySeats.includes(triggeredBySeat)) {
+      return 'You have already used your Power Flip in this match.';
+    }
+    if (!match.specialCard) {
+      return 'Power Flip is unavailable for this match.';
+    }
+
+    const frm = resolveFormation(sm.formationId);
+    const powerState = this.ensureSeatPowerState(sm);
+    const eligiblePowerIds = this.getEligiblePowerFlipIds(
+      room,
+      match,
+      modeDef,
+      triggeredBySeat,
+      sm,
+      frm,
+      powerState
+    );
+    if (!eligiblePowerIds.includes(powerId)) {
+      return 'Select an active bonus or ready trade power card to convert.';
+    }
+
+    const eligibleRefs = this.getAvailableHotRushTeammates(room, match).filter(({ card }) =>
+      hasPlaceForPlayer(sm.pitchSlots, card)
+    );
+    if (eligibleRefs.length === 0) {
+      return 'No eligible Hot Player teammates remain in the shared deck.';
+    }
+    const { pos, card } = eligibleRefs[Math.floor(Math.random() * eligibleRefs.length)];
+
+    // Permanently sacrifice the chosen power card & consume Power Flip
+    pf.usedBySeats.push(triggeredBySeat);
+    if (!powerState.flippedPowerIds) powerState.flippedPowerIds = [];
+    if (!powerState.flippedPowerIds.includes(powerId)) {
+      powerState.flippedPowerIds.push(powerId);
+    }
+    const rescore = scoreSinglePlayerSquad({
+      pitchSlots: sm.pitchSlots,
+      formation: frm,
+      mode: modeDef,
+      league: match.league,
+      specialCard: match.specialCard,
+      powerState,
+      isCaller: false,
+      hotPlayerUnlocked: sm.hotPlayerRevealed,
+    });
+    sm.powerBonusPts = rescore.directBonusPoints;
+    this.evaluateSeatMysteryObjective(match, modeDef, sm, frm, powerState);
+
+    // Take the dealt teammate out of the shared deck
+    match.decks[pos] = match.decks[pos].filter((c) => c.athleteId !== card.athleteId);
+
+    // Pause any pending normal-turn bot timer while Power Flip is active
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+
+    const now = Date.now();
+    const nextEventNum = pf.eventNumber + 1;
+    const eventId = `pf-${room.matchNumber}-${nextEventNum}-${crypto.randomBytes(3).toString('hex')}`;
+
+    pf.eventNumber = nextEventNum;
+    pf.activeEvent = {
+      eventId,
+      eventNumber: nextEventNum,
+      triggeredBySeat,
+      triggeredByName,
+      flippedPowerId: powerId,
+      startedAt: now,
+      card,
+      status: 'DEALT',
+    };
+
+    const powerTitle = POWER_CARD_BY_ID[powerId]?.title ?? powerId;
+    this.recordSoccerTelemetry(room, match, triggeredBySeat, 'POWER_FLIP_START', {
+      eventId,
+      eventNumber: nextEventNum,
+      triggeredBySeat,
+      flippedPowerId: powerId,
+      athleteId: card.athleteId,
+      position: card.position,
+    });
+    match.logs.unshift(
+      `🔄 ${triggeredByName} used Power Flip (${powerTitle}) and drew a Hot Player teammate!`
+    );
+    match.logs = match.logs.slice(0, 14);
+
+    if (room.seats.find((s) => s.seatIndex === triggeredBySeat)?.isBot) {
+      this.schedulePowerFlipBot(room, eventId);
+    }
+    return null;
+  }
+
+  private schedulePowerFlipBot(room: InternalRoom, eventId: string) {
+    if (room.powerFlipBotTimer) clearTimeout(room.powerFlipBotTimer);
+    room.powerFlipBotTimer = setTimeout(() => {
+      room.powerFlipBotTimer = null;
+      if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+      const active = room.match.powerFlip?.activeEvent;
+      if (!active || active.eventId !== eventId || active.status !== 'DEALT') return;
+      const botSeat = room.seats.find((s) => s.seatIndex === active.triggeredBySeat);
+      if (!botSeat) return;
+
+      const botSm = room.match.seatMatches[botSeat.seatIndex];
+      const matchingSlots = Object.entries(botSm.pitchSlots).filter(
+        ([slotKey, current]) =>
+          extractSlotPositionFromKey(slotKey) === active.card.position &&
+          fitsOverseasLimit(Object.values(botSm.pitchSlots), current, active.card)
+      );
+      let bestSlotKey: string | null = null;
+      let lowestScore = Infinity;
+      for (const [slotKey, existing] of matchingSlots) {
+        if (!existing) {
+          bestSlotKey = slotKey;
+          lowestScore = -1;
+          break;
+        }
+        const isExistingTeammate =
+          room.match.specialCard ? isSpecialPlayerTeammate(existing, room.match.specialCard) : false;
+        const weight = (existing.points ?? 1) + (isExistingTeammate ? 25 : 0);
+        if (weight < lowestScore) {
+          lowestScore = weight;
+          bestSlotKey = slotKey;
+        }
+      }
+
+      const displaced = bestSlotKey ? botSm.pitchSlots[bestSlotKey] : null;
+      const displacedIsTeammate =
+        displaced && room.match.specialCard
+          ? isSpecialPlayerTeammate(displaced, room.match.specialCard)
+          : false;
+
+      if (bestSlotKey && (!displacedIsTeammate || (active.card.points ?? 1) > (displaced?.points ?? 0))) {
+        this.handlePowerFlipAction(room, room.match, botSeat.seatIndex, botSeat.displayName, {
+          type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT',
+          eventId,
+          slotKey: bestSlotKey,
+        });
+      } else {
+        this.handlePowerFlipAction(room, room.match, botSeat.seatIndex, botSeat.displayName, {
+          type: 'MYSTERY_POWER_FLIP_REJECT',
+          eventId,
+        });
+      }
+
+      if (room.status === 'PLAYING') this.schedulePersistRooms();
+      this.onRoomChanged(room.code);
+    }, HOT_RUSH_BOT_MS);
+  }
+
+  private returnUnsignedPowerFlipCardToDeck(
+    match: InternalSoccerMatch,
+    event: InternalPowerFlipEvent
+  ) {
+    if (event.status === 'SIGNED') return;
+    const deck = match.decks[event.card.position];
+    if (deck.some((c) => c.athleteId === event.card.athleteId)) return;
+    match.decks[event.card.position] = shuffle([...deck, event.card]);
+  }
+
+  private closePowerFlipSoon(room: InternalRoom, event: InternalPowerFlipEvent) {
+    if (room.powerFlipCloseTimer) return;
+    const isBot = room.seats.find((s) => s.seatIndex === event.triggeredBySeat)?.isBot;
+    room.powerFlipCloseTimer = setTimeout(
+      () => {
+        room.powerFlipCloseTimer = null;
+        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+        if (room.match.powerFlip?.activeEvent?.eventId !== event.eventId) return;
+        this.finishPowerFlipEvent(room, room.match);
+      },
+      event.status === 'SIGNED' && !isBot ? HOT_RUSH_RESULT_MS : 0
+    );
+  }
+
+  private finishPowerFlipEvent(room: InternalRoom, match: InternalSoccerMatch) {
+    const pf = match.powerFlip;
+    if (!pf || !pf.activeEvent) return;
+    const endedEvent = pf.activeEvent;
+
+    this.clearPowerFlipTimers(room);
+    this.returnUnsignedPowerFlipCardToDeck(match, endedEvent);
+
+    pf.activeEvent = null;
+    match.turnStartedAt = Date.now();
+
+    this.recordSoccerTelemetry(room, match, match.activeSeatIndex, 'POWER_FLIP_END', {
+      eventId: endedEvent.eventId,
+      eventNumber: endedEvent.eventNumber,
+      flippedPowerId: endedEvent.flippedPowerId,
+      signed: endedEvent.status === 'SIGNED',
+    });
+    if (room.status === 'PLAYING') {
+      this.schedulePersistRooms();
+      this.onRoomChanged(room.code);
+      this.scheduleBotIfNeeded(room);
+      this.scheduleTurnTimerIfNeeded(room);
+    }
+  }
+
+  private handlePowerFlipAction(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    actorName: string,
+    msg: Extract<
+      ClientWsMessage,
+      | { type: 'MYSTERY_POWER_FLIP_TRIGGER' }
+      | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT' }
+      | { type: 'MYSTERY_POWER_FLIP_REJECT' }
+    >
+  ): string | null {
+    const modeDef = getSoccerModeDef(match.ruleIds, match.league);
+    if (modeDef.id !== 'mode-mystery') {
+      return 'Power Flip is only available in Mystery Mode.';
+    }
+
+    if (msg.type === 'MYSTERY_POWER_FLIP_TRIGGER') {
+      return this.startPowerFlipEvent(room, match, seatIndex, actorName, msg.powerId);
+    }
+
+    const pf = match.powerFlip;
+    const active = pf?.activeEvent;
+    if (!pf || !active || active.eventId !== msg.eventId) {
+      return 'No active Power Flip event.';
+    }
+
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return 'Invalid player seat.';
+    if (active.triggeredBySeat !== seatIndex || active.status !== 'DEALT') {
+      return 'You have no Power Flip card to place.';
+    }
+
+    if (msg.type === 'MYSTERY_POWER_FLIP_REJECT') {
+      active.status = 'RETURNED';
+      this.recordSoccerTelemetry(room, match, seatIndex, 'POWER_FLIP_SKIP', {
+        eventId: active.eventId,
+        flippedPowerId: active.flippedPowerId,
+        returnedAthleteId: active.card.athleteId,
+      });
+      this.closePowerFlipSoon(room, active);
+      return null;
+    }
+
+    if (msg.type === 'MYSTERY_POWER_FLIP_ASSIGN_SLOT') {
+      const { card } = active;
+      if (!(msg.slotKey in sm.pitchSlots)) return 'Invalid squad slot.';
+      const slotPos = extractSlotPositionFromKey(msg.slotKey);
+      if (slotPos !== card.position) {
+        return `${card.name} (${card.position}) can only replace a ${card.position} slot.`;
+      }
+      const dupOwn = Object.entries(sm.pitchSlots).some(
+        ([k, c]) =>
+          k !== msg.slotKey &&
+          c &&
+          (c.athleteId === card.athleteId ||
+            c.name.trim().toLowerCase() === card.name.trim().toLowerCase())
+      );
+      if (dupOwn) return `${card.name} is already in your squad.`;
+
+      const displaced = sm.pitchSlots[msg.slotKey];
+      if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, card)) {
+        return OVERSEAS_LIMIT_MESSAGE;
+      }
+      this.recordMysteryReplacement(sm, displaced);
+      sm.pitchSlots[msg.slotKey] = card;
+      if (displaced) {
+        match.discardPile.push(displaced);
+      }
+      active.status = 'SIGNED';
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'POWER_FLIP_SIGN', {
+        eventId: active.eventId,
+        flippedPowerId: active.flippedPowerId,
+        slotKey: msg.slotKey,
+        incomingId: card.athleteId,
+        displacedId: displaced?.athleteId ?? null,
+      });
+      match.logs.unshift(
+        `🔄 ${actorName} signed Power Flip teammate ${card.name} (${card.position})!`
+      );
+      match.logs = match.logs.slice(0, 14);
+
+      const frm = resolveFormation(sm.formationId);
+      const pfModeDef = getSoccerModeDef(match.ruleIds, match.league);
+      this.checkAndHandleHotPlayerReveal(room, match, seatIndex, actorName, frm, sm, {
+        advanceTurn: false,
+      });
+      this.evaluateSeatMysteryObjective(match, pfModeDef, sm, frm, this.ensureSeatPowerState(sm));
+      if (room.status !== 'PLAYING') {
+        return null;
+      }
+      if (this.checkAutoVictoryAfterSoccerAction(room, match, seatIndex, actorName)) {
+        return null;
+      }
+
+      this.closePowerFlipSoon(room, active);
+      return null;
+    }
+
+    return 'Unsupported Power Flip action.';
+  }
+
   private ensureMysterySnatchState(match: InternalSoccerMatch): InternalSnatchState {
     if (!match.snatch) {
       match.snatch = {
@@ -2922,6 +3402,9 @@ export class MultiplayerRoomManager {
     }
     if (match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event before setting your Shield.';
+    }
+    if (match.powerFlip?.activeEvent) {
+      return 'Finish the active Power Flip event before setting your Shield.';
     }
     if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
     const sm = match.seatMatches[seatIndex];
@@ -3000,6 +3483,9 @@ export class MultiplayerRoomManager {
     }
     if (match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event before using Snatch.';
+    }
+    if (match.powerFlip?.activeEvent) {
+      return 'Finish the active Power Flip event before using Snatch.';
     }
     if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
 
@@ -3529,6 +4015,9 @@ export class MultiplayerRoomManager {
     if (!sm.powerState) {
       sm.powerState = createInitialMatchPowerState();
     }
+    if (!Array.isArray(sm.powerState.flippedPowerIds)) {
+      sm.powerState.flippedPowerIds = [];
+    }
     return sm.powerState;
   }
 
@@ -3568,6 +4057,9 @@ export class MultiplayerRoomManager {
       }
       if (match.hotRush?.activeEvent) {
         cards.push(match.hotRush.activeEvent.card);
+      }
+      if (match.powerFlip?.activeEvent) {
+        cards.push(match.powerFlip.activeEvent.card);
       }
       if (match.triviaData?.reservedRewardOptions) {
         cards.push(...match.triviaData.reservedRewardOptions);
@@ -4718,6 +5210,10 @@ export class MultiplayerRoomManager {
       this.returnUnsignedHotRushCardToDeck(match, match.hotRush.activeEvent);
       match.hotRush.activeEvent = null;
     }
+    if (match.powerFlip?.activeEvent) {
+      this.returnUnsignedPowerFlipCardToDeck(match, match.powerFlip.activeEvent);
+      match.powerFlip.activeEvent = null;
+    }
     if (match.snatch) match.snatch.pending = null;
     this.clearSnatchTimer(room);
     match.phase = phase;
@@ -4842,6 +5338,15 @@ export class MultiplayerRoomManager {
       return this.handleHotRushAction(room, match, seatIndex, actorName, msg);
     }
 
+    // Mystery Mode Power Flip actions (strictly Mystery Mode only)
+    if (
+      msg.type === 'MYSTERY_POWER_FLIP_TRIGGER' ||
+      msg.type === 'MYSTERY_POWER_FLIP_ASSIGN_SLOT' ||
+      msg.type === 'MYSTERY_POWER_FLIP_REJECT'
+    ) {
+      return this.handlePowerFlipAction(room, match, seatIndex, actorName, msg);
+    }
+
     // Mystery Mode Snatch & Shield actions (strictly Mystery Mode only)
     if (msg.type === 'MYSTERY_SNATCH_ATTEMPT') {
       return this.handleMysterySnatchAttempt(
@@ -4893,9 +5398,12 @@ export class MultiplayerRoomManager {
       return this.handleTriviaAction(room, match, seatIndex, actorName, msg);
     }
 
-    // Prevent conflicts between an active Hot Rush reservation window and normal Mystery Mode actions
+    // Prevent conflicts between an active Hot Rush / Power Flip reservation window and normal Mystery Mode actions
     if (modeDef.id === 'mode-mystery' && match.hotRush?.activeEvent) {
       return 'Finish the active Hot Rush event first.';
+    }
+    if (modeDef.id === 'mode-mystery' && match.powerFlip?.activeEvent) {
+      return 'Finish the active Power Flip event first.';
     }
     if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
 
@@ -7194,6 +7702,10 @@ export class MultiplayerRoomManager {
       // Pause normal turn bot execution while Hot Rush event is active
       return;
     }
+    if (room.match.kind === 'soccer' && room.match.powerFlip?.activeEvent) {
+      // Pause normal turn bot execution while Power Flip event is active
+      return;
+    }
     if (room.match.kind === 'soccer' && room.match.snatch?.pending) {
       // The other managers wait while someone chooses who leaves in a Snatch
       return;
@@ -7316,6 +7828,7 @@ export class MultiplayerRoomManager {
       match.specialCard &&
       !sm.shieldUsed &&
       !match.hotRush?.activeEvent &&
+      !match.powerFlip?.activeEvent &&
       !match.snatch?.pending
     ) {
       const ownHotSlots = Object.entries(sm.pitchSlots).filter(
@@ -7333,6 +7846,7 @@ export class MultiplayerRoomManager {
       sm.hotPlayerRevealed &&
       match.specialCard &&
       !match.hotRush?.activeEvent &&
+      !match.powerFlip?.activeEvent &&
       !match.snatch?.pending &&
       !(match.snatch?.usedBySeats ?? []).includes(seatIndex)
     ) {
@@ -7359,12 +7873,66 @@ export class MultiplayerRoomManager {
       }
     }
 
+    // Mystery Mode bot: optionally trigger Power Flip after revealing the Hot Player when it still needs teammates
+    if (
+      modeDef.id === 'mode-mystery' &&
+      sm.hotPlayerRevealed &&
+      match.powerFlip &&
+      !match.powerFlip.activeEvent &&
+      !match.hotRush?.activeEvent &&
+      !match.snatch?.pending &&
+      !match.powerFlip.usedBySeats.includes(seatIndex) &&
+      match.turnNumber >= 4 &&
+      match.specialCard
+    ) {
+      const botTeammatesCount = Object.values(sm.pitchSlots).filter(
+        (c) => c && isSpecialPlayerTeammate(c, match.specialCard)
+      ).length;
+      if (botTeammatesCount < 3 && Math.random() < 0.3) {
+        const eligibleIds = this.getEligiblePowerFlipIds(
+          room,
+          match,
+          modeDef,
+          seatIndex,
+          sm,
+          frm,
+          powerState
+        );
+        const activeBonusCnt = getActiveSnatchBonusPowerIds(
+          modeDef,
+          match.league,
+          sm.pitchSlots,
+          frm,
+          match.specialCard,
+          powerState
+        ).length;
+        const safeChoices = eligibleIds.filter((id) => {
+          const def = POWER_CARD_BY_ID[id];
+          if (!def) return false;
+          if (def.category === 'BONUS' && sm.mysteryFinalObjectiveId === 'POWER_PLAY' && activeBonusCnt <= 2) {
+            return false;
+          }
+          return true;
+        });
+        const pickId =
+          safeChoices.find((id) => POWER_CARD_BY_ID[id]?.category === 'TRADE') ?? safeChoices[0];
+        if (pickId) {
+          const pfErr = this.startPowerFlipEvent(room, match, seatIndex, botName, pickId);
+          if (!pfErr) {
+            return;
+          }
+        }
+      }
+    }
+
     // Mystery Mode bot: optionally trigger its once-per-game Hot Rush after revealing the Hot Player when it still needs teammates
     if (
       modeDef.id === 'mode-mystery' &&
       sm.hotPlayerRevealed &&
       match.hotRush &&
       !match.hotRush.activeEvent &&
+      !match.powerFlip?.activeEvent &&
+      !match.snatch?.pending &&
       !match.hotRush.usedBySeats.includes(seatIndex) &&
       match.turnNumber >= 4 &&
       match.specialCard
@@ -7990,6 +8558,7 @@ export class MultiplayerRoomManager {
                   !isEnded &&
                   Boolean(mySm.hotPlayerRevealed) &&
                   !hr.activeEvent &&
+                  !m.powerFlip?.activeEvent &&
                   !m.snatch?.pending &&
                   !myUsed &&
                   this.getAvailableHotRushTeammates(room, m).length > 0;
@@ -8013,6 +8582,59 @@ export class MultiplayerRoomManager {
                       }
                     : null,
                 } satisfies HotRushMatchSnapshotState;
+              })()
+            : null,
+        powerFlip:
+          modeDef.id === 'mode-mystery'
+            ? (() => {
+                const pf = m.powerFlip ?? { eventNumber: 0, usedBySeats: [], activeEvent: null };
+                const myUsed = pf.usedBySeats.includes(resolvedSeatIndex);
+                const eligiblePowerIds = this.getEligiblePowerFlipIds(
+                  room,
+                  m,
+                  modeDef,
+                  resolvedSeatIndex,
+                  mySm,
+                  myFrm,
+                  myPowerState,
+                  myTradePool
+                );
+                const hasPool =
+                  this.getAvailableHotRushTeammates(room, m).filter(({ card }) =>
+                    hasPlaceForPlayer(mySm.pitchSlots, card)
+                  ).length > 0;
+                const canTrigger =
+                  !isEnded &&
+                  Boolean(mySm.hotPlayerRevealed) &&
+                  !pf.activeEvent &&
+                  !m.hotRush?.activeEvent &&
+                  !m.snatch?.pending &&
+                  !myUsed &&
+                  eligiblePowerIds.length > 0 &&
+                  hasPool;
+                return {
+                  eventNumber: pf.eventNumber,
+                  usedBySeats: [...pf.usedBySeats],
+                  myUsed,
+                  canTrigger,
+                  eligiblePowerIds,
+                  flippedPowerIds: [...(myPowerState.flippedPowerIds ?? [])],
+                  activeEvent: pf.activeEvent
+                    ? {
+                        eventId: pf.activeEvent.eventId,
+                        eventNumber: pf.activeEvent.eventNumber,
+                        triggeredBySeat: pf.activeEvent.triggeredBySeat,
+                        triggeredByName: pf.activeEvent.triggeredByName,
+                        flippedPowerId: pf.activeEvent.flippedPowerId,
+                        startedAt: pf.activeEvent.startedAt,
+                        status: pf.activeEvent.status,
+                        myCard:
+                          pf.activeEvent.triggeredBySeat === resolvedSeatIndex
+                            ? pf.activeEvent.card
+                            : null,
+                      }
+                    : null,
+                } satisfies PowerFlipMatchSnapshotState;
               })()
             : null,
         snatch:
@@ -8043,6 +8665,7 @@ export class MultiplayerRoomManager {
                   !isEnded &&
                   buttonState === 'READY' &&
                   !m.hotRush?.activeEvent &&
+                  !m.powerFlip?.activeEvent &&
                   !sn.pending &&
                   hasOpponent;
 
