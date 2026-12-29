@@ -204,6 +204,27 @@ function testRoulette(kind: Kind) {
   refused(1, { type: 'SQUAD_ROULETTE' });
 }
 
+function testRouletteSkip(kind: Kind) {
+  const { match, ok, refused } = setUp(kind, 'AUCTION');
+  const beforeDeck = match.deck.length;
+  const beforeCoins = match.seatStates[1].coins;
+  ok(1, { type: 'SQUAD_ROULETTE' });
+  const { options, sessionId } = match.seatStates[1].roulette!;
+  assert.equal(match.deck.length, beforeDeck - 3);
+  assert.equal(match.seatStates[1].coins, beforeCoins - 200);
+  refused(1, { type: 'SQUAD_ROULETTE_SKIP', sessionId: 'wrong-session' });
+  ok(1, { type: 'SQUAD_ROULETTE_SKIP', sessionId });
+  assert.equal(match.seatStates[1].roulette, null);
+  assert.equal(match.seatStates[1].rouletteUsed, true);
+  assert.equal(match.seatStates[1].coins, beforeCoins - 200);
+  assert.equal(match.deck.length, beforeDeck);
+  for (const opt of options) {
+    assert.ok(match.deck.some((p) => p.player_id === opt.player_id));
+  }
+  assertNoCardTwice(match);
+  refused(1, { type: 'SQUAD_ROULETTE' });
+}
+
 function testFinish(kind: Kind) {
   const { match, ok, refused } = setUp(kind, 'AUCTION');
   refused(0, { type: 'SQUAD_CALL_FINISH' });
@@ -521,6 +542,7 @@ for (const kind of KINDS) {
   testOutOfCoins(kind);
   testNobodyBuys(kind);
   testRoulette(kind);
+  testRouletteSkip(kind);
   testFinish(kind);
   testReveal(kind);
   testHotRush(kind);

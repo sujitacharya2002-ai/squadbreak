@@ -198,6 +198,7 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_DIRECT_PURCHASE'
   | 'AUCTION_TRANSFER_ROULETTE_ACTIVATE'
   | 'AUCTION_TRANSFER_ROULETTE_CONFIRM'
+  | 'AUCTION_TRANSFER_ROULETTE_SKIP'
   | 'AUCTION_PLACE_BID'
   | 'AUCTION_PASS_BID'
   | 'AUCTION_BID_TIMEOUT'
@@ -616,6 +617,10 @@ export type ClientWsMessage =
       sessionId: string;
       athleteId: string;
       slotKey: string;
+    }
+  | {
+      type: 'AUCTION_TRANSFER_ROULETTE_SKIP';
+      sessionId: string;
     }
   // Trivia Mode match actions (strictly server-validated turn-based flow)
   | { type: 'TRIVIA_CHOOSE_NEW_QUESTION' }

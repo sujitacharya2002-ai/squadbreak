@@ -16,6 +16,13 @@ import {
   searchCricketLocalDb,
 } from './src/server/cricketPlayerDb.ts';
 import {
+  getCricketPlayerRanking,
+  getCricketRankingsSummary,
+  listCricketRankings,
+  recalculateCricketRankings,
+  startCricketRankingScheduler,
+} from './src/server/cricketRankingService.ts';
+import {
   getNba2kApiStatus,
   getNba2kPlayersFiltered,
   syncNba2kPlayers,
@@ -190,6 +197,60 @@ app.get('/api/cricket/database/players/:id', (req, res) => {
     return;
   }
   res.json({ id: req.params.id, records });
+});
+
+app.get('/api/cricket/rankings/summary', (_req, res) => {
+  res.json(getCricketRankingsSummary());
+});
+
+app.get('/api/cricket/rankings', (req, res) => {
+  const league = normalizeCricketLeague(req.query.league);
+  const rawRole = typeof req.query.role === 'string' ? req.query.role.trim().toUpperCase() : 'ALL';
+  const role =
+    rawRole === 'WK' || rawRole === 'BAT' || rawRole === 'ALL' || rawRole === 'BOWL' ? rawRole : 'ALL';
+  const rawFormat = typeof req.query.format === 'string' ? req.query.format.trim().toUpperCase() : 'ALL';
+  const format =
+    rawFormat === 'TEST' || rawFormat === 'ODI' || rawFormat === 'T20I' || rawFormat === 'IPL'
+      ? rawFormat
+      : 'ALL';
+  const rawRarity = typeof req.query.rarity === 'string' ? req.query.rarity.trim().toUpperCase() : 'ALL';
+  const rarity =
+    rawRarity === 'BRONZE' ||
+    rawRarity === 'SILVER' ||
+    rawRarity === 'GOLD' ||
+    rawRarity === 'ELITE' ||
+    rawRarity === 'LEGEND'
+      ? rawRarity
+      : 'ALL';
+  const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 60) : '';
+  const rawOffset = Number(req.query.offset);
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.min(10_000, Math.floor(rawOffset)) : 0;
+  const rawLimit = Number(req.query.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 25;
+
+  res.json(listCricketRankings({ league, role, format, rarity, search, offset, limit }));
+});
+
+app.get('/api/cricket/rankings/:id', (req, res) => {
+  const record = getCricketPlayerRanking(req.params.id || '');
+  if (!record) {
+    res.status(404).json({ error: 'Player ranking not found.' });
+    return;
+  }
+  res.json(record);
+});
+
+app.post('/api/cricket/rankings/recalculate', (_req, res) => {
+  try {
+    const { snapshot, matchedCricsheetPlayers } = recalculateCricketRankings({ persist: true });
+    res.json({
+      ok: true,
+      matchedCricsheetPlayers,
+      report: snapshot.report,
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to recalculate cricket player rankings.' });
+  }
 });
 
 app.get('/api/nba/status', (_req, res) => {
@@ -605,6 +666,14 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 async function startServer() {
+  try {
+    const report = startCricketRankingScheduler();
+    console.log(
+      `Cricket rankings initialized (${report.dataSource}): ${report.activePlayers} active, ${report.legendPlayers} legends`
+    );
+  } catch (err) {
+    console.error('Failed to initialize cricket rankings:', err);
+  }
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

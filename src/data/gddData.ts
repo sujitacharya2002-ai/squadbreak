@@ -57,7 +57,7 @@ export interface PlayerCard {
   fc27Position: string;
   fifaRating: number;
   tier: CardTier;
-  points: 10 | 7 | 5 | 3 | 2;
+  points: 10 | 7 | 5 | 3 | 2 | 1;
   preferredFoot: 'Right' | 'Left';
   skillMoves: number;
   weakFoot: number;

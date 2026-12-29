@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Gavel } from 'lucide-react';
 import type { SquadPlayer } from '../../types/squad';
-import { AbilityStage, CornerPill, RouletteCardBack, cardRow, onBoards } from '../AbilityStage';
+import { AbilityActions, AbilityStage, CornerPill, RouletteCardBack, cardRow, onBoards } from '../AbilityStage';
 import { GoldenCoinIcon } from '../GoldenCoinIcon';
 import { SquadCard, describeSquadPlayer, squadPositions, type SquadSport } from './squadSport';
 
@@ -15,10 +15,19 @@ interface SquadRouletteProps {
   /** Back to the match with the three players kept */
   onMinimize: () => void;
   onPick: (player: SquadPlayer) => void;
+  onSkip: () => void;
 }
 
 /** Transfer Roulette: three face-down players turn over, and you pick one for your squad. */
-export const SquadRoulette: React.FC<SquadRouletteProps> = ({ sport, options, myCoins, isTeammate, onMinimize, onPick }) => {
+export const SquadRoulette: React.FC<SquadRouletteProps> = ({
+  sport,
+  options,
+  myCoins,
+  isTeammate,
+  onMinimize,
+  onPick,
+  onSkip,
+}) => {
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -84,6 +93,19 @@ export const SquadRoulette: React.FC<SquadRouletteProps> = ({ sport, options, my
           )}
         </React.Fragment>
       ))}
+      {revealed && (
+        <AbilityActions>
+          <button
+            type="button"
+            className="abl-btn abl-btn--dark"
+            title="Skip all 3 players and keep your squad. The 200 coins are not refunded."
+            aria-label="Skip all 3 players and keep your squad. The 200 coins are not refunded."
+            onClick={onSkip}
+          >
+            SKIP
+          </button>
+        </AbilityActions>
+      )}
     </AbilityStage>
   );
 };

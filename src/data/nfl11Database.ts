@@ -1,7 +1,9 @@
+import madden27Preloaded from './madden27Preloaded.json' with { type: 'json' };
 import {
   NFL11_DESIGNATED_PRO_BOWL_SEASON,
   NFL11_FRANCHISE_BY_ID,
   NFL11_POSITION_AVATAR,
+  NFL11_RARITY_CUTOFFS,
   NFL11_RARITY_POINTS,
   NFL11_TEAM_CODE_ALIASES,
   mapRawNflPosition,
@@ -10,10 +12,22 @@ import type { Nfl11Player, Nfl11Position, Nfl11Rarity } from '../types/nfl11.ts'
 
 /**
  * Isolated NFL Starting 11 Player Database.
- * - Populated dynamically on the server from Big Balls Sports Data (.data/nfl_live_db.json)
+ * - Preloaded with 1,869 active Madden 27 Launch Ratings players across all 32 NFL franchises
  * - Keeps all 36 retired NFL Legends strictly separate with null franchise/conference/division
  * - Zero real player faces or official NFL logos
  */
+
+interface RawMadden27Player {
+  id: string;
+  name: string;
+  team: string;
+  pos: Nfl11Position;
+  rawPos: string;
+  overall: number;
+  age: number;
+  yearsPro: number;
+  jersey: number | null;
+}
 
 export interface RawNflRosterInput {
   player_id: string;
@@ -52,6 +66,34 @@ const PRO_BOWL_2025_NAMES = new Set([
   'chris boswell', 'brandon aubrey',
 ]);
 
+function normalizeNameKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+const PRO_BOWL_2025_NORM = new Set<string>(
+  Array.from(PRO_BOWL_2025_NAMES, (n) => normalizeNameKey(n))
+);
+// Handle Madden/API spelling variants for 2025 Pro Bowlers
+PRO_BOWL_2025_NORM.add(normalizeNameKey('Patrick Surtain'));
+PRO_BOWL_2025_NORM.add(normalizeNameKey('Pat Surtain'));
+
+function isProBowl2025Name(name: string): boolean {
+  const rawLower = name.trim().toLowerCase();
+  if (PRO_BOWL_2025_NAMES.has(rawLower)) return true;
+  return PRO_BOWL_2025_NORM.has(normalizeNameKey(name));
+}
+
+export function resolveNfl11RarityFromOverall(overall: number): Nfl11Rarity {
+  if (overall >= NFL11_RARITY_CUTOFFS.ELITE) return 'ELITE';
+  if (overall >= NFL11_RARITY_CUTOFFS.GOLD) return 'GOLD';
+  if (overall >= NFL11_RARITY_CUTOFFS.SILVER) return 'SILVER';
+  return 'BRONZE';
+}
+
 const GOLD_VETERAN_EXP_THRESHOLD = 4;
 
 function deterministicHash(seed: string): number {
@@ -77,12 +119,84 @@ function resolveRarity(
   const exp = typeof yearsExp === 'number' && Number.isFinite(yearsExp) ? yearsExp : 2;
   const h = deterministicHash(seed) % 100;
   if (exp >= GOLD_VETERAN_EXP_THRESHOLD && h < 36) {
-    return { rarity: 'GOLD', overall: 84 + (h % 5) };
+    return { rarity: 'GOLD', overall: 81 + (h % 6) };
   }
   if (exp >= 2 && h < 66) {
-    return { rarity: 'SILVER', overall: 78 + (h % 6) };
+    return { rarity: 'SILVER', overall: 72 + (h % 6) };
   }
-  return { rarity: 'BRONZE', overall: 68 + (h % 10) };
+  return { rarity: 'BRONZE', overall: 63 + (h % 9) };
+}
+
+const MADDEN_ROWS = madden27Preloaded as readonly RawMadden27Player[];
+const maddenByNameTeam = new Map<string, RawMadden27Player>();
+const maddenByNamePos = new Map<string, RawMadden27Player>();
+const maddenByNamePosCount = new Map<string, number>();
+const maddenByName = new Map<string, RawMadden27Player>();
+const maddenByNameCount = new Map<string, number>();
+
+for (const row of MADDEN_ROWS) {
+  const norm = normalizeNameKey(row.name);
+  if (!norm) continue;
+  maddenByNameTeam.set(`${norm}|${row.team}`, row);
+  const posKey = `${norm}|${row.pos}`;
+  maddenByNamePosCount.set(posKey, (maddenByNamePosCount.get(posKey) ?? 0) + 1);
+  if (!maddenByNamePos.has(posKey)) maddenByNamePos.set(posKey, row);
+  maddenByNameCount.set(norm, (maddenByNameCount.get(norm) ?? 0) + 1);
+  if (!maddenByName.has(norm)) maddenByName.set(norm, row);
+}
+
+function findMadden27Match(
+  playerName: string,
+  teamCode: string,
+  pos: Nfl11Position
+): RawMadden27Player | null {
+  const norm = normalizeNameKey(playerName);
+  if (!norm) return null;
+  const exact = maddenByNameTeam.get(`${norm}|${teamCode}`);
+  if (exact) return exact;
+  const posKey = `${norm}|${pos}`;
+  if (maddenByNamePosCount.get(posKey) === 1) {
+    return maddenByNamePos.get(posKey) ?? null;
+  }
+  if (maddenByNameCount.get(norm) === 1) {
+    return maddenByName.get(norm) ?? null;
+  }
+  return null;
+}
+
+function buildMadden27ActivePlayers(): Nfl11Player[] {
+  const built: Nfl11Player[] = [];
+  for (const row of MADDEN_ROWS) {
+    const franchise = NFL11_FRANCHISE_BY_ID[row.team];
+    if (!franchise) continue;
+    const rarity = resolveNfl11RarityFromOverall(row.overall);
+    const isProBowler = isProBowl2025Name(row.name);
+    built.push({
+      player_id: `nfl-m27-${row.id}`,
+      player_name: row.name,
+      sport: 'american_football',
+      league: 'NFL',
+      primary_position: row.pos,
+      eligible_positions: [row.pos],
+      franchise_id: franchise.franchise_id,
+      franchise_name: franchise.franchise_name,
+      franchise_abbreviation: franchise.franchise_abbreviation,
+      conference: franchise.conference,
+      division: franchise.division,
+      age: row.age,
+      nationality: 'USA',
+      rarity,
+      base_points: NFL11_RARITY_POINTS[rarity],
+      is_active: true,
+      is_legend: false,
+      pro_bowl_seasons: isProBowler ? [NFL11_DESIGNATED_PRO_BOWL_SEASON] : [],
+      avatar_type: NFL11_POSITION_AVATAR[row.pos],
+      overall: row.overall,
+      jersey_number: row.jersey,
+    });
+  }
+  built.sort((a, b) => b.overall - a.overall || a.player_name.localeCompare(b.player_name));
+  return built;
 }
 
 /**
@@ -147,9 +261,10 @@ function slugId(prefix: string, name: string): string {
   return `${prefix}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
 }
 
-let cachedActivePlayers: Nfl11Player[] = [];
+const MADDEN_ACTIVE_BASELINE = buildMadden27ActivePlayers();
+let cachedActivePlayers: Nfl11Player[] = MADDEN_ACTIVE_BASELINE;
 let cachedLegends: Nfl11Player[] | null = null;
-let cachedSource: 'live-api' | 'cache' | 'uninitialized' = 'uninitialized';
+let cachedSource: 'madden-27' | 'live-api' | 'cache' = 'madden-27';
 let cachedSyncedAt: string | null = null;
 let cachedSeason = 2026;
 
@@ -183,11 +298,27 @@ function buildLegends(): Nfl11Player[] {
 /**
  * Ingests live verified NFL roster rows (strictly active players mapped to the
  * 9 Starting 11 roles and 32 official NFL franchises).
+ * When preferMadden27 is true, keeps the authoritative 1,869-player Madden 27
+ * Launch Ratings pool intact so injured/reserve superstars (RES/INA) are never
+ * dropped and real Madden ratings are never replaced by fallback estimates.
  */
 export function setNfl11LiveActivePlayers(
   rawRows: readonly RawNflRosterInput[],
-  meta: { source: 'live-api' | 'cache'; season: number; syncedAt: string }
+  meta: {
+    source: 'live-api' | 'cache';
+    season: number;
+    syncedAt: string;
+    preferMadden27?: boolean;
+  }
 ) {
+  if (meta.preferMadden27) {
+    cachedActivePlayers = MADDEN_ACTIVE_BASELINE;
+    cachedSource = 'madden-27';
+    cachedSeason = meta.season;
+    cachedSyncedAt = meta.syncedAt;
+    return;
+  }
+
   const seenIds = new Set<string>();
   const built: Nfl11Player[] = [];
 
@@ -210,10 +341,13 @@ export function setNfl11LiveActivePlayers(
     seenIds.add(id);
 
     const lowerName = row.player_name.trim().toLowerCase();
-    const { rarity, overall } = resolveRarity(lowerName, row.years_exp, row.player_id);
-    const isProBowler = PRO_BOWL_2025_NAMES.has(lowerName);
+    const maddenMatch = findMadden27Match(row.player_name, franchiseCode, primaryPos);
+    const { rarity, overall } = maddenMatch
+      ? { rarity: resolveNfl11RarityFromOverall(maddenMatch.overall), overall: maddenMatch.overall }
+      : resolveRarity(lowerName, row.years_exp, row.player_id);
+    const isProBowler = isProBowl2025Name(row.player_name);
     const exp = typeof row.years_exp === 'number' && Number.isFinite(row.years_exp) ? row.years_exp : 2;
-    const approxAge = Math.max(21, Math.min(42, 22 + exp));
+    const age = maddenMatch ? maddenMatch.age : Math.max(21, Math.min(42, 22 + exp));
 
     // Support verified dual-position eligibility (e.g., defensive DB listed as both CB and S)
     const eligible: Nfl11Position[] = [primaryPos];
@@ -237,7 +371,7 @@ export function setNfl11LiveActivePlayers(
       franchise_abbreviation: franchise.franchise_abbreviation,
       conference: franchise.conference,
       division: franchise.division,
-      age: approxAge,
+      age,
       nationality: 'USA',
       rarity,
       base_points: NFL11_RARITY_POINTS[rarity],
@@ -246,7 +380,8 @@ export function setNfl11LiveActivePlayers(
       pro_bowl_seasons: isProBowler ? [NFL11_DESIGNATED_PRO_BOWL_SEASON] : [],
       avatar_type: NFL11_POSITION_AVATAR[primaryPos],
       overall,
-      jersey_number: typeof row.jersey_number === 'number' ? row.jersey_number : null,
+      jersey_number:
+        typeof row.jersey_number === 'number' ? row.jersey_number : maddenMatch?.jersey ?? null,
     });
   }
 
@@ -269,18 +404,30 @@ export function getNfl11Legends(): readonly Nfl11Player[] {
 export function getNfl11DatabaseMeta() {
   const teams = new Set<string>();
   const posCounts: Record<string, number> = {};
+  const rarityCounts: Record<Nfl11Rarity, number> = {
+    BRONZE: 0,
+    SILVER: 0,
+    GOLD: 0,
+    ELITE: 0,
+    LEGEND: 0,
+  };
   for (const p of cachedActivePlayers) {
     if (p.franchise_id) teams.add(p.franchise_id);
     posCounts[p.primary_position] = (posCounts[p.primary_position] ?? 0) + 1;
+    rarityCounts[p.rarity] = (rarityCounts[p.rarity] ?? 0) + 1;
   }
   return {
     source: cachedSource,
+    ratingSource: 'madden-27' as const,
+    ratingIteration: 'Launch Ratings',
+    cutoffs: NFL11_RARITY_CUTOFFS,
     season: cachedSeason,
     syncedAt: cachedSyncedAt,
     activeCount: cachedActivePlayers.length,
     legendCount: buildLegends().length,
     teamCount: teams.size,
     posCounts,
+    rarityCounts,
   };
 }
 

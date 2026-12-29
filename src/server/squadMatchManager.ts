@@ -789,7 +789,7 @@ function handleRoulette(
   match: InternalSquadMatch,
   seats: Seats,
   seatIndex: number,
-  msg: Msg<'SQUAD_ROULETTE' | 'SQUAD_ROULETTE_SIGN'>
+  msg: Msg<'SQUAD_ROULETTE' | 'SQUAD_ROULETTE_SIGN' | 'SQUAD_ROULETTE_SKIP'>
 ): string | null {
   const auction = match.auction!;
   const seat = match.seatStates[seatIndex];
@@ -810,6 +810,18 @@ function handleRoulette(
     log(match, `${nameOf(seats, seatIndex)} played Transfer Roulette.`);
     // They may no longer have the coins for the bidding they are in
     if (lot?.activeBidderSeatIndex === seatIndex && seat.coins < nextBidOn(lot)) continueBidding(match, seats, seatIndex);
+    return null;
+  }
+
+  if (msg.type === 'SQUAD_ROULETTE_SKIP') {
+    if (!seat.roulette || seat.roulette.sessionId !== msg.sessionId) {
+      return 'No active Transfer Roulette selection found.';
+    }
+    match.deck.push(...seat.roulette.options);
+    match.deck = shuffle(match.deck);
+    seat.roulette = null;
+    log(match, `${nameOf(seats, seatIndex)} skipped Transfer Roulette.`);
+    afterSquadChange(match, seats, seatIndex);
     return null;
   }
 
@@ -846,6 +858,7 @@ function handleAuction(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
   switch (msg.type) {
     case 'SQUAD_ROULETTE':
     case 'SQUAD_ROULETTE_SIGN':
+    case 'SQUAD_ROULETTE_SKIP':
       return handleRoulette(match, seats, seatIndex, msg);
     case 'SQUAD_PICK_RANDOM':
     case 'SQUAD_NOMINATE':

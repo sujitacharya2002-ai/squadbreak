@@ -36,6 +36,16 @@ export const NFL11_RARITY_POINTS: Record<Nfl11Rarity, 1 | 3 | 5 | 7 | 10> = {
   LEGEND: 10,
 };
 
+/**
+ * Calibrated Madden 27 overall-to-rarity cutoffs for the Starting 11 active pool:
+ * ELITE: 87-99 (~6.0%), GOLD: 78-86 (~15.9%), SILVER: 72-77 (~25.7%), BRONZE: <=71 (~52.4%).
+ */
+export const NFL11_RARITY_CUTOFFS = {
+  ELITE: 87,
+  GOLD: 78,
+  SILVER: 72,
+} as const;
+
 export const NFL11_RARITY_LABELS: Record<Nfl11Rarity, string> = {
   BRONZE: 'Bronze',
   SILVER: 'Silver',
@@ -292,8 +302,28 @@ export function mapRawNflPosition(
     if (c === 'RB' || c === 'HB' || c === 'FB') return 'RB';
     if (c === 'WR') return 'WR';
     if (c === 'TE') return 'TE';
-    if (c === 'DE' || c === 'DT' || c === 'NT' || c === 'DL' || c === 'EDGE') return 'DL';
-    if (c === 'LB' || c === 'MLB' || c === 'ILB' || c === 'OLB') return 'LB';
+    if (
+      c === 'DE' ||
+      c === 'DT' ||
+      c === 'NT' ||
+      c === 'DL' ||
+      c === 'EDGE' ||
+      c === 'LEDG' ||
+      c === 'REDG'
+    ) {
+      return 'DL';
+    }
+    if (
+      c === 'LB' ||
+      c === 'MLB' ||
+      c === 'ILB' ||
+      c === 'OLB' ||
+      c === 'MIKE' ||
+      c === 'WILL' ||
+      c === 'SAM'
+    ) {
+      return 'LB';
+    }
     if (c === 'CB') return 'CB';
     if (c === 'S' || c === 'FS' || c === 'SS') return 'S';
     if (c === 'K' || c === 'PK') return 'K';

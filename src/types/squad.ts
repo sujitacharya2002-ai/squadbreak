@@ -231,4 +231,5 @@ export type SquadClientMessage =
   | { type: 'SQUAD_PASS' }
   | { type: 'SQUAD_ASSIGN_LOT'; slotKey: string }
   | { type: 'SQUAD_ROULETTE' }
-  | { type: 'SQUAD_ROULETTE_SIGN'; sessionId: string; playerId: string; slotKey: string };
+  | { type: 'SQUAD_ROULETTE_SIGN'; sessionId: string; playerId: string; slotKey: string }
+  | { type: 'SQUAD_ROULETTE_SKIP'; sessionId: string };
