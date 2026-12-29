@@ -7,7 +7,7 @@ import type { CricketTier } from './cricketConfig.ts';
  *
  * Counts:
  * - LEGEND: 89 (10 pts)
- * - ELITE:  27 (7 pts)
+ * - ELITE:  27 (7 pts)  — exact user-curated Elite list
  * - GOLD:   194 (5 pts)
  * - SILVER: 245 (3 pts)
  * - BRONZE: 110 (1 pt)
@@ -84,20 +84,22 @@ Adam Zampa (BOWL, 85), Ben Duckett (BAT, 85), Temba Bavuma (BAT, 85)
 `;
 
 const GOLD_LIST = `
-Mohammad Nabi (ALL, 94), Rashid Khan (BOWL, 94), Sandeep Lamichhane (BOWL, 93), Ibrahim Zadran (BAT, 88),
-Noor Ahmad (BOWL, 84), AM Ghazanfar (BOWL, 83), Saurabh Netravalkar (BOWL, 83), Bas de Leede (ALL, 82),
-Fazalhaq Farooqi (BOWL, 82), Gulbadin Naib (ALL, 82), Logan van Beek (ALL, 82), Rahmanullah Gurbaz (WK, 82),
-Azmatullah Omarzai (ALL, 81), Andries Gous (WK, 80), JJ Smit (ALL, 80), Muhammad Waseem (BAT, 80),
-Dipendra Singh Airee (ALL, 79), Zeeshan Maqsood (ALL, 78), Aqib Ilyas (ALL, 77), Mujeeb Ur Rahman (BOWL, 77),
+Sandeep Lamichhane (BOWL, 93), Saurabh Netravalkar (BOWL, 83), Bas de Leede (ALL, 82),
+Logan van Beek (ALL, 82), Andries Gous (WK, 80), JJ Smit (ALL, 80), Muhammad Waseem (BAT, 80),
+Dipendra Singh Airee (ALL, 79), Zeeshan Maqsood (ALL, 78), Aqib Ilyas (ALL, 77),
 Rohit Paudel (BAT, 77), Max O'Dowd (BAT, 76), Scott Edwards (WK, 76), Aaron Jones (BAT, 75),
 Paul van Meekeren (BOWL, 75),
-Heinrich Klaasen (WK, 95), Ben Stokes (ALL, 94), Hardik Pandya (ALL, 94), Trent Boult (BOWL, 92),
-Mohammad Rizwan (WK, 91), Cameron Green (ALL, 90), Nicholas Pooran (WK, 90), Kamindu Mendis (ALL, 89),
-Mustafizur Rahman (BOWL, 89), Nathan Lyon (BOWL, 89), Salman Agha (ALL, 89), Sunil Narine (ALL, 89),
-Mohammed Siraj (BOWL, 88), Varun Chakaravarthy (BOWL, 88), Yashasvi Jaiswal (BAT, 88), Alex Carey (WK, 87),
-Arshdeep Singh (BOWL, 86), Axar Patel (ALL, 86), Jofra Archer (BOWL, 86), Kuldeep Yadav (BOWL, 86),
-Matheesha Pathirana (BOWL, 86), Mohammed Shami (BOWL, 86), Wanindu Hasaranga (ALL, 86), Marnus Labuschagne (BAT, 85),
-Shakib Al Hasan (ALL, 85), Tilak Varma (BAT, 85), Babar Azam (BAT, 84), Beau Webster (ALL, 84),
+Heinrich Klaasen (WK, 95), Ben Stokes (ALL, 94), Hardik Pandya (ALL, 94), Mohammad Nabi (ALL, 94),
+Rashid Khan (BOWL, 94), Trent Boult (BOWL, 92), Mohammad Rizwan (WK, 91), Cameron Green (ALL, 90),
+Nicholas Pooran (WK, 90), Kamindu Mendis (ALL, 89), Mustafizur Rahman (BOWL, 89), Nathan Lyon (BOWL, 89),
+Salman Agha (ALL, 89), Sunil Narine (ALL, 89), Ibrahim Zadran (BAT, 88), Mohammed Siraj (BOWL, 88),
+Varun Chakaravarthy (BOWL, 88), Yashasvi Jaiswal (BAT, 88), Alex Carey (WK, 87), Arshdeep Singh (BOWL, 86),
+Axar Patel (ALL, 86), Jofra Archer (BOWL, 86), Kuldeep Yadav (BOWL, 86), Matheesha Pathirana (BOWL, 86),
+Mohammed Shami (BOWL, 86), Wanindu Hasaranga (ALL, 86), Marnus Labuschagne (BAT, 85),
+Shakib Al Hasan (ALL, 85), Tilak Varma (BAT, 85), Noor Ahmad (BOWL, 84), AM Ghazanfar (BOWL, 83),
+Fazalhaq Farooqi (BOWL, 82), Gulbadin Naib (ALL, 82), Rahmanullah Gurbaz (WK, 82),
+Azmatullah Omarzai (ALL, 81), Mujeeb Ur Rahman (BOWL, 77),
+Babar Azam (BAT, 84), Beau Webster (ALL, 84),
 Devon Conway (BAT, 84), Glenn Phillips (ALL, 84), Keshav Maharaj (BOWL, 84), Marco Jansen (ALL, 84),
 Matt Henry (BOWL, 84), Mehidy Hasan Miraz (ALL, 84), Mitchell Santner (ALL, 84), Pathum Nissanka (BAT, 84),
 Quinton de Kock (WK, 84), Ruturaj Gaikwad (BAT, 84), Sikandar Raza (ALL, 84), Suryakumar Yadav (BAT, 84),

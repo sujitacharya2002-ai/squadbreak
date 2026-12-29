@@ -734,9 +734,12 @@ export function isLegendCard(card: PlayerCard): boolean {
 
 export function getCardRarityKey(card: PlayerCard): CardRarityKey {
   if (isLegendCard(card)) return 'LEGEND';
-  if (card.points === 7 || card.fifaRating >= 87) return 'ELITE';
-  if (card.points === 5 || card.tier === 'GOLDEN') return 'GOLD';
-  if (card.points === 3 || card.tier === 'SILVER') return 'SILVER';
+  if (card.points === 7) return 'ELITE';
+  if (card.points === 5) return 'GOLD';
+  if (card.points === 3) return 'SILVER';
+  if (card.points === 1 || card.points === 2) return 'BRONZE';
+  if (card.tier === 'GOLDEN') return 'GOLD';
+  if (card.tier === 'SILVER') return 'SILVER';
   return 'BRONZE';
 }
 
