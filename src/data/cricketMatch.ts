@@ -6,6 +6,7 @@ import {
   type CricketLeagueId,
   type CricketRole,
 } from './cricketConfig.ts';
+import { getCanonicalCricketPlayerId, getCricketCustomRating } from './cricketCustomRatings.ts';
 import type { FormationSpec, LeagueName, PlayerCard, Position } from './gddData.ts';
 
 /**
@@ -56,15 +57,27 @@ const RANK_ORDER = { LEGEND: 95, ELITE: 88, GOLD: 82, SILVER: 74, BRONZE: 52 } a
 const ENGINE_TIER = { LEGEND: 'LEGEND', ELITE: 'GOLDEN', GOLD: 'GOLDEN', SILVER: 'SILVER', BRONZE: 'BRONZE' } as const;
 const ENGINE_POINTS = { LEGEND: 10, ELITE: 7, GOLD: 5, SILVER: 3, BRONZE: 1 } as const;
 
-const playerByAthleteId = new Map<string, CricketCatalogPlayer>();
+const playerByVariantId = new Map<string, CricketCatalogPlayer>();
 
 function toMatchCard(player: CricketCatalogPlayer): PlayerCard {
-  const rating = RANK_ORDER[player.tier];
+  const custom = getCricketCustomRating(player.name);
+  const tier = custom ? custom.tier : player.tier;
+  const rating = custom ? custom.rating : RANK_ORDER[tier];
+  const points = custom ? custom.points : ENGINE_POINTS[tier];
   const league = CRICKET_LEAGUE_NAMES[player.league];
-  playerByAthleteId.set(player.id, player);
+  // Canonical athleteId is identical across IPL and International so the same
+  // player never has two separate ratings or card identities. variantId keeps
+  // the league context for overseas limits & club matching.
+  const canonicalAthleteId = getCanonicalCricketPlayerId(player.name);
+  playerByVariantId.set(player.id, {
+    ...player,
+    ...(tier === 'LEGEND'
+      ? { tier: 'LEGEND' as const, tierPoints: 10 as const, retired: true as const }
+      : { tier, tierPoints: points as 1 | 3 | 5 | 7, retired: false as const }),
+  });
   return {
     variantId: player.id,
-    athleteId: player.id,
+    athleteId: canonicalAthleteId,
     name: player.name,
     nationality: player.country,
     league,
@@ -74,8 +87,8 @@ function toMatchCard(player: CricketCatalogPlayer): PlayerCard {
     position: POSITION_BY_ROLE[player.role],
     fc27Position: CRICKET_ROLES[player.role].code,
     fifaRating: rating,
-    tier: ENGINE_TIER[player.tier],
-    points: ENGINE_POINTS[player.tier],
+    tier: ENGINE_TIER[tier],
+    points,
     preferredFoot: 'Right',
     skillMoves: 1,
     weakFoot: 1,
@@ -83,7 +96,7 @@ function toMatchCard(player: CricketCatalogPlayer): PlayerCard {
     stats: [rating, rating, rating, rating, rating, rating],
     isChampionsLeague: false,
     isLeagueWinnerClub: false,
-    era: player.tier === 'LEGEND' ? 'League Legend' : 'Current',
+    era: tier === 'LEGEND' ? 'League Legend' : 'Current',
     statTag: CRICKET_ROLES[player.role].label,
   };
 }
@@ -118,11 +131,13 @@ export function applyComputedCricketRankings(
   let updated = 0;
 
   for (const card of matchCards) {
-    const u = byId.get(card.athleteId);
+    // Match canonical athleteId first (unified across INTL + IPL), then league variantId
+    const u = byId.get(card.athleteId) ?? byId.get(card.variantId);
     if (!u) continue;
     // Never downgrade or alter an established Legend card during active ranking refreshes.
     if (card.tier === 'LEGEND' || u.rarity === 'LEGEND') {
-      card.fifaRating = Math.max(85, Math.min(100, Math.round(u.overallRating)));
+      card.fifaRating = Math.max(70, Math.min(100, Math.round(u.overallRating)));
+      card.stats = [card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating];
       continue;
     }
     card.fifaRating = Math.max(0, Math.min(100, Math.round(u.overallRating)));
@@ -130,9 +145,9 @@ export function applyComputedCricketRankings(
     card.points = ENGINE_POINTS[u.rarity];
     card.stats = [card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating, card.fifaRating];
 
-    const catalogPlayer = playerByAthleteId.get(card.athleteId);
+    const catalogPlayer = playerByVariantId.get(card.variantId);
     if (catalogPlayer && catalogPlayer.tier !== 'LEGEND') {
-      playerByAthleteId.set(card.athleteId, {
+      playerByVariantId.set(card.variantId, {
         ...catalogPlayer,
         tier: u.rarity,
         tierPoints: u.points as 1 | 3 | 5 | 7,
@@ -146,7 +161,7 @@ export function applyComputedCricketRankings(
 
 /** The cricket player on a match card, or null for a soccer card. */
 export function getCricketPlayer(card: PlayerCard): CricketCatalogPlayer | null {
-  return playerByAthleteId.get(card.athleteId) ?? null;
+  return playerByVariantId.get(card.variantId) ?? null;
 }
 
 /** An IPL squad can hold this many players from outside India. */

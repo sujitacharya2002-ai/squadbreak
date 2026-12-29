@@ -2,7 +2,7 @@ import type { CricketLeagueId, CricketRole, CricketTier } from '../data/cricketC
 
 export type CricketFormat = 'TEST' | 'ODI' | 'T20I' | 'IPL';
 
-export type CricketRankingDataSource = 'cricsheet-format-db' | 'baseline-profile';
+export type CricketRankingDataSource = 'cricsheet-format-db' | 'baseline-profile' | 'custom-curated';
 
 export interface CricketFormatSampleThresholds {
   minMatches: number;
@@ -109,6 +109,8 @@ export interface CricketPlayerRankingRecord {
   name: string;
   country: string;
   league: CricketLeagueId;
+  /** Every competition this unified player record belongs to (e.g. ['INTERNATIONAL', 'IPL']). */
+  leagues?: CricketLeagueId[];
   iplTeam?: string;
   role: CricketRole;
   retired: boolean;

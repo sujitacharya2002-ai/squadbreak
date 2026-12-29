@@ -190,7 +190,7 @@ function testPowerCards() {
     if (league === 'International') {
       best = elite(best, 'DEF', 1, 'England');
       best = elite(best, 'ATK', 0, 'South Africa');
-      best = elite(best, 'ATK', 1, 'Afghanistan');
+      best = elite(best, 'ATK', 1, 'Australia');
       for (const [slot, country] of [['DEF-2', 'Pakistan'], ['DEF-3', 'New Zealand'], ['ATK-2', 'West Indies'], ['ATK-3', 'Sri Lanka']] as const) {
         best = { ...best, [slot]: find(league, slot.split('-')[0] as Position, best, (p) => p.country === country) };
       }
