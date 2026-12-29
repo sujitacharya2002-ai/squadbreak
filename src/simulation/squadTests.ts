@@ -193,17 +193,17 @@ const liveLot = (match: InternalSquadMatch) => {
   return lot;
 };
 
-const emptyPlaces = (match: InternalSquadMatch, seat: number, player: SquadPlayer) => {
+const placesFor = (match: InternalSquadMatch, seat: number, player: SquadPlayer) => {
   const { slots } = match.seatStates[seat];
   const { slotIds, place } = SQUAD_RULES[match.kind];
-  return slotIds.filter((slotId) => !slots[slotId] && place(slots, player, slotId).ok);
+  return slotIds.filter((slotId) => place(slots, player, slotId).ok);
 };
 
 function testAuctionRules(kind: Kind) {
   const { match, ok, refused } = setUp(kind, 'AUCTION');
   for (const seat of [0, 1, 2]) {
     assert.equal(match.seatStates[seat].coins, AUCTION_RULES.startingCoins);
-    assert.ok(Object.values(match.seatStates[seat].slots).every((player) => player === null), 'Squads start empty');
+    assert.ok(Object.values(match.seatStates[seat].slots).every((player) => player), 'Squads start full');
     assert.equal(buildSquadSnapshot(match, SEATS, seat).myHotPlayer?.player_id, match.hotPlayer.player_id);
   }
 
@@ -219,7 +219,7 @@ function testAuctionRules(kind: Kind) {
   const paid = lot.basePrice + AUCTION_RULES.minBidIncrement;
   ok(0, { type: 'SQUAD_BID', amount: paid });
   assert.ok(lot.bidExtended && lot.bidTurnExpiresAt! > Date.now() + 4000);
-  const places = emptyPlaces(match, 0, lot.player);
+  const places = placesFor(match, 0, lot.player);
   ok(1, { type: 'SQUAD_PASS' });
   ok(2, { type: 'SQUAD_PASS' });
   assert.equal(match.seatStates[0].coins, AUCTION_RULES.startingCoins - paid);
@@ -232,6 +232,15 @@ function testAuctionRules(kind: Kind) {
   for (const seat of [0, 1, 2]) if (match.auction!.activeLot === next) ok(seat, { type: 'SQUAD_PASS' });
   assert.notEqual(liveLot(match), next);
   refused(0, { type: 'SQUAD_CALL_FINISH' });
+
+  // A locked squad stays as it is, and the match ends once everyone has locked
+  ok(1, { type: 'SQUAD_LOCK' });
+  refused(1, { type: 'SQUAD_LOCK' });
+  refused(1, { type: 'SQUAD_BID', amount: liveLot(match).basePrice });
+  ok(2, { type: 'SQUAD_LOCK' });
+  assert.equal(match.status, 'PLAYING');
+  ok(0, { type: 'SQUAD_LOCK' });
+  assert.equal(match.finishReason, 'All squads locked!');
 }
 
 function testDirectPurchase(kind: Kind) {
@@ -250,16 +259,16 @@ function testDirectPurchase(kind: Kind) {
   assertNoCardTwice(match);
 }
 
-/** The match ends once every squad is full. The best score wins, less 20 points without 3 Hot teammates. */
+/** The match ends once nobody has coins for another player. The best score wins, less 20 points without 3 Hot teammates. */
 function testAuctionEnd(kind: Kind) {
-  const { match, ok } = setUp(kind, 'AUCTION', 100_000);
+  const { match, ok } = setUp(kind, 'AUCTION', 5_000);
   const { slotIds } = SQUAD_RULES[kind];
   for (let i = 0; match.status === 'PLAYING'; i++) {
     assert.ok(i < 2000, 'The auction never ends');
     const lot = match.auction!.activeLot!;
     if (lot.phase === 'ASSIGN_SLOT') {
       const seat = lot.winnerSeatIndex!;
-      ok(seat, { type: 'SQUAD_ASSIGN_LOT', slotKey: emptyPlaces(match, seat, lot.player)[0] });
+      ok(seat, { type: 'SQUAD_ASSIGN_LOT', slotKey: placesFor(match, seat, lot.player)[0] });
       continue;
     }
     const [seat] = lot.eligibleSeatIndices;
@@ -268,6 +277,7 @@ function testAuctionEnd(kind: Kind) {
       if (rival !== seat && match.auction!.activeLot === lot && lot.phase === 'BIDDING') ok(rival, { type: 'SQUAD_PASS' });
     }
   }
+  assert.equal(match.finishReason, 'All squads locked!');
   for (const seat of [0, 1, 2]) {
     assert.ok(slotIds.every((slotId) => match.seatStates[seat].slots[slotId]));
     const score = getSquadScore(match, seat);
@@ -453,13 +463,13 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
     const lot = auction.activeLot;
     if (!lot) return;
     if (lot.phase === 'ASSIGN_SLOT') {
-      const slotKey = rules.slotIds.find((slotId) => !slots[slotId] && rules.place(slots, lot.player, slotId).ok);
-      return lot.winnerSeatIndex === me ? send({ type: 'SQUAD_ASSIGN_LOT', slotKey: slotKey! }) : undefined;
+      return lot.winnerSeatIndex === me ? send({ type: 'SQUAD_ASSIGN_LOT', slotKey: weakest(lot.player) }) : undefined;
     }
     if (lot.highestBidderSeat === me || !lot.eligibleSeatIndices.includes(me) || lot.passedSeatIndices.includes(me)) return;
     const amount = lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
+    if (Math.random() < 0.01) return send({ type: 'SQUAD_LOCK' });
     const canPay = amount <= Math.min(auction.myCoins, 150);
-    return send(canPay ? { type: 'SQUAD_BID', amount } : { type: 'SQUAD_PASS' });
+    return send(canPay && helps(lot.player) ? { type: 'SQUAD_BID', amount } : { type: 'SQUAD_PASS' });
   }
   if (match.activeSeatIndex !== me) {
     assert.ok(!trivia?.privateQuestion && !trivia?.privateRewardOptions);
@@ -550,9 +560,8 @@ function testFullMatch(kind: Kind, mode: SquadMode, managers: number, guestLeave
     assert.ok(Object.values(live().seatStates).every((s) => s.coins >= 0));
     mock.timers.tick(STEP_MS);
   }
-  // A guest who has left never fills a squad, so that auction runs until the players do
-  if (mode === 'AUCTION' && !guestLeaves) {
-    assert.equal(live().finishReason, 'All squads complete and locked!', 'Every squad, the bots too, gets filled');
+  if (mode === 'AUCTION') {
+    assert.equal(live().finishReason, 'All squads locked!');
   }
   const end = mgr.getSnapshotForSeat(code, 0)!;
   const { finishReason, turnNumber, winnerSeatIndex } = live();

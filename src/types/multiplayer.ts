@@ -655,6 +655,7 @@ export type ClientWsMessage =
   | { type: 'AUCTION_DIRECT_PURCHASE'; athleteId: string }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
+  | { type: 'AUCTION_LOCK_SQUAD' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }
   | { type: 'AUCTION_BUY_MARKET'; athleteId: string; slotKey: string }
   | { type: 'AUCTION_BUY_DISCARD'; athleteId: string; slotKey: string }

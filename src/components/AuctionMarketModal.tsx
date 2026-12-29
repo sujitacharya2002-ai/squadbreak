@@ -840,7 +840,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                   {directBuyOnly
                     ? myDirectPurchaseUsed
                       ? 'You already used your 1 Direct Purchase.'
-                      : 'Pick one available player to sign instantly into an empty slot.'
+                      : 'They replace your weakest player in that position.'
                     : isMyTurn
                     ? myDirectPurchaseUsed
                       ? 'Pick a player to start the bid.'

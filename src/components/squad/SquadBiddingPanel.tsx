@@ -67,12 +67,12 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     ? { tone: '', text: 'NEXT PLAYER', hint: 'Opening live lot…' }
     : lot.phase === 'ASSIGN_SLOT'
     ? lot.winnerSeatIndex === me
-      ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap a glowing empty slot' }
+      ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap the player to replace' }
       : { tone: '', text: `SOLD ${lot.currentBid}C`, hint: `to ${seatName(lot.winnerSeatIndex)}` }
     : isMyLocked
     ? { tone: '', text: 'SQUAD LOCKED', hint: 'Power cards still available' }
     : !isEligible
-    ? { tone: '', text: 'SLOT FULL', hint: 'Waiting for next lot' }
+    ? { tone: '', text: 'TOO EXPENSIVE', hint: 'Waiting for the next player' }
     : isHighest
     ? { tone: '', text: `YOU LEAD ${lot.currentBid}C`, hint: 'Wait for countdown or higher bid' }
     : null;
@@ -84,7 +84,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     if (lot.highestBidderSeat === seat) return [`LEADS ${lot.currentBid}C`, 'leads'];
     if (lot.passedSeatIndices.includes(seat)) return ['PASSED', 'passed'];
     if (isLive && lot.eligibleSeatIndices.includes(seat)) return ['OPEN', 'wait'];
-    return ['FULL', 'thrower'];
+    return ['OUT', 'thrower'];
   };
 
   const setBid = (amount: number) => {

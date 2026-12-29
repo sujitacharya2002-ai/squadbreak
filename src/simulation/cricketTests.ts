@@ -87,10 +87,6 @@ function testMatchStart() {
           assert.ok(formation && !formations.has(formation.id), 'Every manager gets a different formation');
           formations.add(formation.id);
           const squad = Object.entries(match.myPitchSlots) as [string, PlayerCard][];
-          if (modeId === 'mode-auction') {
-            assert.ok(squad.every(([, card]) => !card), 'An auction starts with an empty squad');
-            continue;
-          }
           assert.equal(squad.length, 11);
           for (const position of POSITIONS) {
             assert.equal(squad.filter(([slot]) => slot.startsWith(`${position}-`)).length, formation.slots[position], formation.name);
@@ -348,6 +344,51 @@ function testAuctionEndsWhenNobodyBuys() {
   assert.ok(seen.size > 100);
 }
 
+/** A manager starts with 11 players, swaps one for a player they win, and the match ends once everyone has locked. */
+function testAuctionLock() {
+  const mgr = new MultiplayerRoomManager(() => {}, () => {});
+  const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: 'IPL', cricketModeId: 'mode-auction' });
+  mgr.joinRoom(room.code, { displayName: 'Guest' });
+  mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: 2, fillWithBots: false } });
+  mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
+  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
+  const live = mgr['rooms'].get(room.code)!;
+  const match = live.match;
+  assert.ok(match?.kind === 'soccer');
+  const auc = match.auctionData!;
+  const send = (seat: number, message: Parameters<typeof mgr.handleWsMessage>[2]) =>
+    mgr.handleWsMessage(room.code, seat, message);
+  let lot = auc.activeLot!;
+  while (!lot.eligibleSeatIndices.includes(0)) {
+    assert.equal(send(1, { type: 'AUCTION_PASS_BID' }), null);
+    lot = auc.activeLot!;
+  }
+  const { pitchSlots } = match.seatMatches[0];
+  const before = { ...pitchSlots };
+  assert.equal(send(0, { type: 'AUCTION_PLACE_BID', amount: lot.basePrice }), null);
+  if (lot.phase === 'BIDDING' && auc.activeLot === lot) {
+    assert.ok(send(0, { type: 'AUCTION_LOCK_SQUAD' }), 'Not while leading the bidding');
+    send(1, { type: 'AUCTION_PASS_BID' });
+  }
+  if (auc.activeLot === lot) {
+    const slotKey = Object.keys(pitchSlots).find(
+      (key) =>
+        key.startsWith(`${lot.player.position}-`) &&
+        send(0, { type: 'AUCTION_ASSIGN_WON_CARD', slotKey: key }) === null
+    );
+    assert.ok(slotKey);
+  }
+  const changed = Object.keys(before).filter((key) => pitchSlots[key] !== before[key]);
+  assert.equal(changed.length, 1);
+  assert.equal(pitchSlots[changed[0]], lot.player);
+  assert.ok(auc.auctionDecks[lot.player.position].includes(before[changed[0]]!), 'The replaced player can be sold again');
+  assert.equal(send(0, { type: 'AUCTION_LOCK_SQUAD' }), null);
+  assert.ok(send(0, { type: 'AUCTION_PLACE_BID', amount: 500 }), 'A locked manager cannot bid');
+  assert.equal(live.status, 'PLAYING');
+  assert.equal(send(1, { type: 'AUCTION_LOCK_SQUAD' }), null);
+  assert.notEqual(live.status, 'PLAYING');
+}
+
 function testTriviaAnswers() {
   const ask = (league: 'INTERNATIONAL' | 'IPL', test: (prompt: string) => boolean) => {
     const question = getCricketTriviaPool(league).find((q) => test(q.prompt));
@@ -557,6 +598,7 @@ testPlayerList();
 testTriviaAnswers();
 testTriviaMatches();
 testAuctionEndsWhenNobodyBuys();
+testAuctionLock();
 testOverseasLimit();
 testMatchStart();
 testPowerCards();

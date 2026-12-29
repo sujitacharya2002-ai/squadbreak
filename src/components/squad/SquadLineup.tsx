@@ -19,8 +19,6 @@ interface SquadLineupProps {
   shieldedSlotKey?: string | null;
   /** A card waiting for a place: drawn, won, from Transfer Roulette or a Legend trade */
   incomingPlayer?: SquadPlayer | null;
-  /** Restrict incoming player placement to empty slots (Auction Mode). */
-  emptySlotsOnly?: boolean;
   interactive?: boolean;
   /** The start of a match: the cards are dealt face down, then turned over line by line */
   revealing?: boolean;
@@ -37,7 +35,6 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
   hotTeammateSlotIds = [],
   shieldedSlotKey = null,
   incomingPlayer = null,
-  emptySlotsOnly = false,
   interactive = true,
   revealing = false,
   onLineReveal,
@@ -62,11 +59,11 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       new Set(
         slotIds.filter((slotId) =>
           incomingPlayer
-            ? (!emptySlotsOnly || !slots[slotId]) && rules.place(slots, incomingPlayer, slotId).ok
+            ? rules.place(slots, incomingPlayer, slotId).ok
             : movingSlot !== null && slotId !== movingSlot && rules.swap(slots, movingSlot, slotId).ok
         )
       ),
-    [slots, incomingPlayer, emptySlotsOnly, movingSlot, rules]
+    [slots, incomingPlayer, movingSlot, rules]
   );
   const choosing = Boolean(incomingPlayer || movingSlot);
 
@@ -80,10 +77,6 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
 
   const handleTap = (slotId: string) => {
     if (incomingPlayer) {
-      if (emptySlotsOnly && slots[slotId]) {
-        onInvalidAction?.('Pick an empty matching slot.');
-        return;
-      }
       const check = rules.place(slots, incomingPlayer, slotId);
       if (check.ok === true) onPlaceIncoming?.(slotId);
       else onInvalidAction?.(check.reason);

@@ -93,6 +93,10 @@ export const AUCTION_RULES = {
   minBidIncrement: 25,
   bidTurnSeconds: 10,
   bidExtensionSeconds: 5,
+  /** Players still sold to the bots once every person has locked their squad. */
+  lastLots: 5,
+  /** Time to choose who makes room for a player you won. After that, the weakest one does. */
+  placeSeconds: 15,
 } as const;
 
 export const MODE_SCORING_RULES = {

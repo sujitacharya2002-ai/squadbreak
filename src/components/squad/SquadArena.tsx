@@ -28,7 +28,7 @@ import { isBrowserFullscreenSupported } from '../../utils/gameSettings';
 import { getSeriesRematchLabel } from '../../utils/series';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundFx';
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
-import { AuctionStatusPanel, DirectBuyButton } from '../AuctionStatus';
+import { AuctionActions, AuctionStatusPanel } from '../AuctionStatus';
 import { MysteryObjectives } from '../MysteryObjectives';
 import { WhistleIcon } from '../ArenaVisuals';
 import { DeckCardBack } from '../DeckCardBack';
@@ -104,8 +104,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     );
   }, [rules]);
   const [introOpen, setIntroOpen] = useState(match.status === 'PLAYING');
-  // An auction starts with empty places, so there are no cards to turn over
-  const revealing = useSquadReveal(introOpen) && match.mode !== 'AUCTION';
+  const revealing = useSquadReveal(introOpen);
   const [toast, setToast] = useState<string | null>(null);
   const [openPowerId, setOpenPowerId] = useState<string | null>(null);
   const [tradePowerId, setTradePowerId] = useState<string | null>(null);
@@ -189,7 +188,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   // A Hot Rush player is given, not chosen, so only the swap is left to do
   const reward = rewards?.find((player) => rewards.length === 1 || player.player_id === rewardId) ?? null;
 
-  const isLocked = Boolean(auction) && rules.slotIds.every((slotId) => match.mySlots[slotId]);
+  const isLocked = Boolean(auction?.lockedSeats?.includes(me));
   const canDirectBuy = Boolean(auction) && !isEnded && !isLocked && !auction?.directPurchaseUsed;
   // A rival's Hot Rush or Snatch stops the match until they have placed their card
   const busySeat = mystery?.busySeatIndex ?? null;
@@ -365,12 +364,17 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       </button>
     </div>
   ) : auction ? (
-    <DirectBuyButton
-      used={auction.directPurchaseUsed}
+    <AuctionActions
+      buyUsed={auction.directPurchaseUsed}
       locked={isLocked}
-      onClick={() => {
+      lockBlocked={wonPlayer ? 'Place your player' : lot?.highestBidderSeat === me ? 'You lead a bid' : null}
+      onBuy={() => {
         playCardDraw(soundEnabled);
         setMarketOpen(true);
+      }}
+      onLock={() => {
+        playCardPlace(soundEnabled);
+        act({ type: 'SQUAD_LOCK' });
       }}
     />
   ) : (
@@ -589,7 +593,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             {mystery ? (
               <MysteryObjectives step={mysteryStep} finalObjective={mystery.finalObjective} />
             ) : auction ? (
-              <AuctionStatusPanel cards={myScore.filledCount} squadSize={rules.slotIds.length} teammates={myScore.hotTeammateCount} />
+              <AuctionStatusPanel teammates={myScore.hotTeammateCount} coins={auction.myCoins} locked={isLocked} />
             ) : (
               <ArenaPanel
                 title="OBJECTIVES"
@@ -675,7 +679,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-1.5 flex items-center justify-between gap-3 border-b border-amber-500/60">
                   <span className="flex items-center gap-2 min-w-0 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide">
                     <Sparkles className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{incoming === wonPlayer ? 'Tap an empty place' : 'Tap a glowing card'} for {incoming.player_name}</span>
+                    <span className="truncate">Tap a glowing card for {incoming.player_name}</span>
                   </span>
                   {legend || signing ? (
                     <button
@@ -703,7 +707,6 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   hotTeammateSlotIds={match.myHotPlayerRevealed ? myScore.hotTeammateSlotIds : undefined}
                   shieldedSlotKey={mystery?.shield?.active ? mystery.shield.shieldedSlotKey : null}
                   incomingPlayer={incoming}
-                  emptySlotsOnly={Boolean(wonPlayer) && incoming === wonPlayer}
                   interactive={!isEnded && !revealing}
                   revealing={revealing}
                   onLineReveal={() => playCardDraw(soundEnabled)}
@@ -946,13 +949,13 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   const price = auction.directPurchasePrices[player.rarity];
                   if (player.is_legend || price === null || player.player_id === lot?.player.player_id) return [];
                   const hasPlace = rules.slotIds.some(
-                    (slotId) => !match.mySlots[slotId] && rules.place(match.mySlots, player, slotId).ok
+                    (slotId) => rules.place(match.mySlots, player, slotId).ok
                   );
                   return {
                     player,
                     price,
                     blocked: !hasPlace
-                      ? 'You have no empty place for this player'
+                      ? 'You have no place for this player'
                       : price > auction.myCoins
                       ? `You need ${price} coins`
                       : undefined,
@@ -961,7 +964,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 }),
               },
             ]}
-            hint="Pick a player to sign at once, without bidding"
+            hint="They replace your weakest player in that position"
             confirmLabel={(item) => `Buy (${item.price} coins)`}
             onConfirm={(item) => directPurchase(item.player.player_id)}
             onClose={() => setMarketOpen(false)}

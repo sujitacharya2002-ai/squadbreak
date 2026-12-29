@@ -93,7 +93,7 @@ import {
   prefetchAuctionMarketModal,
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
-import { AuctionStatusPanel, DirectBuyButton } from './AuctionStatus';
+import { AuctionActions, AuctionStatusPanel } from './AuctionStatus';
 import { DeckCardBack } from './DeckCardBack';
 import { SquadRulesPage } from './SquadRulesPage';
 import { HotPlayerModal } from './HotPlayerModal';
@@ -903,9 +903,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       id: s.seatIndex,
       name: s.displayName || (isMe ? 'You' : `Player ${s.seatIndex + 1}`),
       subtitle: !isEnded
-        ? `${isSeatLocked ? 'LOCKED' : `${s.cardCount ?? (isMe ? myCards.length : 0)}/11`}${
-            s.coins !== undefined || isMe ? ` · ${(s.coins ?? auctionState.myCoins).toLocaleString()}C` : ''
-          }`
+        ? `${isSeatLocked ? 'LOCKED · ' : ''}${(s.coins ?? auctionState.myCoins).toLocaleString()}C`
         : undefined,
       scoreLabel: isMe || isEnded ? `${s.liveScore}P` : '',
       statusLabel,
@@ -1133,7 +1131,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const handleSlotWonCard = (slotKey: string) => {
     if (!isWaitingForMySlot || !activeLot) return;
-    if (sm.myPitchSlots[slotKey]) return;
     const slotPos = extractSlotPositionFromKey(slotKey);
     if (slotPos !== activeLot.player.position) return;
     playCardPlace(settings.soundEnabled);
@@ -1519,7 +1516,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             </div>
 
             {/* B. AUCTION STATUS: the squad and the Hot teammates */}
-            <AuctionStatusPanel cards={myCards.length} squadSize={11} teammates={panelScore.metrics.specialTeammatesCount} />
+            <AuctionStatusPanel
+              teammates={panelScore.metrics.specialTeammatesCount}
+              coins={auctionState.myCoins}
+              locked={amLocked}
+            />
 
             {/* C. HOT PLAYER (Crimson Header + Gold REVEALED Badge + Centered Card) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
@@ -1686,7 +1687,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     const card = displayedSlots[slotKey] ?? null;
                     const isEligibleSwapSlot =
                       isWaitingForMySlot &&
-                      !card &&
                       activeLot !== null &&
                       activeLot.player.position === pos &&
                       fitsOverseasLimit(Object.values(sm.myPitchSlots), card, activeLot.player);
@@ -2022,7 +2022,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? {
                     tone: 'is-won',
                     text: 'YOU WON!',
-                    hint: `Tap a glowing empty ${positionLabel(activeLot.player.position)}`,
+                    hint: 'Tap the player to replace',
                   }
                 : isWaitingForOtherSlot
                 ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
@@ -2031,7 +2031,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 : !isEligibleForLot
                 ? !hasPlaceForPlayer(sm.myPitchSlots, activeLot.player)
                   ? { tone: '', text: 'NO PLACE', hint: 'You have 4 overseas players' }
-                  : { tone: '', text: 'SLOT FULL', hint: 'Waiting for next lot' }
+                  : { tone: '', text: 'TOO EXPENSIVE', hint: 'Waiting for the next player' }
                 : isHighestBidder
                 ? { tone: '', text: `YOU LEAD ${activeLot.currentBid}C`, hint: 'Wait for countdown or higher bid' }
                 : null;
@@ -2223,7 +2223,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       } else if (isOpenBidder) {
                         statusText = 'OPEN';
                       } else if (activeLot?.phase === 'BIDDING') {
-                        statusText = 'FULL';
+                        statusText = 'OUT';
                         pillClass = 'border-slate-500/40 bg-slate-900/75 text-slate-300';
                         statusTextClass = 'text-slate-300';
                       }
@@ -2273,10 +2273,19 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
               ) : (
                 <div className="h-full" onMouseEnter={prefetchAuctionMarketModal} onFocusCapture={prefetchAuctionMarketModal}>
-                  <DirectBuyButton
-                    used={Boolean(auctionState.myDirectPurchaseUsed)}
+                  <AuctionActions
+                    buyUsed={Boolean(auctionState.myDirectPurchaseUsed)}
                     locked={amLocked}
-                    onClick={handleOpenAuctionPickDeck}
+                    lockBlocked={isWaitingForMySlot ? 'Place your player' : isHighestBidder ? 'You lead a bid' : null}
+                    onBuy={handleOpenAuctionPickDeck}
+                    onLock={
+                      isLocalSolo
+                        ? undefined
+                        : () => {
+                            playCardPlace(settings.soundEnabled);
+                            sendWs({ type: 'AUCTION_LOCK_SQUAD' });
+                          }
+                    }
                   />
                 </div>
               )}

@@ -63,8 +63,8 @@ const MODES: Record<
       },
       {
         icon: <ArrowLeftRight color={GREEN} />,
-        title: 'Fill your empty squad',
-        text: 'Place each player you win. When every place is filled, your squad is locked.',
+        title: 'Improve your squad',
+        text: 'You start with a random squad. Each player you win replaces one of yours.',
       },
       {
         icon: <Coins color={RED} />,
@@ -79,7 +79,7 @@ const MODES: Record<
       {
         icon: <Trophy color={GREEN} />,
         title: 'Highest score wins',
-        text: 'The match ends when every squad is locked. Teammates, then coins, break a tie.',
+        text: 'Lock your squad when you are done. When everyone has locked, the match ends.',
       },
     ],
   },

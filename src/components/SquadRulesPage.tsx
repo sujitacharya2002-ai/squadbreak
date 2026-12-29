@@ -29,7 +29,7 @@ function auctionSteps(_targetPoints: number, teammateText: string, hasClock: boo
     {
       icon: <Gavel color="#FFD23F" />,
       title: 'Shared live bidding',
-      text: `${hasClock ? `Each lot lasts ${AUCTION_BID_TURN_SECONDS}s (+5s on last-second bids). ` : ''}Start empty and build a full squad.`,
+      text: `${hasClock ? `Each lot lasts ${AUCTION_BID_TURN_SECONDS}s (+5s on last-second bids). ` : ''}Players you win replace yours.`,
     },
     {
       icon: <Zap color="#38BDF8" />,
@@ -43,8 +43,8 @@ function auctionSteps(_targetPoints: number, teammateText: string, hasClock: boo
     },
     {
       icon: <WhistleIcon color="#2EE8B5" />,
-      title: 'Lock your full squad',
-      text: 'Game ends when all squads lock. Highest score wins (tiebreaks: Hot TM, then coins).',
+      title: 'Lock your squad',
+      text: 'Lock it when you are done. When everyone has locked, the highest score wins.',
     },
   ];
 }
