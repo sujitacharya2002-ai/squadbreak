@@ -32,11 +32,16 @@
   font-weight: 800;
   line-height: 1;
 }
-.cric-bar span {
+.cric-bar select {
   margin-left: auto;
-  color: #c3d3f5;
+  height: 100%;
+  padding: 0 12px;
+  border: 1px solid #2b53a6;
+  border-radius: 12px;
+  background: #071a45;
+  color: #fff;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Role counts */
@@ -130,22 +135,24 @@
   writing-mode: vertical-rl;
   rotate: 180deg;
 }
-.sb-pitch-stage .cric-overseas-tag.cric-overseas-tag {
+.sb-pitch-stage .cric-formation-tag.cric-formation-tag {
   top: 1.6%;
   bottom: auto;
   left: calc(clamp(17px, calc(1.9 * var(--vw)), 26px) + 6px);
+  max-width: 15%;
   padding: 5px 7px;
-  text-align: center;
+  font-size: clamp(10px, calc(1.05 * var(--vw)), 15px);
+  line-height: 1.1;
 }
-.sb-pitch-stage .cric-overseas-tag.sb-auction-formation-tag--below-banner {
+.sb-pitch-stage .cric-formation-tag.sb-auction-formation-tag--below-banner {
   top: calc(1.6% + 44px);
 }
-.cric-overseas-tag span {
+.cric-formation-tag span {
   display: block;
-  margin-bottom: 3px;
-  font-size: 10px;
+  margin-top: 4px;
+  font-size: 11px;
 }
-.cric-overseas-tag[data-full='true'] {
+.cric-formation-tag [data-full='true'] {
   color: #fde047;
 }
 .cric-empty {
@@ -177,7 +184,7 @@ html[data-screen='phone'] .cric-bar button {
 html[data-screen='phone'] .cric-bar h1 {
   font-size: 19px;
 }
-html[data-screen='phone'] .cric-bar span {
+html[data-screen='phone'] .cric-bar select {
   font-size: 13px;
 }
 html[data-screen='phone'] .cric-counts {
@@ -210,7 +217,7 @@ html[data-screen='portrait'] .cric .sbp-stage {
 html[data-screen='portrait'] .cric-bar h1 {
   font-size: 21px;
 }
-html[data-screen='portrait'] .cric-bar span {
+html[data-screen='portrait'] .cric-bar select {
   font-size: 14px;
 }
 html[data-screen='portrait'] .cric-counts {
@@ -258,4 +265,10 @@ html[data-screen='phone'] .sbp-book-hot .cric-sample {
 }
 html[data-screen='portrait'] .sbp-book-hot .cric-sample {
   width: 50%;
+}
+
+/* On the result pages the formation sits beside the zone names */
+.sb-ft-formation.cric-ft-formation {
+  left: calc(clamp(17px, calc(1.9 * var(--vw)), 26px) + 6px);
+  font-size: calc(0.72 * var(--ft-line));
 }

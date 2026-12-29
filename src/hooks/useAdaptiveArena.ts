@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { getScreen, onScreenChange } from '../lib/screenScale';
-import { CRICKET_XI } from '../data/cricketMatch';
+import { isCricketFormation } from '../data/cricketMatch';
 import type { FormationSpec, Position } from '../data/gddData';
 
 export interface FormationVisualRow {
@@ -23,19 +23,27 @@ const cricketLine = (key: string, label: string, zoneColor: string, spots: [Posi
   slots: spots.map(([pos, index]) => ({ pos, index })),
 });
 
-/** A cricket XI in batting order: three batsmen, then the keeper and all-rounders with the fourth, then the bowlers. */
-const CRICKET_ROWS: FormationVisualRow[] = [
-  cricketLine('TOP', 'Top order', '#FFD23F', [['DEF', 0], ['DEF', 1], ['DEF', 2]]),
-  cricketLine('MIDDLE', 'Middle order', '#7DD3FC', [['DEF', 3], ['GK', 0], ['MID', 0], ['MID', 1]]),
-  cricketLine('LOWER', 'Lower order', '#5EEAD4', [['ATK', 0], ['ATK', 1], ['ATK', 2], ['ATK', 3]]),
-];
+/**
+ * A cricket squad in batting order. The top order is three batsmen, or two and the second keeper when there is one.
+ * The other batsmen, the keeper and the all-rounders are the middle order, and the bowlers are the lower order.
+ */
+function getCricketRows({ slots }: FormationSpec): FormationVisualRow[] {
+  const spots = (pos: Position, from: number, to = slots[pos]) =>
+    Array.from({ length: to - from }, (_, i): [Position, number] => [pos, from + i]);
+  const topBatsmen = 4 - slots.GK;
+  return [
+    cricketLine('TOP', 'Top order', '#FFD23F', [...spots('DEF', 0, topBatsmen), ...spots('GK', 1)]),
+    cricketLine('MIDDLE', 'Middle order', '#7DD3FC', [...spots('DEF', topBatsmen), ...spots('GK', 0, 1), ...spots('MID', 0)]),
+    cricketLine('LOWER', 'Lower order', '#5EEAD4', spots('ATK', 0)),
+  ];
+}
 
 /** In a match, cricket's cards are 10% bigger than the size worked out for the pitch. */
 export const CRICKET_CARD_SCALE = 1.1;
 
 /** Players per line, for working out the card size. Cricket's three lines use the size soccer gets with four. */
 export const getRowCounts = (rows: FormationVisualRow[]): number[] =>
-  rows === CRICKET_ROWS ? [1, 4, 2, 4] : rows.map((row) => row.indices.length);
+  rows[0]?.zoneColor ? [1, 4, 2, 4] : rows.map((row) => row.indices.length);
 
 /** Mystery Mode always shows GK, DEF, MID and ATT as four lines, however the formation splits its midfield. */
 export const usesFourLines = (modeId?: string | null): boolean => modeId === 'mode-mystery';
@@ -44,7 +52,7 @@ export function getFormationVisualRows(
   formation: FormationSpec,
   fourLines = false
 ): FormationVisualRow[] {
-  if (formation.id === CRICKET_XI.id) return CRICKET_ROWS;
+  if (isCricketFormation(formation)) return getCricketRows(formation);
 
   const rows: FormationVisualRow[] = [
     {

@@ -121,6 +121,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
   const [showRulebook, setShowRulebook] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showFormation, setShowFormation] = useState(false);
+  const [showCricketRules, setShowCricketRules] = useState(false);
   const formationDraw = useFormationDraw(
     () => playCardDraw(settings.soundEnabled),
     () => playCardPlace(settings.soundEnabled)
@@ -156,10 +157,11 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
     wasRevealing.current = squadRevealing;
   }, [squadRevealing, kickingOff, sendWs]);
 
-  // Each match opens with the manager's formation, face down, or cricket's rules
+  // Each match opens with the manager's formation, face down
   const resetFormationDraw = formationDraw.reset;
   useEffect(() => {
     resetFormationDraw();
+    setShowCricketRules(false);
     setShowFormation(room.status === 'PLAYING');
   }, [room.code, room.matchNumber, room.status, resetFormationDraw]);
 
@@ -783,8 +785,8 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
           />
         )}
 
-        {/* BEFORE THE MATCH: draw your formation. Every cricket squad has the same shape, so it shows the rules instead */}
-        {showFormation && cricket && (
+        {/* BEFORE THE MATCH: draw your formation, then cricket's rules */}
+        {showFormation && (showCricketRules ? (
           <SquadRulesPage
             mode="trivia"
             league={sm.league}
@@ -793,8 +795,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
               setShowFormation(false);
             }}
           />
-        )}
-        {showFormation && !cricket && (
+        ) : (
           <FormationRevealStage
             asOverlay
             league={sm.league}
@@ -802,14 +803,15 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             formation={myFormationSpec}
             revealed={formationDraw.revealed}
             isDrawing={formationDraw.isDrawing}
-            ctaLabel="KICKOFF"
+            ctaLabel={cricket ? 'START' : 'KICKOFF'}
             onDraw={formationDraw.draw}
             onKickoff={() => {
               playCardPlace(settings.soundEnabled);
-              setShowFormation(false);
+              if (cricket) setShowCricketRules(true);
+              else setShowFormation(false);
             }}
           />
-        )}
+        ))}
 
         {/* RESULT PAGES */}
         {isEnded && (

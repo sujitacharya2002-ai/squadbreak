@@ -510,13 +510,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         }
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        // Every cricket squad has the same shape, so there is no formation to draw
-        setPreMatchStage(cricket ? 'RULES' : 'FORMATION');
+        setPreMatchStage('FORMATION');
       }
     } else {
       setPreMatchStage('NONE');
     }
-  }, [room.code, room.matchNumber, room.status, isLocalSolo, sm.league, sm.myFormationId, cricket]);
+  }, [room.code, room.matchNumber, room.status, isLocalSolo, sm.league, sm.myFormationId]);
 
   const handleDrawAuctionFormation = () => {
     if (isDrawingFormation || formationRevealed) return;

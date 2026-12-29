@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
   CRICKET_LEAGUES,
-  CRICKET_LINEUP,
   CRICKET_ROLES,
   buildCricketCatalogXI,
   type CricketLeagueId,
+  type CricketRole,
 } from '../data/cricketConfig';
+import { CRICKET_FORMATIONS, CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
 import { CricketPitch } from './CricketPitch';
 import { CricketRoleIcon } from './CricketRoleIcon';
 import { Stage } from './ui';
@@ -18,7 +19,15 @@ interface CricketLineupPageProps {
 
 /** Shows the cricket pitch with an example XI, opened from the Cricket lobby. */
 export const CricketLineupPage: React.FC<CricketLineupPageProps> = ({ league, onClose }) => {
-  const players = useMemo(() => buildCricketCatalogXI(league), [league]);
+  const [formation, setFormation] = useState(CRICKET_FORMATIONS[0]);
+  const lineup = useMemo(
+    () => (['GK', 'DEF', 'MID', 'ATK'] as const).map((pos) => ({ role: CRICKET_ROLE_BY_POSITION[pos], count: formation.slots[pos] })),
+    [formation]
+  );
+  const players = useMemo(
+    () => buildCricketCatalogXI(league, Object.fromEntries(lineup.map((row) => [row.role, row.count])) as Record<CricketRole, number>),
+    [league, lineup]
+  );
   const leagueName = CRICKET_LEAGUES.find((l) => l.id === league)?.name;
 
   useEffect(() => {
@@ -34,15 +43,25 @@ export const CricketLineupPage: React.FC<CricketLineupPageProps> = ({ league, on
           <ArrowLeft />
         </button>
         <h1>{leagueName} XI</h1>
-        <span>Example squad</span>
+        <select
+          aria-label="Formation"
+          value={formation.id}
+          onChange={(e) => setFormation(CRICKET_FORMATIONS.find((f) => f.id === e.target.value) ?? CRICKET_FORMATIONS[0])}
+        >
+          {CRICKET_FORMATIONS.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </select>
       </header>
-      <CricketPitch players={players} />
+      <CricketPitch formation={formation} players={players} />
       <ul className="cric-counts" aria-label="Players needed for each role">
-        {CRICKET_LINEUP.map(({ role, count }) => (
+        {lineup.map(({ role, count }) => (
           <li key={role} style={{ '--role': CRICKET_ROLES[role].accentColor } as React.CSSProperties}>
             <CricketRoleIcon role={role} />
             <b>{count}</b>
-            <span>{CRICKET_ROLES[role].plural}</span>
+            <span>{count === 1 ? CRICKET_ROLES[role].label : CRICKET_ROLES[role].plural}</span>
           </li>
         ))}
       </ul>

@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
 import { CRICKET_ROLES, type CricketCatalogPlayer } from '../data/cricketConfig';
-import { CRICKET_ROLE_BY_POSITION, CRICKET_XI } from '../data/cricketMatch';
+import { CRICKET_ROLE_BY_POSITION } from '../data/cricketMatch';
 import type { Position } from '../data/gddData';
 import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import type { FormationSpec } from '../data/gddData';
 import { FormationRows } from './ArenaPanels';
 import { CricketRoleIcon } from './CricketRoleIcon';
 import { CricketTradingCard } from './CricketTradingCard';
@@ -41,20 +42,21 @@ export const CricketGround: React.FC = () => (
   </svg>
 );
 
-/** Where each position starts in a list of players that runs from the wicketkeeper down. */
-const FIRST_PLAYER: Record<Position, number> = { GK: 0, DEF: 1, MID: 5, ATK: 7 };
-const ROWS = getFormationVisualRows(CRICKET_XI);
-
 interface CricketPitchProps {
+  formation: FormationSpec;
   /** Eleven players from the wicketkeeper down. An empty spot shows the role it needs. */
   players: readonly (CricketCatalogPlayer | null)[];
 }
 
-/** The ground with an XI on it: 1 wicketkeeper, 4 batsmen, 2 all-rounders and 4 bowlers. */
-export const CricketPitch: React.FC<CricketPitchProps> = ({ players }) => {
+/** The ground with an XI on it, in the shape of its formation. */
+export const CricketPitch: React.FC<CricketPitchProps> = ({ formation, players }) => {
+  const { GK, DEF, MID } = formation.slots;
+  /** Where each position starts in the list of players */
+  const firstPlayer: Record<Position, number> = { GK: 0, DEF: GK, MID: GK + DEF, ATK: GK + DEF + MID };
+  const rows = getFormationVisualRows(formation);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const size = useFormationCardSize(stageRef, {
-    rowCounts: getRowCounts(ROWS),
+    rowCounts: getRowCounts(rows),
     interlock: true,
     sideTab: 26,
     rowHeaderHeight: 0,
@@ -67,12 +69,12 @@ export const CricketPitch: React.FC<CricketPitchProps> = ({ players }) => {
       <CricketGround />
       <div ref={stageRef} className="absolute inset-0">
         <FormationRows
-          rows={ROWS}
+          rows={rows}
           cardWidth={size.cardWidth}
           cardHeight={size.cardHeight}
           colGap={size.colGap}
           renderSlot={({ pos }, index) => {
-            const player = players[FIRST_PLAYER[pos] + index];
+            const player = players[firstPlayer[pos] + index];
             const roleId = CRICKET_ROLE_BY_POSITION[pos];
             const role = CRICKET_ROLES[roleId];
             return (

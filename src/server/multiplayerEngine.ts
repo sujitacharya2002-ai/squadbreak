@@ -126,7 +126,7 @@ import type {
 import type { CricketLeagueId } from '../data/cricketConfig.ts';
 import {
   CRICKET_LEAGUE_NAMES,
-  CRICKET_XI,
+  CRICKET_FORMATIONS,
   fitsOverseasLimit,
   getPositionLabel,
   hasPlaceForPlayer,
@@ -1616,8 +1616,7 @@ export class MultiplayerRoomManager {
         room.config.league = effectiveLeague;
         room.config.soccerRuleIds = [modeDef.id];
       }
-      // Every cricket squad has the same shape, so there is no formation to draw
-      const matchFormations = isCricket ? [CRICKET_XI] : FORMATIONS;
+      const matchFormations = isCricket ? CRICKET_FORMATIONS : FORMATIONS;
 
       if (modeDef.id === 'mode-auction') {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));

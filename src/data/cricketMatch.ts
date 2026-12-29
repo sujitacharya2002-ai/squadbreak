@@ -1,6 +1,5 @@
 import {
   CRICKET_CATALOG_PLAYERS,
-  CRICKET_LINEUP,
   CRICKET_ROLES,
   type CricketCatalogPlayer,
   type CricketLeagueId,
@@ -11,8 +10,7 @@ import type { FormationSpec, LeagueName, PlayerCard, Position } from './gddData.
 
 /**
  * Cricket plays on the same match engine as soccer. The engine knows four positions, so each cricket
- * role takes one of them, and every squad has one fixed shape: 1 wicketkeeper, 4 batsmen,
- * 2 all-rounders and 4 bowlers.
+ * role takes one of them. The shape of a squad comes from one of CRICKET_FORMATIONS.
  */
 const POSITION_BY_ROLE: Record<CricketRole, Position> = { WK: 'GK', BAT: 'DEF', ALL: 'MID', BOWL: 'ATK' };
 
@@ -35,16 +33,27 @@ export function isCricketLeague(league: string | null | undefined): boolean {
 export const getCricketLeagueId = (league: string | null | undefined): CricketLeagueId | null =>
   league === CRICKET_LEAGUE_NAMES.IPL ? 'IPL' : league === CRICKET_LEAGUE_NAMES.INTERNATIONAL ? 'INTERNATIONAL' : null;
 
-export const CRICKET_XI: FormationSpec = {
-  id: 'cricket-xi',
-  code: 'Cricket XI',
-  name: 'Cricket XI',
-  slots: Object.fromEntries(CRICKET_LINEUP.map((row) => [POSITION_BY_ROLE[row.role], row.count])) as Record<
-    Position,
-    number
-  >,
-  tacticalNote: '1 wicketkeeper, 4 batsmen, 2 all-rounders and 4 bowlers.',
-};
+const cricketFormation = (id: string, name: string, [WK, BAT, ALL, BOWL]: number[], tacticalNote: string): FormationSpec => ({
+  id,
+  code: name,
+  name,
+  slots: { GK: WK, DEF: BAT, MID: ALL, ATK: BOWL },
+  tacticalNote,
+});
+
+/** The squad shapes of cricket, drawn at random like soccer's formations. Counts run WK, BAT, AR, BOWL. */
+export const CRICKET_FORMATIONS: readonly FormationSpec[] = [
+  cricketFormation('cricket-xi', 'Balanced XI', [1, 4, 2, 4], 'Even batting and bowling.'),
+  cricketFormation('cricket-bat-deep', 'Bat-Deep', [1, 5, 1, 4], 'A fifth batsman for a flat pitch.'),
+  cricketFormation('cricket-five-bowler', 'Five-Bowler Attack', [1, 3, 2, 5], 'A fifth bowler for a green or turning pitch.'),
+  cricketFormation('cricket-bits-and-pieces', 'Bits-and-Pieces', [1, 3, 3, 4], 'A third all-rounder who can bat and bowl.'),
+  cricketFormation('cricket-dual-keeper', 'Dual-Keeper', [2, 4, 1, 4], 'A second wicketkeeper who bats in the top order.'),
+];
+
+export const isCricketFormation = (formation: FormationSpec): boolean => CRICKET_FORMATIONS.some((f) => f.id === formation.id);
+
+/** The first cricket formation, Balanced XI. */
+export const CRICKET_XI = CRICKET_FORMATIONS[0];
 
 /** What players call a position: GK or ATT in soccer, WK or BOWL in cricket. */
 export function getPositionLabel(position: Position, cricket: boolean): string {

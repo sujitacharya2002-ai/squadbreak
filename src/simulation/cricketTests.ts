@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
-import { CRICKET_LEAGUES, CRICKET_LINEUP, CRICKET_MODE_IDS, type CricketCatalogPlayer } from '../data/cricketConfig.ts';
+import { CRICKET_LEAGUES, CRICKET_MODE_IDS, type CricketCatalogPlayer } from '../data/cricketConfig.ts';
 import {
   CRICKET_LEAGUE_NAMES,
   CRICKET_MATCH_CARDS,
   CRICKET_MATCH_LEGENDS,
+  CRICKET_FORMATIONS,
   CRICKET_XI,
   fitsOverseasLimit,
   getCricketPlayer,
@@ -56,11 +57,15 @@ function testPlayerList() {
     assert.equal(new Set([...cards, ...legends].map((c) => c.athleteId)).size, names.length);
     for (const position of POSITIONS) {
       const count = cards.filter((c) => c.position === position).length;
-      assert.ok(count > MAX_MANAGERS * CRICKET_XI.slots[position] + 5, `${league} has only ${count} ${position}`);
+      // Five managers have the five formations between them
+      const needed = CRICKET_FORMATIONS.reduce((sum, f) => sum + f.slots[position], 0);
+      assert.ok(count > needed + 5, `${league} has only ${count} ${position}`);
       assert.ok(legends.filter((c) => c.position === position).length >= 4, `${league} needs more ${position} Legends`);
     }
   }
-  assert.equal(CRICKET_LINEUP.reduce((sum, row) => sum + row.count, 0), 11);
+  for (const { name, slots } of CRICKET_FORMATIONS) {
+    assert.equal(Object.values(slots).reduce((sum, n) => sum + n, 0), 11, name);
+  }
 }
 
 function testMatchStart() {
@@ -73,13 +78,19 @@ function testMatchStart() {
         const error = mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' });
         assert.equal(error, null);
         const seen = new Set<string>();
+        const formations = new Set<string>();
         for (let seat = 0; seat < maxPlayers; seat++) {
           const match = mgr.getSnapshotForSeat(room.code, seat)?.match;
           assert.ok(match?.kind === 'soccer');
           assert.equal(match.league, CRICKET_LEAGUE_NAMES[id]);
-          assert.equal(match.myFormationId, CRICKET_XI.id);
+          const formation = CRICKET_FORMATIONS.find((f) => f.id === match.myFormationId);
+          assert.ok(formation && !formations.has(formation.id), 'Every manager gets a different formation');
+          formations.add(formation.id);
           const squad = Object.entries(match.myPitchSlots) as [string, PlayerCard][];
           assert.equal(squad.length, 11);
+          for (const position of POSITIONS) {
+            assert.equal(squad.filter(([slot]) => slot.startsWith(`${position}-`)).length, formation.slots[position], formation.name);
+          }
           assert.ok(squad.filter(([, card]) => isOverseasPlayer(card)).length <= MAX_OVERSEAS_PLAYERS);
           for (const [slot, card] of squad) {
             const player = getCricketPlayer(card);

@@ -93,7 +93,7 @@ const REVEAL_GLOW: Record<Position, string> = { GK: '#facc15', DEF: '#38bdf8', M
 
 type FormationSlot = { pos: Position; index: number };
 
-/** The corner of the pitch: a soccer squad's formation, or how many overseas players an IPL squad has. */
+/** The corner of the pitch: the formation, and in the IPL how many overseas players the squad has. */
 export const SquadTag: React.FC<{
   league: string;
   formationCode: string;
@@ -110,11 +110,15 @@ export const SquadTag: React.FC<{
       </div>
     );
   }
-  if (league !== CRICKET_LEAGUE_NAMES.IPL) return null;
   const count = Object.values(squad).filter(isOverseasPlayer).length;
   return (
-    <div className={`${className} cric-overseas-tag`} data-full={count >= MAX_OVERSEAS_PLAYERS}>
-      <span>Overseas</span> {count}/{MAX_OVERSEAS_PLAYERS}
+    <div className={`${className} cric-formation-tag`}>
+      {formationCode}
+      {league === CRICKET_LEAGUE_NAMES.IPL && (
+        <span data-full={count >= MAX_OVERSEAS_PLAYERS}>
+          Overseas {count}/{MAX_OVERSEAS_PLAYERS}
+        </span>
+      )}
     </div>
   );
 };
@@ -185,9 +189,9 @@ export const FormationRows: React.FC<{
   // Cricket splits the pitch into equal zones with a line of players in the middle of each
   if (rows[0]?.zoneColor) {
     return (
-      <div className={`cric-zones ${revealing ? 'sb-cards-reveal' : ''}`}>
+      <div className="cric-zones">
         {rows.map((row, line) => (
-          <div key={row.key} className="cric-zone" style={{ '--zone': row.zoneColor } as React.CSSProperties}>
+          <div key={row.key} className={`cric-zone ${revealing ? 'sb-cards-reveal' : ''}`} style={{ '--zone': row.zoneColor } as React.CSSProperties}>
             <span>{row.label}</span>
             {lines[line]}
           </div>

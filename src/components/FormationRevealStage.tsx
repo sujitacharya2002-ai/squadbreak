@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import type { FormationSpec, Position } from '../data/gddData';
+import { CRICKET_ROLES } from '../data/cricketConfig';
+import { CRICKET_ROLE_BY_POSITION, isCricketFormation } from '../data/cricketMatch';
 import { getFormationVisualRows } from '../hooks/useAdaptiveArena';
 import { warmLeagueCatalog } from '../data/gddData';
 import { preloadArenaAssets } from '../utils/arenaAssetPreload';
@@ -30,7 +32,10 @@ const POSITIONS: ReadonlyArray<{ key: Position; label: string; color: string; te
   { key: 'MID', label: 'MID', color: '#B8743C', text: '#D8935A' },
   { key: 'ATK', label: 'ATT', color: '#FF7A93', text: '#FF7A93' },
 ];
-const COLOR_BY_POSITION = Object.fromEntries(POSITIONS.map((p) => [p.key, p.color])) as Record<Position, string>;
+const CRICKET_POSITIONS: typeof POSITIONS = POSITIONS.map(({ key }) => {
+  const { code, accentColor } = CRICKET_ROLES[CRICKET_ROLE_BY_POSITION[key]];
+  return { key, label: code, color: accentColor, text: accentColor };
+});
 
 /** Pitch size in card pixels, and the centre lines of the first and last row of shirts. */
 const PITCH = { width: 386, height: 410, topRow: 62, bottomRow: 346 };
@@ -39,6 +44,7 @@ const MAX_SHIRT = 74;
 const GAP: Record<number, number> = { 2: 116, 3: 116, 4: 94, 5: 75 };
 
 function layoutShirts(formation: FormationSpec, fourLines: boolean) {
+  const positions = isCricketFormation(formation) ? CRICKET_POSITIONS : POSITIONS;
   const rows = getFormationVisualRows(formation, fourLines);
   const rowGap = (PITCH.bottomRow - PITCH.topRow) / Math.max(1, rows.length - 1);
   return rows.flatMap((row, rowIndex) => {
@@ -47,8 +53,7 @@ function layoutShirts(formation: FormationSpec, fourLines: boolean) {
     const size = Math.min(MAX_SHIRT, rowGap * 0.96, count > 1 ? gap * 0.94 : MAX_SHIRT);
     return row.indices.map((slot, i) => ({
       key: `${row.key}-${slot}`,
-      label: row.label,
-      color: COLOR_BY_POSITION[row.pos],
+      position: positions.find((p) => p.key === (row.slots?.[i].pos ?? row.pos))!,
       delayMs: 300 + rowIndex * 65 + i * 35,
       x: PITCH.width / 2 + (i - (count - 1) / 2) * gap - size / 2,
       y: PITCH.topRow + rowIndex * rowGap - size * 0.45,
@@ -93,6 +98,14 @@ const PitchLines = () => (
   </svg>
 );
 
+const CricketLines = () => (
+  <svg className="frm-pitch-lines" viewBox="0 0 386 410" aria-hidden="true">
+    <rect x="10" y="10" width="366" height="390" rx="150" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="2.5" />
+    <rect x="160" y="96" width="66" height="218" rx="3" fill="#C9A874" fillOpacity=".8" />
+    <path d="M152 118H234M152 292H234" stroke="#fff" strokeOpacity=".8" strokeWidth="2.5" />
+  </svg>
+);
+
 export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   league,
   modeLabel,
@@ -107,6 +120,10 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
   onBack,
   asOverlay = false,
 }) => {
+  const cricket = isCricketFormation(formation);
+  // Batsmen, all-rounders and bowlers, the way soccer counts a formation without its keeper
+  const code = cricket ? `${formation.slots.DEF}-${formation.slots.MID}-${formation.slots.ATK}` : formation.code;
+
   useEffect(() => {
     preloadArenaAssets();
     warmLeagueCatalog(league);
@@ -117,7 +134,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
       key={revealKey}
       overlay={asOverlay}
       label={revealed ? 'Your formation' : 'Draw your formation'}
-      image={`${ART}/stadium-night.jpg`}
+      image={`${ART}/${cricket ? 'cricket' : 'stadium'}-night.jpg`}
       shadeClass="lob-shade"
       className={`frm ${revealed ? 'frm--front' : ''}`}
     >
@@ -141,27 +158,27 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
       {revealed ? (
         <>
           <div className="frm-result">
-            <div className={`frm-code ${formation.code.length > 7 ? 'frm-code--long' : ''}`}>{formation.code}</div>
+            <div className={`frm-code ${code.length > 7 ? 'frm-code--long' : ''}`}>{code}</div>
             <div className="frm-pitch">
-              <PitchLines />
+              {cricket ? <CricketLines /> : <PitchLines />}
               {layoutShirts(formation, fourLines).map((shirt) => (
                 <svg
                   key={shirt.key}
                   viewBox="0 0 100 90"
                   role="img"
-                  aria-label={shirt.label}
+                  aria-label={shirt.position.label}
                   className="frm-shirt animate-pitch-dot"
                   style={{ left: c(shirt.x), top: c(shirt.y), width: c(shirt.size), animationDelay: `${shirt.delayMs}ms` }}
                 >
                   <path
                     d="M32 5L12 13L2 36L18 44L22 38V86H78V38L82 44L98 36L88 13L68 5C62 15 38 15 32 5Z"
-                    fill={shirt.color}
+                    fill={shirt.position.color}
                     stroke="#fff"
                     strokeWidth="3.5"
                     strokeLinejoin="round"
                   />
-                  <text x="50" y="57" textAnchor="middle" fontSize="27" fontWeight="800" fontFamily="Outfit, sans-serif" fill="#04102E">
-                    {shirt.label}
+                  <text x="50" y="57" textAnchor="middle" fontSize={shirt.position.label.length > 3 ? 18 : 27} fontWeight="800" fontFamily="Outfit, sans-serif" fill="#04102E">
+                    {shirt.position.label}
                   </text>
                 </svg>
               ))}
@@ -169,7 +186,7 @@ export const FormationRevealStage: React.FC<FormationRevealStageProps> = ({
             <div className="frm-name">{formation.name.replace(/^(Classic|Traditional|Modern) /, '')}</div>
           </div>
           <div className="frm-counts">
-            {POSITIONS.map(({ key, label, color, text }) => (
+            {(cricket ? CRICKET_POSITIONS : POSITIONS).map(({ key, label, color, text }) => (
               <div key={key} style={{ borderTopColor: color }}>
                 <b>{formation.slots[key]}</b>
                 <span style={{ color: text }}>{label}</span>

@@ -59,11 +59,6 @@ export interface CricketRoleDef {
   accentColor: string;
 }
 
-export interface CricketLineupRow {
-  role: CricketRole;
-  count: number;
-}
-
 interface CricketCatalogPlayerBase {
   id: string;
   name: string;
@@ -137,7 +132,7 @@ export const CRICKET_MODE_IDS: readonly SharedSportModeId[] = [
 ] as const;
 
 export const CRICKET_ROLES: Readonly<Record<CricketRole, CricketRoleDef>> = {
-  WK: { code: 'WK', label: 'Wicketkeeper', plural: 'Wicketkeeper', accentColor: '#7DD3FC' },
+  WK: { code: 'WK', label: 'Wicketkeeper', plural: 'Wicketkeepers', accentColor: '#7DD3FC' },
   BAT: { code: 'BAT', label: 'Batsman', plural: 'Batsmen', accentColor: '#FFD23F' },
   ALL: { code: 'AR', label: 'All-rounder', plural: 'All-rounders', accentColor: '#C6A0FF' },
   BOWL: { code: 'BOWL', label: 'Bowler', plural: 'Bowlers', accentColor: '#5EEAD4' },
@@ -161,14 +156,6 @@ export function getCricketTeamLabel(player: Pick<CricketCatalogPlayer, 'league' 
   if (player.league !== 'IPL' || !player.iplTeam) return player.country;
   return `${player.country} | ${IPL_TEAM_CODES[player.iplTeam] ?? player.iplTeam}`;
 }
-
-/** The XI on the pitch, top row first. Every cricket squad has this shape. */
-export const CRICKET_LINEUP: readonly CricketLineupRow[] = [
-  { role: 'WK', count: 1 },
-  { role: 'BAT', count: 4 },
-  { role: 'ALL', count: 2 },
-  { role: 'BOWL', count: 4 },
-];
 
 /**
  * Every cricket power card. Bonus points come and go with the players. A trade card is used by hand,
@@ -353,10 +340,10 @@ export function getCricketRankSamples(league: CricketLeagueId): CricketCatalogPl
   );
 }
 
-/** An example XI: the best current players of each role, one entry for each spot of CRICKET_LINEUP. */
-export function buildCricketCatalogXI(league: CricketLeagueId): CricketCatalogPlayer[] {
+/** An example XI: the best current players of each role, from the wicketkeeper down to the bowlers. */
+export function buildCricketCatalogXI(league: CricketLeagueId, counts: Record<CricketRole, number>): CricketCatalogPlayer[] {
   const active = CRICKET_CATALOG_PLAYERS.filter((p) => p.league === league && p.tier !== 'LEGEND').sort(
     (a, b) => b.tierPoints - a.tierPoints
   );
-  return CRICKET_LINEUP.flatMap(({ role, count }) => active.filter((p) => p.role === role).slice(0, count));
+  return (['WK', 'BAT', 'ALL', 'BOWL'] as const).flatMap((role) => active.filter((p) => p.role === role).slice(0, counts[role]));
 }

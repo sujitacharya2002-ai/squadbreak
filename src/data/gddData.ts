@@ -1,7 +1,7 @@
 import rawFc27Players from './fc27Players.json' with { type: 'json' };
 import rawFc27Legends from './fc27Legends.json' with { type: 'json' };
 import type { CardKit } from './showcaseCards.ts';
-import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS, CRICKET_XI } from './cricketMatch.ts';
+import { CRICKET_MATCH_CARDS, CRICKET_MATCH_LEGENDS, CRICKET_FORMATIONS } from './cricketMatch.ts';
 import {
   EXTENDED_WORLD_LEGENDS,
   RETIRED_INTL_WC_WINNER_EA_IDS,
@@ -1346,7 +1346,8 @@ export function drawNextFormation(previousId: string, rng: () => number = Math.r
 
 export function resolveFormation(idOrCode?: string | null): FormationSpec {
   if (!idOrCode) return FORMATIONS[0];
-  if (idOrCode === CRICKET_XI.id || idOrCode === CRICKET_XI.code) return CRICKET_XI;
+  const cricket = CRICKET_FORMATIONS.find((f) => f.id === idOrCode || f.code === idOrCode);
+  if (cricket) return cricket;
   const normalized = idOrCode.trim().toLowerCase();
   return (
     FORMATIONS.find(

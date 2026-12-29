@@ -470,15 +470,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         setHasEnteredArena(false);
         setFormationRevealed(false);
         setIsDrawingFormation(false);
-        // Every cricket squad has the same shape, so there is no formation to draw
-        setPreMatchStage(cricket ? 'RULES' : 'FORMATION');
+        setPreMatchStage('FORMATION');
         setShowMatchIntro(false);
       }
     } else if (room.status !== 'PLAYING' || isAuction) {
       setPreMatchStage('NONE');
       setShowMatchIntro(false);
     }
-  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey, cricket]);
+  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey]);
 
   const handleDrawMultiplayerFormation = () => {
     if (isDrawingFormation || formationRevealed) return;
@@ -1092,7 +1091,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       return {
         id: s.seatIndex,
         name: s.displayName,
-        subtitle: isEnded && !cricket ? `· ${s.formationCode}` : undefined,
+        subtitle: isEnded ? `· ${s.formationCode}` : undefined,
         scoreLabel: progressBadge,
         statusLabel,
         isYou: isMe,

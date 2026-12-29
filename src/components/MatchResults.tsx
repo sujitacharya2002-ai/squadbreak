@@ -88,9 +88,9 @@ const Squad: React.FC<{ row: MatchResultRow; fourLines: boolean }> = ({ row, fou
             <rect x="235" y="16" width="330" height="92" />
             <rect x="235" y="512" width="330" height="92" />
           </svg>
-          <span className="sb-ft-formation">{formation.code}</span>
         </>
       )}
+      <span className={`sb-ft-formation ${cricket ? 'cric-ft-formation' : ''}`}>{formation.code}</span>
       <div ref={stageRef} className="absolute inset-0">
         <FormationRows
           rows={rows}
