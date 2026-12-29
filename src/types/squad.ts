@@ -81,9 +81,12 @@ export interface SquadSeat {
   displayName: string;
   totalScore: number;
   hotTeammateCount: number;
+  cardCount?: number;
   coins?: number;
   /** Out of the auction: no coins left, and no way to win */
   isOut: boolean;
+  squadLocked?: boolean;
+  rank?: number;
 }
 
 export interface SquadListing {
@@ -107,6 +110,9 @@ export interface SquadLot {
   activeBidderSeatIndex: number | null;
   /** Null while matches are played without a clock */
   bidTurnExpiresAt: number | null;
+  bidTurnDurationSec?: number;
+  bidExtended?: boolean;
+  bidExtensionCount?: number;
   winnerSeatIndex: number | null;
 }
 
@@ -128,6 +134,7 @@ export interface SquadAuction {
   rouletteSessionId: string | null;
   directPurchaseUsed: boolean;
   directPurchasePrices: Record<SquadRarity, number | null>;
+  lockedSeats?: number[];
 }
 
 export interface SquadSnatchResult {

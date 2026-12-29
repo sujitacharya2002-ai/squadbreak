@@ -97,6 +97,8 @@ export interface MultiplayerSeatSummary {
   coins?: number;
   matchPoints?: number;
   eliminated?: boolean;
+  squadLocked?: boolean;
+  rank?: number;
 }
 
 export interface AuctionMarketListing {
@@ -153,6 +155,8 @@ export interface AuctionActiveLot {
   bidTurnStartedAt: number;
   bidTurnExpiresAt: number;
   bidTurnDurationSec: number;
+  bidExtended?: boolean;
+  bidExtensionCount?: number;
   bidHistory: AuctionBidEntry[];
   winnerSeatIndex: number | null;
   openedAt: number;
@@ -195,6 +199,7 @@ export interface AuctionMatchSnapshotState {
   purchaseHistory: AuctionPurchaseRecord[];
   ownedAthleteIdsCount: number;
   eliminatedSeats?: number[];
+  lockedSeats?: number[];
   transferRoulette?: AuctionTransferRouletteSnapshotState | null;
 }
 

@@ -171,7 +171,7 @@ export function scoreSinglePlayerSquad(params: {
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
   const baseSquadPoints = metrics.baseSquadPoints;
   const teammateBonusPoints =
-    isBalancedMode || (isMysteryMode && mysteryRevealed) || isAuctionMode || isTriviaMode
+    isBalancedMode || (isMysteryMode && mysteryRevealed) || isTriviaMode
       ? metrics.teammateBonusPoints
       : 0;
   const limits = getEffectiveModeLimits(mode);
@@ -204,8 +204,10 @@ export function scoreSinglePlayerSquad(params: {
   const mysteryStep3Met =
     mysteryRevealed && metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
 
-  // Squad Victory requires Legal XI + all mode winning conditions passed
-  const squadVictoryEligible = hasMysteryObjectiveGate
+  // Squad Victory requires Legal XI + all mode winning conditions passed (disabled in Auction Mode)
+  const squadVictoryEligible = isAuctionMode
+    ? false
+    : hasMysteryObjectiveGate
     ? metrics.isLegalXI && mysteryStep3Met && Boolean(mysteryFinalObjectivePassed)
     : objectiveEval.allPassed;
 
@@ -217,8 +219,10 @@ export function scoreSinglePlayerSquad(params: {
     rawMatchTotal >= koThreshold &&
     objectiveEval.koObjectivesPassed;
 
-  // Final Whistle: Legal XI + (All mandatory objectives passed OR Rule Break)
-  const canCallFinalWhistle = hasMysteryObjectiveGate
+  // Final Whistle: Legal XI + (All mandatory objectives passed OR Rule Break) — disabled in Auction Mode
+  const canCallFinalWhistle = isAuctionMode
+    ? false
+    : hasMysteryObjectiveGate
     ? squadVictoryEligible
     : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
 
@@ -229,7 +233,20 @@ export function scoreSinglePlayerSquad(params: {
   let modePenaltyPoints = 0;
   let totalMatchPoints = rawMatchTotal;
 
-  if (isMysteryMode) {
+  if (isAuctionMode) {
+    const missingTmPenalty =
+      metrics.specialTeammatesCount < TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
+        ? MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty
+        : 0;
+    if (isShowdownEnded) {
+      defeatPenaltyPoints = 0;
+      incompleteObjectivesPenaltyPoints = missingTmPenalty;
+      modePenaltyPoints = missingTmPenalty;
+      totalMatchPoints = rawMatchTotal - missingTmPenalty;
+    } else {
+      totalMatchPoints = rawMatchTotal;
+    }
+  } else if (isMysteryMode) {
     if (isShowdownEnded) {
       if (
         isCaller &&
@@ -253,12 +270,10 @@ export function scoreSinglePlayerSquad(params: {
     } else {
       totalMatchPoints = rawMatchTotal;
     }
-  } else if (isBalancedMode || isAuctionMode || isTriviaMode) {
+  } else if (isBalancedMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED
-      : isTriviaMode
-      ? MODE_SCORING_RULES.TRIVIA
-      : MODE_SCORING_RULES.AUCTION;
+      : MODE_SCORING_RULES.TRIVIA;
     if (isShowdownEnded) {
       if (
         isCaller &&
