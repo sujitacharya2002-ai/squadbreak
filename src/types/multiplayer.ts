@@ -20,6 +20,26 @@ import type { SquadClientMessage, SquadMatch } from './squad.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
+export type SeriesLength = 1 | 3 | 5;
+
+export interface SeriesStanding {
+  playerId: string;
+  displayName: string;
+  isBot: boolean;
+  wins: number;
+  totalPoints: number;
+}
+
+export interface RoomSeriesState {
+  bestOf: SeriesLength;
+  winsNeeded: number;
+  gamesPlayed: number;
+  status: 'IN_PROGRESS' | 'COMPLETE';
+  championPlayerId: string | null;
+  championName: string | null;
+  standings: SeriesStanding[];
+}
+
 export interface MultiplayerRoomConfig {
   sport: RoomSport;
   league: LeagueName;
@@ -31,6 +51,7 @@ export interface MultiplayerRoomConfig {
   nflModeId?: SharedSportModeId;
   maxPlayers: number;
   fillWithBots: boolean;
+  seriesLength?: SeriesLength;
   auctionBudget?: number;
   auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
 }
@@ -535,6 +556,7 @@ export interface MultiplayerRoomSnapshot {
   matchNumber: number;
   rosterLocked: boolean;
   rematchVotes: number[];
+  series?: RoomSeriesState | null;
   leaderboard: RoomLeaderboardEntry[];
   mySeatIndex: number;
   myPlayerId: string;

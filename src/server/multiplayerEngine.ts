@@ -110,7 +110,9 @@ import type {
   NbaMatchSnapshot,
   RoomLeaderboardEntry,
   RoomSeatInfo,
+  RoomSeriesState,
   RoomSport,
+  SeriesLength,
   SnatchButtonState,
   SnatchMatchSnapshotState,
   SnatchResultSnapshot,
@@ -135,10 +137,12 @@ import {
   OVERSEAS_LIMIT_MESSAGE,
 } from '../data/cricketMatch.ts';
 import type { SharedSportModeId } from '../data/sportsConfig.ts';
+import { getSeriesWinsNeeded, normalizeSeriesLength } from '../utils/series.ts';
 
 const VALID_CRICKET_LEAGUES: readonly CricketLeagueId[] = ['INTERNATIONAL', 'IPL'];
 const VALID_SHARED_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
 const VALID_NFL_MODES: readonly SharedSportModeId[] = ['mode-auction', 'mode-mystery', 'mode-trivia'];
+const VALID_SERIES_LENGTHS: readonly SeriesLength[] = [1, 3, 5];
 import {
   SNATCH_REQUIRED_BONUS_POWERS,
   findEligibleSnatchCandidates,
@@ -567,6 +571,7 @@ interface InternalRoom {
   matchNumber: number;
   rosterLocked: boolean;
   rematchVotes: number[];
+  series?: RoomSeriesState | null;
   leaderboard: RoomLeaderboardEntry[];
   config: MultiplayerRoomConfig;
   seats: InternalSeat[];
@@ -644,6 +649,8 @@ export class MultiplayerRoomManager {
           nflModeId: VALID_NFL_MODES.includes(item.config?.nflModeId as SharedSportModeId)
             ? (item.config?.nflModeId as SharedSportModeId)
             : 'mode-mystery',
+          fillWithBots: item.config?.fillWithBots !== false,
+          seriesLength: normalizeSeriesLength(item.config?.seriesLength),
           auctionBudget: normalizeAuctionBudget(item.config?.auctionBudget),
           auctionPriceOverrides: item.config?.auctionPriceOverrides
             ? normalizeAuctionRarityPrices(item.config.auctionPriceOverrides)
@@ -656,6 +663,10 @@ export class MultiplayerRoomManager {
           matchNumber: typeof item.matchNumber === 'number' ? item.matchNumber : 0,
           rosterLocked: Boolean(item.rosterLocked),
           rematchVotes: Array.isArray(item.rematchVotes) ? item.rematchVotes : [],
+          series:
+            item.series && VALID_SERIES_LENGTHS.includes(item.series.bestOf) && item.series.bestOf > 1
+              ? item.series
+              : null,
           leaderboard: Array.isArray(item.leaderboard) ? item.leaderboard : [],
           seats: Array.isArray(item.seats)
             ? item.seats.map((s) => ({
@@ -954,6 +965,42 @@ export class MultiplayerRoomManager {
         b.bestScore - a.bestScore ||
         a.displayName.localeCompare(b.displayName)
     );
+
+    if (room.series && room.series.status === 'IN_PROGRESS') {
+      room.series.gamesPlayed += 1;
+      for (const { seat, score, won } of entries) {
+        const keyId = seat.isBot
+          ? `bot:${seat.displayName.trim().toLowerCase()}`
+          : seat.playerId;
+        let standing = room.series.standings.find((e) => e.playerId === keyId);
+        if (!standing) {
+          standing = {
+            playerId: keyId,
+            displayName: seat.displayName,
+            isBot: seat.isBot,
+            wins: 0,
+            totalPoints: 0,
+          };
+          room.series.standings.push(standing);
+        } else {
+          standing.displayName = seat.displayName;
+        }
+        if (won) standing.wins += 1;
+        standing.totalPoints += score;
+      }
+      room.series.standings.sort(
+        (a, b) =>
+          b.wins - a.wins ||
+          b.totalPoints - a.totalPoints ||
+          a.displayName.localeCompare(b.displayName)
+      );
+      const leader = room.series.standings[0];
+      if (leader && leader.wins >= room.series.winsNeeded) {
+        room.series.status = 'COMPLETE';
+        room.series.championPlayerId = leader.playerId;
+        room.series.championName = leader.displayName;
+      }
+    }
   }
 
   public createRoom(params: {
@@ -967,6 +1014,7 @@ export class MultiplayerRoomManager {
     cricketModeId?: SharedSportModeId;
     basketballModeId?: SharedSportModeId;
     nflModeId?: SharedSportModeId;
+    seriesLength?: SeriesLength;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
   }) {
@@ -1026,6 +1074,7 @@ export class MultiplayerRoomManager {
       matchNumber: 0,
       rosterLocked: false,
       rematchVotes: [],
+      series: null,
       leaderboard: [],
       config: {
         sport,
@@ -1038,6 +1087,7 @@ export class MultiplayerRoomManager {
         nflModeId,
         maxPlayers: 4,
         fillWithBots: true,
+        seriesLength: normalizeSeriesLength(params.seriesLength),
         auctionBudget: normalizeAuctionBudget(params.auctionBudget),
         auctionPriceOverrides: params.auctionPriceOverrides
           ? normalizeAuctionRarityPrices(params.auctionPriceOverrides)
@@ -1432,6 +1482,10 @@ export class MultiplayerRoomManager {
       if (typeof patch.fillWithBots === 'boolean') {
         room.config.fillWithBots = patch.fillWithBots;
       }
+      if (patch.seriesLength !== undefined && VALID_SERIES_LENGTHS.includes(patch.seriesLength)) {
+        room.config.seriesLength = patch.seriesLength;
+        room.series = null;
+      }
       this.schedulePersistRooms();
       this.onRoomChanged(code);
       return null;
@@ -1522,6 +1576,7 @@ export class MultiplayerRoomManager {
         if (!s.isHost) s.ready = false;
       });
       room.rematchVotes = [];
+      room.series = null;
       room.status = 'LOBBY';
       room.match = null;
       this.schedulePersistRooms(true);
@@ -1562,26 +1617,38 @@ export class MultiplayerRoomManager {
   private startMatchInternal(room: InternalRoom) {
     this.clearRoomTimers(room);
 
-    // Remove previous bots and rebuild seats cleanly
+    const bestOf = normalizeSeriesLength(room.config.seriesLength);
+    const continuingSeries = Boolean(
+      bestOf > 1 && room.series && room.series.status === 'IN_PROGRESS' && room.series.bestOf === bestOf
+    );
+
+    // Keep human seats, and preserve existing bots during an active series so bot wins accumulate cleanly.
     const humans = room.seats.filter((s) => !s.isBot);
+    const previousBots = continuingSeries ? room.seats.filter((s) => s.isBot) : [];
     const finalSeats: InternalSeat[] = humans.map((s, idx) => ({ ...s, seatIndex: idx }));
 
     if (room.config.fillWithBots) {
       const botPool = shuffle([...CARTOON_BOT_NAMES]);
       let bIdx = 0;
+      let prevIdx = 0;
       while (finalSeats.length < room.config.maxPlayers) {
         const seatIndex = finalSeats.length;
-        finalSeats.push({
-          seatIndex,
-          playerId: `bot-${seatIndex}`,
-          playerToken: '',
-          displayName: botPool[bIdx % botPool.length],
-          isHost: false,
-          isBot: true,
-          ready: true,
-          connected: true,
-          formationId: FORMATIONS[seatIndex % FORMATIONS.length].id,
-        });
+        const reused = previousBots[prevIdx++];
+        finalSeats.push(
+          reused
+            ? { ...reused, seatIndex, connected: true, ready: true }
+            : {
+                seatIndex,
+                playerId: `bot-${seatIndex}`,
+                playerToken: '',
+                displayName: botPool[bIdx % botPool.length],
+                isHost: false,
+                isBot: true,
+                ready: true,
+                connected: true,
+                formationId: FORMATIONS[seatIndex % FORMATIONS.length].id,
+              }
+        );
         bIdx++;
       }
     }
@@ -1590,6 +1657,26 @@ export class MultiplayerRoomManager {
     room.rematchVotes = [];
     room.matchNumber = (room.matchNumber || 0) + 1;
     room.status = 'PLAYING';
+
+    if (bestOf === 1) {
+      room.series = null;
+    } else if (!continuingSeries) {
+      room.series = {
+        bestOf,
+        winsNeeded: getSeriesWinsNeeded(bestOf),
+        gamesPlayed: 0,
+        status: 'IN_PROGRESS',
+        championPlayerId: null,
+        championName: null,
+        standings: finalSeats.map((s) => ({
+          playerId: s.isBot ? `bot:${s.displayName.trim().toLowerCase()}` : s.playerId,
+          displayName: s.displayName,
+          isBot: s.isBot,
+          wins: 0,
+          totalPoints: 0,
+        })),
+      };
+    }
 
     if (room.config.sport === 'nfl') {
       room.match =
@@ -8148,6 +8235,7 @@ export class MultiplayerRoomManager {
       matchNumber: room.matchNumber,
       rosterLocked: room.rosterLocked,
       rematchVotes: room.rematchVotes,
+      series: room.series ?? null,
       leaderboard: room.leaderboard,
       mySeatIndex: resolvedSeatIndex,
       myPlayerId: mySeat?.playerId ?? '',

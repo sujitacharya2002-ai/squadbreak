@@ -32,6 +32,7 @@ import {
 import { CARD_TIER_RULES } from '../config/rulesConfig';
 import { fitsOverseasLimit } from '../data/cricketMatch';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine';
+import { getSeriesRematchLabel } from '../utils/series';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import {
   createInitialMatchPowerState,
@@ -823,16 +824,10 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
             isPracticeMode={false}
             fourLines={usesFourLines(TRIVIA_MODE_DEF.id)}
             finishLabel="Final Whistle"
-            rematchLabel={
-              room.isHost
-                ? room.rematchVotes.length > 0
-                  ? `Rematch (${room.rematchVotes.length} Ready)`
-                  : 'Rematch'
-                : myRematchVoted
-                ? 'Ready for Rematch'
-                : 'Vote Rematch'
-            }
+            rematchLabel={getSeriesRematchLabel(room)}
             leaveLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            series={room.series}
+            seriesSeats={room.seats}
             onRematch={() => sendWs({ type: 'REMATCH' })}
             onLeave={() => (room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom())}
           />

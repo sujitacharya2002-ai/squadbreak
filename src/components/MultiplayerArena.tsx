@@ -4,6 +4,7 @@ import { FormationRevealStage } from './FormationRevealStage';
 import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch';
 import { MatchSport, useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { isDevUiEnabled } from '../config/testingConfig';
+import { getSeriesRematchLabel } from '../utils/series';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1527,13 +1528,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           })
       : [];
 
-    const primaryRematchLabel = room.isHost
-      ? room.rematchVotes.length > 0
-        ? `Rematch (${room.rematchVotes.length} Ready)`
-        : 'Rematch'
-      : myRematchVoted
-      ? 'Ready for Rematch'
-      : 'Vote Rematch';
+    const primaryRematchLabel = getSeriesRematchLabel(room);
 
     return (
       <GameViewport
@@ -2116,6 +2111,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             winnerSeatIndex={sm.winnerSeat}
             primaryActionLabel={primaryRematchLabel}
             secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            series={room.series}
+            seriesSeats={room.seats}
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()

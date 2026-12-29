@@ -26,6 +26,7 @@ import { useSquadReveal } from '../../hooks/useMatchOpening';
 import type { ClientWsMessage, MultiplayerRoomSnapshot } from '../../types/multiplayer';
 import type { SquadClientMessage, SquadMatch, SquadPlayer, SquadPowerDef } from '../../types/squad';
 import { isBrowserFullscreenSupported } from '../../utils/gameSettings';
+import { getSeriesRematchLabel } from '../../utils/series';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundFx';
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
 import { WhistleIcon } from '../ArenaVisuals';
@@ -341,7 +342,15 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         }`}
       >
         <RotateCcw />
-        <span className="truncate">{!room.isHost && myRematchVoted ? 'Ready' : 'Rematch'}</span>
+        <span className="truncate">
+          {!room.isHost && myRematchVoted
+            ? 'Ready'
+            : room.series && room.series.bestOf > 1
+            ? room.series.status === 'IN_PROGRESS'
+              ? 'Next Game'
+              : 'New Series'
+            : 'Rematch'}
+        </span>
       </button>
       <button
         type="button"
@@ -1174,16 +1183,10 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             isPracticeMode={false}
             fourLines={false}
             finishLabel={match.finishReason ?? 'Match complete'}
-            rematchLabel={
-              room.isHost
-                ? room.rematchVotes.length > 0
-                  ? `Rematch (${room.rematchVotes.length} ready)`
-                  : 'Rematch'
-                : myRematchVoted
-                ? 'Ready for rematch'
-                : 'Vote rematch'
-            }
+            rematchLabel={getSeriesRematchLabel(room)}
             leaveLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            series={room.series}
+            seriesSeats={room.seats}
             onRematch={() => onSendAction({ type: 'REMATCH' })}
             onLeave={() => (room.isHost ? onSendAction({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom())}
             backdrop={sport.backdrop}

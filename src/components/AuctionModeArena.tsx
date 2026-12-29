@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
+import { getSeriesRematchLabel } from '../utils/series';
 import {
   AlertTriangle,
   Award,
@@ -2577,16 +2578,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             rankingsTable={auctionRankingsTable}
             mySeatIndex={sm.mySeatIndex}
             winnerSeatIndex={sm.winnerSeat}
-            primaryActionLabel={
-              room.isHost
-                ? room.rematchVotes.length > 0
-                  ? `Rematch (${room.rematchVotes.length} Ready)`
-                  : 'Rematch'
-                : myRematchVoted
-                ? 'Ready for Rematch'
-                : 'Vote Rematch'
-            }
+            primaryActionLabel={getSeriesRematchLabel(room)}
             secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
+            series={room.series}
+            seriesSeats={room.seats}
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()

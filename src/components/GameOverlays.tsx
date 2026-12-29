@@ -31,6 +31,7 @@ import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
 import { Button, Modal, Tabs } from './ui';
+import type { RoomSeatInfo, RoomSeriesState } from '../types/multiplayer';
 import { MatchResults } from './MatchResults';
 import { usesFourLines } from '../hooks/useAdaptiveArena';
 import {
@@ -808,6 +809,8 @@ interface VictoryResultsOverlayProps {
   winnerSeatIndex?: number | null;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
+  series?: RoomSeriesState | null;
+  seriesSeats?: ReadonlyArray<Pick<RoomSeatInfo, 'seatIndex' | 'displayName' | 'isBot' | 'playerId'>>;
 }
 
 const VICTORY_TYPE_LABELS: Record<VictoryType, string> = {
@@ -831,6 +834,8 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   winnerSeatIndex,
   primaryActionLabel = 'Rematch',
   secondaryActionLabel = 'New Match',
+  series,
+  seriesSeats,
 }) => {
   const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
   const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
@@ -865,6 +870,8 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
         leaveLabel={secondaryActionLabel}
         onRematch={onRegame}
         onLeave={onNextMatch}
+        series={series}
+        seriesSeats={seriesSeats}
       />
 
       {/* Dedicated Level-Up Celebration & Reward Reveal Modal */}
