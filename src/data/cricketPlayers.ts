@@ -42,31 +42,31 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Rohit Sharma, Be
     Shubman Gill, Be
     Yashasvi Jaiswal, Bg
-    Shreyas Iyer, Bg
+    Shreyas Iyer, Be
     Suryakumar Yadav, Bg
     Tilak Varma, Bg
-    Sai Sudharsan, Bs
-    Rinku Singh, Bs
+    Sai Sudharsan, Bg
+    Rinku Singh, Bg
     Ruturaj Gaikwad, Bg
-    Rajat Patidar, Bs
-    Sarfaraz Khan, Bs
+    Rajat Patidar, Bg
+    Sarfaraz Khan, Bg
     Devdutt Padikkal, Bs
     Rishabh Pant, We
     KL Rahul, Wg
     Sanju Samson, Wg
     Ishan Kishan, Wg
-    Dhruv Jurel, Ws
+    Dhruv Jurel, Wg
     Jitesh Sharma, Ws
-    Prabhsimran Singh, Wb
-    Hardik Pandya, Ae
+    Prabhsimran Singh, Ws
+    Hardik Pandya, Ag
     Ravindra Jadeja, Ae
     Axar Patel, Ag
-    Abhishek Sharma, Ag
-    Washington Sundar, As
+    Abhishek Sharma, Ae
+    Washington Sundar, Ag
     Nitish Kumar Reddy, As
-    Shivam Dube, As
-    Riyan Parag, As
-    Krunal Pandya, As
+    Shivam Dube, Ag
+    Riyan Parag, Ag
+    Krunal Pandya, Ag
     Shardul Thakur, As
     Jasprit Bumrah, Pe
     Mohammed Siraj, Pg
@@ -74,423 +74,423 @@ const NATIONAL_SQUADS: Record<string, string> = {
     Arshdeep Singh, Pg
     Varun Chakaravarthy, Pg
     Mohammed Shami, Pg
-    Ravi Bishnoi, Ps
-    Harshit Rana, Ps
-    Prasidh Krishna, Ps
-    Akash Deep, Ps
-    Mukesh Kumar, Ps
+    Ravi Bishnoi, Pg
+    Harshit Rana, Pg
+    Prasidh Krishna, Pg
+    Akash Deep, Pg
+    Mukesh Kumar, Pg
     Avesh Khan, Ps
-    Khaleel Ahmed, Ps
-    Mayank Yadav, Pb
-    Harshal Patel, Pb
-    Sai Kishore, Pb`,
+    Khaleel Ahmed, Pg
+    Mayank Yadav, Ps
+    Harshal Patel, Ps
+    Sai Kishore, Ps`,
   Australia: `
     Steve Smith, Be
     Travis Head, Be
     Marnus Labuschagne, Bg
-    Matthew Short, Bs
-    Matt Renshaw, Bs
-    Jake Fraser-McGurk, Bs
-    Marcus Harris, Bb
+    Matthew Short, Bg
+    Matt Renshaw, Bg
+    Jake Fraser-McGurk, Bg
+    Marcus Harris, Bs
     Peter Handscomb, Bb
     Sam Konstas, Bb
     Alex Carey, Wg
-    Josh Inglis, Ws
-    Mitchell Marsh, Ag
+    Josh Inglis, Wg
+    Mitchell Marsh, Ae
     Cameron Green, Ag
-    Marcus Stoinis, As
-    Tim David, As
-    Beau Webster, As
-    Cooper Connolly, As
-    Aaron Hardie, As
+    Marcus Stoinis, Ag
+    Tim David, Ag
+    Beau Webster, Ag
+    Cooper Connolly, Ag
+    Aaron Hardie, Ag
     Mitchell Owen, Ab
     Ashton Agar, Ab
-    Will Sutherland, Ab
+    Will Sutherland, As
     Michael Neser, Ab
-    Sean Abbott, Ab
+    Sean Abbott, As
     Pat Cummins, Pe
     Mitchell Starc, Pe
     Josh Hazlewood, Pe
     Nathan Lyon, Pg
-    Adam Zampa, Pg
-    Scott Boland, Pg
+    Adam Zampa, Pe
+    Scott Boland, Pe
     Nathan Ellis, Ps
     Xavier Bartlett, Ps
     Jhye Richardson, Ps
     Spencer Johnson, Ps
-    Matthew Kuhnemann, Ps
+    Matthew Kuhnemann, Pg
     Todd Murphy, Ps
     Ben Dwarshuis, Pb
     Lance Morris, Pb
-    Tanveer Sangha, Pb`,
+    Tanveer Sangha, Ps`,
   England: `
     Joe Root, Be
     Harry Brook, Be
-    Ben Duckett, Bg
-    Ollie Pope, Bs
-    Zak Crawley, Bs
+    Ben Duckett, Be
+    Ollie Pope, Bg
+    Zak Crawley, Bg
     Sam Hain, Bb
     Keaton Jennings, Bb
     Jos Buttler, We
     Phil Salt, Wg
     Jamie Smith, Ws
-    Tom Banton, Ws
-    Jordan Cox, Wb
+    Tom Banton, Wg
+    Jordan Cox, Ws
     Jacob Bethell, As
-    Ben Stokes, Ae
-    Will Jacks, As
-    Sam Curran, As
+    Ben Stokes, Ag
+    Will Jacks, Ag
+    Sam Curran, Ag
     Liam Livingstone, As
     Brydon Carse, As
     Dan Lawrence, As
     Rehan Ahmed, As
-    Jamie Overton, Ab
-    Liam Dawson, Ab
-    Craig Overton, Ab
+    Jamie Overton, As
+    Liam Dawson, As
+    Craig Overton, As
     Jofra Archer, Pg
-    Adil Rashid, Pg
+    Adil Rashid, Pe
     Ollie Robinson, Pe
-    Gus Atkinson, Ps
-    Josh Tongue, Ps
-    Shoaib Bashir, Ps
-    Jack Leach, Ps
-    Matthew Potts, Ps
-    Reece Topley, Ps
-    Olly Stone, Pb
+    Gus Atkinson, Pg
+    Josh Tongue, Pg
+    Shoaib Bashir, Pg
+    Jack Leach, Pg
+    Matthew Potts, Pg
+    Reece Topley, Pg
+    Olly Stone, Ps
     Saqib Mahmood, Pb
     Sam Cook, Pb
-    Tom Hartley, Pb
-    Luke Wood, Pb
-    Matt Fisher, Pb
-    Sonny Baker, Pb`,
+    Tom Hartley, Ps
+    Luke Wood, Ps
+    Matt Fisher, Ps
+    Sonny Baker, Ps`,
   'New Zealand': `
     Rachin Ravindra, Bg
     Devon Conway, Bg
-    Will Young, Bs
-    Mark Chapman, Bs
-    Henry Nicholls, Bs
+    Will Young, Bg
+    Mark Chapman, Bg
+    Henry Nicholls, Bg
     Chad Bowes, Bb
-    Rhys Mariu, Bb
-    Tim Robinson, Bb
-    Tom Latham, Ws
+    Rhys Mariu, Bs
+    Tim Robinson, Bs
+    Tom Latham, Wg
     Finn Allen, Ws
     Tim Seifert, Ws
-    Tom Blundell, Ws
+    Tom Blundell, Wg
     Mitchell Hay, Wb
-    Daryl Mitchell, Ag
+    Daryl Mitchell, Ae
     Glenn Phillips, Ag
     Mitchell Santner, Ag
-    Michael Bracewell, As
+    Michael Bracewell, Ag
     James Neesham, As
-    Nathan Smith, As
+    Nathan Smith, Ag
     Zak Foulkes, Ab
-    Dean Foxcroft, Ab
-    Cole McConchie, Ab
+    Dean Foxcroft, As
+    Cole McConchie, As
     Matt Henry, Pg
     Jacob Duffy, Ps
     Lockie Ferguson, Ps
     Kyle Jamieson, Ps
-    Will O'Rourke, Ps
-    Ish Sodhi, Ps
-    Ajaz Patel, Ps
-    Blair Tickner, Pb
+    Will O'Rourke, Pg
+    Ish Sodhi, Pg
+    Ajaz Patel, Pg
+    Blair Tickner, Ps
     Ben Sears, Pb
-    Ben Lister, Pb
+    Ben Lister, Ps
     Henry Shipley, Pb
-    Adithya Ashok, Pb`,
+    Adithya Ashok, Ps`,
   'South Africa': `
-    Temba Bavuma, Bg
+    Temba Bavuma, Be
     Aiden Markram, Bg
-    Dewald Brevis, Bg
+    Dewald Brevis, Be
     David Miller, Bg
-    Tristan Stubbs, Bs
-    Matthew Breetzke, Bs
-    Tony de Zorzi, Bs
+    Tristan Stubbs, Bg
+    Matthew Breetzke, Bg
+    Tony de Zorzi, Bg
     Reeza Hendricks, Bs
-    David Bedingham, Bb
-    Zubayr Hamza, Bb
-    Jordan Hermann, Bb
-    Jason Smith, Bb
+    David Bedingham, Bs
+    Zubayr Hamza, Bs
+    Jordan Hermann, Bs
+    Jason Smith, Bs
     Quinton de Kock, Wg
-    Ryan Rickelton, Ws
-    Kyle Verreynne, Ws
-    Lhuan-dre Pretorius, Wb
-    Donovan Ferreira, Wb
+    Ryan Rickelton, Wg
+    Kyle Verreynne, Wg
+    Lhuan-dre Pretorius, Ws
+    Donovan Ferreira, Ws
     Marco Jansen, Ag
     Wiaan Mulder, As
-    Corbin Bosch, As
-    George Linde, As
+    Corbin Bosch, Ag
+    George Linde, Ag
     Senuran Muthusamy, As
     Andile Phehlukwayo, Ab
     Bjorn Fortuin, Ab
     Kagiso Rabada, Pe
     Keshav Maharaj, Pg
-    Lungi Ngidi, Ps
-    Anrich Nortje, Ps
+    Lungi Ngidi, Pg
+    Anrich Nortje, Pg
     Simon Harmer, Ps
-    Gerald Coetzee, Ps
+    Gerald Coetzee, Pg
     Tabraiz Shamsi, Ps
     Ottneil Baartman, Ps
     Lizaad Williams, Pb
-    Nandre Burger, Pb
-    Kwena Maphaka, Pb
+    Nandre Burger, Ps
+    Kwena Maphaka, Ps
     Dane Paterson, Pb
-    Lutho Sipamla, Pb
-    Prenelan Subrayen, Pb`,
+    Lutho Sipamla, Ps
+    Prenelan Subrayen, Ps`,
   Pakistan: `
     Babar Azam, Bg
-    Fakhar Zaman, Bs
+    Fakhar Zaman, Bg
     Shan Masood, Bs
-    Saud Shakeel, Bs
-    Sahibzada Farhan, Bs
-    Imam-ul-Haq, Bs
+    Saud Shakeel, Bg
+    Sahibzada Farhan, Bg
+    Imam-ul-Haq, Bg
     Kamran Ghulam, Bs
     Abdullah Shafique, Bb
     Tayyab Tahir, Bb
     Irfan Khan Niazi, Bb
     Mohammad Rizwan, Wg
     Haseebullah Khan, Wb
-    Usman Khan, Wb
-    Mohammad Haris, Wb
+    Usman Khan, Ws
+    Mohammad Haris, Ws
     Salman Agha, Ag
-    Shadab Khan, As
+    Shadab Khan, Ag
     Saim Ayub, As
     Mohammad Nawaz, As
     Aamer Jamal, As
-    Khushdil Shah, Ab
-    Faheem Ashraf, Ab
-    Jahandad Khan, Ab
-    Shaheen Afridi, Pg
-    Haris Rauf, Ps
+    Khushdil Shah, As
+    Faheem Ashraf, As
+    Jahandad Khan, As
+    Shaheen Afridi, Pe
+    Haris Rauf, Pg
     Naseem Shah, Ps
     Abrar Ahmed, Ps
-    Noman Ali, Ps
-    Sajid Khan, Ps
+    Noman Ali, Pg
+    Sajid Khan, Pg
     Khurram Shahzad, Ps
     Abbas Afridi, Ps
-    Mohammad Wasim Jr, Pb
+    Mohammad Wasim Jr, Ps
     Mir Hamza, Pb
     Zaman Khan, Pb
     Sufiyan Muqeem, Pb
     Akif Javed, Pb`,
   'Sri Lanka': `
     Pathum Nissanka, Bg
-    Charith Asalanka, Bs
-    Sadeera Samarawickrama, Bs
+    Charith Asalanka, Bg
+    Sadeera Samarawickrama, Bg
     Nishan Madushka, Bb
-    Oshada Fernando, Bb
-    Nuwanidu Fernando, Bb
-    Lasith Croospulle, Bb
-    Avishka Fernando, Bb
-    Janith Liyanage, Bb
+    Oshada Fernando, Bs
+    Nuwanidu Fernando, Bs
+    Lasith Croospulle, Bs
+    Avishka Fernando, Bs
+    Janith Liyanage, Bs
     Kusal Mendis, Wg
-    Kusal Perera, Ws
+    Kusal Perera, Wg
     Lahiru Udara, Wb
     Wanindu Hasaranga, Ag
     Kamindu Mendis, Ag
-    Dhananjaya de Silva, As
-    Dasun Shanaka, As
-    Dunith Wellalage, As
-    Ramesh Mendis, As
+    Dhananjaya de Silva, Ag
+    Dasun Shanaka, Ag
+    Dunith Wellalage, Ag
+    Ramesh Mendis, Ag
     Chamika Karunaratne, Ab
     Sahan Arachchige, Ab
-    Maheesh Theekshana, Ps
-    Matheesha Pathirana, Ps
-    Prabath Jayasuriya, Ps
-    Dilshan Madushanka, Ps
+    Maheesh Theekshana, Pg
+    Matheesha Pathirana, Pg
+    Prabath Jayasuriya, Pg
+    Dilshan Madushanka, Pg
     Dushmantha Chameera, Ps
-    Asitha Fernando, Ps
+    Asitha Fernando, Pg
     Lahiru Kumara, Ps
     Jeffrey Vandersay, Ps
     Akila Dananjaya, Pb
-    Binura Fernando, Pb
-    Vishwa Fernando, Pb
-    Kasun Rajitha, Pb
-    Nuwan Thushara, Pb`,
+    Binura Fernando, Ps
+    Vishwa Fernando, Ps
+    Kasun Rajitha, Ps
+    Nuwan Thushara, Ps`,
   'West Indies': `
-    Nicholas Pooran, We
+    Nicholas Pooran, Wg
     Brandon King, Bs
-    Shimron Hetmyer, Bs
-    Keacy Carty, Bs
+    Shimron Hetmyer, Bg
+    Keacy Carty, Bg
     Sherfane Rutherford, Bs
     Evin Lewis, Bs
-    Kraigg Brathwaite, Bs
-    Kavem Hodge, Bs
-    John Campbell, Bb
+    Kraigg Brathwaite, Bg
+    Kavem Hodge, Bg
+    John Campbell, Bs
     Alick Athanaze, Bb
-    Tagenarine Chanderpaul, Bb
-    Mikyle Louis, Bb
-    Amir Jangoo, Bb
+    Tagenarine Chanderpaul, Bs
+    Mikyle Louis, Bs
+    Amir Jangoo, Bs
     Shai Hope, Wg
-    Tevin Imlach, Wb
+    Tevin Imlach, Ws
     Jewel Andrew, Wb
     Joshua Da Silva, Wb
     Roston Chase, As
     Jason Holder, As
     Romario Shepherd, As
     Rovman Powell, As
-    Justin Greaves, As
+    Justin Greaves, Ag
     Kyle Mayers, As
-    Fabian Allen, Ab
+    Fabian Allen, As
     Kevin Sinclair, Ab
-    Matthew Forde, Ab
-    Jayden Seales, Ps
-    Alzarri Joseph, Ps
+    Matthew Forde, As
+    Jayden Seales, Pg
+    Alzarri Joseph, Pg
     Shamar Joseph, Ps
     Akeal Hosein, Ps
     Gudakesh Motie, Ps
-    Kemar Roach, Ps
-    Jomel Warrican, Pb
-    Obed McCoy, Pb
-    Anderson Phillip, Pb`,
+    Kemar Roach, Pg
+    Jomel Warrican, Ps
+    Obed McCoy, Ps
+    Anderson Phillip, Ps`,
   Bangladesh: `
     Najmul Hossain Shanto, Bs
     Towhid Hridoy, Bs
     Mominul Haque, Bs
     Tanzid Hasan, Bs
-    Shadman Islam, Bs
-    Zakir Hasan, Bb
-    Soumya Sarkar, Bb
-    Anamul Haque, Bb
+    Shadman Islam, Bg
+    Zakir Hasan, Bs
+    Soumya Sarkar, Bs
+    Anamul Haque, Bs
     Naim Sheikh, Bb
     Parvez Hossain Emon, Bb
-    Saif Hassan, Bb
+    Saif Hassan, Bs
     Litton Das, Ws
-    Nurul Hasan, Wb
+    Nurul Hasan, Ws
     Mahidul Islam Ankon, Wb
-    Jaker Ali, Wb
+    Jaker Ali, Ws
     Mehidy Hasan Miraz, Ag
     Shakib Al Hasan, Ag
-    Mahedi Hasan, As
+    Mahedi Hasan, Ag
     Shamim Hossain, Ab
-    Afif Hossain, Ab
+    Afif Hossain, As
     Mustafizur Rahman, Pg
-    Taskin Ahmed, Ps
-    Taijul Islam, Ps
-    Nahid Rana, Ps
+    Taskin Ahmed, Pg
+    Taijul Islam, Pg
+    Nahid Rana, Pg
     Shoriful Islam, Ps
-    Tanzim Hasan Sakib, Ps
-    Nasum Ahmed, Pb
+    Tanzim Hasan Sakib, Pg
+    Nasum Ahmed, Ps
     Nayeem Hasan, Pb
-    Khaled Ahmed, Pb
-    Ebadot Hossain, Pb
-    Hasan Mahmud, Pb
+    Khaled Ahmed, Ps
+    Ebadot Hossain, Ps
+    Hasan Mahmud, Ps
     Rishad Hossain, Pb`,
   Afghanistan: `
     Ibrahim Zadran, Bg
     Rahmat Shah, Bs
     Hashmatullah Shahidi, Bs
-    Najibullah Zadran, Bs
-    Hazratullah Zazai, Bb
-    Bahir Shah, Bb
-    Abdul Malik, Bb
+    Najibullah Zadran, Bg
+    Hazratullah Zazai, Bs
+    Bahir Shah, Bs
+    Abdul Malik, Bs
     Sediqullah Atal, Bb
-    Darwish Rasooli, Bb
+    Darwish Rasooli, Bs
     Rahmanullah Gurbaz, Wg
     Mohammad Ishaq, Wb
     Afsar Zazai, Wb
-    Ikram Alikhil, Wb
+    Ikram Alikhil, Ws
     Azmatullah Omarzai, Ag
     Mohammad Nabi, Ag
-    Gulbadin Naib, As
-    Karim Janat, Ab
+    Gulbadin Naib, Ag
+    Karim Janat, As
     Nangeyalia Kharote, Ab
-    Sharafuddin Ashraf, Ab
-    Rashid Khan, Pe
+    Sharafuddin Ashraf, As
+    Rashid Khan, Pg
     Noor Ahmad, Pg
-    Mujeeb Ur Rahman, Ps
-    Fazalhaq Farooqi, Ps
-    AM Ghazanfar, Ps
-    Fareed Ahmad, Pb
-    Naveed Zadran, Pb
+    Mujeeb Ur Rahman, Pg
+    Fazalhaq Farooqi, Pg
+    AM Ghazanfar, Pg
+    Fareed Ahmad, Ps
+    Naveed Zadran, Ps
     Zia-ur-Rehman, Pb
-    Naveen-ul-Haq, Pb`,
+    Naveen-ul-Haq, Ps`,
   Zimbabwe: `
     Craig Ervine, Bs
     Brian Bennett, Bs
-    Takudzwanashe Kaitano, Bb
-    Nick Welch, Bb
-    Dion Myers, Bb
-    Ben Curran, Bb
-    Tadiwanashe Marumani, Wb
-    Joylord Gumbie, Wb
-    Clive Madande, Wb
+    Takudzwanashe Kaitano, Bs
+    Nick Welch, Bs
+    Dion Myers, Bs
+    Ben Curran, Bs
+    Tadiwanashe Marumani, Ws
+    Joylord Gumbie, Ws
+    Clive Madande, Ws
     Sikandar Raza, Ag
     Ryan Burl, As
-    Wessly Madhevere, Ab
-    Jonathan Campbell, Ab
-    Milton Shumba, Ab
-    Brad Evans, Ab
-    Luke Jongwe, Ab
+    Wessly Madhevere, As
+    Jonathan Campbell, As
+    Milton Shumba, As
+    Brad Evans, As
+    Luke Jongwe, As
     Blessing Muzarabani, Ps
-    Richard Ngarava, Pb
+    Richard Ngarava, Ps
     Wellington Masakadza, Pb
-    Trevor Gwandu, Pb
+    Trevor Gwandu, Ps
     Vincent Masekesa, Pb
-    Tanaka Chivanga, Pb`,
+    Tanaka Chivanga, Ps`,
   Ireland: `
-    Paul Stirling, Bs
-    Harry Tector, Bs
-    Andrew Balbirnie, Bs
-    Lorcan Tucker, Ws
-    Curtis Campher, As
-    George Dockrell, Ab
+    Paul Stirling, Bg
+    Harry Tector, Bg
+    Andrew Balbirnie, Bg
+    Lorcan Tucker, Wg
+    Curtis Campher, Ag
+    George Dockrell, As
     Mark Adair, Ps
-    Josh Little, Ps
+    Josh Little, Pg
     Barry McCarthy, Pb`,
   Netherlands: `
     Bas de Leede, Ag
-    Scott Edwards, Ws
-    Max O'Dowd, Bs
-    Logan van Beek, As
-    Paul van Meekeren, Ps`,
+    Scott Edwards, Wg
+    Max O'Dowd, Bg
+    Logan van Beek, Ag
+    Paul van Meekeren, Pg`,
   Scotland: `
     Richie Berrington, Bs
     Brandon McMullen, As
     George Munsey, Bs
-    Michael Leask, Ab
-    Brad Wheal, Pb`,
+    Michael Leask, As
+    Brad Wheal, Ps`,
   Namibia: `
     Gerhard Erasmus, As
-    JJ Smit, As
-    Ruben Trumpelmann, Pb
+    JJ Smit, Ag
+    Ruben Trumpelmann, Ps
     Jan Frylinck, Ab`,
   USA: `
     Monank Patel, Ws
-    Saurabh Netravalkar, Ps
-    Aaron Jones, Bs
-    Andries Gous, Ws
+    Saurabh Netravalkar, Pg
+    Aaron Jones, Bg
+    Andries Gous, Wg
     Harmeet Singh, Ab`,
   Nepal: `
     Sandeep Lamichhane, Pg
-    Rohit Paudel, Bs
-    Dipendra Singh Airee, As
-    Aasif Sheikh, Wb
-    Kushal Bhurtel, Bb`,
+    Rohit Paudel, Bg
+    Dipendra Singh Airee, Ag
+    Aasif Sheikh, Ws
+    Kushal Bhurtel, Bs`,
   Oman: `
-    Zeeshan Maqsood, As
-    Aqib Ilyas, As
-    Bilal Khan, Pb`,
+    Zeeshan Maqsood, Ag
+    Aqib Ilyas, Ag
+    Bilal Khan, Ps`,
   'United Arab Emirates': `
-    Muhammad Waseem, Bs
-    Alishan Sharafu, Bb
+    Muhammad Waseem, Bg
+    Alishan Sharafu, Bs
     Aayan Afzal Khan, Ab`,
   Canada: `
     Saad Bin Zafar, As
-    Aaron Johnson, Bb
-    Kaleem Sana, Pb`,
+    Aaron Johnson, Bs
+    Kaleem Sana, Ps`,
   Uganda: `
-    Brian Masaba, Ab
-    Riazat Ali Shah, Ab`,
+    Brian Masaba, As
+    Riazat Ali Shah, As`,
   'Papua New Guinea': `
     Assad Vala, Ab
-    Norman Vanua, Ab`,
+    Norman Vanua, As`,
   'Hong Kong': `
-    Nizakat Khan, Bb
+    Nizakat Khan, Bs
     Babar Hayat, Bb`,
-  Kenya: 'Collins Obuya, Ab',
-  Bermuda: 'Delray Rawlins, Ab',
-  Malaysia: 'Virandeep Singh, Ab',
+  Kenya: 'Collins Obuya, As',
+  Bermuda: 'Delray Rawlins, As',
+  Malaysia: 'Virandeep Singh, As',
   Singapore: 'Surendran Chandramohan, Bb',
   Jersey: 'Charles Perchard, Pb',
   Italy: 'Wayne Madsen, Bb',
@@ -512,42 +512,42 @@ const IPL_SQUADS: Record<string, string> = {
     Venkatesh Iyer, As
     Romario Shepherd, As, West Indies
     Tom Curran, As, England
-    Vicky Ostwal, Ab
+    Vicky Ostwal, As
     Kanishk Chouhan, Ab
     Manvanth Kumar, Ab
     Josh Hazlewood, Pe, Australia
     Bhuvneshwar Kumar, Pg
-    Yash Dayal, Ps
+    Yash Dayal, Pg
     Suyash Sharma, Ps
     Rasikh Dar, Ps
     Jacob Duffy, Ps, New Zealand
     Nuwan Thushara, Ps, Sri Lanka
     Abhinandan Singh, Pb
     Pratyush Kumar, Pb
-    Badal Rawat, Pb`,
+    Badal Rawat, Ps`,
   'Kolkata Knight Riders': `
     Rinku Singh, Bg
     Angkrish Raghuvanshi, Bs
     Nehal Wadhera, Bs
     Rahul Tripathi, Bs
-    Manish Pandey, Bs
+    Manish Pandey, Bg
     Onkar Tarmale, Bb
     Finn Allen, Ws, New Zealand
     Tim Seifert, Ws, New Zealand
-    Sunil Narine, Ae, West Indies
-    Ben Stokes, Ae, England
+    Sunil Narine, Ag, West Indies
+    Ben Stokes, Ag, England
     Cameron Green, Ag, Australia
     Rovman Powell, As, West Indies
     Ramandeep Singh, As
-    Anukul Roy, As
+    Anukul Roy, Ag
     Dan Lawrence, As, England
     Sarthak Ranjan, Ab
     Sairaj Patil, Ab
     Varun Chakaravarthy, Pg
-    Harshit Rana, Ps
+    Harshit Rana, Pg
     Vaibhav Arora, Ps
     Shamar Joseph, Ps, West Indies
-    Kartik Tyagi, Ps
+    Kartik Tyagi, Pg
     Yudhvir Singh, Ps
     Prashant Solanki, Pb
     Saurabh Dubey, Pb`,
@@ -555,75 +555,75 @@ const IPL_SQUADS: Record<string, string> = {
     Shreyas Iyer, Be
     Priyansh Arya, Bg
     Shashank Singh, Bg
-    Harnoor Pannu, Bb
+    Harnoor Pannu, Bs
     Aman Khan, Bb
-    Prabhsimran Singh, Wg
+    Prabhsimran Singh, Ws
     Vishnu Vinod, Ws
     Tejasvi Dahiya, Wb
-    Hardik Pandya, Ae
+    Hardik Pandya, Ag
     Marcus Stoinis, Ag, Australia
-    Azmatullah Omarzai, As, Afghanistan
+    Azmatullah Omarzai, Ag, Afghanistan
     Harpreet Brar, As
-    Cooper Connolly, As, Australia
-    Ben Dwarshuis, As, Australia
+    Cooper Connolly, Ag, Australia
+    Ben Dwarshuis, Ab, Australia
     Musheer Khan, As
     Yuzvendra Chahal, Pg
     Trent Boult, Pg, New Zealand
-    Vyshak Vijaykumar, Ps
-    Yash Thakur, Ps
-    Akash Deep, Ps
+    Vyshak Vijaykumar, Pg
+    Yash Thakur, Pg
+    Akash Deep, Pg
     Xavier Bartlett, Ps, Australia
     Gurnoor Singh Brar, Ps
     Richard Gleeson, Ps, England
-    Kartik Chadha, Pb`,
+    Kartik Chadha, Ps`,
   'Chennai Super Kings': `
     Ruturaj Gaikwad, Bg
-    Dewald Brevis, Bg, South Africa
+    Dewald Brevis, Be, South Africa
     Ayush Mhatre, Bs
-    Sarfaraz Khan, Bs
+    Sarfaraz Khan, Bg
     Nitish Rana, Bs
     Prashant Veer, Bs
     Daksh Kamra, Bb
     Sanju Samson, Wg
     Urvil Patel, Ws
-    Kartik Sharma, Ws
+    Kartik Sharma, Wb
     Shivam Dube, Ag
-    Anshul Kamboj, As
+    Anshul Kamboj, Ag
     Jamie Overton, As, England
-    Jack Edwards, As, Australia
-    Ramakrishna Ghosh, Ab
+    Jack Edwards, Ag, Australia
+    Ramakrishna Ghosh, As
     Samant Jakhar, Ab
     Noor Ahmad, Pg, Afghanistan
     Tushar Deshpande, Ps
     Rahul Chahar, Ps
     Avesh Khan, Ps
     Akeal Hosein, Ps, West Indies
-    Mukesh Choudhary, Ps
-    Nathan Smith, Ps, New Zealand
+    Mukesh Choudhary, Pg
+    Nathan Smith, Pg, New Zealand
     Shreyas Gopal, Ps
     Gurjapneet Singh, Pb`,
   'Delhi Capitals': `
-    Mitchell Starc, Pg, Australia
+    Mitchell Starc, Pe, Australia
     Tristan Stubbs, Bg, South Africa
     David Miller, Bg, South Africa
     Ashutosh Sharma, Bs
     Sameer Rizvi, Bs
-    Prithvi Shaw, Bs
+    Prithvi Shaw, Bg
     Paul Walter, Bs, England
     Ashwin Hebbar, Bb
     Sahil Parakh, Bb
     Rishabh Pant, We
-    KL Rahul, We
+    KL Rahul, Wg
     Axar Patel, Ag
     Vipraj Nigam, As
     Auqib Dar, As
     Tripurana Vijay, Ab
-    Madhav Tiwari, Ab
+    Madhav Tiwari, As
     Sukhdeep Singh Bajwa, Ab
     Aryaman Singh, Ab
     Kyle Jamieson, Ps, New Zealand
-    Lungi Ngidi, Ps, South Africa
-    Mukesh Kumar, Ps
+    Lungi Ngidi, Pg, South Africa
+    Mukesh Kumar, Pg
     Jaydev Unadkat, Ps
     Zeeshan Ansari, Ps
     Sonny Baker, Ps, England
@@ -634,29 +634,29 @@ const IPL_SQUADS: Record<string, string> = {
     Vaibhav Sooryavanshi, Bg
     Shubham Dubey, Bs
     Lhuan-dre Pretorius, Bs, South Africa
-    Aman Rao Perala, Bb
+    Aman Rao Perala, Bs
     Pukhraj Mann, Bb
     Kodimela Himateja, Bb
     Dhruv Jurel, Wg
     Donovan Ferreira, Ws, South Africa
     Ravindra Jadeja, Ae
     Riyan Parag, Ag
-    Dasun Shanaka, As, Sri Lanka
-    James Coles, As, England
-    Vikalp Tiwari, Ab
+    Dasun Shanaka, Ag, Sri Lanka
+    James Coles, Ag, England
+    Vikalp Tiwari, As
     Jofra Archer, Pg, England
     Mohammed Shami, Pg
     Ravi Bishnoi, Pg
     Sandeep Sharma, Ps
     Nandre Burger, Ps, South Africa
-    Nahid Rana, Ps, Bangladesh
-    Manimaran Siddharth, Ps
+    Nahid Rana, Pg, Bangladesh
+    Manimaran Siddharth, Pg
     Sushant Mishra, Pb
     Brijesh Sharma, Pb
     Yash Raj Punja, Pb
     JJ Basson, Pb, South Africa`,
   'Mumbai Indians': `
-    Suryakumar Yadav, Be
+    Suryakumar Yadav, Bg
     Rohit Sharma, Be
     Tilak Varma, Bg
     Sherfane Rutherford, Bs, West Indies
@@ -669,7 +669,7 @@ const IPL_SQUADS: Record<string, string> = {
     Will Jacks, Ag, England
     Shardul Thakur, As
     Naman Dhir, As
-    Corbin Bosch, As, South Africa
+    Corbin Bosch, Ag, South Africa
     Raj Angad Bawa, As
     Divyansh Joshi, Ab
     Kartik Yadav, Ab
@@ -682,61 +682,61 @@ const IPL_SQUADS: Record<string, string> = {
     Navpreet Singh, Pb`,
   'Sunrisers Hyderabad': `
     Rachin Ravindra, Bg, New Zealand
-    Shimron Hetmyer, Bs, West Indies
+    Shimron Hetmyer, Bg, West Indies
     Abishek Porel, Bs
     Aniket Verma, Bs
-    Smaran Ravichandran, Bs
-    Heinrich Klaasen, We, South Africa
+    Smaran Ravichandran, Bb
+    Heinrich Klaasen, Wg, South Africa
     Ishan Kishan, Wg
-    Shai Hope, Ws, West Indies
+    Shai Hope, Wg, West Indies
     Salil Arora, Wb
     Abhishek Sharma, Ae
-    Nitish Kumar Reddy, Ag
+    Nitish Kumar Reddy, As
     Brydon Carse, As, England
     Harsh Dubey, As
     Shivang Kumar, Ab
     Pat Cummins, Pe, Australia
-    Khaleel Ahmed, Ps
+    Khaleel Ahmed, Pg
     T Natarajan, Ps
     Eshan Malinga, Ps, Sri Lanka
     Nathan Ellis, Ps, Australia
-    Sakib Hussain, Ps
+    Sakib Hussain, Pg
     Praful Hinge, Ps
     Krains Fuletra, Pb
-    Bailapudi Yeswanth, Pb
-    Abhilash Shetty, Pb
+    Bailapudi Yeswanth, Ps
+    Abhilash Shetty, Ps
     Ravi Singh, Pb`,
   'Lucknow Super Giants': `
     Aiden Markram, Bg, South Africa
     Abdul Samad, Bs
     Akshat Raghuwanshi, Bs
-    Uday Saharan, Bb
+    Uday Saharan, Bs
     Rohan Rana, Bb
-    Nicholas Pooran, We, West Indies
+    Nicholas Pooran, Wg, West Indies
     Josh Inglis, Wg, Australia
     Mukul Choudhary, Wb
     Siddharth Joon, Wb
     Sam Curran, Ag, England
-    Ayush Badoni, As
-    Shahbaz Ahmed, As
-    Arshin Kulkarni, As
+    Ayush Badoni, Ag
+    Shahbaz Ahmed, Ag
+    Arshin Kulkarni, Ab
     Emanjot Singh, Ab
     Kuldeep Yadav, Pg
-    Deepak Chahar, Ps
+    Deepak Chahar, Pg
     Mayank Yadav, Ps
-    Digvesh Rathi, Ps
-    Mohsin Khan, Ps
+    Digvesh Rathi, Pg
+    Mohsin Khan, Pg
     Spencer Johnson, Ps, Australia
     Dushmantha Chameera, Ps, Sri Lanka
     Prince Yadav, Ps
-    Arjun Tendulkar, Ps
+    Arjun Tendulkar, Pb
     Akash Singh, Pb
     Raj Limbani, Pb`,
   'Gujarat Titans': `
     Shubman Gill, Be
-    Sai Sudharsan, Be
+    Sai Sudharsan, Bg
     Jos Buttler, We, England
-    Tom Banton, Ws, England
+    Tom Banton, Wg, England
     Anuj Rawat, Ws
     Kumar Kushagra, Ws
     Washington Sundar, Ag
@@ -745,18 +745,18 @@ const IPL_SQUADS: Record<string, string> = {
     Jason Holder, As, West Indies
     Harshal Patel, As
     Nishant Sindhu, As
-    Suryansh Shedge, As
-    Md Kounain Quraishi, Ab
+    Suryansh Shedge, Ag
+    Md Kounain Quraishi, As
     Yash Rathod, Ab
-    Rashid Khan, Pe, Afghanistan
-    Kagiso Rabada, Pg, South Africa
+    Rashid Khan, Pg, Afghanistan
+    Kagiso Rabada, Pe, South Africa
     Mohammed Siraj, Pg
     Prasidh Krishna, Pg
     Sai Kishore, Ps
-    Anrich Nortje, Ps, South Africa
+    Anrich Nortje, Pg, South Africa
     Arshad Khan, Ps
     Jayant Yadav, Ps
-    Manav Suthar, Ps
+    Manav Suthar, Pg
     Ashok Sharma, Pb`,
 };
 

@@ -297,6 +297,27 @@ export function isAsianCricketCountry(country: string | null | undefined): boole
   return ASIAN_CRICKET_COUNTRIES.has(country.trim().toLowerCase());
 }
 
+/** ICC Full Members (12 nations). Afghanistan is a Full Member; Nepal and others are Associate nations. */
+const ICC_FULL_MEMBER_CRICKET_COUNTRIES = new Set([
+  'india',
+  'australia',
+  'england',
+  'new zealand',
+  'south africa',
+  'pakistan',
+  'sri lanka',
+  'west indies',
+  'bangladesh',
+  'afghanistan',
+  'zimbabwe',
+  'ireland',
+]);
+
+export function isAssociateCricketCountry(country: string | null | undefined): boolean {
+  if (!country) return false;
+  return !ICC_FULL_MEMBER_CRICKET_COUNTRIES.has(country.trim().toLowerCase());
+}
+
 const TIER_POINTS = { BRONZE: 1, SILVER: 3, GOLD: 5, ELITE: 7 } as const;
 
 const playerId = (league: CricketLeagueId, name: string) =>
