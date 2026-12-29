@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Shield } from 'lucide-react';
 import { useFormationCardSize } from '../../hooks/useAdaptiveArena';
 import { getRevealTimes } from '../../hooks/useMatchOpening';
 import type { SquadPlayer, SquadSlots } from '../../types/squad';
@@ -15,6 +16,7 @@ interface SquadLineupProps {
   sport: SquadSport;
   slots: SquadSlots;
   hotTeammateSlotIds?: readonly string[];
+  shieldedSlotKey?: string | null;
   /** A card waiting for a place: drawn, won, from Transfer Roulette or a Legend trade */
   incomingPlayer?: SquadPlayer | null;
   interactive?: boolean;
@@ -31,6 +33,7 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
   sport,
   slots,
   hotTeammateSlotIds = [],
+  shieldedSlotKey = null,
   incomingPlayer = null,
   interactive = true,
   revealing = false,
@@ -99,13 +102,24 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
       );
     } else {
       face = (
-        <SquadCard
-          sport={sport}
-          player={player}
-          pitchSize
-          isTeammate={hotTeammateSlotIds.includes(slotId)}
-          highlightSwap={isOpen}
-        />
+        <div className="relative">
+          {shieldedSlotKey === slotId && (
+            <span
+              aria-label="Shielded against Snatch"
+              title="Protected by your Shield"
+              className="pointer-events-none absolute -top-1.5 -right-1.5 z-40 w-6 h-6 rounded-full bg-cyan-400 text-slate-950 border-2 border-white shadow-[0_0_12px_rgba(34,211,238,0.85)] flex items-center justify-center"
+            >
+              <Shield className="w-3.5 h-3.5" strokeWidth={2.6} />
+            </span>
+          )}
+          <SquadCard
+            sport={sport}
+            player={player}
+            pitchSize
+            isTeammate={hotTeammateSlotIds.includes(slotId)}
+            highlightSwap={isOpen}
+          />
+        </div>
       );
     }
 

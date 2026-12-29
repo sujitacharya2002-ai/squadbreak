@@ -2,6 +2,7 @@ import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gd
 import { buildSingleLeagueMatchPool } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import { fitsOverseasLimit, isCricketLeague } from '../data/cricketMatch.ts';
+import { computeMysteryPenalty } from '../config/mysteryObjectives.ts';
 import {
   MATCH_POWER_CARDS,
   POWER_CARD_BY_ID,
@@ -128,6 +129,7 @@ export function scoreSinglePlayerSquad(params: {
   unavailablePool?: MatchUnavailablePool | null;
   skipPowerEvals?: boolean;
   hotPlayerUnlocked?: boolean;
+  mysteryFinalObjectivePassed?: boolean;
 }): SinglePlayerSquadScore {
   const {
     pitchSlots,
@@ -142,6 +144,7 @@ export function scoreSinglePlayerSquad(params: {
     unavailablePool,
     skipPowerEvals = false,
     hotPlayerUnlocked,
+    mysteryFinalObjectivePassed,
   } = params;
 
   const isBalancedMode = mode.id === 'mode-balance';
@@ -197,19 +200,27 @@ export function scoreSinglePlayerSquad(params: {
     hotPlayerUnlocked: mysteryRevealed,
   });
 
-  // Squad Victory requires Legal XI + all mode winning conditions passed
-  const squadVictoryEligible = objectiveEval.allPassed;
+  const hasMysteryObjectiveGate = isMysteryMode && mysteryFinalObjectivePassed !== undefined;
+  const mysteryStep3Met =
+    mysteryRevealed && metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle;
 
-  // Knockout requires >= koThreshold (85 in Balanced Mode, 100 in Mystery, disabled in Auction) + Legal XI + any KO reqs
+  // Squad Victory requires Legal XI + all mode winning conditions passed
+  const squadVictoryEligible = hasMysteryObjectiveGate
+    ? metrics.isLegalXI && mysteryStep3Met && Boolean(mysteryFinalObjectivePassed)
+    : objectiveEval.allPassed;
+
+  // Knockout requires >= koThreshold (85 in Balanced Mode, 100 in Mystery when no final objective gate, disabled in Auction)
   const ko100Eligible =
     !isAuctionMode &&
+    !hasMysteryObjectiveGate &&
     metrics.isLegalXI &&
     rawMatchTotal >= koThreshold &&
     objectiveEval.koObjectivesPassed;
 
   // Final Whistle: Legal XI + (All mandatory objectives passed OR Rule Break)
-  const canCallFinalWhistle =
-    metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
+  const canCallFinalWhistle = hasMysteryObjectiveGate
+    ? squadVictoryEligible
+    : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
 
   const isShowdownEnded = Boolean(finishType);
   let callerBonusPoints = 0;
@@ -218,11 +229,33 @@ export function scoreSinglePlayerSquad(params: {
   let modePenaltyPoints = 0;
   let totalMatchPoints = rawMatchTotal;
 
-  if (isBalancedMode || isMysteryMode || isAuctionMode || isTriviaMode) {
+  if (isMysteryMode) {
+    if (isShowdownEnded) {
+      if (
+        isCaller &&
+        (finishType === 'FINAL_WHISTLE' ||
+          finishType === 'KO_100' ||
+          finishType === 'SQUAD_VICTORY')
+      ) {
+        callerBonusPoints = MODE_SCORING_RULES.MYSTERY.callerBonus;
+      }
+      const penalty = computeMysteryPenalty({
+        hotPlayerRevealed: mysteryRevealed,
+        hotTeammateCount: metrics.specialTeammatesCount,
+        requiredTeammates: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
+        unrevealedPenalty: MODE_SCORING_RULES.MYSTERY.unrevealedHotPlayerPenalty,
+        missingTeammatesPenalty: MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty,
+      });
+      defeatPenaltyPoints = penalty.penaltyPoints;
+      incompleteObjectivesPenaltyPoints = 0;
+      modePenaltyPoints = penalty.penaltyPoints;
+      totalMatchPoints = rawMatchTotal + callerBonusPoints - modePenaltyPoints;
+    } else {
+      totalMatchPoints = rawMatchTotal;
+    }
+  } else if (isBalancedMode || isAuctionMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED
-      : isMysteryMode
-      ? MODE_SCORING_RULES.MYSTERY
       : isTriviaMode
       ? MODE_SCORING_RULES.TRIVIA
       : MODE_SCORING_RULES.AUCTION;
@@ -309,6 +342,7 @@ export interface VictoryResolutionInput {
   requestedAction: 'AUTO_CHECK' | 'CALL_FINAL_WHISTLE' | 'EMPTY_DECK';
   unavailablePool?: MatchUnavailablePool | null;
   hotPlayerUnlocked?: boolean;
+  mysteryFinalObjectivePassed?: boolean;
 }
 
 export interface VictoryResolutionResult {
@@ -341,6 +375,7 @@ export function resolveMatchVictory(input: VictoryResolutionInput): VictoryResol
     unavailablePool: input.unavailablePool,
     skipPowerEvals: false,
     hotPlayerUnlocked: input.hotPlayerUnlocked,
+    mysteryFinalObjectivePassed: input.mysteryFinalObjectivePassed,
   });
 
   if (input.mode.id === 'mode-trivia') {
@@ -1426,6 +1461,7 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
         requestedAction: 'AUTO_CHECK',
         unavailablePool: buildTradeUnavailablePool(decks, discardPile),
         hotPlayerUnlocked,
+        mysteryFinalObjectivePassed: isMysteryMode ? false : undefined,
       });
       if (midCheck.shouldEndMatch) break;
     }
@@ -1443,6 +1479,7 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     requestedAction: 'AUTO_CHECK',
     unavailablePool: tradeUnavailablePool,
     hotPlayerUnlocked,
+    mysteryFinalObjectivePassed: isMysteryMode ? false : undefined,
   });
 
   if (victoryRes.shouldEndMatch && victoryRes.victoryType) {
@@ -1464,12 +1501,11 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
     };
   }
 
-  // Bot calls Final Whistle if mandatory objectives are complete
+  // Bot calls Final Whistle if mandatory objectives are complete (Mystery checks assigned final objective in server)
   const botCanCallWhistleNow = isBalancedMode
     ? victoryRes.score.canCallFinalWhistle
     : isMysteryMode
-    ? victoryRes.score.canCallFinalWhistle &&
-      (victoryRes.score.metrics.specialTeammatesCount >= 4 || turnNumber >= 7)
+    ? false
     : turnNumber >= 6 &&
       victoryRes.score.canCallFinalWhistle &&
       victoryRes.score.totalMatchPoints >= 75;

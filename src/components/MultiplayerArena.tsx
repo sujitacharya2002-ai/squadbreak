@@ -104,6 +104,8 @@ import { HotRushButton } from './HotRushButton';
 import { HotRushOverlay } from './HotRushOverlay';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
+import { ShieldButton } from './ShieldButton';
+import { ShieldOverlay } from './ShieldOverlay';
 import {
   LazySpecPowerActivationModal,
   PickerModalFallback,
@@ -244,11 +246,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
   const [revealedInHotRush, setRevealedInHotRush] = useState(false);
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
+  const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
     snatchedName: string;
     givenName: string;
+    blockedByShield?: boolean;
   } | null>(null);
   const lastSeenIncomingSnatchRef = useRef<string | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
@@ -300,6 +304,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
   useEffect(() => {
     setShowSnatchOverlay(false);
+    setShowShieldOverlay(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
   }, [room.code, room.matchNumber]);
@@ -307,6 +312,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   useEffect(() => {
     if (room.status !== 'PLAYING') {
       setShowSnatchOverlay(false);
+      setShowShieldOverlay(false);
     }
   }, [room.status]);
 
@@ -317,12 +323,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     if (pendingSnatchId) setShowSnatchOverlay(true);
   }, [pendingSnatchId]);
 
-  // Notify targeted manager when an opponent successfully snatches one of their players
+  // Notify targeted manager when an opponent snatches or is blocked by their Shield
   useEffect(() => {
     if (
       room.status !== 'PLAYING' ||
       !latestSnatchResult ||
-      !latestSnatchResult.success ||
+      (!latestSnatchResult.success && !latestSnatchResult.blockedByShield) ||
       latestSnatchResult.targetSeatIndex !== soccerMySeatIdx ||
       latestSnatchResult.initiatorSeatIndex === soccerMySeatIdx ||
       lastSeenIncomingSnatchRef.current === latestSnatchResult.attemptId
@@ -336,6 +342,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       initiatorName: latestSnatchResult.initiatorName,
       snatchedName: latestSnatchResult.snatchedCard?.name ?? 'a Hot teammate',
       givenName: latestSnatchResult.givenCard?.name ?? 'a replacement player',
+      blockedByShield: Boolean(latestSnatchResult.blockedByShield),
     });
     const timer = window.setTimeout(() => {
       setIncomingSnatchNotice((cur) =>
@@ -1019,6 +1026,18 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             flexShrink: 0,
           }}
         >
+          {isMysteryMode &&
+            !inspectingOther &&
+            sm.myShield?.active &&
+            sm.myShield.shieldedSlotKey === slotKey && (
+              <span
+                aria-label="Shielded against Snatch"
+                title="Protected by your Shield"
+                className="pointer-events-none absolute -top-1.5 -right-1.5 z-40 w-6 h-6 rounded-full bg-cyan-400 text-slate-950 border-2 border-white shadow-[0_0_12px_rgba(34,211,238,0.85)] flex items-center justify-center"
+              >
+                <Shield className="w-3.5 h-3.5" strokeWidth={2.6} />
+              </span>
+            )}
           <PlayerTradingCard
             card={card}
             pointsOverride={basePts}
@@ -1104,7 +1123,85 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       };
     });
 
-    const objectivePanel = (
+    const mysteryObj = sm.myMysteryObjective ?? null;
+    const mysteryStepsCompleted = isMysteryMode
+      ? 1 +
+        (sm.myHotPlayerRevealed ? 1 : 0) +
+        (sm.myHotPlayerRevealed && myLiveScore.metrics.specialTeammatesCount >= 3 ? 1 : 0) +
+        (mysteryObj?.passed ? 1 : 0)
+      : 0;
+
+    const objectivePanel = isMysteryMode ? (
+      <ArenaPanel
+        title="OBJECTIVES"
+        meta={`${mysteryStepsCompleted}/4`}
+        bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
+      >
+        <ArenaMeter label="1. Random Squad" done progress={1} value="DONE" />
+        <ArenaMeter
+          label="2. Reveal (5 Gold+)"
+          done={Boolean(sm.myHotPlayerRevealed)}
+          progress={sm.myHotPlayerRevealed ? 1 : Math.min(1, myLiveScore.metrics.goldOrHigherCount / 5)}
+          value={sm.myHotPlayerRevealed ? 'DONE' : `${myLiveScore.metrics.goldOrHigherCount}/5`}
+        />
+        <ArenaMeter
+          label="3. 3 Hot Teammates"
+          done={Boolean(sm.myHotPlayerRevealed && myLiveScore.metrics.specialTeammatesCount >= 3)}
+          progress={
+            sm.myHotPlayerRevealed
+              ? Math.min(1, myLiveScore.metrics.specialTeammatesCount / 3)
+              : 0
+          }
+          value={
+            !sm.myHotPlayerRevealed ? (
+              <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+            ) : myLiveScore.metrics.specialTeammatesCount >= 3 ? (
+              'DONE'
+            ) : (
+              `${myLiveScore.metrics.specialTeammatesCount}/3`
+            )
+          }
+        />
+        <div
+          title={mysteryObj?.revealed ? `${mysteryObj.name} (${mysteryObj.difficulty}): ${mysteryObj.requirement}` : 'Collect 3 Hot Teammates to reveal your Final Objective'}
+          className="space-y-1"
+        >
+          <ArenaMeter
+            label={mysteryObj?.revealed ? `4. ${mysteryObj.name}` : '4. Final Objective'}
+            done={Boolean(mysteryObj?.passed)}
+            progress={
+              mysteryObj?.revealed
+                ? Math.min(1, mysteryObj.current / Math.max(1, mysteryObj.target))
+                : 0
+            }
+            value={
+              !mysteryObj?.revealed ? (
+                <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+              ) : mysteryObj.passed ? (
+                'DONE'
+              ) : (
+                `${mysteryObj.current}/${mysteryObj.target}`
+              )
+            }
+          />
+          {mysteryObj?.revealed && (
+            <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] leading-tight text-sky-200/85">
+              <span className="truncate">{mysteryObj.requirement}</span>
+              <span className="shrink-0 font-mono font-bold uppercase text-amber-300">
+                {mysteryObj.difficulty}
+              </span>
+            </div>
+          )}
+        </div>
+        <div
+          title="End-of-match Mystery deductions"
+          className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/80"
+        >
+          <span>No Reveal: -20P</span>
+          <span>&lt;3 TM: -10P</span>
+        </div>
+      </ArenaPanel>
+    ) : (
       <ArenaPanel
         title="OBJECTIVES"
         meta={`${displayedObjectivesCompleted}/${displayedObjectivesTotal}`}
@@ -1130,7 +1227,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             />
           );
         })}
-        {(isBalancedMode || isMysteryMode) && (
+        {isBalancedMode && (
           <div
             title="Bonus points for having 4 or 5 Hot Player teammates"
             className="border-t border-[#2563EB]/35 pt-1.5 flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)]"
@@ -1758,7 +1855,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                   : ''
               }`}
             >
-              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch) && (
+              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield) && (
                 <div className="sb-mystery-ability-row">
                   {sm.hotRush && (
                     <HotRushButton
@@ -1778,6 +1875,18 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                         playCardPlace(settings.soundEnabled);
                         onDismissError();
                         setShowSnatchOverlay(true);
+                      }}
+                    />
+                  )}
+                  {sm.myShield && (
+                    <ShieldButton
+                      shield={sm.myShield}
+                      hotPlayerRevealed={sm.myHotPlayerRevealed}
+                      hotRushActive={isHotRushActive}
+                      onOpenOverlay={() => {
+                        playCardPlace(settings.soundEnabled);
+                        onDismissError();
+                        setShowShieldOverlay(true);
                       }}
                     />
                   )}
@@ -1895,9 +2004,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     onClick={handleFinalWhistleBarClick}
                     title={
                       finalWhistleUnlocked
-                        ? 'Call the final whistle now'
+                        ? 'Call the final whistle now (+20 PTS)'
                         : isMysteryMode
-                        ? 'Reach 85+ PTS (excluding victory bonus), 5+ Gold+, and 3+ Hot Player teammates — or 100+ PTS KO'
+                        ? sm.myMysteryObjective?.revealed
+                          ? `Complete ${sm.myMysteryObjective.name}: ${sm.myMysteryObjective.requirement}`
+                          : 'Reveal Hot Player & collect 3 Hot Teammates to unlock your Final Objective'
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -1925,9 +2036,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       {finalWhistleUnlocked
                         ? `CALL NOW · +${isBalancedMode || isMysteryMode ? 20 : 15}P`
                         : isMysteryMode
-                        ? isHotRevealed
-                          ? `${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`
-                          : `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+ · ${myLiveScore.baseSquadPoints + myLiveScore.teammateBonusPoints + myLiveScore.directBonusPoints}/85 PTS`
+                        ? !isHotRevealed
+                          ? `${myLiveScore.metrics.goldOrHigherCount}/5 GOLD+`
+                          : sm.myMysteryObjective?.revealed
+                          ? `${sm.myMysteryObjective.name}: ${sm.myMysteryObjective.current}/${sm.myMysteryObjective.target}`
+                          : `${myLiveScore.metrics.specialTeammatesCount}/3 HOT TM`
                         : `${myObjectivesCompleted}/${myObjectivesTotal} OBJECTIVES`}
                     </span>
                   </button>
@@ -1964,6 +2077,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 onDismissError();
                 sendWs({ type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex });
               }}
+              onPickTarget={(attemptId, targetSlotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_SNATCH_PICK_TARGET', attemptId, targetSlotKey });
+              }}
               onConfirmSwap={(attemptId, slotKey) => {
                 playCardPlace(settings.soundEnabled);
                 onDismissError();
@@ -1973,12 +2091,48 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             />
           )}
 
+          {isMysteryMode && !isEnded && showShieldOverlay && sm.myShield && (
+            <ShieldOverlay
+              candidates={Object.entries(sm.myPitchSlots)
+                .filter(
+                  (entry): entry is [string, PlayerCard] =>
+                    Boolean(entry[1]) &&
+                    !isLegendCard(entry[1]!) &&
+                    isSpecialPlayerTeammate(entry[1]!, effectiveSpecialCard)
+                )
+                .map(([slotKey, card]) => ({
+                  slotKey,
+                  card,
+                  label: `${positionLabel(card.position)}`,
+                }))}
+              serverError={serverError}
+              onConfirmShield={(slotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_SHIELD_SET', slotKey });
+                setShowShieldOverlay(false);
+              }}
+              onClose={() => setShowShieldOverlay(false)}
+            />
+          )}
+
           {isMysteryMode && !isEnded && incomingSnatchNotice && (
             <div className="sb-snatch-incoming-toast" role="status" aria-live="polite">
               <div className="min-w-0">
-                <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
-                snatched <strong>{incomingSnatchNotice.snatchedName}</strong> from your XI — you
-                received <strong>{incomingSnatchNotice.givenName}</strong>.
+                {incomingSnatchNotice.blockedByShield ? (
+                  <>
+                    <strong className="text-cyan-300">Shield Blocked!</strong>{' '}
+                    <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
+                    tried to snatch <strong>{incomingSnatchNotice.snatchedName}</strong> — your
+                    Shield protected them!
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
+                    snatched <strong>{incomingSnatchNotice.snatchedName}</strong> from your XI — you
+                    received <strong>{incomingSnatchNotice.givenName}</strong>.
+                  </>
+                )}
               </div>
               <button
                 type="button"

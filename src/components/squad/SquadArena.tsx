@@ -41,6 +41,8 @@ import { MatchResults, type MatchResultRow } from '../MatchResults';
 import { PlayerTradingCard, SpecialHeroCard } from '../PlayerTradingCard';
 import { SnatchButton } from '../SnatchButton';
 import { SnatchOverlay } from '../SnatchOverlay';
+import { ShieldButton } from '../ShieldButton';
+import { ShieldOverlay } from '../ShieldOverlay';
 import { SquadRulesPage } from '../SquadRulesPage';
 import { TransferRouletteButton } from '../TransferRouletteButton';
 import { TriviaPanel } from '../TriviaPanel';
@@ -113,6 +115,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const [rouletteMinimized, setRouletteMinimized] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
   const [snatchOpen, setSnatchOpen] = useState(false);
+  const [shieldOpen, setShieldOpen] = useState(false);
   const [rewardId, setRewardId] = useState<string | null>(null);
   const [showHotPlayer, setShowHotPlayer] = useState(false);
   const [showResults, setShowResults] = useState(true);
@@ -161,8 +164,10 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   useEffect(() => {
     if (!lastSnatch || lastSnatch.attemptId === seenSnatchId.current) return;
     seenSnatchId.current = lastSnatch.attemptId;
-    const { success, targetSeatIndex, initiatorName, snatchedPlayer, givenPlayer } = lastSnatch;
-    if (success && targetSeatIndex === me && snatchedPlayer && givenPlayer) {
+    const { success, blockedByShield, targetSeatIndex, initiatorName, snatchedPlayer, givenPlayer } = lastSnatch;
+    if (blockedByShield && targetSeatIndex === me && snatchedPlayer) {
+      setToast(`Your Shield blocked ${initiatorName}'s Snatch on ${snatchedPlayer.player_name}!`);
+    } else if (success && targetSeatIndex === me && snatchedPlayer && givenPlayer) {
       setToast(`${initiatorName} snatched ${snatchedPlayer.player_name}. You got ${givenPlayer.player_name}.`);
     }
   }, [lastSnatch, me]);
@@ -371,7 +376,11 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       }}
       title={
         canFinish
-          ? 'End the match now and win'
+          ? 'End the match now and win (+20 PTS)'
+          : mystery
+          ? mystery.finalObjective?.revealed
+            ? `Complete ${mystery.finalObjective.name}: ${mystery.finalObjective.requirement}`
+            : 'Reveal Hot Player & collect 3 Hot Teammates to unlock your Final Objective'
           : `Needs ${match.targetScore} points and ${match.requiredHotTeammates} Hot Player teammates`
       }
       className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -396,8 +405,14 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       >
         {canFinish
           ? `CALL NOW · +${auction ? MODE_SCORING_RULES.AUCTION.callerBonus : MODE_SCORING_RULES.MYSTERY.callerBonus}P`
+          : mystery
+          ? !match.myHotPlayerRevealed
+            ? `${mystery.goldPlusCount}/${GOLD_TO_REVEAL} GOLD+`
+            : mystery.finalObjective?.revealed
+            ? `${mystery.finalObjective.name}: ${mystery.finalObjective.current}/${mystery.finalObjective.target}`
+            : `${myScore.hotTeammateCount}/${match.requiredHotTeammates} HOT TM`
           : `${myScore.totalScore}/${match.targetScore} PTS · ${
-              match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : `${mystery?.goldPlusCount ?? 0}/${GOLD_TO_REVEAL} GOLD+`
+              match.myHotPlayerRevealed ? `${teammates} TEAMMATES` : `0/${GOLD_TO_REVEAL} GOLD+`
             }`}
       </span>
     </button>
@@ -562,21 +577,90 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               </div>
             </div>
 
-            <ArenaPanel
-              title="OBJECTIVES"
-              meta={`${goals.filter((goal) => goal.done).length}/${goals.length}`}
-              bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
-            >
-              {goals.map((goal) => (
-                <ArenaMeter
-                  key={goal.label}
-                  label={goal.label}
-                  done={goal.done}
-                  progress={goal.done ? 1 : goal.now / goal.target}
-                  value={goal.done ? 'DONE' : `${goal.now}/${goal.target}`}
-                />
-              ))}
-            </ArenaPanel>
+            {mystery ? (
+              (() => {
+                const mObj = mystery.finalObjective;
+                const stepsDone =
+                  1 +
+                  (match.myHotPlayerRevealed ? 1 : 0) +
+                  (match.myHotPlayerRevealed && myScore.hotRequirementMet ? 1 : 0) +
+                  (mObj?.passed ? 1 : 0);
+                return (
+                  <ArenaPanel
+                    title="OBJECTIVES"
+                    meta={`${stepsDone}/4`}
+                    bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
+                  >
+                    <ArenaMeter label="1. Random Squad" done progress={1} value="DONE" />
+                    <ArenaMeter
+                      label="2. Reveal (5 Gold+)"
+                      done={match.myHotPlayerRevealed}
+                      progress={match.myHotPlayerRevealed ? 1 : Math.min(1, mystery.goldPlusCount / GOLD_TO_REVEAL)}
+                      value={match.myHotPlayerRevealed ? 'DONE' : `${mystery.goldPlusCount}/${GOLD_TO_REVEAL}`}
+                    />
+                    <ArenaMeter
+                      label="3. 3 Hot Teammates"
+                      done={match.myHotPlayerRevealed && myScore.hotRequirementMet}
+                      progress={match.myHotPlayerRevealed ? Math.min(1, myScore.hotTeammateCount / match.requiredHotTeammates) : 0}
+                      value={
+                        !match.myHotPlayerRevealed ? (
+                          <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+                        ) : myScore.hotRequirementMet ? (
+                          'DONE'
+                        ) : (
+                          `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`
+                        )
+                      }
+                    />
+                    <div
+                      title={mObj?.revealed ? `${mObj.name} (${mObj.difficulty}): ${mObj.requirement}` : 'Collect 3 Hot Teammates to reveal your Final Objective'}
+                      className="space-y-1"
+                    >
+                      <ArenaMeter
+                        label={mObj?.revealed ? `4. ${mObj.name}` : '4. Final Objective'}
+                        done={Boolean(mObj?.passed)}
+                        progress={mObj?.revealed ? Math.min(1, mObj.current / Math.max(1, mObj.target)) : 0}
+                        value={
+                          !mObj?.revealed ? (
+                            <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+                          ) : mObj.passed ? (
+                            'DONE'
+                          ) : (
+                            `${mObj.current}/${mObj.target}`
+                          )
+                        }
+                      />
+                      {mObj?.revealed && (
+                        <div className="flex items-center justify-between gap-1 px-0.5 text-[10px] leading-tight text-sky-200/85">
+                          <span className="truncate">{mObj.requirement}</span>
+                          <span className="shrink-0 font-mono font-bold uppercase text-amber-300">{mObj.difficulty}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/80">
+                      <span>No Reveal: -20P</span>
+                      <span>&lt;3 TM: -10P</span>
+                    </div>
+                  </ArenaPanel>
+                );
+              })()
+            ) : (
+              <ArenaPanel
+                title="OBJECTIVES"
+                meta={`${goals.filter((goal) => goal.done).length}/${goals.length}`}
+                bodyClassName="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]"
+              >
+                {goals.map((goal) => (
+                  <ArenaMeter
+                    key={goal.label}
+                    label={goal.label}
+                    done={goal.done}
+                    progress={goal.done ? 1 : goal.now / goal.target}
+                    value={goal.done ? 'DONE' : `${goal.now}/${goal.target}`}
+                  />
+                ))}
+              </ArenaPanel>
+            )}
 
             <ArenaPanel
               title="HOT PLAYER"
@@ -671,6 +755,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                   sport={sport}
                   slots={match.mySlots}
                   hotTeammateSlotIds={match.myHotPlayerRevealed ? myScore.hotTeammateSlotIds : undefined}
+                  shieldedSlotKey={mystery?.shield?.active ? mystery.shield.shieldedSlotKey : null}
                   incomingPlayer={incoming}
                   interactive={!isEnded && !revealing}
                   revealing={revealing}
@@ -771,6 +856,17 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                       setSnatchOpen(true);
                     }}
                   />
+                  {mystery.shield && (
+                    <ShieldButton
+                      shield={mystery.shield}
+                      hotPlayerRevealed={match.myHotPlayerRevealed}
+                      hotRushActive={busySeat !== null}
+                      onOpenOverlay={() => {
+                        playCardPlace(soundEnabled);
+                        setShieldOpen(true);
+                      }}
+                    />
+                  )}
                 </div>
               )}
               <ArenaPanel
@@ -1113,7 +1209,14 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 attemptId: snatch.pending.attemptId,
                 targetSeatIndex: snatch.pending.targetSeatIndex,
                 targetName: snatch.pending.targetName,
-                snatchedCard: sport.toTradingCard(snatch.pending.snatchedPlayer).card,
+                phase: snatch.pending.phase,
+                targetCandidates: snatch.pending.targetCandidates?.map((c) => ({
+                  slotKey: c.slotKey,
+                  card: sport.toTradingCard(c.player).card,
+                })),
+                snatchedCard: snatch.pending.snatchedPlayer
+                  ? sport.toTradingCard(snatch.pending.snatchedPlayer).card
+                  : null,
                 slotKeys: snatch.pending.compatibleGiveSlotIds,
                 msLeft: snatch.pending.expiresAt && Math.max(0, snatch.pending.expiresAt - match.serverNow),
               }
@@ -1139,11 +1242,40 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               setSnatchOpen(true);
               act({ type: 'SQUAD_SNATCH', targetSeatIndex });
             }}
+            onPickTarget={(attemptId, targetSlotKey) => {
+              setSnatchOpen(true);
+              act({ type: 'SQUAD_SNATCH_PICK_TARGET', attemptId, targetSlotKey });
+            }}
             onConfirmSwap={(attemptId, slotKey) => {
               setSnatchOpen(true);
               act({ type: 'SQUAD_SNATCH_SWAP', attemptId, slotKey });
             }}
             onClose={() => setSnatchOpen(false)}
+          />
+        )}
+
+        {mystery?.shield && !isEnded && shieldOpen && (
+          <ShieldOverlay
+            candidates={Object.entries(match.mySlots)
+              .filter(
+                (entry): entry is [string, SquadPlayer] =>
+                  entry[1] !== null &&
+                  !entry[1].is_legend &&
+                  isHotTeammate(entry[1], hotPlayer)
+              )
+              .map(([slotKey, player]) => ({
+                slotKey,
+                card: sport.toTradingCard(player).card,
+                label: slotById[slotKey]?.shortLabel ?? slotKey,
+              }))}
+            image={sport.backdrop}
+            serverError={toast}
+            onConfirmShield={(slotKey) => {
+              playCardPlace(soundEnabled);
+              act({ type: 'SQUAD_SHIELD_SET', slotKey });
+              setShieldOpen(false);
+            }}
+            onClose={() => setShieldOpen(false)}
           />
         )}
 

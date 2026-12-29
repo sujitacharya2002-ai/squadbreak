@@ -1,4 +1,5 @@
 import type { TriviaMatchSnapshotState } from './multiplayer.ts';
+import type { MysteryFinalObjectiveStatus } from '../config/mysteryObjectives.ts';
 
 export type SquadRarity = 'BRONZE' | 'SILVER' | 'GOLD' | 'ELITE' | 'LEGEND';
 export type SquadMode = 'MYSTERY' | 'AUCTION' | 'TRIVIA';
@@ -136,6 +137,7 @@ export interface SquadSnatchResult {
   targetSeatIndex: number;
   targetName: string;
   success: boolean;
+  blockedByShield?: boolean;
   timestamp: number;
   /** The cards that changed hands, for the two managers in the Snatch */
   snatchedPlayer?: SquadPlayer;
@@ -151,11 +153,21 @@ export interface SquadSnatch {
     attemptId: string;
     targetSeatIndex: number;
     targetName: string;
-    snatchedPlayer: SquadPlayer;
+    phase?: 'PICK_TARGET' | 'CHOOSE_SWAP';
+    targetCandidates?: Array<{ slotKey: string; player: SquadPlayer }>;
+    snatchedPlayer: SquadPlayer | null;
     compatibleGiveSlotIds: string[];
     expiresAt: number | null;
   } | null;
   latestResult: SquadSnatchResult | null;
+}
+
+export interface SquadShield {
+  used: boolean;
+  active: boolean;
+  shieldedSlotKey: string | null;
+  shieldedPlayerId: string | null;
+  canActivate: boolean;
 }
 
 export interface SquadMystery {
@@ -174,6 +186,8 @@ export interface SquadMystery {
     card: SquadPlayer | null;
   };
   snatch: SquadSnatch;
+  shield: SquadShield;
+  finalObjective: MysteryFinalObjectiveStatus;
 }
 
 /** An NBA or NFL match, as one manager sees it. */
@@ -226,7 +240,9 @@ export type SquadClientMessage =
   | { type: 'SQUAD_HOT_RUSH_PLACE'; slotKey: string }
   | { type: 'SQUAD_HOT_RUSH_RETURN' }
   | { type: 'SQUAD_SNATCH'; targetSeatIndex: number }
+  | { type: 'SQUAD_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'SQUAD_SNATCH_SWAP'; attemptId: string; slotKey: string }
+  | { type: 'SQUAD_SHIELD_SET'; slotKey: string }
   | { type: 'SQUAD_PICK_RANDOM' }
   | { type: 'SQUAD_NOMINATE'; playerId: string; openingBid?: number }
   | { type: 'SQUAD_DIRECT_PURCHASE'; playerId: string }

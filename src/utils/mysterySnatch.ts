@@ -13,7 +13,7 @@ import {
 } from '../engine/powerCardEngine.ts';
 import { applyRouletteReplacement } from './transferRouletteFormation.ts';
 
-export const SNATCH_REQUIRED_BONUS_POWERS = 2;
+export const SNATCH_REQUIRED_BONUS_POWERS = 0;
 
 const RARITY_TIER_RANK: Record<CardRarityKey, number> = {
   BRONZE: 1,

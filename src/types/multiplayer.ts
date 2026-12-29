@@ -17,6 +17,7 @@ import type {
   NbaStartingFiveSlots,
 } from './nba2k.ts';
 import type { SquadClientMessage, SquadMatch } from './squad.ts';
+import type { MysteryFinalObjectiveStatus } from '../config/mysteryObjectives.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
@@ -274,21 +275,38 @@ export interface SnatchResultSnapshot {
   targetSeatIndex: number;
   targetName: string;
   success: boolean;
+  blockedByShield?: boolean;
   timestamp: number;
   snatchedCard?: PlayerCard | null;
   givenCard?: PlayerCard | null;
 }
 
-/** A Snatch that found a player and waits for its manager to choose who leaves. Only that manager sees it. */
+/** A Snatch target card when the rival has multiple eligible Hot Teammates. Never reveals which card is shielded. */
+export interface SnatchTargetCandidateSnapshot {
+  slotKey: string;
+  card: PlayerCard;
+}
+
+/** A Snatch waiting either for target pick (when rival has 2+ eligible Hot Teammates) or swap choice. */
 export interface SnatchPendingSnapshot {
   attemptId: string;
   targetSeatIndex: number;
   targetName: string;
-  snatchedCard: PlayerCard;
+  phase?: 'PICK_TARGET' | 'CHOOSE_SWAP';
+  targetCandidates?: SnatchTargetCandidateSnapshot[];
+  snatchedCard: PlayerCard | null;
   /** My squad slots that may be given: same position, equal or higher tier. */
   slotKeys: string[];
   /** Time left to choose when this snapshot was sent, or null without a clock. */
   msLeft: number | null;
+}
+
+export interface MysteryShieldSnapshot {
+  used: boolean;
+  active: boolean;
+  shieldedSlotKey: string | null;
+  shieldedAthleteId: string | null;
+  canActivate: boolean;
 }
 
 export interface SnatchMatchSnapshotState {
@@ -498,6 +516,8 @@ export interface SoccerMatchSnapshot {
   auctionState?: AuctionMatchSnapshotState | null;
   hotRush?: HotRushMatchSnapshotState | null;
   snatch?: SnatchMatchSnapshotState | null;
+  myShield?: MysteryShieldSnapshot | null;
+  myMysteryObjective?: MysteryFinalObjectiveStatus | null;
   triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
 }
@@ -619,9 +639,11 @@ export type ClientWsMessage =
   | { type: 'HOT_RUSH_TRIGGER' }
   | { type: 'HOT_RUSH_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'HOT_RUSH_REJECT_CARD'; eventId: string }
-  // Mystery Mode Snatch action (strictly Mystery Mode only — once per player per match)
+  // Mystery Mode Snatch & Shield actions (strictly Mystery Mode only — once per player per match)
   | { type: 'MYSTERY_SNATCH_ATTEMPT'; targetSeatIndex: number }
+  | { type: 'MYSTERY_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
+  | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }
