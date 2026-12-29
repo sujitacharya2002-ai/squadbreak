@@ -47,7 +47,6 @@ import {
   getPlayerMinDiscardPrice,
 } from '../config/auctionConfig';
 import { scoreSinglePlayerSquad, signedModePenalty } from '../engine/matchEngine';
-import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { formatManagerLabel } from '../utils/managerLabel';
 import { extractSlotPositionFromKey } from '../engine/objectiveValidators';
 import {
@@ -75,7 +74,6 @@ import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
 import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
-import { WhistleIcon } from './ArenaVisuals';
 import {
   MatchRankingRow,
   VictoryResultsOverlay,
@@ -95,6 +93,7 @@ import {
   prefetchAuctionMarketModal,
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
+import { AuctionStatusPanel, DirectBuyButton } from './AuctionStatus';
 import { DeckCardBack } from './DeckCardBack';
 import { SquadRulesPage } from './SquadRulesPage';
 import { HotPlayerModal } from './HotPlayerModal';
@@ -861,13 +860,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     mySquadPoints,
   ]);
 
-  const canCallFinalWhistle =
-    !isEnded &&
-    !amEliminated &&
-    !isWaitingForMySlot &&
-    Boolean(sm.myCanCallFinalWhistle ?? myLiveScore.canCallFinalWhistle) &&
-    myCards.length === 11;
-
   const outOfPosCount = useMemo(
     () =>
       Object.entries(displayedSlots).filter(([slotKey, card]) => {
@@ -1181,15 +1173,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     setSelectingPowerId(null);
   };
 
-  const pointsProgressPct =
-    targetPoints > 0 ? Math.min(100, Math.round((panelSquadPoints / targetPoints) * 100)) : 0;
-  const teammatesProgressPct = Math.min(
-    100,
-    Math.round(
-      (panelScore.metrics.specialTeammatesCount / TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle) *
-        100
-    )
-  );
   const myRematchVoted = room.rematchVotes.includes(room.mySeatIndex);
   const lotWinnerName =
     activeLot?.winnerSeatIndex !== null && activeLot?.winnerSeatIndex !== undefined
@@ -1535,81 +1518,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               )}
             </div>
 
-            {/* B. AUCTION STATUS (Empty-squad build, Hot Teammates penalty, coins, Direct Buy) */}
-            <div className="min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
-              <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
-                <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider uppercase text-white truncate">
-                  AUCTION STATUS
-                </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.92*var(--vw)),15px)] font-extrabold text-[#FEF08A] tabular-nums shrink-0">
-                  {amLocked ? 'LOCKED' : 'LIVE'}
-                </span>
-              </div>
-
-              <div className="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
-                    <span className="font-semibold text-white truncate">Squad</span>
-                    <span
-                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
-                        myCards.length >= 11 ? 'text-[#FDE047]' : 'text-[#93C5FD]'
-                      }`}
-                    >
-                      {amLocked ? 'LOCKED' : `${myCards.length}/11`}
-                    </span>
-                  </div>
-                  <div className="h-[clamp(5px,calc(0.65*var(--vh)),7px)] rounded-full bg-[#020A22] border border-[#2563EB]/45 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        myCards.length >= 11
-                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
-                          : 'bg-gradient-to-r from-[#3B82F6] to-[#1D4ED8]'
-                      }`}
-                      style={{ width: `${Math.min(100, (myCards.length / 11) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
-                    <span className="font-semibold text-white truncate">Hot Teammates</span>
-                    <span
-                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
-                        panelScore.metrics.specialTeammatesCount >=
-                        TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
-                          ? 'text-[#FDE047]'
-                          : 'text-[#93C5FD]'
-                      }`}
-                    >
-                      {panelScore.metrics.specialTeammatesCount >=
-                      TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
-                        ? 'DONE'
-                        : `${panelScore.metrics.specialTeammatesCount}/${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}`}
-                    </span>
-                  </div>
-                  <div className="h-[clamp(5px,calc(0.65*var(--vh)),7px)] rounded-full bg-[#020A22] border border-[#2563EB]/45 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        panelScore.metrics.specialTeammatesCount >=
-                        TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
-                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
-                          : 'bg-gradient-to-r from-[#3B82F6] to-[#1D4ED8]'
-                      }`}
-                      style={{ width: `${teammatesProgressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/90">
-                  <span>Coins: {auctionState.myCoins.toLocaleString()}C</span>
-                  <span className="text-rose-200">&lt;3 TM: -20P</span>
-                </div>
-                <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-emerald-200/90">
-                  <span>Direct Buy</span>
-                  <span>{auctionState.myDirectPurchaseUsed ? 'USED' : '1 LEFT'}</span>
-                </div>
-              </div>
-            </div>
+            {/* B. AUCTION STATUS: the squad and the Hot teammates */}
+            <AuctionStatusPanel cards={myCards.length} squadSize={11} teammates={panelScore.metrics.specialTeammatesCount} />
 
             {/* C. HOT PLAYER (Crimson Header + Gold REVEALED Badge + Centered Card) */}
             <div className="min-w-0 min-h-0 h-full rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
@@ -2330,7 +2240,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               );
             })()}
 
-            {/* C. FINAL WHISTLE (same spot in both arenas) */}
+            {/* C. DIRECT BUY, then rematch and results */}
             <div className="sb-auction-whistle h-full min-h-0 min-w-0">
               {isEnded ? (
                 <div className="h-full grid grid-cols-2 gap-2">
@@ -2362,60 +2272,20 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={!canCallFinalWhistle}
-                  onClick={() => {
-                    playCardPlace(settings.soundEnabled);
-                    sendWs({ type: 'SOCCER_CALL_GAME_UP' });
-                  }}
-                  title={
-                    canCallFinalWhistle
-                      ? 'Call Final Whistle (+20P win bonus)'
-                      : `Requires ${targetPoints}+ Squad Points, 3+ Hot Player teammates, and a Legal XI`
-                  }
-                  className={`relative w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
-                    canCallFinalWhistle
-                      ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.42)]'
-                      : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
-                  }`}
-                >
-                  {canCallFinalWhistle && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/15 to-transparent"
-                    />
-                  )}
-                  <div className="relative z-10 flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
-                    <WhistleIcon
-                      className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
-                      tone={canCallFinalWhistle ? 'dark' : 'white'}
-                    />
-                    <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
-                      FINAL WHISTLE
-                    </span>
-                  </div>
-                  <span
-                    className={`relative z-10 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
-                      canCallFinalWhistle ? 'text-[#3A2304]/80' : 'text-[#FFD9DF]'
-                    }`}
-                  >
-                    {canCallFinalWhistle
-                      ? 'OBJECTIVES COMPLETE · WIN (+20P)'
-                      : amEliminated
-                      ? 'ELIMINATED · OUT OF COINS'
-                      : isWaitingForMySlot
-                      ? 'PLACE WON CARD FIRST'
-                      : `${mySquadPoints}/${targetPoints} PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TEAMMATES`}
-                  </span>
-                </button>
+                <div className="h-full" onMouseEnter={prefetchAuctionMarketModal} onFocusCapture={prefetchAuctionMarketModal}>
+                  <DirectBuyButton
+                    used={Boolean(auctionState.myDirectPurchaseUsed)}
+                    locked={amLocked}
+                    onClick={handleOpenAuctionPickDeck}
+                  />
+                </div>
               )}
             </div>
           </aside>
         </div>
 
         {/* POSITION POOL & OPEN DISCARD NOMINATION MODAL */}
-        {marketModalOpen && !activeLot && !isEnded && (
+        {marketModalOpen && canUsePositionDecks && (
           <Suspense fallback={<PickerModalFallback label="Opening player pool" />}>
             <LazyAuctionMarketModal
               open
@@ -2429,6 +2299,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               myPitchSlots={sm.myPitchSlots}
               specialCard={sm.specialCard}
               isMyTurn={canUsePositionDecks}
+              directBuyOnly
               unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
               unavailableNames={sm.unavailableNames ?? []}
               onNominatePlayer={handleNominatePlayer}

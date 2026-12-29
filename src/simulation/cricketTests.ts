@@ -87,6 +87,10 @@ function testMatchStart() {
           assert.ok(formation && !formations.has(formation.id), 'Every manager gets a different formation');
           formations.add(formation.id);
           const squad = Object.entries(match.myPitchSlots) as [string, PlayerCard][];
+          if (modeId === 'mode-auction') {
+            assert.ok(squad.every(([, card]) => !card), 'An auction starts with an empty squad');
+            continue;
+          }
           assert.equal(squad.length, 11);
           for (const position of POSITIONS) {
             assert.equal(squad.filter(([slot]) => slot.startsWith(`${position}-`)).length, formation.slots[position], formation.name);
@@ -321,7 +325,7 @@ function testOverseasLimit() {
   assert.ok(legends.length > 0 && legends.every((l) => l.nationality === 'India'), 'Trades keep the limit too');
 }
 
-/** Managers with coins who never buy: the auction still ends, after a warning. */
+/** Managers with coins who never buy: every player comes up once, then the auction ends. */
 function testAuctionEndsWhenNobodyBuys() {
   const mgr = new MultiplayerRoomManager(() => {}, () => {});
   const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: 'INTERNATIONAL', cricketModeId: 'mode-auction' });
@@ -329,15 +333,19 @@ function testAuctionEndsWhenNobodyBuys() {
   mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: 2, fillWithBots: false } });
   mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
   assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
-  const read = () => mgr.getSnapshotForSeat(room.code, 0)!;
-  for (let turn = 1; turn <= 6; turn++) {
-    const { status, match } = read();
-    assert.equal(status, 'PLAYING', `Ended before pass ${turn}`);
-    assert.ok(match?.kind === 'soccer');
-    assert.equal(match.logs.some((line) => line.startsWith('Nobody is buying')), turn > 4);
-    assert.equal(mgr.handleWsMessage(room.code, match.activeSeatIndex, { type: 'AUCTION_PASS_TURN' }), null);
+  const live = () => mgr['rooms'].get(room.code)!;
+  const seen = new Set<string>();
+  while (live().status === 'PLAYING') {
+    const { match } = live();
+    assert.ok(match?.kind === 'soccer' && match.auctionData?.activeLot);
+    const lot = match.auctionData.activeLot;
+    assert.ok(!seen.has(lot.player.athleteId), `${lot.player.name} came up twice`);
+    seen.add(lot.player.athleteId);
+    for (const seat of [0, 1]) {
+      if (match.auctionData.activeLot === lot) assert.equal(mgr.handleWsMessage(room.code, seat, { type: 'AUCTION_PASS_BID' }), null);
+    }
   }
-  assert.equal(read().status, 'ENDED');
+  assert.ok(seen.size > 100);
 }
 
 function testTriviaAnswers() {

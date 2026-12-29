@@ -1447,7 +1447,7 @@ export function useReadyPowers(match: InternalSquadMatch, seatIndex: number, act
   const seat = match.seatStates[seatIndex];
   const rules = rulesOf(match);
   for (const power of rules.powerCards) {
-    if (match.status !== 'PLAYING' || match.activeSeatIndex !== seatIndex) return;
+    if (match.status !== 'PLAYING' || (match.mode !== 'AUCTION' && match.activeSeatIndex !== seatIndex)) return;
     if (power.category !== 'TRADE') continue;
     if (!rules.powers(seat.slots, seat.activatedPowerIds).some((s) => s.id === power.id && s.canActivate)) continue;
     const best = findBestSigning(match, seatIndex, getAvailableLegends(match));
@@ -1457,7 +1457,9 @@ export function useReadyPowers(match: InternalSquadMatch, seatIndex: number, act
 
 export function executeSquadBotStep(match: InternalSquadMatch, seats: Seats, seatIndex: number) {
   const seat = match.seatStates[seatIndex];
-  if (match.status !== 'PLAYING' || !seat || getWaitingSeat(match) !== seatIndex) return;
+  if (match.status !== 'PLAYING' || !seat) return;
+  // Everyone bids at once in an auction, so a bot does not wait for a turn there
+  if (match.mode !== 'AUCTION' && getWaitingSeat(match) !== seatIndex) return;
   const act = (msg: SquadClientMessage) => handleSquadAction(match, seats, seatIndex, msg);
   if (match.mode === 'MYSTERY') playBotMystery(match, seats, seatIndex, act);
   else playBotAuction(match, seatIndex, act);

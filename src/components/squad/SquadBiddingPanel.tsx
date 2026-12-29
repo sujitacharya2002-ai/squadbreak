@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Clock, Gavel, Minus, Plus } from 'lucide-react';
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS } from '../../config/auctionConfig';
-import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
 import type { SquadAuction, SquadMatch } from '../../types/squad';
 import { AuctionTimerBar, BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
@@ -112,7 +111,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
           </span>
         )}
       </div>
-      {SQUAD_CLOCKS_ON && (
+      {expiresAt !== null && (
         <div className="sb-auction-bid-timer">
           <AuctionTimerBar
             expiresAt={expiresAt}

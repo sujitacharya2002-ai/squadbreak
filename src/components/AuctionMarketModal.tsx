@@ -736,10 +736,10 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                         >
                           <GoldenCoinIcon className="w-3 h-3 shrink-0" />
                           <span className="font-display text-xs font-extrabold text-amber-300 tabular-nums leading-tight">
-                            {price}
+                            {directBuyOnly ? directPrice ?? price : price}
                           </span>
                           <span className="font-mono text-xs font-bold text-amber-200/85 leading-tight">
-                            {isDup ? 'OWNED' : !fits ? 'FULL' : affordable ? 'MIN' : 'LOW'}
+                            {isDup ? 'OWNED' : !fits ? 'FULL' : affordable ? (directBuyOnly ? 'BUY' : 'MIN') : 'LOW'}
                           </span>
                         </div>
                       </button>
