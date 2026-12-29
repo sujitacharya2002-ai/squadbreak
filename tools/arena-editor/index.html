@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-screen="wide">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket arena editor</title>
+<meta name="claude:search" content="Layout editor for the SquadBreak cricket match arena. Drag any part of the arena, stretch it, scale it, hide it or recolour it on the auction, bidding, mystery and trivia screens at laptop and phone size, then save the design. Navy stadium look with trading cards on a cricket ground. Also called an arena designer or game screen layout tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./game.css">
+<link rel="stylesheet" href="./editor.css">
+</head>
+<body>
+<div id="editor">
+  <header>
+    <h1>Cricket arena editor</h1>
+    <div class="actions">
+      <button id="undo" type="button">Undo</button>
+      <button id="redo" type="button">Redo</button>
+      <button id="copy" type="button">Copy</button>
+      <button id="save" class="save" type="button">Save design</button>
+    </div>
+  </header>
+  <p id="status" role="status">Drag a part to move it. Pull its yellow handles to resize it.</p>
+  <textarea id="design-text" aria-label="Design as text" readonly hidden></textarea>
+  <nav>
+    <div id="modes" class="tabs" role="group" aria-label="Arena screen"></div>
+    <div id="sizes" class="tabs" role="group" aria-label="Screen size"></div>
+  </nav>
+  <main>
+    <div id="stage" tabindex="0" aria-label="Cricket arena. Arrow keys move the selected part.">
+      <div id="scene" inert></div>
+      <div id="outline" hidden><i data-handle="right"></i><i data-handle="bottom"></i><i data-handle="corner"></i></div>
+    </div>
+    <section id="panel">
+      <label for="part">Part</label>
+      <select id="part"></select>
+      <div class="place">
+        <div class="pad" role="group" aria-label="Move the part">
+          <button type="button" class="up" data-move="0,-1" aria-label="Move up">↑</button>
+          <button type="button" class="left" data-move="-1,0" aria-label="Move left">←</button>
+          <button type="button" class="right" data-move="1,0" aria-label="Move right">→</button>
+          <button type="button" class="down" data-move="0,1" aria-label="Move down">↓</button>
+        </div>
+        <div id="sliders"></div>
+      </div>
+      <label class="check"><input id="hide" type="checkbox"> Hide this part</label>
+      <div id="colours"></div>
+      <fieldset>
+        <legend>Use my changes on</legend>
+        <label class="check"><input type="radio" name="scope" id="scope-all" checked> Every screen with this part</label>
+        <label class="check"><input type="radio" name="scope" id="scope-one"> Only the screen I see</label>
+      </fieldset>
+      <div class="resets">
+        <button id="reset-part" type="button">Reset this part</button>
+        <button id="reset-all" type="button">Reset everything</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="./editor.js"></script>
+</body>
+</html>
