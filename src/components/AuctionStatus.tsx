@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Zap } from 'lucide-react';
 import { AUCTION_RULES } from '../config/rulesConfig';
+import { DeckCardBack } from './DeckCardBack';
 import { ArenaMeter, ArenaPanel } from './ArenaPanels';
 
 const CONFIRM_MS = 4000;
@@ -117,3 +118,29 @@ export const AuctionActions: React.FC<{
     </div>
   );
 };
+
+/** The deck in the place of the player on sale, while a manager picks who comes up next. */
+export const AuctionPickDeck: React.FC<{
+  variant: React.ComponentProps<typeof DeckCardBack>['variant'];
+  isMyPick: boolean;
+  onPick: () => void;
+}> = ({ variant, isMyPick, onPick }) => (
+  <DeckCardBack
+    variant={variant}
+    subtitle={isMyPick ? 'YOUR TURN' : 'NEXT PLAYER'}
+    footerText={isMyPick ? 'PICK' : 'WAIT'}
+    stackDepth={false}
+    glow={isMyPick}
+    disabled={!isMyPick}
+    tooltip={isMyPick ? 'Pick a player to bid' : 'Wait for your turn'}
+    onClick={onPick}
+  />
+);
+
+export const AuctionPickButton: React.FC<{ onPick: () => void }> = ({ onPick }) => (
+  <div className="sb-auction-bid-actions" style={{ gridTemplateColumns: '1fr' }}>
+    <button type="button" onClick={onPick} className="sb-auction-bid-btn sb-auction-bid-go" style={{ whiteSpace: 'normal', lineHeight: 1.1 }}>
+      Pick a player to bid
+    </button>
+  </div>
+);

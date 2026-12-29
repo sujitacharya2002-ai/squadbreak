@@ -1,3 +1,4 @@
+import { AUCTION_RULES } from '../config/rulesConfig';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
 import { getSeriesRematchLabel } from '../utils/series';
@@ -93,7 +94,7 @@ import {
   prefetchAuctionMarketModal,
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
-import { AuctionActions, AuctionStatusPanel } from './AuctionStatus';
+import { AuctionActions, AuctionPickButton, AuctionPickDeck, AuctionStatusPanel } from './AuctionStatus';
 import { DeckCardBack } from './DeckCardBack';
 import { SquadRulesPage } from './SquadRulesPage';
 import { HotPlayerModal } from './HotPlayerModal';
@@ -341,7 +342,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showResultsModal, setShowResultsModal] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
-  const [marketModalOpen, setMarketModalOpen] = useState<boolean>(false);
+  /** Open to pick a player to bid on, or to buy one directly */
+  const [market, setMarket] = useState<'pick' | 'direct' | null>(null);
   const [marketInitialTab, setMarketInitialTab] = useState<'MARKET' | 'DISCARD'>('MARKET');
   const [marketInitialPosition, setMarketInitialPosition] = useState<'ALL' | Position>('ALL');
   const [marketPreselectAthleteId, setMarketPreselectAthleteId] = useState<string | null>(null);
@@ -395,10 +397,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const targetPoints = auctionState.config.winningPointsTarget || 0;
   const activeLot = auctionState.activeLot;
 
-  const isMyRegularTurn = false;
+  const isPicking = !isEnded && !activeLot;
+  const isMyRegularTurn = isPicking && !amLocked && auctionState.nominatorSeatIndex === sm.mySeatIndex;
 
   const canUsePositionDecks = !isEnded && !amLocked && !auctionState.myDirectPurchaseUsed;
   const canUsePowerCards = !isEnded;
+  useEffect(() => {
+    if (!isMyRegularTurn) setMarket((open) => (open === 'pick' ? null : open));
+  }, [isMyRegularTurn]);
 
   const regularTurnManagerName =
     room.seats.find((s) => s.seatIndex === auctionState.nominatorSeatIndex)?.displayName ??
@@ -552,7 +558,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   useEffect(() => {
     if (isEnded) {
       setShowResultsModal(true);
-      setMarketModalOpen(false);
+      setMarket(null);
       setHoveredSwapSlotKey(null);
     } else {
       setShowResultsModal(false);
@@ -563,7 +569,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   // Close market modal automatically when a live discard bidding round opens
   useEffect(() => {
     if (activeLot) {
-      setMarketModalOpen(false);
+      setMarket(null);
     }
   }, [activeLot?.lotId]);
 
@@ -897,6 +903,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       } else {
         statusLabel = 'OPEN';
       }
+    } else if (s.seatIndex === auctionState.nominatorSeatIndex) {
+      statusLabel = 'PICKING';
+      isActive = true;
     }
 
     return {
@@ -1040,14 +1049,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     (auctionState.deckCounts?.MID ?? 0) +
     (auctionState.deckCounts?.ATK ?? 0);
 
-  const handleOpenAuctionPickDeck = () => {
-    if (!canUsePositionDecks) return;
+  const openMarket = (kind: 'pick' | 'direct') => {
+    if (kind === 'pick' ? !isMyRegularTurn : !canUsePositionDecks) return;
     if (totalMarketDeckCount <= 0) return;
     playCardPlace(settings.soundEnabled);
     setMarketInitialTab('MARKET');
     setMarketInitialPosition('ALL');
     setMarketPreselectAthleteId(null);
-    setMarketModalOpen(true);
+    setMarket(kind);
   };
 
   const handleOpenSharedDiscard = (preselectAthleteId: string | null = null) => {
@@ -1056,7 +1065,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     setMarketInitialTab('DISCARD');
     setMarketInitialPosition('ALL');
     setMarketPreselectAthleteId(preselectAthleteId);
-    setMarketModalOpen(true);
+    setMarket('direct');
   };
 
   const handleNominatePlayer = (
@@ -1064,10 +1073,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     athleteId: string,
     openingBid?: number
   ) => {
-    if (!canUsePositionDecks) return;
+    if (!isMyRegularTurn) return;
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_NOMINATE_PLAYER', athleteId, openingBid });
-    setMarketModalOpen(false);
+    setMarket(null);
   };
 
   const handleDirectPurchase = (
@@ -1077,14 +1086,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     if (isEnded || amLocked || auctionState.myDirectPurchaseUsed) return;
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_DIRECT_PURCHASE', athleteId });
-    setMarketModalOpen(false);
+    setMarket(null);
   };
 
   const handleActivateTransferRoulette = () => {
     if (!transferRoulette || !transferRoulette.canActivate || rouletteActivating) return;
     playCardPlace(settings.soundEnabled);
     setRouletteActivating(true);
-    setMarketModalOpen(false);
+    setMarket(null);
     sendWs({ type: 'AUCTION_TRANSFER_ROULETTE_ACTIVATE' });
   };
 
@@ -1203,7 +1212,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             ? 'Finish the live bidding first'
             : `Wait for your turn (${totalMarketDeckCount} players left)`
         }
-        onClick={handleOpenAuctionPickDeck}
+        onClick={() => openMarket('pick')}
       />
     </div>
   );
@@ -1264,7 +1273,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       : `WON · ${lotWinnerName.toUpperCase()} SLOTTING`
                     : amLocked
                     ? 'SQUAD LOCKED'
-                    : 'OPENING NEXT LOT'}
+                    : isMyRegularTurn
+                    ? 'YOUR TURN · PICK A PLAYER'
+                    : `${regularTurnManagerName.toUpperCase()} IS PICKING`}
                 </span>
                 {isLiveBidding && (
                   <AuctionCountdownText
@@ -2017,7 +2028,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               const canStepUp = canPlaceBidNow && bidAmount + bidStep <= auctionState.myCoins;
               const canSubmitBid = canPlaceBidNow && bidAmount <= auctionState.myCoins;
               const note = !activeLot
-                ? { tone: '', text: 'NEXT PLAYER', hint: 'Opening next live lot…' }
+                ? { tone: '', text: `${regularTurnManagerName} PICKS`, hint: 'Next player soon' }
                 : isWaitingForMySlot
                 ? {
                     tone: 'is-won',
@@ -2040,18 +2051,18 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <div className="sb-auction-bidding-panel">
                   <div className="sb-auction-bidding-hdr">
                     <Gavel aria-hidden="true" />
-                    <span>LIVE BIDDING</span>
+                    <span>{isPicking ? 'PICK A PLAYER' : 'LIVE BIDDING'}</span>
                     {isLiveBidding && activeLot?.bidExtended && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 font-mono text-[10px] font-black text-amber-200 uppercase">
                         +5s EXT
                       </span>
                     )}
-                    {isLiveBidding && (
+                    {(isLiveBidding || (isPicking && Boolean(auctionState.pickExpiresAt))) && (
                       <span className="sb-auction-bidding-clock">
                         <Clock aria-hidden="true" />
                         <AuctionCountdownText
-                          expiresAt={activeLot?.bidTurnExpiresAt}
-                          active={isLiveBidding}
+                          expiresAt={activeLot ? activeLot.bidTurnExpiresAt : auctionState.pickExpiresAt}
+                          active={isLiveBidding || isPicking}
                           paused={Boolean(timerPaused)}
                           format="clock"
                           fallback="00:10"
@@ -2062,9 +2073,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </div>
                   <div className="sb-auction-bid-timer">
                     <AuctionTimerBar
-                      expiresAt={activeLot?.bidTurnExpiresAt}
-                      durationSec={bidDurationSec}
-                      active={isLiveBidding}
+                      expiresAt={activeLot ? activeLot.bidTurnExpiresAt : auctionState.pickExpiresAt}
+                      durationSec={isPicking ? AUCTION_RULES.pickSeconds : bidDurationSec}
+                      active={isLiveBidding || isPicking}
                       paused={Boolean(timerPaused)}
                     />
                   </div>
@@ -2079,12 +2090,10 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             disableInspect
                           />
                         ) : (
-                          <DeckCardBack
+                          <AuctionPickDeck
                             variant="HIDDEN"
-                            subtitle="NEXT PLAYER"
-                            footerText="WAIT"
-                            stackDepth={false}
-                            disabled
+                            isMyPick={isMyRegularTurn}
+                            onPick={() => openMarket('pick')}
                           />
                         )}
                       </div>
@@ -2152,7 +2161,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           ))}
                         </div>
 
-                        {note ? (
+                        {isMyRegularTurn ? (
+                          <AuctionPickButton onPick={() => openMarket('pick')} />
+                        ) : note ? (
                           <div role="status" className={`sb-auction-bid-note ${note.tone}`}>
                             <strong>{note.text}</strong>
                             {note.hint && <span>{note.hint}</span>}
@@ -2199,6 +2210,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         (activeLot.eligibleSeatIndices.length === 0 ||
                           activeLot.eligibleSeatIndices.includes(seat.seatIndex));
 
+                      const isPicker = isPicking && auctionState.nominatorSeatIndex === seat.seatIndex;
                       let statusText = 'WAIT';
                       let pillClass =
                         'border-[#2563EB]/40 bg-[#020B26]/85 text-[#E0F2FE]';
@@ -2208,8 +2220,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         statusText = 'LOCKED';
                         pillClass = 'border-[#F59E0B]/70 bg-[#3A2A06]/65 text-[#FEF3C7]';
                         statusTextClass = 'text-[#FDE047]';
-                      } else if (isWinnerSlotting) {
-                        statusText = `WON ${activeLot?.currentBid}C`;
+                      } else if (isPicker || isWinnerSlotting) {
+                        statusText = isPicker ? 'PICKING' : `WON ${activeLot?.currentBid}C`;
                         pillClass = 'border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]';
                         statusTextClass = 'text-[#FDE047]';
                       } else if (isLeader) {
@@ -2277,7 +2289,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     buyUsed={Boolean(auctionState.myDirectPurchaseUsed)}
                     locked={amLocked}
                     lockBlocked={isWaitingForMySlot ? 'Place your player' : isHighestBidder ? 'You lead a bid' : null}
-                    onBuy={handleOpenAuctionPickDeck}
+                    onBuy={() => openMarket('direct')}
                     onLock={
                       isLocalSolo
                         ? undefined
@@ -2294,7 +2306,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         </div>
 
         {/* POSITION POOL & OPEN DISCARD NOMINATION MODAL */}
-        {marketModalOpen && canUsePositionDecks && (
+        {(market === 'pick' ? isMyRegularTurn : market === 'direct' && canUsePositionDecks) && (
           <Suspense fallback={<PickerModalFallback label="Opening player pool" />}>
             <LazyAuctionMarketModal
               open
@@ -2307,13 +2319,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               myDirectPurchaseUsed={Boolean(auctionState.myDirectPurchaseUsed)}
               myPitchSlots={sm.myPitchSlots}
               specialCard={sm.specialCard}
-              isMyTurn={canUsePositionDecks}
-              directBuyOnly
+              isMyTurn={isMyRegularTurn}
+              directBuyOnly={market === 'direct'}
               unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
               unavailableNames={sm.unavailableNames ?? []}
               onNominatePlayer={handleNominatePlayer}
               onDirectPurchase={handleDirectPurchase}
-              onClose={() => setMarketModalOpen(false)}
+              onClose={() => setMarket(null)}
             />
           </Suspense>
         )}

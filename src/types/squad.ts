@@ -120,7 +120,10 @@ export interface SquadLot {
 export interface SquadAuction {
   myCoins: number;
   activeLot: SquadLot | null;
+  /** Whose turn it is to pick a player to bid on */
   nominatorSeatIndex: number;
+  /** When that turn runs out, while no player is up */
+  pickExpiresAt?: number | null;
   marketVersion: number;
   /** The full list was sent before, so marketListings is empty */
   marketUnchanged: boolean;

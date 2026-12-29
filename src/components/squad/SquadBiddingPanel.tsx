@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Clock, Gavel, Minus, Plus } from 'lucide-react';
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS } from '../../config/auctionConfig';
+import { AUCTION_RULES } from '../../config/rulesConfig';
 import type { SquadAuction, SquadMatch } from '../../types/squad';
 import { AuctionTimerBar, BidMinimum } from '../AuctionModeArena';
-import { DeckCardBack } from '../DeckCardBack';
+import { AuctionPickButton, AuctionPickDeck } from '../AuctionStatus';
 import { SquadCard, type SquadSport } from './squadSport';
 
 interface SquadBiddingPanelProps {
@@ -17,6 +18,7 @@ interface SquadBiddingPanelProps {
   isTeammate: boolean;
   onBid: (amount: number) => void;
   onPass: () => void;
+  onPick: () => void;
 }
 
 const BIDDER_TONES = {
@@ -38,6 +40,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   isTeammate,
   onBid,
   onPass,
+  onPick,
 }) => {
   const me = match.mySeatIndex;
   const coins = auction.myCoins;
@@ -63,8 +66,10 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   const isLocked = (seat: number) =>
     Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.squadLocked || auction.lockedSeats?.includes(seat));
 
+  const isPicking = !lot && match.status === 'PLAYING';
+  const isMyPick = isPicking && !isMyLocked && auction.nominatorSeatIndex === me;
   const note = !lot
-    ? { tone: '', text: 'NEXT PLAYER', hint: 'Opening live lot…' }
+    ? { tone: '', text: `${seatName(auction.nominatorSeatIndex)} PICKS`, hint: 'Next player soon' }
     : lot.phase === 'ASSIGN_SLOT'
     ? lot.winnerSeatIndex === me
       ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap the player to replace' }
@@ -79,7 +84,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
 
   const bidderStatus = (seat: number): [string, keyof typeof BIDDER_TONES] => {
     if (isLocked(seat)) return ['LOCKED', 'gold'];
-    if (!lot) return ['WAITING', 'wait'];
+    if (!lot) return seat === auction.nominatorSeatIndex ? ['PICKING', 'gold'] : ['WAIT', 'wait'];
     if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) return [`WON ${lot.currentBid}C`, 'gold'];
     if (lot.highestBidderSeat === seat) return [`LEADS ${lot.currentBid}C`, 'leads'];
     if (lot.passedSeatIndices.includes(seat)) return ['PASSED', 'passed'];
@@ -96,13 +101,13 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     <div className="sb-auction-bidding-panel">
       <div className="sb-auction-bidding-hdr">
         <Gavel aria-hidden="true" />
-        <span>LIVE BIDDING</span>
+        <span>{isPicking ? 'PICK A PLAYER' : 'LIVE BIDDING'}</span>
         {isLive && lot?.bidExtended && (
           <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 font-mono text-[10px] font-black text-amber-200 uppercase">
             +5s EXT
           </span>
         )}
-        {isLive && secondsLeft !== null && (
+        {(isLive || isPicking) && secondsLeft !== null && (
           <span className="sb-auction-bidding-clock">
             <Clock aria-hidden="true" />
             <span className={secondsLeft <= 3 ? 'text-rose-200 animate-pulse font-black' : ''}>
@@ -115,8 +120,8 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
         <div className="sb-auction-bid-timer">
           <AuctionTimerBar
             expiresAt={expiresAt}
-            durationSec={lot?.bidTurnDurationSec ?? AUCTION_BID_TURN_SECONDS}
-            active={Boolean(isLive)}
+            durationSec={isPicking ? AUCTION_RULES.pickSeconds : lot?.bidTurnDurationSec ?? AUCTION_BID_TURN_SECONDS}
+            active={isLive || isPicking}
           />
         </div>
       )}
@@ -127,7 +132,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
             {lot ? (
               <SquadCard sport={sport} player={lot.player} isTeammate={isTeammate} />
             ) : (
-              <DeckCardBack variant={sport.deckVariant} subtitle="NEXT PLAYER" footerText="WAIT" stackDepth={false} disabled />
+              <AuctionPickDeck variant={sport.deckVariant} isMyPick={isMyPick} onPick={onPick} />
             )}
           </div>
 
@@ -189,7 +194,9 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
               ))}
             </div>
 
-            {note ? (
+            {isMyPick ? (
+              <AuctionPickButton onPick={onPick} />
+            ) : note ? (
               <div role="status" className={`sb-auction-bid-note ${note.tone}`}>
                 <strong>{note.text}</strong>
                 {note.hint && <span>{note.hint}</span>}

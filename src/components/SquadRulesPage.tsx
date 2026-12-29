@@ -28,8 +28,8 @@ function auctionSteps(_targetPoints: number, teammateText: string, hasClock: boo
   return [
     {
       icon: <Gavel color="#FFD23F" />,
-      title: 'Shared live bidding',
-      text: `${hasClock ? `Each lot lasts ${AUCTION_BID_TURN_SECONDS}s (+5s on last-second bids). ` : ''}Players you win replace yours.`,
+      title: 'Pick a player to bid',
+      text: `Take turns to pick a player, then everyone bids${hasClock ? ` for ${AUCTION_BID_TURN_SECONDS}s` : ''}. Players you win replace yours.`,
     },
     {
       icon: <Zap color="#38BDF8" />,

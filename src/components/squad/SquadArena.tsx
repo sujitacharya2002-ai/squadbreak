@@ -114,7 +114,8 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const [legend, setLegend] = useState<SquadPlayer | null>(null);
   const [roulettePick, setRoulettePick] = useState<SquadPlayer | null>(null);
   const [rouletteMinimized, setRouletteMinimized] = useState(false);
-  const [marketOpen, setMarketOpen] = useState(false);
+  /** Open to pick a player to bid on, or to buy one directly */
+  const [market, setMarket] = useState<'pick' | 'direct' | null>(null);
   const [snatchOpen, setSnatchOpen] = useState(false);
   const [shieldOpen, setShieldOpen] = useState(false);
   const [powerFlipOpen, setPowerFlipOpen] = useState(false);
@@ -131,7 +132,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
 
   const act = useCallback((msg: SquadClientMessage) => onSendAction(msg), [onSendAction]);
 
-  const lotExpiresAt = lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : null;
+  const lotExpiresAt = lot?.phase === 'BIDDING' ? lot.bidTurnExpiresAt : (!lot && auction?.pickExpiresAt) || null;
   useEffect(() => {
     if (lotExpiresAt === null) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
@@ -199,6 +200,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
 
   const isLocked = Boolean(auction?.lockedSeats?.includes(me));
   const canDirectBuy = Boolean(auction) && !isEnded && !isLocked && !auction?.directPurchaseUsed;
+  const isMyPick = Boolean(auction) && !isEnded && !isLocked && !lot && auction?.nominatorSeatIndex === me;
+  const isPickingBid = market === 'pick';
+  const isMarketOpen = isPickingBid ? isMyPick : market === 'direct' && canDirectBuy;
+  useEffect(() => {
+    if (!isMyPick) setMarket((open) => (open === 'pick' ? null : open));
+  }, [isMyPick]);
   // A rival's Hot Rush or Snatch stops the match until they have placed their card
   const busySeat = mystery?.busySeatIndex ?? null;
   const isMyMysteryTurn =
@@ -221,7 +228,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       ? lot.winnerSeatIndex
       : lot.highestBidderSeat
     : auction
-    ? null
+    ? auction.nominatorSeatIndex
     : busySeat ?? match.activeSeatIndex;
   const turnName = match.seatSummaries.find((s) => s.seatIndex === turnSeat)?.displayName ?? 'Rival';
 
@@ -270,8 +277,14 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     onSendAction(msg);
   };
 
+  const nominate = (playerId: string) => {
+    setMarket(null);
+    playCardPlace(soundEnabled);
+    act({ type: 'SQUAD_NOMINATE', playerId });
+  };
+
   const directPurchase = (playerId: string) => {
-    setMarketOpen(false);
+    setMarket(null);
     playCardPlace(soundEnabled);
     act({ type: 'SQUAD_DIRECT_PURCHASE', playerId });
   };
@@ -287,7 +300,9 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       ? `${turnSeat === me ? 'YOU' : turnName} WON`
       : `LIVE BID · ${turnSeat === null ? 'NO BIDS YET' : turnSeat === me ? 'YOU LEAD' : `${turnName} LEADS`}`
     : auction
-    ? 'NEXT PLAYER'
+    ? isMyPick
+      ? 'YOUR TURN · PICK A PLAYER'
+      : `${turnName} IS PICKING`
     : mystery && busySeat !== null && busySeat !== me
     ? `${turnName} IS CHOOSING`
     : drawn
@@ -379,7 +394,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       lockBlocked={wonPlayer ? 'Place your player' : lot?.highestBidderSeat === me ? 'You lead a bid' : null}
       onBuy={() => {
         playCardDraw(soundEnabled);
-        setMarketOpen(true);
+        setMarket('direct');
       }}
       onLock={() => {
         playCardPlace(soundEnabled);
@@ -945,16 +960,21 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                     playCardDiscard(soundEnabled);
                     act({ type: 'SQUAD_PASS' });
                   }}
+                  onPick={() => {
+                    playCardDraw(soundEnabled);
+                    setMarket('pick');
+                  }}
                 />
               <div className="sb-auction-whistle h-full min-h-0 min-w-0">{buzzer}</div>
             </aside>
           )}
         </div>
 
-        {marketOpen && canDirectBuy && auction && (
+        {isMarketOpen && auction && (
           <SquadPlayerPicker
             sport={sport}
-            title="Direct buy: 1 per match"
+            key={market}
+            title={isPickingBid ? 'Pick a player to bid' : 'Direct buy: 1 per match'}
             hasTeammates
             headerRight={
               <span className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#EAB308]/75 bg-[#0A225A] font-mono text-sm font-extrabold text-[#FDE047] tabular-nums">
@@ -967,8 +987,8 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 id: 'market',
                 label: 'Players',
                 empty: 'No players are left.',
-                items: auction.marketListings.flatMap(({ player }) => {
-                  const price = auction.directPurchasePrices[player.rarity];
+                items: auction.marketListings.flatMap(({ player, minPrice }) => {
+                  const price = isPickingBid ? minPrice : auction.directPurchasePrices[player.rarity];
                   if (player.is_legend || price === null || player.player_id === lot?.player.player_id) return [];
                   const hasPlace = rules.slotIds.some(
                     (slotId) => rules.place(match.mySlots, player, slotId).ok
@@ -986,10 +1006,14 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 }),
               },
             ]}
-            hint="They replace your weakest player in that position"
-            confirmLabel={(item) => `Buy (${item.price} coins)`}
-            onConfirm={(item) => directPurchase(item.player.player_id)}
-            onClose={() => setMarketOpen(false)}
+            hint={
+              isPickingBid
+                ? 'You make the first bid, then everyone can bid'
+                : 'They replace your weakest player in that position'
+            }
+            confirmLabel={(item) => `${isPickingBid ? 'Start bid' : 'Buy'} (${item.price} coins)`}
+            onConfirm={(item) => (isPickingBid ? nominate : directPurchase)(item.player.player_id)}
+            onClose={() => setMarket(null)}
           />
         )}
 

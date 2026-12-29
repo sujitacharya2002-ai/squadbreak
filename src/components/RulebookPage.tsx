@@ -53,8 +53,8 @@ const MODES: Record<
     rules: [
       {
         icon: <Gavel color={YELLOW} />,
-        title: 'Bid live',
-        text: `Everyone bids at once on each player for ${AUCTION_BID_TURN_SECONDS} seconds. Raise by ${AUCTION_BID_INCREMENT} coins or more.`,
+        title: 'Pick a player to bid',
+        text: `Managers take turns to pick a player. Then everyone bids for ${AUCTION_BID_TURN_SECONDS} seconds, ${AUCTION_BID_INCREMENT} coins or more each time.`,
       },
       {
         icon: <Zap color={BLUE} />,

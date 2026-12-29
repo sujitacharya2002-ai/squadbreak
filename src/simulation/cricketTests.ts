@@ -321,7 +321,7 @@ function testOverseasLimit() {
   assert.ok(legends.length > 0 && legends.every((l) => l.nationality === 'India'), 'Trades keep the limit too');
 }
 
-/** Managers with coins who never buy: every player comes up once, then the auction ends. */
+/** Managers with coins who never pick or buy: every player comes up once, then the auction ends. */
 function testAuctionEndsWhenNobodyBuys() {
   const mgr = new MultiplayerRoomManager(() => {}, () => {});
   const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: 'INTERNATIONAL', cricketModeId: 'mode-auction' });
@@ -333,7 +333,9 @@ function testAuctionEndsWhenNobodyBuys() {
   const seen = new Set<string>();
   while (live().status === 'PLAYING') {
     const { match } = live();
-    assert.ok(match?.kind === 'soccer' && match.auctionData?.activeLot);
+    assert.ok(match?.kind === 'soccer' && match.auctionData);
+    mgr['openRandomAuctionLot'](live(), match);
+    assert.ok(match.auctionData.activeLot);
     const lot = match.auctionData.activeLot;
     assert.ok(!seen.has(lot.player.athleteId), `${lot.player.name} came up twice`);
     seen.add(lot.player.athleteId);
@@ -358,14 +360,14 @@ function testAuctionLock() {
   const auc = match.auctionData!;
   const send = (seat: number, message: Parameters<typeof mgr.handleWsMessage>[2]) =>
     mgr.handleWsMessage(room.code, seat, message);
-  let lot = auc.activeLot!;
-  while (!lot.eligibleSeatIndices.includes(0)) {
-    assert.equal(send(1, { type: 'AUCTION_PASS_BID' }), null);
-    lot = auc.activeLot!;
-  }
+  const wanted = mgr['getPlayersToPick'](live, match, 0)[0];
+  assert.ok(send(1, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: wanted.athleteId }), 'The first manager picks first');
+  assert.equal(send(0, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: wanted.athleteId }), null);
+  const lot = auc.activeLot!;
+  assert.equal(lot.player, wanted);
+  assert.equal(lot.highestBidderSeat, 0);
   const { pitchSlots } = match.seatMatches[0];
   const before = { ...pitchSlots };
-  assert.equal(send(0, { type: 'AUCTION_PLACE_BID', amount: lot.basePrice }), null);
   if (lot.phase === 'BIDDING' && auc.activeLot === lot) {
     assert.ok(send(0, { type: 'AUCTION_LOCK_SQUAD' }), 'Not while leading the bidding');
     send(1, { type: 'AUCTION_PASS_BID' });
@@ -382,6 +384,7 @@ function testAuctionLock() {
   assert.equal(changed.length, 1);
   assert.equal(pitchSlots[changed[0]], lot.player);
   assert.ok(auc.auctionDecks[lot.player.position].includes(before[changed[0]]!), 'The replaced player can be sold again');
+  assert.equal(auc.nominatorSeatIndex, 1, 'The next manager picks');
   assert.equal(send(0, { type: 'AUCTION_LOCK_SQUAD' }), null);
   assert.ok(send(0, { type: 'AUCTION_PLACE_BID', amount: 500 }), 'A locked manager cannot bid');
   assert.equal(live.status, 'PLAYING');

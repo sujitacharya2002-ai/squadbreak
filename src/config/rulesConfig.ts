@@ -95,6 +95,9 @@ export const AUCTION_RULES = {
   bidExtensionSeconds: 5,
   /** Players still sold to the bots once every person has locked their squad. */
   lastLots: 5,
+  /** Time to pick the next player to bid on. After that, a random one comes up. */
+  pickSeconds: 20,
+  botPickMs: 1400,
   /** Time to choose who makes room for a player you won. After that, the weakest one does. */
   placeSeconds: 15,
 } as const;

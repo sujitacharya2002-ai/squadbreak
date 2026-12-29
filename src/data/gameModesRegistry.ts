@@ -634,7 +634,7 @@ export const AUCTION_MODE_DEF: GameModeDefinition = {
   difficultyNumeric: 9.0,
   shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Random Squad · ${AUCTION_RULES.bidTurnSeconds}s Live Bids (+${AUCTION_RULES.bidExtensionSeconds}s Ext) · ${AUCTION_RULES.minHotTeammates}+ Hot Teammates (-${AUCTION_RULES.missingTeammatesPenalty}P if <${AUCTION_RULES.minHotTeammates})`,
   winningConditionSummary:
-    `Start with ${AUCTION_RULES.startingCoins.toLocaleString()} coins (or custom budget), a random squad, and one Hot Player. Bid live (${AUCTION_RULES.bidTurnSeconds}s, +${AUCTION_RULES.bidExtensionSeconds}s extension on last-second bids), use 1 Direct Purchase and competition power cards, and lock your squad when you are done. Collect ${AUCTION_RULES.minHotTeammates}+ Hot Teammates or take a -${AUCTION_RULES.missingTeammatesPenalty}P penalty. Highest final score wins (tiebreakers: Hot Teammates, then remaining coins, then shared rank).`,
+    `Start with ${AUCTION_RULES.startingCoins.toLocaleString()} coins (or custom budget), a random squad, and one Hot Player. Take turns to pick a player, then everyone bids live (${AUCTION_RULES.bidTurnSeconds}s, +${AUCTION_RULES.bidExtensionSeconds}s extension on last-second bids), use 1 Direct Purchase and competition power cards, and lock your squad when you are done. Collect ${AUCTION_RULES.minHotTeammates}+ Hot Teammates or take a -${AUCTION_RULES.missingTeammatesPenalty}P penalty. Highest final score wins (tiebreakers: Hot Teammates, then remaining coins, then shared rank).`,
   ko100Summary: `Highest final score when all squads lock (Card points + active power bonuses − ${AUCTION_RULES.missingTeammatesPenalty}P if <${AUCTION_RULES.minHotTeammates} Hot Teammates)`,
   objectives: [
     {

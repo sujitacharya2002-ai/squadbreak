@@ -182,7 +182,10 @@ export interface AuctionMatchSnapshotState {
   config: AuctionModeConfig;
   activeLot: AuctionActiveLot | null;
   deckCounts: Record<Position, number>;
+  /** Whose turn it is to pick a player to bid on */
   nominatorSeatIndex: number;
+  /** When that turn runs out, while no player is up */
+  pickExpiresAt?: number | null;
   remainingDeckCount: number;
   retiredCount: number;
   /** Full pool. Empty when `marketUnchanged` is set; clients reuse the cached list. */
