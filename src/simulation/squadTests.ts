@@ -561,7 +561,16 @@ function testFullMatch(kind: Kind, mode: SquadMode, managers: number, guestLeave
     mock.timers.tick(STEP_MS);
   }
   if (mode === 'AUCTION') {
-    assert.equal(live().finishReason, 'All squads locked!');
+    // Without a lock, the auction also ends when nobody can buy any player who is left
+    const { finishReason, deck, seatStates } = live();
+    const open = Object.values(seatStates).filter((s) => !s.squadLocked);
+    const isAnyoneBuyable = deck.some(
+      (p) => !p.is_legend && open.some((s) => s.coins >= AUCTION_RULES.rarityPrices[p.rarity as 'GOLD'])
+    );
+    assert.ok(
+      finishReason === 'All squads locked!' || (finishReason === 'Auction market exhausted.' && !isAnyoneBuyable),
+      `${finishReason}`
+    );
   }
   const end = mgr.getSnapshotForSeat(code, 0)!;
   const { finishReason, turnNumber, winnerSeatIndex } = live();
