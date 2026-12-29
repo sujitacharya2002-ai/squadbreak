@@ -524,7 +524,10 @@ export function handleSquadTriviaAction(
     if (!DIFFICULTIES.includes(msg.difficulty)) return 'Invalid trivia difficulty.';
     const level = getAvailability(match)[msg.difficulty];
     if (!level.available) return level.reason ?? 'This level is unavailable right now.';
-    const question = pickQuestionFor(match.kind, msg.difficulty, new Set(trv.usedQuestionIds));
+    // A long match can use up a level: its questions then come round again, so that play never stops
+    const question =
+      pickQuestionFor(match.kind, msg.difficulty, new Set(trv.usedQuestionIds)) ??
+      pickQuestionFor(match.kind, msg.difficulty, new Set(trv.usedQuestionIds.slice(-1)));
     if (!question) return 'No questions are left at this level.';
     trv.usedQuestionIds.push(question.id);
     startQuestion(trv, question, null);
