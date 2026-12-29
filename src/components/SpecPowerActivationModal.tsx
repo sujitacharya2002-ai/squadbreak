@@ -14,7 +14,6 @@ import type { FormationSpec, LeagueName, PlayerCard, Position } from '../data/gd
 import type { GameModeDefinition } from '../data/gameModesRegistry';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import { fitsOverseasLimit } from '../data/cricketMatch';
-import { legendFitsTradeGroup } from '../engine/cricketPowerCards';
 import {
   getAllEligibleLegendsForPool,
   shouldRestrictLegendsToSelectedLeagueForPower,
@@ -155,13 +154,12 @@ export const SpecPowerActivationModal: React.FC<SpecPowerActivationModalProps> =
     return out;
   }, [unusedGroups]);
 
-  /** Same position, the same country or team where the card asks for that, and room for an overseas player. */
+  /** Same position, and room for an overseas player. */
   const canTrade = useCallback(
     (entry: FlattenedEligibleEntry, legend: PlayerCard) =>
       entry.card.position === legend.position &&
-      legendFitsTradeGroup(powerId, entry.groupKey, legend) &&
       fitsOverseasLimit(pitchCards, entry.card, legend),
-    [powerId, pitchCards]
+    [pitchCards]
   );
 
   const eligiblePositionsSet = useMemo(() => {

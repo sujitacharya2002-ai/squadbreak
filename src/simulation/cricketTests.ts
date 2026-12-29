@@ -136,8 +136,8 @@ function testPowerCards() {
       titles(ipl.allowedPowerCards),
       'Countryman, Clubside, Gold Duck, Eliteman, Century, Hat-Trick, All-Round Attack, Stumping'
     );
-    assert.equal(international.maxDirectBonus, 60);
-    assert.equal(ipl.maxDirectBonus, 40);
+    assert.equal(international.maxDirectBonus, 35);
+    assert.equal(ipl.maxDirectBonus, 25);
   }
 
   for (const league of ['International', 'IPL'] as const) {
@@ -162,9 +162,9 @@ function testPowerCards() {
     const plain = plainSquad(league);
     const bonuses: [PowerCardId, number, Position[]][] = [
       ['ELITEMAN', 5, ['DEF', 'MID', 'ATK']],
-      ['CENTURY', 10, ['DEF', 'DEF']],
-      ['HAT_TRICK', 10, ['ATK', 'ATK']],
-      ['ALL_ROUND_ATTACK', 10, ['MID', 'MID']],
+      ['CENTURY', 5, ['DEF', 'DEF']],
+      ['HAT_TRICK', 5, ['ATK', 'ATK']],
+      ['ALL_ROUND_ATTACK', 5, ['MID', 'MID']],
       ['STUMPING', 5, ['GK']],
     ];
     for (const [id, points, positions] of bonuses) {
@@ -191,13 +191,29 @@ function testPowerCards() {
       best = elite(best, 'DEF', 1, 'England');
       best = elite(best, 'ATK', 0, 'South Africa');
       best = elite(best, 'ATK', 1, 'Afghanistan');
-      for (const [slot, country] of [['DEF-2', 'Pakistan'], ['DEF-3', 'New Zealand'], ['ATK-2', 'West Indies']] as const) {
+      for (const [slot, country] of [['DEF-2', 'Pakistan'], ['DEF-3', 'New Zealand'], ['ATK-2', 'West Indies'], ['ATK-3', 'Sri Lanka']] as const) {
         best = { ...best, [slot]: find(league, slot.split('-')[0] as Position, best, (p) => p.country === country) };
       }
     } else {
       best = elite(elite(elite(best, 'DEF', 1), 'ATK', 0), 'ATK', 1);
     }
     assert.equal(score(best).directBonusPoints, mode.maxDirectBonus);
+
+    if (league === 'International') {
+      // World XI turns on at the eighth country, not the seventh
+      let squad: Slots = {};
+      const seen = new Set<string>();
+      for (const [slot, card] of Object.entries(best)) {
+        if (seen.size === 7 || !card || seen.has(card.nationality)) continue;
+        seen.add(card.nationality);
+        squad = { ...squad, [slot]: card };
+      }
+      assert.equal(score(squad).powerEvals.WORLD_XI.status, 'RESTRICTED');
+      const [slot, eighth] = Object.entries(best).find(([, card]) => card && !seen.has(card.nationality))!;
+      const world = score({ ...squad, [slot]: eighth }).powerEvals.WORLD_XI;
+      assert.equal(world.status, 'ACTIVE');
+      assert.equal(world.effectiveBonusPoints, 10);
+    }
 
     // Trade cards: only the qualifying players, only the right Legends, once
     const trades: [PowerCardId, Slots][] = [];
@@ -226,7 +242,6 @@ function testPowerCards() {
     for (const [id, squad] of trades) {
       const ev = score(squad).powerEvals[id];
       assert.equal(ev.status, 'READY', id);
-      const belongs = (l: PlayerCard) => l.nationality === country;
       const group = ev.tradeGroups[0];
       const legends = (key: string, card: PlayerCard) =>
         getMatchingLegendsForReplacement(id, key, card, league, Object.values(squad).filter((c) => c !== null), {
@@ -235,21 +250,17 @@ function testPowerCards() {
       const { slotKey, card } = group.entries.find((entry) => legends(group.groupKey, entry.card).length > 0)!;
       const options = legends(group.groupKey, card);
       assert.ok(options.every((l) => l.league === league && getCricketPlayer(l)?.tier === 'LEGEND'));
-      if (id === 'COUNTRYMAN') assert.ok(options.every((l) => belongs(l)), `${id} offered another country`);
-      else assert.ok(new Set(options.map((l) => l.club)).size > 1);
+      assert.ok(options.some((l) => l.nationality !== country), `${id} takes a Legend from any country`);
 
       const trade = (slot: string, legend: PlayerCard, slots = squad, powers = createInitialMatchPowerState()) =>
         executeLegendaryTradePower(id, group.groupKey, slot, legend, mode, league, slots, CRICKET_XI, null, powers, 1);
       const outsider = Object.keys(squad).find((key) => !group.entries.some((entry) => entry.slotKey === key))!;
       const anyLegend = CRICKET_MATCH_LEGENDS[league].find((l) => l.position === squad[outsider]!.position)!;
       assert.equal(trade(outsider, anyLegend).ok, false, 'Only a qualifying player can leave');
-      if (id === 'COUNTRYMAN') {
-        const foreign = CRICKET_MATCH_LEGENDS[league].find((l) => l.position === card.position && !belongs(l))!;
-        assert.equal(trade(slotKey, foreign).ok, false, 'The Legend must be from the same country');
-      }
-      const done = trade(slotKey, options[0]);
+      const picked = (id === 'COUNTRYMAN' && options.find((l) => l.nationality !== country)) || options[0];
+      const done = trade(slotKey, picked);
       assert.ok(done.ok, done.error);
-      assert.equal(done.nextPitchSlots[slotKey]?.athleteId, options[0].athleteId);
+      assert.equal(done.nextPitchSlots[slotKey]?.athleteId, picked.athleteId);
       const after = id === 'COUNTRYMAN' ? 'RESTRICTED' : 'USED';
       assert.equal(score(done.nextPitchSlots, done.nextPowerState).powerEvals[id].status, after);
       assert.equal(score(squad, done.nextPowerState).powerEvals[id].status, after, 'Once per match or country');

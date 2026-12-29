@@ -51,7 +51,7 @@ import {
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
 import { playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, getRowCounts, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
+import { CRICKET_CARD_SCALE, getFormationVisualRows, getRowCounts, useFormationCardSize, usesFourLines } from '../hooks/useAdaptiveArena';
 import { useFormationDraw, useSquadReveal } from '../hooks/useMatchOpening';
 import { GameViewport } from './GameViewport';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
@@ -184,6 +184,7 @@ export const TriviaModeArena: React.FC<TriviaModeArenaProps> = ({
 
   const pitchContainerRef = useRef<HTMLDivElement | null>(null);
   const pitchCardSize = useFormationCardSize(pitchContainerRef, {
+    cardScale: cricket ? CRICKET_CARD_SCALE : 1,
     rowCounts: formationRowCounts,
     reservedLeft: 12,
     reservedRight: 12,

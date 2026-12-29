@@ -66,10 +66,3 @@ export function describeCricketNeed(id: CricketPowerCardId, league: string): str
   const { count, from, text } = CRICKET_POWER_CARDS[id].need;
   return `${count} ${from === 'SAME_COUNTRY' && league === CRICKET_LEAGUE_NAMES.IPL ? 'overseas ' : ''}${text}`;
 }
-
-/** Countryman gives a Legend from the country that qualified. Clubside and Gold Duck give any Legend. */
-export function legendFitsTradeGroup(powerId: string, groupKey: string, legend: PlayerCard): boolean {
-  if (!isCricketPowerCardId(powerId)) return true;
-  if (CRICKET_POWER_CARDS[powerId].need.from !== 'SAME_COUNTRY') return true;
-  return normalizeNationalityKey(legend.nationality) === groupKey;
-}

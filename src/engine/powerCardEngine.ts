@@ -24,7 +24,7 @@ import {
   evaluateSquadMetrics,
   type SquadMetrics,
 } from './objectiveValidators.ts';
-import { describeCricketNeed, getCricketPowerProgress, legendFitsTradeGroup } from './cricketPowerCards.ts';
+import { describeCricketNeed, getCricketPowerProgress } from './cricketPowerCards.ts';
 import { getActiveTestingConfig, getTemporaryMatchOverrides } from '../config/testingConfig.ts';
 
 export type PowerRuntimeStatus =
@@ -304,9 +304,7 @@ export function getMatchingLegendsForReplacement(
     case 'COUNTRYMAN':
     case 'FRANCHISE':
     case 'GOLD_DUCK':
-      return samePos.filter(
-        (leg) => legendFitsTradeGroup(powerId, groupKey, leg) && fitsOverseasLimit(pitchCards, replacedCard, leg)
-      );
+      return samePos.filter((leg) => fitsOverseasLimit(pitchCards, replacedCard, leg));
     default:
       return [];
   }

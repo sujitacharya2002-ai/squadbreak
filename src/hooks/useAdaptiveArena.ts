@@ -30,6 +30,9 @@ const CRICKET_ROWS: FormationVisualRow[] = [
   cricketLine('LOWER', 'Lower order', '#5EEAD4', [['ATK', 0], ['ATK', 1], ['ATK', 2], ['ATK', 3]]),
 ];
 
+/** In a match, cricket's cards are 10% bigger than the size worked out for the pitch. */
+export const CRICKET_CARD_SCALE = 1.1;
+
 /** Players per line, for working out the card size. Cricket's three lines use the size soccer gets with four. */
 export const getRowCounts = (rows: FormationVisualRow[]): number[] =>
   rows === CRICKET_ROWS ? [1, 4, 2, 4] : rows.map((row) => row.indices.length);
@@ -215,6 +218,8 @@ export interface FormationSizingConfig {
   interlock?: boolean;
   /** Width taken by the zone names beside interlocking lines */
   sideTab?: number;
+  /** Makes the cards this many times bigger, for lines that have room to spare */
+  cardScale?: number;
 }
 
 /** How much of the pitch width a line of 1, 2, 3, 4 or 5 players spreads across */
@@ -287,6 +292,7 @@ export function useFormationCardSize(
     maxCardWidth = 140,
     interlock = false,
     sideTab = 0,
+    cardScale = 1,
   } = config;
 
   const [box, setBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -362,7 +368,7 @@ export function useFormationCardSize(
       : Math.min(maxWByWidth, maxWByHeight, dynamicMaxCap);
     // Never force cards wider than the measured pitch: a min-width floor above
     // available space is what makes slots overlap on short landscape phones.
-    const fittedWidth = Math.max(1, Math.floor(rawWidth));
+    const fittedWidth = Math.max(1, Math.round(Math.floor(rawWidth) * cardScale));
     const cardWidth =
       fittedWidth < minCardWidth ? fittedWidth : Math.max(minCardWidth, fittedWidth);
     const cardHeight = Math.round(cardWidth / cardAspectRatio);
@@ -391,5 +397,6 @@ export function useFormationCardSize(
     maxCardWidth,
     interlock,
     sideTab,
+    cardScale,
   ]);
 }

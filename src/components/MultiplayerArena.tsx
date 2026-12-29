@@ -80,6 +80,7 @@ import { getManagerRank, recordCareerMatch } from '../utils/careerProfile';
 import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgression';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
 import {
+  CRICKET_CARD_SCALE,
   getFormationVisualRows,
   getRowCounts,
   useFormationCardSize,
@@ -413,6 +414,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   );
 
   const soccerPitchCardMetrics = useFormationCardSize(soccerPitchStageRef, {
+    cardScale: cricket ? CRICKET_CARD_SCALE : 1,
     rowCounts: soccerFormationRowCounts,
     cardAspectRatio: 5 / 7,
     reservedLeft: 12,

@@ -211,7 +211,7 @@ export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPow
     title: 'Century',
     category: 'BONUS',
     need: { count: 2, tier: 'ELITE', role: 'BAT', text: 'Elite batsmen' },
-    bonusPoints: 10,
+    bonusPoints: 5,
     accentColor: '#FB923C',
   },
   HAT_TRICK: {
@@ -219,7 +219,7 @@ export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPow
     title: 'Hat-Trick',
     category: 'BONUS',
     need: { count: 2, tier: 'ELITE', role: 'BOWL', text: 'Elite bowlers' },
-    bonusPoints: 10,
+    bonusPoints: 5,
     accentColor: '#FB7185',
   },
   ALL_ROUND_ATTACK: {
@@ -227,15 +227,15 @@ export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPow
     title: 'All-Round Attack',
     category: 'BONUS',
     need: { count: 2, tier: 'ELITE', role: 'ALL', text: 'Elite all-rounders' },
-    bonusPoints: 10,
+    bonusPoints: 5,
     accentColor: '#34D399',
   },
   WORLD_XI: {
     id: 'WORLD_XI',
     title: 'World XI',
     category: 'BONUS',
-    need: { count: 7, from: 'DIFFERENT_COUNTRIES', text: 'players from different countries' },
-    bonusPoints: 20,
+    need: { count: 8, from: 'DIFFERENT_COUNTRIES', text: 'players from different countries' },
+    bonusPoints: 10,
     accentColor: '#22D3EE',
   },
   STUMPING: {

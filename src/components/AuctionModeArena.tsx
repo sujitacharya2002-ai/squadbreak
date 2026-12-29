@@ -66,7 +66,7 @@ import {
   toggleBrowserFullscreen,
 } from '../utils/gameSettings';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
-import { getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
+import { CRICKET_CARD_SCALE, getFormationVisualRows, getRowCounts, useFormationCardSize } from '../hooks/useAdaptiveArena';
 import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
 import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
@@ -630,6 +630,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   );
 
   const pitchCardMetrics = useFormationCardSize(pitchStageRef, {
+    cardScale: cricket ? CRICKET_CARD_SCALE : 1,
     rowCounts: formationRowCounts,
     cardAspectRatio: 5 / 7,
     reservedLeft: 12,
