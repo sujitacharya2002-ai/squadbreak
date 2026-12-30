@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Star, Timer, Trophy, X, Zap } from 'lucide-react';
+import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Lock, Star, Timer, Trophy, X, Zap } from 'lucide-react';
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
@@ -47,14 +47,14 @@ const MODES: Record<
 > = {
   auction: {
     title: 'Auction Mode',
-    goal: 'Bid coins to build your eleven.',
+    goal: 'Spend your coins on the best squad.',
     art: modeAuctionPhoto,
     icon: <Gavel color={YELLOW} />,
     rules: [
       {
         icon: <Gavel color={YELLOW} />,
         title: 'Pick a player',
-        text: 'On your turn, put any player up. You open at the minimum bid.',
+        text: 'You start with a random squad. On your turn, put any player up at the minimum bid.',
       },
       {
         icon: <Zap color={BLUE} />,
@@ -68,18 +68,18 @@ const MODES: Record<
       },
       {
         icon: <Coins color={RED} />,
-        title: 'Watch your coins',
-        text: 'If you run out before you can win, you are out of the match.',
+        title: 'Two extras, once each',
+        text: 'Direct Buy skips the bidding. Transfer Roulette shows 3 random players for 200 coins.',
       },
       {
         icon: <Star color={PURPLE} />,
         title: `Collect ${TEAMMATES} teammates`,
-        text: 'They must play for the same club as the Hot Player.',
+        text: `They play for the Hot Player’s club. With fewer, you lose ${AUCTION.missingTeammatesPenalty} points.`,
       },
       {
-        icon: <WhistleIcon color={GREEN} />,
-        title: 'Blow the final whistle',
-        text: `You need ${AUCTION.winningPointsTarget} points and ${TEAMMATES} teammates to win.`,
+        icon: <Lock color={GREEN} />,
+        title: 'Lock your squad',
+        text: 'Do it when you are happy with it. Once everyone has locked, the highest score wins.',
       },
     ],
   },
@@ -162,7 +162,10 @@ const MODES: Record<
 };
 
 function scoreRows(mode: RulebookMode) {
-  const scoring = mode === 'auction' ? AUCTION : mode === 'trivia' ? TRIVIA : MYSTERY;
+  if (mode === 'auction') {
+    return [{ value: `-${AUCTION.missingTeammatesPenalty}`, label: `Fewer than ${TEAMMATES} teammates`, color: RED }];
+  }
+  const scoring = mode === 'trivia' ? TRIVIA : MYSTERY;
   return [
     { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
     { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },

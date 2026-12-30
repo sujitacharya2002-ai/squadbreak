@@ -25,7 +25,7 @@ const MODES: Record<TutorialMode, { name: string; text: string; photo: string }>
   mystery: { name: 'Mystery Mode', text: 'Draw cards, find the Hot Player, use Snatch', photo: modeMysteryPhoto },
   auction: { name: 'Auction Mode', text: 'Bid for players, use Transfer Roulette', photo: modeAuctionPhoto },
 };
-const CALLER_BONUS = { mystery: MODE_SCORING_RULES.MYSTERY.callerBonus, auction: MODE_SCORING_RULES.AUCTION.callerBonus };
+const CALLER_BONUS = { mystery: MODE_SCORING_RULES.MYSTERY.callerBonus, auction: 0 };
 
 const doNothing = () => {};
 
@@ -233,10 +233,12 @@ export const TutorialPage: React.FC<TutorialPageProps> = ({
             <dt>Squad</dt>
             <dd>{result.points}</dd>
           </div>
-          <div>
-            <dt>Whistle</dt>
-            <dd>+{bonus}</dd>
-          </div>
+          {bonus > 0 && (
+            <div>
+              <dt>Whistle</dt>
+              <dd>+{bonus}</dd>
+            </div>
+          )}
           <div>
             <dt>Total</dt>
             <dd className="tut-total">{result.points + bonus}</dd>

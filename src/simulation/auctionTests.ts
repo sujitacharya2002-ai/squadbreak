@@ -93,7 +93,6 @@ function runAllAuctionTests() {
       const m0 = getSoccerMatch(mgr, code, 0);
       assert.ok(m0.auctionState, 'Auction snapshot must exist');
       assert.equal(m0.auctionState.config.startingCoins, 1500, 'Default starting coins must be 1500');
-      assert.equal(m0.auctionState.config.winningPointsTarget, 85, 'Winning points target must be 85');
       assert.equal(m0.auctionState.config.rarityPrices.BRONZE, 25);
       assert.equal(m0.auctionState.config.rarityPrices.SILVER, 50);
       assert.equal(m0.auctionState.config.rarityPrices.GOLD, 100);
@@ -902,8 +901,8 @@ function runAllAuctionTests() {
       assert.equal(roomAfterB.status, 'PLAYING', 'Match MUST continue with surviving managers A & C');
       const m0AfterB = getSoccerMatch(mgr, code, 0);
       assert.ok(
-        m0AfterB.auctionState!.eliminatedSeats?.includes(1),
-        `Expected Seat 1 (PlayerB) to be eliminated, got ${JSON.stringify(m0AfterB.auctionState!.eliminatedSeats)}`
+        m0AfterB.auctionState!.lockedSeats?.includes(1),
+        `Expected Seat 1 (PlayerB) to be eliminated, got ${JSON.stringify(m0AfterB.auctionState!.lockedSeats)}`
       );
       assert.equal(m0AfterB.auctionState!.nominatorSeatIndex, 2, 'Regular turn must skip eliminated B and land on C');
 
@@ -966,8 +965,8 @@ function runAllAuctionTests() {
       assert.ok(finalSnap.match && finalSnap.match.kind === 'soccer');
       assert.equal(finalSnap.match.winnerSeat, 0, 'Surviving manager PlayerA (Seat 0) must win');
       assert.equal(finalSnap.match.finishReason, 'Last Manager Standing');
-      assert.ok(finalSnap.match.auctionState?.eliminatedSeats?.includes(1));
-      assert.ok(finalSnap.match.auctionState?.eliminatedSeats?.includes(2));
+      assert.ok(finalSnap.match.auctionState?.lockedSeats?.includes(1));
+      assert.ok(finalSnap.match.auctionState?.lockedSeats?.includes(2));
 
       console.log('✓ Test 6 passed: Bankruptcy elimination knocks out broke managers & Last Manager Standing wins!');
     }

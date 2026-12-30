@@ -15,6 +15,8 @@ import {
 } from '../data/cricketMatch.ts';
 import { CRICKET_IPL_PLAYERS, CRICKET_LEGENDS, CRICKET_NATIONAL_PLAYERS } from '../data/cricketPlayers.ts';
 import type { PlayerCard, Position } from '../data/gddData.ts';
+import { isLegendCard } from '../data/playerMetadata.ts';
+import type { ClientWsMessage } from '../types/multiplayer.ts';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry.ts';
 import {
@@ -322,22 +324,81 @@ function testOverseasLimit() {
 }
 
 /** Managers with coins who never buy: the auction still ends, after a warning. */
-function testAuctionEndsWhenNobodyBuys() {
+/** Two people and two bots play an auction until every squad is locked. The guest may leave right away. */
+function testAuctionLock(sport: 'soccer' | 'cricket', guestLeaves: boolean) {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   const mgr = new MultiplayerRoomManager(() => {}, () => {});
-  const { room } = mgr.createRoom({ displayName: 'Host', sport: 'cricket', cricketLeague: 'INTERNATIONAL', cricketModeId: 'mode-auction' });
-  mgr.joinRoom(room.code, { displayName: 'Guest' });
-  mgr.handleWsMessage(room.code, 0, { type: 'UPDATE_CONFIG', patch: { maxPlayers: 2, fillWithBots: false } });
-  mgr.handleWsMessage(room.code, 1, { type: 'SET_READY', ready: true });
-  assert.equal(mgr.handleWsMessage(room.code, 0, { type: 'START_MATCH' }), null);
-  const read = () => mgr.getSnapshotForSeat(room.code, 0)!;
-  for (let turn = 1; turn <= 6; turn++) {
-    const { status, match } = read();
-    assert.equal(status, 'PLAYING', `Ended before pass ${turn}`);
-    assert.ok(match?.kind === 'soccer');
-    assert.equal(match.logs.some((line) => line.startsWith('Nobody is buying')), turn > 4);
-    assert.equal(mgr.handleWsMessage(room.code, match.activeSeatIndex, { type: 'AUCTION_PASS_TURN' }), null);
+  const { room, playerToken } = mgr.createRoom({
+    displayName: 'Host',
+    sport,
+    ...(sport === 'cricket' && { cricketLeague: 'IPL', cricketModeId: 'mode-auction' }),
+  } as Parameters<MultiplayerRoomManager['createRoom']>[0]);
+  const guest = mgr.joinRoom(room.code, { displayName: 'Guest' });
+  assert.ok(!('error' in guest));
+  for (const token of [playerToken, guest.playerToken]) assert.ok(mgr.authenticateSocket(room.code, token));
+  const send = (seat: number, msg: ClientWsMessage) => mgr.handleWsMessage(room.code, seat, msg);
+  const patch = { maxPlayers: 4, fillWithBots: true, ...(sport === 'soccer' && { soccerRuleIds: ['mode-auction'] }) };
+  send(0, { type: 'UPDATE_CONFIG', patch } as ClientWsMessage);
+  send(1, { type: 'SET_READY', ready: true });
+  assert.equal(send(0, { type: 'START_MATCH' }), null);
+  const read = (seat = 0) => {
+    const snapshot = mgr.getSnapshotForSeat(room.code, seat)!;
+    assert.ok(snapshot.match?.kind === 'soccer');
+    return { status: snapshot.status, match: snapshot.match, auction: snapshot.match.auctionState! };
+  };
+  // Nobody is hurried to pick a player
+  mock.timers.tick(60 * 60_000);
+  assert.equal(read().auction.nominatorSeatIndex, 0);
+  assert.equal(read().auction.activeLot, null);
+  assert.ok(send(0, { type: 'SOCCER_CALL_GAME_UP' }));
+  if (guestLeaves) mgr.markDisconnected(room.code, 1);
+
+  // The host buys 6 players, then locks. The guest locks on their first turn, or when they have been gone for a while.
+  let bought = 0;
+  let steps = 0;
+  for (; read().status === 'PLAYING'; steps++) {
+    assert.ok(steps < 20_000, 'The auction never ends');
+    for (const seat of guestLeaves ? [0] : [0, 1]) {
+      const { status, auction, match } = read(seat);
+      const lot = auction.activeLot;
+      if (status !== 'PLAYING' || auction.lockedSeats!.includes(seat)) continue;
+      if (!lot && auction.nominatorSeatIndex === seat) {
+        const pick = auction.marketPlayers.find(
+          ({ player, price }) =>
+            price <= auction.myCoins && hasPlaceForPlayer(match.myPitchSlots, player) && !isLegendCard(player)
+        );
+        if (seat === 1 || bought === 6 || !pick) assert.equal(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), null);
+        else assert.equal(send(seat, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: pick.player.athleteId }), null);
+      } else if (lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) {
+        assert.ok(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), 'Place the player first');
+        const placed = Object.keys(match.myPitchSlots).some(
+          (slotKey) => send(seat, { type: 'AUCTION_ASSIGN_WON_CARD', slotKey }) === null
+        );
+        assert.ok(placed);
+        bought += 1;
+      } else if (lot?.phase === 'BIDDING' && lot.highestBidderSeat === seat) {
+        assert.ok(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), 'The leader has to wait');
+      } else if (lot?.activeBidderSeatIndex === seat) {
+        const amount = lot.currentBid ? lot.currentBid + lot.minIncrement : lot.basePrice;
+        if (amount > 200 || send(seat, { type: 'AUCTION_PLACE_BID', amount })) send(seat, { type: 'AUCTION_PASS_BID' });
+      }
+    }
+    mock.timers.tick(200);
   }
-  assert.equal(read().status, 'ENDED');
+  const { match, auction } = read();
+  assert.equal(match.finishReason, 'All squads locked');
+  assert.deepEqual([...auction.lockedSeats!].sort(), [0, 1, 2, 3]);
+  const best = Math.max(...match.seatSummaries.map((s) => s.liveScore));
+  for (const s of match.seatSummaries) {
+    const { basePoints, powerBonusPts } = match.revealedSquads![s.seatIndex].scoreBreakdown!;
+    const penalty = s.teammatesCount! < 3 ? 20 : 0;
+    assert.equal(s.liveScore, basePoints + powerBonusPts - penalty, `${sport} score of ${s.displayName}`);
+    if (s.rank === 1) assert.equal(s.liveScore, best);
+  }
+  assert.equal(match.seatSummaries.find((s) => s.seatIndex === match.winnerSeat)!.rank, 1);
+  const rows = match.seatSummaries.map((s) => `${s.liveScore}P ${s.teammatesCount}TM ${s.coins}C`).join(', ');
+  console.log(`  ${sport} auction${guestLeaves ? ', one gone' : ''}: ${match.turnNumber} turns, ${Math.round(steps / 300)} min: ${rows}`);
+  mock.timers.reset();
 }
 
 function testTriviaAnswers() {
@@ -548,7 +609,10 @@ testCricketRankingSystem();
 testPlayerList();
 testTriviaAnswers();
 testTriviaMatches();
-testAuctionEndsWhenNobodyBuys();
+for (const sport of ['soccer', 'cricket'] as const) {
+  testAuctionLock(sport, false);
+  testAuctionLock(sport, true);
+}
 testOverseasLimit();
 testMatchStart();
 testPowerCards();

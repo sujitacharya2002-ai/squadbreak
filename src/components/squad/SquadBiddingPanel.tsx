@@ -56,7 +56,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   const seatName = (seat: number | null | undefined) =>
     match.seatSummaries.find((s) => s.seatIndex === seat)?.displayName ?? 'Rival';
 
-  const isOut = (seat: number) => Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.isOut);
+  const isLocked = (seat: number) => Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.isLocked);
 
   const note = !lot
     ? { tone: '', text: 'NEXT PLAYER', hint: `${seatName(auction.nominatorSeatIndex)} is picking` }
@@ -64,8 +64,8 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     ? lot.winnerSeatIndex === me
       ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap a glowing card' }
       : { tone: '', text: `SOLD ${lot.currentBid}C`, hint: `to ${seatName(lot.winnerSeatIndex)}` }
-    : isOut(me)
-    ? { tone: '', text: 'YOU ARE OUT', hint: 'No coins left' }
+    : isLocked(me)
+    ? { tone: '', text: 'SQUAD LOCKED', hint: 'Rivals are still bidding' }
     : lot.excludedSeatIndex === me
     ? { tone: '', text: 'RIVALS BIDDING', hint: 'You let this player go' }
     : lot.passedSeatIndices.includes(me)
@@ -75,7 +75,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     : null;
 
   const bidderStatus = (seat: number): [string, keyof typeof BIDDER_TONES] => {
-    if (isOut(seat)) return ['OUT', 'out'];
+    if (isLocked(seat)) return ['LOCKED', 'leads'];
     if (!lot) return seat === auction.nominatorSeatIndex ? ['PICKING', 'gold'] : ['WAITING', 'wait'];
     if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) return [`WON ${lot.currentBid}C`, 'gold'];
     if (lot.excludedSeatIndex === seat) return ['DISCARD', 'thrower'];

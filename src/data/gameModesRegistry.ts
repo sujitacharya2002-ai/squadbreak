@@ -632,18 +632,11 @@ export const AUCTION_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '9.0/10',
   difficultyNumeric: 9.0,
-  shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Pick Position Table & Bid (${AUCTION_RULES.bidTurnSeconds}s Turns) · Opponents Bid Open Discard · ${AUCTION_RULES.winningPointsTarget}+ PTS`,
+  shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Random Squad · Bid Turn by Turn · Lock Your Squad`,
   winningConditionSummary:
-    `Pick a position to browse available players across clubs, select a player to start bidding at minimum price, raise turn-by-turn (${AUCTION_RULES.bidTurnSeconds}s each), bid on rivals’ Open Discards, use Power Cards, and reach ${AUCTION_RULES.winningPointsTarget}+ PTS & ${AUCTION_RULES.minHotTeammates}+ Hot Teammates.`,
-  ko100Summary: `${AUCTION_RULES.winningPointsTarget}+ Squad Points + ${AUCTION_RULES.minHotTeammates}+ Hot Teammates in a legal XI (+${AUCTION_RULES.winnerFinishBonus} PTS Final Whistle bonus, -${AUCTION_RULES.opponentFinishPenalty} PTS to rivals)`,
+    `Start with a random squad and ${AUCTION_RULES.startingCoins.toLocaleString()} coins, or a custom budget. Take turns to put a player up and bid, use Direct Buy and Transfer Roulette once each, and lock your squad when you are happy with it. Fewer than ${AUCTION_RULES.minHotTeammates} Hot Teammates costs ${AUCTION_RULES.missingTeammatesPenalty} points. Once everyone has locked, the highest score wins.`,
+  ko100Summary: `Highest score once all squads are locked (-${AUCTION_RULES.missingTeammatesPenalty} PTS with fewer than ${AUCTION_RULES.minHotTeammates} Hot Teammates)`,
   objectives: [
-    {
-      id: 'auc-pts-85',
-      kind: 'MIN_TOTAL_POINTS',
-      label: `${AUCTION_RULES.winningPointsTarget}+ Squad Points`,
-      target: AUCTION_RULES.winningPointsTarget,
-      cannotBypassByRuleBreak: true,
-    },
     {
       id: 'auc-hot-tm',
       kind: 'SPECIAL_TEAMMATES',

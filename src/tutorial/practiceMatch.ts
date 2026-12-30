@@ -461,12 +461,12 @@ function createAuction(): { start: PracticeState; steps: TutorialStep[] } {
     ...FORMATION_STEPS,
     {
       title: 'How you win',
-      text: `Reach ${AUCTION_DEFAULT_CONFIG.winningPointsTarget} points with ${AUCTION_DEFAULT_CONFIG.minHotTeammates} Hot Teammates. Players from ${hot.club} count.`,
+      text: `Build the best squad with ${AUCTION_DEFAULT_CONFIG.minHotTeammates} Hot Teammates or more. Players from ${hot.club} count.`,
       target: '.sb-auction-left',
     },
     {
       title: 'Your coins',
-      text: `You start with ${AUCTION_DEFAULT_CONFIG.startingCoins}. If you run out, you are out of the match.`,
+      text: `You start with ${AUCTION_DEFAULT_CONFIG.startingCoins}. If you run out, your squad is locked as it is.`,
       target: '.sb-auction-participants-bar',
     },
     { title: 'Pick a player', text: 'It is your turn. Tap the deck.', target: '.sb-auction-card-fit-pick', tap: true },
@@ -589,10 +589,10 @@ function createAuction(): { start: PracticeState; steps: TutorialStep[] } {
       },
     },
     {
-      title: 'Blow the whistle',
-      text: 'You have the points and 3 Hot Teammates. Call it before a rival does. The winner gets +20.',
+      title: 'Lock your squad',
+      text: 'You have 3 Hot Teammates and a strong squad. Tap twice to lock it. When everyone has locked, the best score wins.',
       target: '.sb-auction-right > :last-child button',
-      move: { type: 'SOCCER_CALL_GAME_UP', change: () => ({}) },
+      move: { type: 'AUCTION_LOCK_SQUAD', change: () => ({}) },
     },
   ];
 
@@ -765,7 +765,7 @@ export function toRoomSnapshot(s: PracticeState): MultiplayerRoomSnapshot {
           purchasedThisTurn: false,
           purchaseHistory: [],
           ownedAthleteIdsCount: 44,
-          eliminatedSeats: [],
+          lockedSeats: [],
           transferRoulette: {
             cost: AUCTION_TRANSFER_ROULETTE_COST,
             myUsed: s.rouletteUsed,

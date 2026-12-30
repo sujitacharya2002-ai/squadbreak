@@ -1,5 +1,5 @@
 import React from 'react';
-import { Brain, Gavel, Layers, Play, Star, Zap } from 'lucide-react';
+import { Brain, Gavel, Layers, Lock, Play, Star, Zap } from 'lucide-react';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
@@ -24,23 +24,23 @@ interface RuleStep {
   text: string;
 }
 
-function auctionSteps(targetPoints: number, teammateText: string, hasClock: boolean): RuleStep[] {
+function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
   return [
-    { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
+    { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'Everyone starts with a random squad. On your turn, put any player up.' },
     {
       icon: <Zap color="#38BDF8" />,
       title: 'Bid or pass',
-      text: `${hasClock ? `You get ${AUCTION_BID_TURN_SECONDS} seconds. ` : ''}Win the bid and the player joins you.`,
+      text: `${hasClock ? `You get ${AUCTION_BID_TURN_SECONDS} seconds. ` : ''}Players you win replace yours.`,
     },
     {
       icon: <Star color="#C9A2FF" />,
       title: `Collect ${TEAMMATES} teammates`,
-      text: teammateText,
+      text: `${teammateText} Fewer than ${TEAMMATES} costs ${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty} points.`,
     },
     {
-      icon: <WhistleIcon color="#2EE8B5" />,
-      title: 'Blow the final whistle',
-      text: `Do it at ${targetPoints} points or more, and earn ${MODE_SCORING_RULES.AUCTION.callerBonus} bonus points.`,
+      icon: <Lock color="#2EE8B5" />,
+      title: 'Lock your squad',
+      text: 'Once everyone has locked, the highest score wins.',
     },
   ];
 }
@@ -108,7 +108,6 @@ interface SquadRulesPageProps {
 export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   mode,
   league,
-  targetPoints = MODE_SCORING_RULES.AUCTION.winningPointsTarget,
   squadSport,
   onKickoff,
 }) => {
@@ -122,7 +121,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   const teammateText = `They must play for the same ${teamWord} as the Hot Player.${squadSport ? ' Legends always count.' : ''}`;
   const steps =
     mode === 'auction'
-      ? auctionSteps(targetPoints, teammateText, hasClock)
+      ? auctionSteps(teammateText, hasClock)
       : mode === 'trivia'
       ? triviaSteps(teammateText, squadWord, hasClock)
       : mysterySteps(teammateText, squadWord);

@@ -96,7 +96,10 @@ export interface MultiplayerSeatSummary {
   teammatesCount?: number;
   coins?: number;
   matchPoints?: number;
-  eliminated?: boolean;
+  /** Auction: finished with their squad */
+  squadLocked?: boolean;
+  /** Auction: place at the end, shared by equal managers */
+  rank?: number;
 }
 
 export interface AuctionMarketListing {
@@ -194,7 +197,7 @@ export interface AuctionMatchSnapshotState {
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
   ownedAthleteIdsCount: number;
-  eliminatedSeats?: number[];
+  lockedSeats?: number[];
   transferRoulette?: AuctionTransferRouletteSnapshotState | null;
 }
 
@@ -230,7 +233,7 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_BID_TIMEOUT'
   | 'AUCTION_WIN_LOT'
   | 'AUCTION_LOT_UNSOLD'
-  | 'AUCTION_PLAYER_ELIMINATED'
+  | 'AUCTION_LOCK_SQUAD'
   | 'AUCTION_SET_FORMATION'
   | 'AUCTION_PASS_TURN'
   | 'TRIVIA_SELECT_DIFFICULTY'
@@ -681,6 +684,7 @@ export type ClientWsMessage =
   | { type: 'AUCTION_DIRECT_PURCHASE'; athleteId: string }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
+  | { type: 'AUCTION_LOCK_SQUAD' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }
   | { type: 'AUCTION_BUY_MARKET'; athleteId: string; slotKey: string }
   | { type: 'AUCTION_BUY_DISCARD'; athleteId: string; slotKey: string }

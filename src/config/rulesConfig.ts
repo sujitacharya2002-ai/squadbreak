@@ -85,10 +85,9 @@ export const AUCTION_RULES = {
     ELITE: 500,
     LEGEND: null,
   } as Record<CardRarityKey, number | null>,
-  winningPointsTarget: 85,
   minHotTeammates: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
-  winnerFinishBonus: 20,
-  opponentFinishPenalty: 20,
+  /** Lost at the end by a manager with fewer Hot teammates */
+  missingTeammatesPenalty: 20,
   minBidIncrement: 25,
   bidTurnSeconds: 10,
 } as const;
@@ -115,12 +114,13 @@ export const MODE_SCORING_RULES = {
     ruleBreakSupported: false,
   },
   AUCTION: {
-    koThreshold: 85,
-    winningPointsTarget: 85,
-    callerBonus: AUCTION_RULES.winnerFinishBonus,
-    defeatPenalty: AUCTION_RULES.opponentFinishPenalty,
+    koThreshold: 9999,
+    winningPointsTarget: 0,
+    callerBonus: 0,
+    defeatPenalty: 0,
+    missingTeammatesPenalty: AUCTION_RULES.missingTeammatesPenalty,
     incompleteObjectivesPenalty: 0,
-    totalMissPenalty: AUCTION_RULES.opponentFinishPenalty,
+    totalMissPenalty: AUCTION_RULES.missingTeammatesPenalty,
     ruleBreakSupported: false,
   },
   TRIVIA: {
@@ -184,16 +184,16 @@ export function getModeScoringSummary(modeId?: string | null): ModeScoringSummar
   }
   if (modeId === 'mode-auction') {
     return {
-      koThreshold: MODE_SCORING_RULES.AUCTION.winningPointsTarget,
-      koShortLabel: `${MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ PTS Target`,
-      callerBonus: MODE_SCORING_RULES.AUCTION.callerBonus,
-      callerBonusLabel: `+${MODE_SCORING_RULES.AUCTION.callerBonus} PTS Winner`,
-      defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.defeatPenalty}P Rivals`,
+      koThreshold: 0,
+      koShortLabel: 'Lock your squad',
+      callerBonus: 0,
+      callerBonusLabel: 'Highest score',
+      defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}P if <${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Hot TM`,
       teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
       teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
-      teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,
+      teammateBonusPoints: 0,
       teammateTier2BonusThreshold: TEAMMATE_SYNERGY_RULES.tier2BonusThreshold,
-      teammateTier2BonusPoints: TEAMMATE_SYNERGY_RULES.tier2BonusPoints,
+      teammateTier2BonusPoints: 0,
     };
   }
   if (modeId === 'mode-trivia') {

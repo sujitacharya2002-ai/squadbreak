@@ -32,6 +32,7 @@ import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundF
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
 import { MysteryObjectives } from '../MysteryObjectives';
 import { WhistleIcon } from '../ArenaVisuals';
+import { LockSquadButton } from '../LockSquadButton';
 import { BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
 import { GameViewport } from '../GameViewport';
@@ -307,8 +308,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
 
   const teammates = `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`;
   const goals = [
-    { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
-    { label: 'Lineup', now: myScore.filledCount, target: rules.slotIds.length, done: myScore.isValidLineup },
+    ...(auction
+      ? []
+      : [
+          { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
+          { label: 'Lineup', now: myScore.filledCount, target: rules.slotIds.length, done: myScore.isValidLineup },
+        ]),
     mystery && !match.myHotPlayerRevealed
       ? { label: 'Gold+ cards', now: mystery.goldPlusCount, target: GOLD_TO_REVEAL, done: false }
       : {
@@ -343,6 +348,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     Object.entries(match.mySlots).map(([slotId, player]) => [slotId, player && sport.toTradingCard(player).card])
   );
   const hotCard = match.myHotPlayer ? sport.toTradingCard(match.myHotPlayer) : null;
+  const amLocked = Boolean(match.seatSummaries.find((seat) => seat.seatIndex === me)?.isLocked);
   const canFinish = myScore.canFinishMatch && !isEnded;
   const mysteryStep = getMysteryStep({
     hotPlayerRevealed: match.myHotPlayerRevealed,
@@ -383,6 +389,20 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         <span>Results</span>
       </button>
     </div>
+  ) : auction ? (
+    <LockSquadButton
+      isLocked={amLocked}
+      blockedBy={
+        lot?.winnerSeatIndex === me ? 'Place your player first' : lot?.highestBidderSeat === me ? 'You lead the bidding' : null
+      }
+      hotTeammates={myScore.hotTeammateCount}
+      teammatesNeeded={match.requiredHotTeammates}
+      missingPenalty={MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}
+      onLock={() => {
+        playCardPlace(soundEnabled);
+        act({ type: 'SQUAD_LOCK' });
+      }}
+    />
   ) : (
     <button
       type="button"
@@ -419,7 +439,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
         }`}
       >
         {canFinish
-          ? `CALL NOW · +${auction ? MODE_SCORING_RULES.AUCTION.callerBonus : MODE_SCORING_RULES.MYSTERY.callerBonus}P`
+          ? `CALL NOW · +${MODE_SCORING_RULES.MYSTERY.callerBonus}P`
           : mystery
           ? mysteryStep.shortLabel
           : `${myScore.totalScore}/${match.targetScore} PTS · ${
@@ -432,17 +452,25 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const resultRows: MatchResultRow[] = (match.revealedSquads ?? [])
     .map((squad) => ({
       seatIndex: squad.seatIndex,
-      name: squad.isOut ? `${squad.displayName} · ELIMINATED` : squad.displayName,
+      name: squad.displayName,
       formationCode: '',
       basePoints: squad.score.basePoints,
       teammateBonusPoints: squad.score.teammateBonusPoints,
       powerBonusPts: squad.score.powerBonusPoints,
       netScore: squad.score.totalScore,
+      ...(auction && {
+        isAuction: true,
+        rank: match.seatSummaries.find((s) => s.seatIndex === squad.seatIndex)?.rank,
+        hotTeammatesCount: squad.score.hotTeammateCount,
+        remainingCoins: match.seatSummaries.find((s) => s.seatIndex === squad.seatIndex)?.coins ?? 0,
+      }),
     }))
     // The winner first, then by points
     .sort(
       (a, b) =>
-        Number(b.seatIndex === match.winnerSeatIndex) - Number(a.seatIndex === match.winnerSeatIndex) || b.netScore - a.netScore
+        Number(b.seatIndex === match.winnerSeatIndex) - Number(a.seatIndex === match.winnerSeatIndex) ||
+        ('rank' in a && 'rank' in b ? (a.rank ?? 0) - (b.rank ?? 0) : 0) ||
+        b.netScore - a.netScore
     );
 
   const arenaClass = trivia ? 'sb-auction-arena--pick trv-arena' : !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
@@ -543,17 +571,18 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 key={seat.seatIndex}
                 title={`${seat.displayName}: ${seat.totalScore} points, ${seat.hotTeammateCount} Hot teammates${
                   seat.coins === undefined ? '' : `, ${seat.coins} coins`
-                }${seat.isOut ? ', out' : ''}`}
+                }${seat.isLocked ? ', squad locked' : ''}`}
                 className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 ${
                   seat.seatIndex === turnSeat
                     ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
-                    : seat.isOut
-                    ? 'border-rose-400/40 bg-[#1B0A24] text-rose-200/70'
+                    : seat.isLocked && !isEnded
+                    ? 'border-[#34D399]/50 bg-[#06301F]/80 text-[#A7F3D0]'
                     : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE]'
                 }`}
               >
                 <span className="truncate">{seat.displayName}</span>
-                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.isOut ? 'OUT' : seat.totalScore}</span>
+                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.totalScore}</span>
+                {seat.isLocked && !isEnded && <Lock aria-label="Squad locked" className="w-3.5 h-3.5 shrink-0" />}
               </div>
             ))}
           </div>
@@ -605,6 +634,11 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                     value={goal.done ? 'DONE' : `${goal.now}/${goal.target}`}
                   />
                 ))}
+                {auction && !myScore.hotRequirementMet && (
+                  <p className="text-xs font-semibold leading-tight text-[#FDA4AF]">
+                    Fewer than {match.requiredHotTeammates} costs {MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty} points
+                  </p>
+                )}
               </ArenaPanel>
             )}
 
@@ -1318,7 +1352,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           <HotPlayerModal
             {...hotCard}
             teammates={myScore.hotTeammateCount}
-            note={`Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
+            note={auction ? undefined : `Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
             onClose={() => setShowHotPlayer(false)}
           />
         )}

@@ -13,7 +13,7 @@ export interface ArenaParticipantItem {
   isInspected?: boolean;
   isBot?: boolean;
   isConnected?: boolean;
-  isEliminated?: boolean;
+  isLocked?: boolean;
   clickable?: boolean;
   onClick?: () => void;
 }
@@ -163,7 +163,7 @@ export const AdaptiveParticipantBar: React.FC<AdaptiveParticipantBarProps> = ({
     return (
       <div className="relative z-10 shrink-0 px-3.5 pb-1 flex items-center gap-2.5">
         {participants.map((p) => {
-          const isHighlighted = !p.isEliminated && (p.isActiveTurn || p.isInspected);
+          const isHighlighted = !p.isLocked && (p.isActiveTurn || p.isInspected);
           return (
             <button
               key={p.id}
@@ -172,7 +172,7 @@ export const AdaptiveParticipantBar: React.FC<AdaptiveParticipantBarProps> = ({
               onClick={p.onClick}
               title={[p.name, p.subtitle, p.scoreLabel, p.statusLabel].filter(Boolean).join(' · ')}
               className={`flex-1 min-w-0 h-7 rounded-full border px-3.5 flex items-center justify-center gap-2 transition-all ${
-                p.isEliminated
+                p.isLocked
                   ? 'border-rose-500/45 bg-[#1B0712]/80 text-rose-200/65 opacity-70'
                   : isStadium
                   ? p.isInspected
@@ -199,15 +199,13 @@ export const AdaptiveParticipantBar: React.FC<AdaptiveParticipantBarProps> = ({
                 <User className="w-3.5 h-3.5 shrink-0 opacity-95" aria-hidden="true" />
               )}
               <span
-                className={`font-display text-xs font-extrabold tracking-wide truncate ${
-                  p.isEliminated ? 'line-through' : ''
-                }`}
+                className="font-display text-xs font-extrabold tracking-wide truncate"
               >
                 {p.name}
               </span>
-              {p.isEliminated && (
-                <span className="shrink-0 font-mono text-[9.5px] font-black uppercase text-rose-300">
-                  OUT
+              {p.isLocked && (
+                <span className="shrink-0 font-mono text-[9.5px] font-black uppercase text-emerald-300">
+                  LOCKED
                 </span>
               )}
             </button>

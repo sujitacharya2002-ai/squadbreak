@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { AUCTION_RULES, MODE_SCORING_RULES } from '../config/rulesConfig.ts';
+import { assignAuctionRanks, compareAuctionRankings } from '../config/auctionConfig.ts';
 import {
   SQUAD_CLOCKS_ON,
   SQUAD_HOT_TEAM_MIN_PLAYERS,
@@ -35,13 +36,11 @@ import { SNATCH_REQUIRED_BONUS_POWERS } from '../utils/mysterySnatch.ts';
 
 /**
  * Server-only. Auction and Mystery for NBA and NFL squads, by the rules of the soccer modes: one Hot Player for
- * everyone, three teammates and 85 points to win. What differs between the sports is in SQUAD_RULES.
+ * everyone and three teammates. What differs between the sports is in SQUAD_RULES.
  */
 
 export const ROULETTE_COST = 200;
 const ROULETTE_OPTIONS = 3;
-/** Rounds of everyone ending their turn, with no squad changing, before an auction ends. */
-const IDLE_ROUNDS = 3;
 const MAX_LOGS = 40;
 
 /** What a bot thinks a change to its squad is worth. One point of the score is 5. */
@@ -84,7 +83,7 @@ export interface SquadSeatState {
   shieldedPlayerId?: string | null;
   // Auction
   coins: number;
-  isOut: boolean;
+  isLocked: boolean;
   rouletteUsed: boolean;
   roulette: { sessionId: string; options: SquadPlayer[] } | null;
   directPurchaseUsed: boolean;
@@ -115,7 +114,6 @@ interface AuctionData {
   discardQueue: { player: SquadPlayer; seatIndex: number }[];
   discardMarket: SquadPlayer[];
   /** Turns ended in a row without a lot or a new player */
-  idleTurns: number;
 }
 
 export interface InternalSquadMatch {
@@ -282,6 +280,28 @@ export function getSquadScore(match: InternalSquadMatch, seatIndex: number): Squ
         objStatus.passed,
     };
   }
+  if (match.mode === 'AUCTION') {
+    const raw = scoreSquad(
+      rulesOf(match),
+      seat.slots,
+      seat.activatedPowerIds,
+      match.hotPlayer,
+      0,
+      seat.flippedPowerIds ?? []
+    );
+    const missingPenalty =
+      match.status === 'ENDED' && raw.hotTeammateCount < AUCTION_RULES.minHotTeammates
+        ? -AUCTION_RULES.missingTeammatesPenalty
+        : 0;
+    const totalScore = raw.basePoints + raw.powerBonusPoints + missingPenalty;
+    return {
+      ...raw,
+      teammateBonusPoints: 0,
+      finishPoints: missingPenalty,
+      totalScore,
+      canFinishMatch: false,
+    };
+  }
   const finishPoints =
     match.finisherSeatIndex === null ? 0 : match.finisherSeatIndex === seatIndex ? callerBonus : -defeatPenalty;
   return scoreSquad(
@@ -359,7 +379,7 @@ export function createSquadMatch(params: {
       shieldUsed: false,
       shieldedPlayerId: null,
       coins: startingCoins,
-      isOut: false,
+      isLocked: false,
       rouletteUsed: false,
       roulette: null,
       directPurchaseUsed: false,
@@ -398,7 +418,6 @@ export function createSquadMatch(params: {
             activeLot: null,
             discardQueue: [],
             discardMarket: [],
-            idleTurns: 0,
           }
         : null,
     seatStates,
@@ -437,13 +456,30 @@ export function endSquadMatch(
 function rankSeats(match: InternalSquadMatch, seats: Seats, firstSeat: number | null): number[] {
   const rows = seats.map(({ seatIndex }) => ({
     seatIndex,
-    isOut: match.seatStates[seatIndex].isOut,
+    coins: match.seatStates[seatIndex].coins,
     score: getSquadScore(match, seatIndex),
   }));
+  if (match.mode === 'AUCTION') {
+    return rows
+      .sort((a, b) =>
+        compareAuctionRankings(
+          {
+            finalScore: a.score.totalScore,
+            hotTeammates: a.score.hotTeammateCount,
+            remainingCoins: a.coins,
+          },
+          {
+            finalScore: b.score.totalScore,
+            hotTeammates: b.score.hotTeammateCount,
+            remainingCoins: b.coins,
+          }
+        )
+      )
+      .map(({ seatIndex }) => seatIndex);
+  }
   return rows
     .sort(
       (a, b) =>
-        Number(a.isOut) - Number(b.isOut) ||
         b.score.totalScore - a.score.totalScore ||
         Number(b.seatIndex === firstSeat) - Number(a.seatIndex === firstSeat) ||
         b.score.basePoints - a.score.basePoints
@@ -461,7 +497,7 @@ function nextSeat(match: InternalSquadMatch, seats: Seats, after: number): numbe
   const start = order.indexOf(after) + 1;
   for (let i = 0; i < order.length; i++) {
     const seatIndex = order[(start + i) % order.length];
-    if (!match.seatStates[seatIndex].isOut) return seatIndex;
+    if (!match.seatStates[seatIndex].isLocked) return seatIndex;
   }
   return after;
 }
@@ -901,47 +937,40 @@ const cheapestPrice = (match: InternalSquadMatch, auction: AuctionData) =>
 
 const bidClock = () => (SQUAD_CLOCKS_ON ? Date.now() + AUCTION_RULES.bidTurnSeconds * 1000 : null);
 
-/** Ends an auction that has at most one manager left. */
-function endIfAlone(match: InternalSquadMatch, seats: Seats): boolean {
-  const left = seats.filter((s) => !match.seatStates[s.seatIndex].isOut);
-  if (left.length > 1) return false;
-  if (left.length === 1) {
-    endSquadMatch(match, seats, left[0].seatIndex, `${left[0].displayName} wins as the last manager standing!`);
-  } else {
-    endSquadMatch(match, seats, null, 'Every manager is out of coins. The best squad wins.');
-  }
-  return true;
-}
-
-/** Whether power cards that are ready now could still win the match for a manager without coins. */
-function canPowersSave(match: InternalSquadMatch, seatIndex: number): boolean {
+/** Whether a manager without coins can still trade for a Legend. */
+function canStillTrade(match: InternalSquadMatch, seatIndex: number): boolean {
   const seat = match.seatStates[seatIndex];
   const rules = rulesOf(match);
-  const score = getSquadScore(match, seatIndex);
   const ready = rules.powers(seat.slots, seat.activatedPowerIds).filter((status) => status.canActivate);
-  const readyPowers = rules.powerCards.filter((power) => ready.some((status) => status.id === power.id));
-  const trades = readyPowers.filter((power) => power.category === 'TRADE').length;
-  const readyPoints = readyPowers.reduce((sum, power) => sum + power.bonusPoints, 0);
-  return (
-    (score.hotRequirementMet && (trades > 0 || score.totalScore + readyPoints >= SQUAD_TARGET_SCORE)) ||
-    // Every Legend is a teammate too
-    (trades > 0 && score.hotTeammateCount + trades >= SQUAD_TEAMMATES_REQUIRED)
-  );
+  return rules.powerCards.some((power) => power.category === 'TRADE' && ready.some((status) => status.id === power.id));
 }
 
-/**
- * A manager who can't afford the cheapest player and hasn't reached the goals is out of the auction. Power cards that
- * are ready get them one more chance, until their next turn starts.
- */
-function dropIfBroke(match: InternalSquadMatch, seats: Seats, seatIndex: number, isTurnStart: boolean) {
-  const auction = match.auction!;
+/** Locks the squad of a manager who can't buy anyone, once they have no trade left to use. */
+function lockIfBroke(match: InternalSquadMatch, seats: Seats, seatIndex: number) {
   const seat = match.seatStates[seatIndex];
-  const isAnyoneForSale = playersForSale(match, auction).length > 0;
-  if (seat.isOut || seat.roulette || !isAnyoneForSale || seat.coins >= cheapestPrice(match, auction)) return;
-  if (getSquadScore(match, seatIndex).canFinishMatch) return;
-  if (!isTurnStart && canPowersSave(match, seatIndex)) return;
-  seat.isOut = true;
-  log(match, `${nameOf(seats, seatIndex)} is out of coins and out of the match.`);
+  if (seat.isLocked || seat.roulette || seat.coins >= cheapestPrice(match, match.auction!)) return;
+  if (canStillTrade(match, seatIndex)) return;
+  seat.isLocked = true;
+  log(match, `${nameOf(seats, seatIndex)} has no coins for another player. Their squad is locked.`);
+}
+
+/** A locked squad is final. Its manager gets no more turns, and the match ends once every squad is locked. */
+function lockSquad(match: InternalSquadMatch, seats: Seats, seatIndex: number): string | null {
+  const auction = match.auction!;
+  const lot = auction.activeLot;
+  const seat = match.seatStates[seatIndex];
+  if (seat.roulette) return 'Choose one of your Roulette players first.';
+  if (lot?.winnerSeatIndex === seatIndex) return 'Place your new player first.';
+  if (lot?.highestBidderSeat === seatIndex) return 'You lead the bidding. Lock after this player.';
+  seat.isLocked = true;
+  log(match, `${nameOf(seats, seatIndex)} locked their squad.`);
+  if (lot) {
+    lot.eligibleSeatIndices = lot.eligibleSeatIndices.filter((s) => s !== seatIndex);
+    if (lot.activeBidderSeatIndex === seatIndex) continueBidding(match, seats, seatIndex);
+  } else {
+    continueAuction(match, seats);
+  }
+  return null;
 }
 
 function openLot(
@@ -951,7 +980,6 @@ function openLot(
 ) {
   const auction = match.auction!;
   auction.lotCounter += 1;
-  auction.idleTurns = 0;
   auction.activeLot = {
     lotId: `lot-${auction.lotCounter}`,
     source: lot.source,
@@ -964,7 +992,7 @@ function openLot(
     excludedSeatIndex: lot.excludedSeatIndex,
     eligibleSeatIndices: seats
       .map((s) => s.seatIndex)
-      .filter((s) => s !== lot.excludedSeatIndex && !match.seatStates[s].isOut),
+      .filter((s) => s !== lot.excludedSeatIndex && !match.seatStates[s].isLocked),
     passedSeatIndices: [],
     activeBidderSeatIndex: null,
     bidTurnExpiresAt: null,
@@ -1015,14 +1043,12 @@ function continueBidding(match: InternalSquadMatch, seats: Seats, afterSeat: num
 function continueAuction(match: InternalSquadMatch, seats: Seats) {
   const auction = match.auction!;
   auction.activeLot = null;
-  if (endIfAlone(match, seats)) return;
-
   while (auction.discardQueue.length > 0) {
     const { player, seatIndex } = auction.discardQueue.shift()!;
     const canSell = seats.some(
       (s) =>
         s.seatIndex !== seatIndex &&
-        !match.seatStates[s.seatIndex].isOut &&
+        !match.seatStates[s.seatIndex].isLocked &&
         match.seatStates[s.seatIndex].coins >= priceOf(auction, player)
     );
     if (canSell) {
@@ -1033,24 +1059,14 @@ function continueAuction(match: InternalSquadMatch, seats: Seats) {
     auction.discardMarket.unshift(player);
   }
 
-  const canBuy = (seatIndex: number) => {
-    const seat = match.seatStates[seatIndex];
-    return !seat.isOut && seat.coins >= cheapestPrice(match, auction);
-  };
-  if (!seats.some((s) => canBuy(s.seatIndex))) {
-    endSquadMatch(match, seats, null, 'Nobody can buy another player. The best squad wins.');
-    return;
-  }
-
-  // Someone can buy, so this always finds a manager. Anyone passed over is only waiting for their Roulette.
   let turnSeat = auction.nextNominatorSeatIndex;
   for (;;) {
-    if (!match.seatStates[turnSeat].isOut) {
-      dropIfBroke(match, seats, turnSeat, true);
-      if (endIfAlone(match, seats)) return;
+    lockIfBroke(match, seats, turnSeat);
+    if (!match.seatStates[turnSeat].isLocked) break;
+    if (seats.every((s) => match.seatStates[s.seatIndex].isLocked)) {
+      endSquadMatch(match, seats, null, 'All squads locked');
+      return;
     }
-    const isIn = !match.seatStates[turnSeat].isOut;
-    if (isIn && (canBuy(turnSeat) || getSquadScore(match, turnSeat).canFinishMatch)) break;
     turnSeat = nextSeat(match, seats, turnSeat);
   }
   auction.nominatorSeatIndex = turnSeat;
@@ -1072,16 +1088,7 @@ function handleAuctionTurn(
   const nextNominator = nextSeat(match, seats, seatIndex);
 
   if (msg.type === 'SQUAD_PASS') {
-    auction.idleTurns += 1;
     log(match, `${actorName} ended their turn.`);
-    const managers = seats.filter((s) => !match.seatStates[s.seatIndex].isOut).length;
-    if (auction.idleTurns >= managers * IDLE_ROUNDS) {
-      endSquadMatch(match, seats, null, 'Nobody is buying. The best squad wins.');
-      return null;
-    }
-    if (auction.idleTurns === managers * (IDLE_ROUNDS - 1)) {
-      log(match, 'Nobody is buying. The auction ends if everyone passes once more.');
-    }
     auction.nextNominatorSeatIndex = nextNominator;
     continueAuction(match, seats);
     return null;
@@ -1089,7 +1096,7 @@ function handleAuctionTurn(
 
   if (msg.type === 'SQUAD_PICK_RANDOM') {
     const richest = Math.max(
-      ...Object.values(match.seatStates).map((seat) => (seat.isOut ? 0 : seat.coins))
+      ...Object.values(match.seatStates).map((seat) => (seat.isLocked ? 0 : seat.coins))
     );
     // Players nobody can afford leave the match
     let player = match.deck.shift();
@@ -1196,21 +1203,16 @@ function handleRoulette(
   if (placed.displaced && !placed.displaced.is_legend) match.deck.push(placed.displaced);
   match.deck = shuffle(match.deck);
   seat.roulette = null;
-  auction.idleTurns = 0;
   log(match, `${nameOf(seats, seatIndex)} signed ${chosen.player_name} from Transfer Roulette.`);
   afterSquadChange(match, seats, seatIndex);
   return null;
 }
 
-/** Between lots, a manager without coins may now be out, and it may have been their turn. */
+/** Between lots, a manager without coins may now be done, and it may have been their turn. */
 function afterSquadChange(match: InternalSquadMatch, seats: Seats, seatIndex: number) {
-  const auction = match.auction!;
-  if (auction.activeLot) return;
-  dropIfBroke(match, seats, seatIndex, false);
-  if (match.seatStates[seatIndex].isOut && !endIfAlone(match, seats) && auction.nominatorSeatIndex === seatIndex) {
-    auction.nextNominatorSeatIndex = nextSeat(match, seats, seatIndex);
-    continueAuction(match, seats);
-  }
+  if (match.auction!.activeLot) return;
+  lockIfBroke(match, seats, seatIndex);
+  if (match.seatStates[seatIndex].isLocked) continueAuction(match, seats);
 }
 
 function handleAuction(match: InternalSquadMatch, seats: Seats, seatIndex: number, msg: SquadClientMessage): string | null {
@@ -1226,6 +1228,8 @@ function handleAuction(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
     case 'SQUAD_NOMINATE':
     case 'SQUAD_DIRECT_PURCHASE':
       return handleAuctionTurn(match, seats, seatIndex, msg);
+    case 'SQUAD_LOCK':
+      return lockSquad(match, seats, seatIndex);
     case 'SQUAD_PASS':
       if (!lot) return handleAuctionTurn(match, seats, seatIndex, msg);
       if (lot.activeBidderSeatIndex !== seatIndex) return 'Wait for your turn to bid.';
@@ -1253,7 +1257,7 @@ function handleAuction(match: InternalSquadMatch, seats: Seats, seatIndex: numbe
         auction.discardQueue.push({ player: placed.displaced, seatIndex });
       }
       log(match, `${nameOf(seats, seatIndex)} signed ${lot.player.player_name}.`);
-      dropIfBroke(match, seats, seatIndex, false);
+      lockIfBroke(match, seats, seatIndex);
       continueAuction(match, seats);
       return null;
     }
@@ -1314,7 +1318,6 @@ function usePower(
       if (match.mode === 'MYSTERY') match.discardPile.push(placed.displaced);
       if (match.mode === 'TRIVIA') match.deck.push(placed.displaced);
     }
-    if (match.auction) match.auction.idleTurns = 0;
     log(match, `${actorName} used ${power.name} to sign ${legend.player_name}!`);
   } else {
     log(match, `${actorName} used ${power.name}: ${power.rewardLabel}.`);
@@ -1343,7 +1346,7 @@ export function handleSquadAction(
   if (match.status !== 'PLAYING') return 'The match is over.';
   const seat = match.seatStates[seatIndex];
   if (!seat || !isSquadMessage(msg)) return 'You cannot do that now.';
-  if (seat.isOut) return 'You are out of this match.';
+  if (seat.isLocked) return 'Your squad is locked.';
 
   const busySeat = getBusySeat(match);
   if (busySeat !== null) return handleBusy(match, seats, seatIndex, busySeat, msg);
@@ -1355,7 +1358,7 @@ export function handleSquadAction(
     return null;
   }
   if (msg.type === 'SQUAD_USE_POWER' || msg.type === 'SQUAD_TRADE_LEGEND') return usePower(match, seats, seatIndex, msg);
-  if (msg.type === 'SQUAD_CALL_FINISH') {
+  if (msg.type === 'SQUAD_CALL_FINISH' && match.mode !== 'AUCTION') {
     const score = getSquadScore(match, seatIndex);
     if (!score.canFinishMatch) {
       if (match.mode === 'MYSTERY') {
@@ -1419,7 +1422,9 @@ export function skipSquadManager(match: InternalSquadMatch, seats: Seats) {
     const best = findBestPlace(match, seatIndex, match.auction.activeLot.player);
     if (best) handleSquadAction(match, seats, seatIndex, { type: 'SQUAD_ASSIGN_LOT', slotKey: best.slotId });
   } else if (match.auction) {
-    handleSquadAction(match, seats, seatIndex, { type: 'SQUAD_PASS' });
+    // A running clock only costs someone who is there their bid
+    const isAway = !match.auction.activeLot || match.auction.activeLot.bidTurnExpiresAt === null;
+    if (!isAway || lockSquad(match, seats, seatIndex)) handleSquadAction(match, seats, seatIndex, { type: 'SQUAD_PASS' });
   }
 }
 
@@ -1616,10 +1621,6 @@ function playBotAuction(match: InternalSquadMatch, seatIndex: number, act: (msg:
   useReadyPowers(match, seatIndex, act);
   if (match.status !== 'PLAYING' || auction.nominatorSeatIndex !== seatIndex) return;
   const score = getSquadScore(match, seatIndex);
-  if (score.canFinishMatch) {
-    act({ type: 'SQUAD_CALL_FINISH' });
-    return;
-  }
   // It looks at the Hot Player's teammates while it needs them, and at some of the others, like a person would
   const { coins } = match.seatStates[seatIndex];
   const affordable = playersForSale(match, auction).filter((player) => priceOf(auction, player) <= coins);
@@ -1627,7 +1628,7 @@ function playBotAuction(match: InternalSquadMatch, seatIndex: number, act: (msg:
   const best =
     (score.hotRequirementMet ? null : findBestSigning(match, seatIndex, teammates)) ??
     findBestSigning(match, seatIndex, shuffle(affordable).slice(0, BOT_LOOKS_AT));
-  act(best ? { type: 'SQUAD_NOMINATE', playerId: best.player.player_id } : { type: 'SQUAD_PASS' });
+  act(best ? { type: 'SQUAD_NOMINATE', playerId: best.player.player_id } : { type: 'SQUAD_LOCK' });
 }
 
 // ---------------- What each manager sees ----------------
@@ -1676,18 +1677,35 @@ export function buildSquadSnapshot(
     myPowerStatuses: rules.powers(viewer.slots, viewer.activatedPowerIds, viewer.flippedPowerIds ?? []),
     myScore: getSquadScore(match, viewerSeatIndex),
     availableLegends: getAvailableLegends(match),
-    seatSummaries: seats.map(({ seatIndex, displayName }) => {
-      const score = getSquadScore(match, seatIndex);
-      const { coins, isOut } = match.seatStates[seatIndex];
-      return {
-        seatIndex,
-        displayName,
-        totalScore: score.totalScore,
-        hotTeammateCount: score.hotTeammateCount,
-        coins: auction ? coins : undefined,
-        isOut,
-      };
-    }),
+    seatSummaries: (() => {
+      const summaries: SquadMatch['seatSummaries'] = seats.map(({ seatIndex, displayName }) => {
+        const score = getSquadScore(match, seatIndex);
+        const { coins, isLocked } = match.seatStates[seatIndex];
+        return {
+          seatIndex,
+          displayName,
+          totalScore: score.totalScore,
+          hotTeammateCount: score.hotTeammateCount,
+          coins: auction ? coins : undefined,
+          isLocked,
+        };
+      });
+      if (match.mode === 'AUCTION' && isEnded) {
+        const sorted = summaries
+          .map((sum) => ({
+            sum,
+            finalScore: sum.totalScore,
+            hotTeammates: sum.hotTeammateCount,
+            remainingCoins: sum.coins ?? 0,
+          }))
+          .sort((a, b) => compareAuctionRankings(a, b));
+        const ranks = assignAuctionRanks(sorted);
+        sorted.forEach((entry, i) => {
+          entry.sum.rank = ranks[i];
+        });
+      }
+      return summaries;
+    })(),
     mysteryState:
       match.mode === 'MYSTERY'
         ? {
@@ -1811,7 +1829,7 @@ export function buildSquadSnapshot(
           displayName,
           slots: match.seatStates[seatIndex].slots,
           score: getSquadScore(match, seatIndex),
-          isOut: match.seatStates[seatIndex].isOut,
+          isLocked: match.seatStates[seatIndex].isLocked,
         }))
       : null,
     logs: match.logs,

@@ -128,7 +128,7 @@ interface LocalAuctionMatchState {
   ownershipByAthleteId: Record<string, number>;
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
-  eliminatedSeats: number[];
+  lockedSeats: number[];
   logs: string[];
 }
 
@@ -202,7 +202,7 @@ function getLocalAuctionMinCardPrice(config: AuctionModeConfig): number {
 function getActiveLocalSeatIndices(state: LocalAuctionMatchState): number[] {
   return state.seats
     .map((s) => s.seatIndex)
-    .filter((idx) => !state.eliminatedSeats.includes(idx));
+    .filter((idx) => !state.lockedSeats.includes(idx));
 }
 
 function findNextActiveLocalNominator(
@@ -368,7 +368,7 @@ function createInitialLocalAuctionState(
     ownershipByAthleteId,
     purchasedThisTurn: false,
     purchaseHistory: [],
-    eliminatedSeats: [],
+    lockedSeats: [],
     logs: [
       `Auction Mode${isDevUiEnabled() ? ' (Single Player Test)' : ''} started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
     ],
@@ -389,7 +389,7 @@ function finishLocalMatch(
 
   const finishType = endPhase === 'ENDED_EMPTY_DECK' ? ('EMPTY_DECK' as const) : ('FINAL_WHISTLE' as const);
   const pool = buildLocalUnavailablePool(next, null);
-  const eliminatedSet = new Set<number>(next.eliminatedSeats);
+  const eliminatedSet = new Set<number>(next.lockedSeats);
   let bestSeat = callerSeat ?? 0;
   let bestScore = -Infinity;
   let bestNonEliminatedSeat: number | null = null;
@@ -435,7 +435,7 @@ function findNextClockwiseLocalBidder(
   for (let offset = 1; offset <= totalSeats; offset++) {
     const idx = ((startPos >= 0 ? startPos : -1) + offset) % totalSeats;
     const candidateSeat = state.seats[idx].seatIndex;
-    if (state.eliminatedSeats.includes(candidateSeat)) continue;
+    if (state.lockedSeats.includes(candidateSeat)) continue;
     if (!lot.eligibleSeatIndices.includes(candidateSeat)) continue;
     if (lot.passedSeatIndices.includes(candidateSeat)) continue;
     if (candidateSeat === lot.highestBidderSeat) continue;
@@ -466,7 +466,7 @@ function evaluateLocalBankruptcyForSeat(
   forceWithoutReadyPowerGrace = false
 ): boolean {
   if (next.status !== 'PLAYING') return false;
-  if (next.eliminatedSeats.includes(seatIndex)) return false;
+  if (next.lockedSeats.includes(seatIndex)) return false;
 
   if (
     next.activeLot &&
@@ -504,8 +504,7 @@ function evaluateLocalBankruptcyForSeat(
     const tmCount = scored.metrics.specialTeammatesCount;
     const canPowerPotentiallySave =
       (tmCount >= 3 &&
-        (scored.totalMatchPoints + readyBonusPoints >= next.config.winningPointsTarget ||
-          hasReadyTradePower)) ||
+        (readyBonusPoints > 0 || hasReadyTradePower)) ||
       (tmCount >= 2 && hasReadyTradePower);
     if (canPowerPotentiallySave) {
       return false;
@@ -513,7 +512,7 @@ function evaluateLocalBankruptcyForSeat(
   }
 
   // Eliminate this manager
-  next.eliminatedSeats = [...next.eliminatedSeats, seatIndex];
+  next.lockedSeats = [...next.lockedSeats, seatIndex];
   const seatName = next.seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
   next.logs = [
     `ELIMINATED! ${seatName} ran out of coins (${sm.coins}C) without meeting objectives and is out of the match.`,
@@ -672,12 +671,12 @@ function openNextLocalLot(
       const queuedSeat = next.pendingNextRegularTurnSeatIndex;
       next.pendingNextRegularTurnSeatIndex = null;
       shouldAdvanceNominator = false;
-      next.nominatorSeatIndex = next.eliminatedSeats.includes(queuedSeat)
+      next.nominatorSeatIndex = next.lockedSeats.includes(queuedSeat)
         ? findNextActiveLocalNominator(next, queuedSeat)
         : queuedSeat;
     } else if (
       shouldAdvanceNominator ||
-      next.eliminatedSeats.includes(next.nominatorSeatIndex)
+      next.lockedSeats.includes(next.nominatorSeatIndex)
     ) {
       shouldAdvanceNominator = false;
       next.nominatorSeatIndex = findNextActiveLocalNominator(next, next.nominatorSeatIndex);
@@ -687,7 +686,7 @@ function openNextLocalLot(
     const nomCoins = next.seatMatches[next.nominatorSeatIndex]?.coins ?? 0;
     if (nomCoins < minCardPrice) {
       if (evaluateLocalBankruptcyForSeat(next, next.nominatorSeatIndex, true)) return;
-      if (next.eliminatedSeats.includes(next.nominatorSeatIndex)) {
+      if (next.lockedSeats.includes(next.nominatorSeatIndex)) {
         continue;
       }
       const nomSm = next.seatMatches[next.nominatorSeatIndex];
@@ -828,10 +827,10 @@ function resolveLocalActiveLotIfReady(
   if (!lot || lot.phase !== 'BIDDING' || next.status !== 'PLAYING') return;
 
   const filteredEligible = lot.eligibleSeatIndices.filter(
-    (idx) => !next.eliminatedSeats.includes(idx)
+    (idx) => !next.lockedSeats.includes(idx)
   );
   const highestEliminated =
-    lot.highestBidderSeat !== null && next.eliminatedSeats.includes(lot.highestBidderSeat);
+    lot.highestBidderSeat !== null && next.lockedSeats.includes(lot.highestBidderSeat);
   const effectiveHighestSeat = highestEliminated ? null : lot.highestBidderSeat;
   const effectiveHighestName = highestEliminated ? null : lot.highestBidderName;
   const effectiveCurrentBid = highestEliminated ? 0 : lot.currentBid;
@@ -996,7 +995,7 @@ function applyLocalAuctionAction(
     retiredNames: [...prev.retiredNames],
     ownershipByAthleteId: { ...prev.ownershipByAthleteId },
     purchaseHistory: [...prev.purchaseHistory],
-    eliminatedSeats: [...prev.eliminatedSeats],
+    lockedSeats: [...prev.lockedSeats],
     logs: [...prev.logs],
     activeLot: prev.activeLot ? { ...prev.activeLot } : null,
   };
@@ -1004,7 +1003,7 @@ function applyLocalAuctionAction(
   if (next.status !== 'PLAYING') {
     return { next: prev, error: 'Match has already ended.' };
   }
-  if (next.eliminatedSeats.includes(seatIndex)) {
+  if (next.lockedSeats.includes(seatIndex)) {
     return {
       next: prev,
       error: 'You have been eliminated after running out of coins without meeting objectives.',
@@ -1595,27 +1594,10 @@ function applyLocalAuctionAction(
     return { next, error: null };
   }
 
-  if (msg.type === 'SOCCER_CALL_GAME_UP') {
-    const tradePool = buildLocalUnavailablePool(next, seatIndex);
-    const res = resolveMatchVictory({
-      pitchSlots: sm.pitchSlots,
-      formation: frm,
-      mode: AUCTION_MODE_DEF,
-      league: next.league,
-      specialCard: next.specialCard,
-      powerState: sm.powerState,
-      requestedAction: 'CALL_FINAL_WHISTLE',
-      unavailablePool: tradePool,
-      hotPlayerUnlocked: true,
-    });
-    if (!res.shouldEndMatch || !res.victoryType) {
-      return {
-        next: prev,
-        error: 'Reach 85+ Squad Points and 3+ Hot Player teammates in a legal XI before calling Final Whistle.',
-      };
-    }
-    next.logs = [`${actorName} called Final Whistle (+20 PTS)!`, ...next.logs].slice(0, 14);
-    finishLocalMatch(next, 'ENDED_GAME_UP', seatIndex, 'Final Whistle');
+  if (msg.type === 'AUCTION_LOCK_SQUAD') {
+    // Alone against bots, the match is over once the person is done
+    next.logs = [`${actorName} locked their squad.`, ...next.logs].slice(0, 14);
+    finishLocalMatch(next, 'ENDED_EMPTY_DECK', null, 'All squads locked');
     return { next, error: null };
   }
 
@@ -1679,7 +1661,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
     matchState.phase,
     matchState.activeLot?.lotId,
     matchState.activeLot?.currentBid,
-    matchState.eliminatedSeats.length,
+    matchState.lockedSeats.length,
     matchState.winnerSeat,
   ]);
 
@@ -1810,13 +1792,13 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
     const lot = matchState.activeLot;
 
     // 0. Self-heal any stranded turn or bidding state immediately
-    if (!lot && matchState.eliminatedSeats.includes(matchState.nominatorSeatIndex)) {
+    if (!lot && matchState.lockedSeats.includes(matchState.nominatorSeatIndex)) {
       const timer = window.setTimeout(() => {
         setMatchState((prev) => {
           if (
             prev.status !== 'PLAYING' ||
             prev.activeLot ||
-            !prev.eliminatedSeats.includes(prev.nominatorSeatIndex)
+            !prev.lockedSeats.includes(prev.nominatorSeatIndex)
           ) {
             return prev;
           }
@@ -1835,7 +1817,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             retiredNames: [...prev.retiredNames],
             ownershipByAthleteId: { ...prev.ownershipByAthleteId },
             purchaseHistory: [...prev.purchaseHistory],
-            eliminatedSeats: [...prev.eliminatedSeats],
+            lockedSeats: [...prev.lockedSeats],
             logs: [...prev.logs],
           };
           openNextLocalLot(next, true);
@@ -1849,7 +1831,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       lot &&
       lot.phase === 'BIDDING' &&
       (lot.activeBidderSeatIndex === null ||
-        matchState.eliminatedSeats.includes(lot.activeBidderSeatIndex))
+        matchState.lockedSeats.includes(lot.activeBidderSeatIndex))
     ) {
       const timer = window.setTimeout(() => {
         setMatchState((prev) => {
@@ -1871,7 +1853,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             retiredNames: [...prev.retiredNames],
             ownershipByAthleteId: { ...prev.ownershipByAthleteId },
             purchaseHistory: [...prev.purchaseHistory],
-            eliminatedSeats: [...prev.eliminatedSeats],
+            lockedSeats: [...prev.lockedSeats],
             logs: [...prev.logs],
             activeLot: { ...prev.activeLot },
           };
@@ -1887,7 +1869,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       const nomSeat = matchState.seats.find(
         (s) => s.seatIndex === matchState.nominatorSeatIndex
       );
-      if (!nomSeat?.isBot || matchState.eliminatedSeats.includes(nomSeat.seatIndex)) return;
+      if (!nomSeat?.isBot || matchState.lockedSeats.includes(nomSeat.seatIndex)) return;
 
       const timer = window.setTimeout(() => {
         setMatchState((prev) => {
@@ -1900,7 +1882,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
               curr.status !== 'PLAYING' ||
               curr.activeLot ||
               curr.nominatorSeatIndex !== seatIdx ||
-              curr.eliminatedSeats.includes(seatIdx)
+              curr.lockedSeats.includes(seatIdx)
             ) {
               return curr;
             }
@@ -1993,7 +1975,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
               retiredNames: [...curr.retiredNames],
               ownershipByAthleteId: { ...curr.ownershipByAthleteId },
               purchaseHistory: [...curr.purchaseHistory],
-              eliminatedSeats: [...curr.eliminatedSeats],
+              lockedSeats: [...curr.lockedSeats],
               logs: [...curr.logs],
             };
             openNextLocalLot(forcedNext, true);
@@ -2053,7 +2035,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             retiredNames: [...prev.retiredNames],
             ownershipByAthleteId: { ...prev.ownershipByAthleteId },
             purchaseHistory: [...prev.purchaseHistory],
-            eliminatedSeats: [...prev.eliminatedSeats],
+            lockedSeats: [...prev.lockedSeats],
             logs: [...prev.logs],
             activeLot: null,
           };
@@ -2090,7 +2072,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             !curr.activeLot ||
             curr.activeLot.phase !== 'BIDDING' ||
             curr.activeLot.activeBidderSeatIndex !== seatIdx ||
-            curr.eliminatedSeats.includes(seatIdx)
+            curr.lockedSeats.includes(seatIdx)
           ) {
             return curr;
           }
@@ -2180,7 +2162,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             retiredNames: [...curr.retiredNames],
             ownershipByAthleteId: { ...curr.ownershipByAthleteId },
             purchaseHistory: [...curr.purchaseHistory],
-            eliminatedSeats: [...curr.eliminatedSeats],
+            lockedSeats: [...curr.lockedSeats],
             logs: [...curr.logs],
             activeLot: { ...curr.activeLot },
           };
@@ -2250,7 +2232,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         objectivesTotalCount: scored.objectiveEval.objectives.length,
         xpEligible: false,
         coins: sm.coins,
-        eliminated: matchState.eliminatedSeats.includes(s.seatIndex),
+        squadLocked: matchState.lockedSeats.includes(s.seatIndex),
       };
     });
 
@@ -2309,7 +2291,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       ruleIds: [AUCTION_MODE_DEF.id],
       turnNumber: matchState.turnNumber,
       maxTurns: 99,
-      koThreshold: matchState.config.winningPointsTarget || 85,
+      koThreshold: 0,
       activeSeatIndex: matchState.nominatorSeatIndex,
       mySeatIndex: 0,
       phase: matchState.phase,
@@ -2392,7 +2374,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         purchasedThisTurn: matchState.purchasedThisTurn,
         purchaseHistory: matchState.purchaseHistory,
         ownedAthleteIdsCount: Object.keys(matchState.ownershipByAthleteId).length,
-        eliminatedSeats: matchState.eliminatedSeats,
+        lockedSeats: matchState.lockedSeats,
       },
       logs: matchState.logs,
     };
