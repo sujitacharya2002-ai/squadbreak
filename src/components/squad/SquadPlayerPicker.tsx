@@ -35,6 +35,8 @@ interface SquadPlayerPickerProps {
   hasRanks?: boolean;
   /** Adds a filter for the Hot Player's teammates */
   hasTeammates?: boolean;
+  /** Whether confirming the picked item is currently allowed */
+  canConfirm?: boolean;
   onConfirm: (item: SquadPickerItem) => void;
   onClose: () => void;
 }
@@ -128,6 +130,7 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   secondaryAction,
   hasRanks = true,
   hasTeammates = false,
+  canConfirm = true,
   onConfirm,
   onClose,
 }) => {
@@ -161,13 +164,13 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   const picked = list.items.find((item) => item.player.player_id === pickedId) ?? null;
 
   // A second tap on the picked card confirms it
-  const latest = useRef({ picked, onConfirm });
+  const latest = useRef({ picked, onConfirm, canConfirm });
   useEffect(() => {
-    latest.current = { picked, onConfirm };
+    latest.current = { picked, onConfirm, canConfirm };
   });
   const press = useCallback((playerId: string) => {
-    const { picked: current, onConfirm: confirm } = latest.current;
-    if (current?.player.player_id === playerId) confirm(current);
+    const { picked: current, onConfirm: confirm, canConfirm: allow } = latest.current;
+    if (current?.player.player_id === playerId && allow && !current.blocked) confirm(current);
     else setPickedId(playerId);
   }, []);
 
@@ -279,8 +282,8 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
             <Button
               variant="gold"
               size="md"
-              disabled={!picked || Boolean(picked.blocked)}
-              onClick={() => picked && onConfirm(picked)}
+              disabled={!canConfirm || !picked || Boolean(picked.blocked)}
+              onClick={() => picked && canConfirm && onConfirm(picked)}
             >
               {picked ? confirmLabel(picked) : 'Pick a player'}
             </Button>

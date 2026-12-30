@@ -131,6 +131,9 @@ export interface SquadAuction {
   rouletteSessionId: string | null;
   directPurchaseUsed: boolean;
   directPurchasePrices: Record<SquadRarity, number | null>;
+  nominationsLimit: number;
+  nominationsUsedBySeat: Record<number, number>;
+  myNominationsRemaining: number;
 }
 
 export interface SquadSnatchResult {

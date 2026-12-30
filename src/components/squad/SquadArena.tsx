@@ -995,26 +995,58 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 <>
                   <ArenaPanel
                     title="PLAYER'S DECK"
-                    meta={isEnded ? 'ENDED' : 'YOUR TURN'}
+                    meta={
+                      isEnded
+                        ? 'ENDED'
+                        : `${auction.myNominationsRemaining}/${auction.nominationsLimit} NOMS`
+                    }
                     className="h-full"
-                    bodyClassName="px-[clamp(6px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] overflow-hidden"
+                    bodyClassName="px-[clamp(6px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col gap-1 overflow-hidden"
                   >
-                    <div className="sb-auction-card-stage">
+                    <div className="sb-auction-card-stage flex-1 min-h-0">
                       <div className="sb-auction-card-fit-pick">
                         <DeckCardBack
                           variant={sport.deckVariant}
                           code="PICK"
                           count={poolCount}
                           subtitle="AUCTION PICK"
-                          footerText={poolCount === 0 ? 'EMPTY' : isMyPick ? 'PICK' : 'WAIT'}
-                          glow={isMyPick}
-                          dimmed={!isMyPick}
-                          disabled={!isMyPick}
-                          tooltip="Pick a player to auction"
+                          footerText={
+                            poolCount === 0
+                              ? 'EMPTY'
+                              : isMyPick
+                              ? auction.myNominationsRemaining > 0
+                                ? 'PICK'
+                                : auction.directPurchaseUsed
+                                ? '0 NOMS'
+                                : 'DIRECT BUY'
+                              : 'WAIT'
+                          }
+                          glow={isMyPick && (auction.myNominationsRemaining > 0 || !auction.directPurchaseUsed)}
+                          dimmed={!(isMyPick && (auction.myNominationsRemaining > 0 || !auction.directPurchaseUsed))}
+                          disabled={!(isMyPick && (auction.myNominationsRemaining > 0 || !auction.directPurchaseUsed))}
+                          tooltip={
+                            auction.myNominationsRemaining > 0
+                              ? `Pick a player to auction (${auction.myNominationsRemaining}/${auction.nominationsLimit} nominations left)`
+                              : auction.directPurchaseUsed
+                              ? '0 nominations left — pass turn or lock squad'
+                              : '0 nominations left — open to use your Direct Buy'
+                          }
                           onClick={() => setMarketOpen(true)}
                         />
                       </div>
                     </div>
+                    {isMyPick && auction.myNominationsRemaining <= 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playCardDiscard(soundEnabled);
+                          act({ type: 'SQUAD_PASS' });
+                        }}
+                        className="shrink-0 w-full rounded-lg border border-amber-400/60 bg-amber-500/20 px-2 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                      >
+                        Pass Turn (0 Noms Left)
+                      </button>
+                    )}
                   </ArenaPanel>
 
                   <ArenaPanel title="OPEN DISCARD" tone="red" className="h-full" bodyClassName="sb-auction-discard-body">
@@ -1030,12 +1062,21 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                         <BidMinimum amount={discarded?.minPrice ?? null} />
                         <button
                           type="button"
-                          disabled={!discarded || !isMyPick || auction.myCoins < discarded.minPrice}
+                          disabled={
+                            !discarded ||
+                            !isMyPick ||
+                            auction.myNominationsRemaining <= 0 ||
+                            auction.myCoins < discarded.minPrice
+                          }
                           onClick={() => discarded && nominate(discarded.player.player_id, discarded.minPrice)}
                           className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
                         >
                           <Gavel aria-hidden="true" />
-                          {discarded ? `BID ${discarded.minPrice}C` : 'BID'}
+                          {discarded
+                            ? isMyPick && auction.myNominationsRemaining <= 0
+                              ? '0 NOMS LEFT'
+                              : `BID ${discarded.minPrice}C`
+                            : 'BID'}
                         </button>
                       </div>
                     </div>
@@ -1052,8 +1093,24 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
             sport={sport}
             title="Pick a player to auction"
             hasTeammates
+            canConfirm={auction.myNominationsRemaining > 0}
             headerRight={
               <div className="flex items-center gap-2">
+                <span
+                  title={
+                    auction.myNominationsRemaining <= 0
+                      ? `You have used all ${auction.nominationsLimit} nominations for this match`
+                      : `${auction.myNominationsRemaining} of ${auction.nominationsLimit} nominations remaining`
+                  }
+                  className={`inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border font-mono text-xs font-extrabold uppercase tracking-wide whitespace-nowrap ${
+                    auction.myNominationsRemaining <= 0
+                      ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+                      : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+                  }`}
+                >
+                  <Gavel className="w-3.5 h-3.5 shrink-0" />
+                  {auction.myNominationsRemaining}/{auction.nominationsLimit} Noms
+                </span>
                 <span
                   title={
                     auction.directPurchaseUsed
@@ -1087,8 +1144,18 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 isTeammate: isTeammate(player),
               })),
             }))}
-            hint="Pick a player to start the bid or buy directly"
-            confirmLabel={(item) => `Start bid (${item.price} coins)`}
+            hint={
+              auction.myNominationsRemaining <= 0
+                ? auction.directPurchaseUsed
+                  ? '0 nominations left — close to pass turn or lock squad'
+                  : '0 nominations left — use Direct Buy or close to pass turn'
+                : 'Pick a player to start the bid or buy directly'
+            }
+            confirmLabel={(item) =>
+              auction.myNominationsRemaining <= 0
+                ? '0 nominations left'
+                : `Start bid (${item.price} coins)`
+            }
             secondaryAction={(item) => {
               const directPrice = item && !item.player.is_legend ? auction.directPurchasePrices[item.player.rarity] ?? null : null;
               const canDirectBuy =

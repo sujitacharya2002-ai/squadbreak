@@ -15,7 +15,7 @@ import {
 } from '../data/cricketMatch.ts';
 import { CRICKET_IPL_PLAYERS, CRICKET_LEGENDS, CRICKET_NATIONAL_PLAYERS } from '../data/cricketPlayers.ts';
 import type { PlayerCard, Position } from '../data/gddData.ts';
-import { isLegendCard } from '../data/playerMetadata.ts';
+import { getCardRarityKey, isLegendCard } from '../data/playerMetadata.ts';
 import type { ClientWsMessage } from '../types/multiplayer.ts';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry.ts';
@@ -367,7 +367,7 @@ function testAuctionLock(sport: 'soccer' | 'cricket', guestLeaves: boolean) {
           ({ player, price }) =>
             price <= auction.myCoins && hasPlaceForPlayer(match.myPitchSlots, player) && !isLegendCard(player)
         );
-        if (seat === 1 || bought === 6 || !pick) assert.equal(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), null);
+        if (seat === 1 || bought === 6 || !pick || (auction.myNominationsRemaining ?? 0) <= 0) assert.equal(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), null);
         else assert.equal(send(seat, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: pick.player.athleteId }), null);
       } else if (lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) {
         assert.ok(send(seat, { type: 'AUCTION_LOCK_SQUAD' }), 'Place the player first');
@@ -399,6 +399,95 @@ function testAuctionLock(sport: 'soccer' | 'cricket', guestLeaves: boolean) {
   assert.equal(match.seatSummaries.find((s) => s.seatIndex === match.winnerSeat)!.rank, 1);
   const rows = match.seatSummaries.map((s) => `${s.liveScore}P ${s.teammatesCount}TM ${s.coins}C`).join(', ');
   console.log(`  ${sport} auction${guestLeaves ? ', one gone' : ''}: ${match.turnNumber} turns, ${Math.round(steps / 300)} min: ${rows}`);
+  mock.timers.reset();
+}
+
+function testAuctionNominationsCap(sport: 'soccer' | 'cricket') {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const mgr = new MultiplayerRoomManager(() => {}, () => {});
+  const { room, playerToken } = mgr.createRoom({
+    displayName: 'CapHost',
+    sport,
+    ...(sport === 'cricket' ? { cricketLeague: 'IPL', cricketModeId: 'mode-auction' } : { soccerMode: 'mode-auction' }),
+  } as Parameters<MultiplayerRoomManager['createRoom']>[0]);
+  assert.equal(room.config.auctionNominations, 6);
+
+  const guest = mgr.joinRoom(room.code, { displayName: 'CapGuest' });
+  assert.ok(!('error' in guest));
+  for (const token of [playerToken, guest.playerToken]) assert.ok(mgr.authenticateSocket(room.code, token));
+  const send = (seat: number, msg: ClientWsMessage) => mgr.handleWsMessage(room.code, seat, msg);
+
+  // Clamping 1..20 via UPDATE_CONFIG
+  send(0, { type: 'UPDATE_CONFIG', patch: { auctionNominations: 0 } });
+  assert.equal(mgr.getSnapshotForSeat(room.code, 0)!.config.auctionNominations, 1);
+  send(0, { type: 'UPDATE_CONFIG', patch: { auctionNominations: 25 } });
+  assert.equal(mgr.getSnapshotForSeat(room.code, 0)!.config.auctionNominations, 20);
+  send(0, {
+    type: 'UPDATE_CONFIG',
+    patch: { maxPlayers: 2, fillWithBots: false, auctionNominations: 2, ...(sport === 'soccer' && { soccerRuleIds: ['mode-auction'] }) },
+  } as ClientWsMessage);
+  send(1, { type: 'SET_READY', ready: true });
+  assert.equal(send(0, { type: 'START_MATCH' }), null);
+
+  const read = (seat = 0) => {
+    const snap = mgr.getSnapshotForSeat(room.code, seat)!;
+    assert.ok(snap.match?.kind === 'soccer');
+    return { status: snap.status, match: snap.match, auction: snap.match.auctionState! };
+  };
+  assert.equal(read(0).auction.config.nominationsPerParticipant, 2);
+  assert.equal(read(0).auction.myNominationsUsed, 0);
+  assert.equal(read(0).auction.myNominationsRemaining, 2);
+
+  const settleByPassing = () => {
+    for (let i = 0; i < 8; i++) {
+      const { auction } = read(0);
+      const lot = auction.activeLot;
+      if (!lot) break;
+      if (lot.phase === 'BIDDING' && lot.activeBidderSeatIndex !== null) {
+        assert.equal(send(lot.activeBidderSeatIndex, { type: 'AUCTION_PASS_BID' }), null);
+      } else if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex !== null) {
+        const owner = read(lot.winnerSeatIndex);
+        const slotKey = Object.keys(owner.match.myPitchSlots).find((k) => k.startsWith(`${lot.player.position}-`))!;
+        assert.equal(send(lot.winnerSeatIndex, { type: 'AUCTION_ASSIGN_WON_CARD', slotKey }), null);
+      }
+    }
+  };
+
+  // Nomination 1 via market
+  const pick1 = read(0).auction.marketPlayers.find((m) => m.price <= 500)!;
+  assert.equal(send(0, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: pick1.player.athleteId }), null);
+  assert.equal(read(0).auction.myNominationsRemaining, 1);
+  settleByPassing();
+  assert.equal(send(1, { type: 'AUCTION_PASS_TURN' }), null);
+
+  // Direct purchase does NOT spend a nomination
+  const dpCard = read(0).auction.marketPlayers.find((m) => ['BRONZE', 'SILVER'].includes(getCardRarityKey(m.player)) && m.price <= 500);
+  if (dpCard) {
+    assert.equal(send(0, { type: 'AUCTION_DIRECT_PURCHASE', athleteId: dpCard.player.athleteId }), null);
+    assert.equal(read(0).auction.myNominationsRemaining, 1);
+    settleByPassing();
+    assert.equal(send(1, { type: 'AUCTION_PASS_TURN' }), null);
+  }
+
+  // Nomination 2 via position deck
+  assert.equal(read(0).auction.nominatorSeatIndex, 0);
+  assert.equal(send(0, { type: 'AUCTION_PICK_DECK', position: 'MID' }), null);
+  assert.equal(read(0).auction.myNominationsUsed, 2);
+  assert.equal(read(0).auction.myNominationsRemaining, 0);
+  settleByPassing();
+  assert.equal(send(1, { type: 'AUCTION_PASS_TURN' }), null);
+
+  // 3rd nomination must be refused cleanly for both market and deck pick
+  const pickExtra = read(0).auction.marketPlayers[0];
+  const errMarket = send(0, { type: 'AUCTION_NOMINATE_PLAYER', athleteId: pickExtra.player.athleteId });
+  assert.ok(errMarket && errMarket.includes('used all 2 nominations'), `Expected market limit error, got: ${errMarket}`);
+  const errDeck = send(0, { type: 'AUCTION_PICK_DECK', position: 'ATK' });
+  assert.ok(errDeck && errDeck.includes('used all 2 nominations'), `Expected deck limit error, got: ${errDeck}`);
+
+  // Pass turn still succeeds cleanly when 0 nominations remain
+  assert.equal(send(0, { type: 'AUCTION_PASS_TURN' }), null);
+  assert.equal(read(1).auction.nominatorSeatIndex, 1);
+  console.log(`  ${sport} auction nomination cap (2/2 enforced): passed`);
   mock.timers.reset();
 }
 
@@ -613,6 +702,7 @@ testTriviaMatches();
 for (const sport of ['soccer', 'cricket'] as const) {
   testAuctionLock(sport, false);
   testAuctionLock(sport, true);
+  testAuctionNominationsCap(sport);
 }
 testOverseasLimit();
 testMatchStart();

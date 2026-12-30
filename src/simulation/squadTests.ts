@@ -87,14 +87,14 @@ function assertNoCardTwice(match: InternalSquadMatch) {
   assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), [], 'A card is in two places');
 }
 
-const setUp = (kind: Kind, mode: SquadMode, coins?: number) => {
-  const match = createSquadMatch({ kind, mode, seats: SEATS, startingCoins: coins });
+const setUp = (kind: Kind, mode: SquadMode, coins?: number, nominationsPerParticipant?: number) => {
+  const match = createSquadMatch({ kind, mode, seats: SEATS, startingCoins: coins, nominationsPerParticipant });
   const act = (seat: number, msg: SquadClientMessage) => handleSquadAction(match, SEATS, seat, msg);
   const ok = (seat: number, msg: SquadClientMessage) => assert.equal(act(seat, msg), null, msg.type);
   const refused = (seat: number, msg: SquadClientMessage) => assert.notEqual(act(seat, msg), null, msg.type);
   const placeFor = (seat: number, player: SquadPlayer) =>
     SQUAD_RULES[kind].findSlots(match.seatStates[seat].slots, player)[0];
-  return { match, ok, refused, placeFor };
+  return { match, act, ok, refused, placeFor };
 };
 
 /** Makes the first players of a squad teammates of the Hot Player, and nobody else in it. */
@@ -274,6 +274,81 @@ function testAuctionRules(kind: Kind) {
   ok(2, { type: 'SQUAD_PASS' });
   assert.equal(auction.nominatorSeatIndex, 0, 'A turn can be ended without buying');
   assertNoCardTwice(match);
+}
+
+function testNominationLimit(kind: Kind) {
+  // Default limit is 6 nominations per participant
+  const def = setUp(kind, 'AUCTION');
+  const defSnap = buildSquadSnapshot(def.match, SEATS, 0).auctionState!;
+  assert.equal(defSnap.nominationsLimit, 6);
+  assert.equal(defSnap.myNominationsRemaining, 6);
+
+  // Custom limit (e.g. 2 nominations) enforced on both SQUAD_NOMINATE and SQUAD_PICK_RANDOM
+  const { match, act, ok, refused, placeFor } = setUp(kind, 'AUCTION', undefined, 2);
+  const auction = match.auction!;
+  const snapStart = buildSquadSnapshot(match, SEATS, 0).auctionState!;
+  assert.equal(snapStart.nominationsLimit, 2);
+  assert.equal(snapStart.myNominationsRemaining, 2);
+
+  // 1st nomination via market
+  const first = match.deck.find((p) => p.rarity === 'BRONZE' && !p.is_legend)!;
+  ok(0, { type: 'SQUAD_NOMINATE', playerId: first.player_id });
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).auctionState!.myNominationsRemaining, 1);
+  ok(1, { type: 'SQUAD_PASS' });
+  ok(2, { type: 'SQUAD_PASS' });
+  ok(0, { type: 'SQUAD_ASSIGN_LOT', slotKey: placeFor(0, first) });
+  while (auction.activeLot) ok(match.activeSeatIndex, { type: 'SQUAD_PASS' });
+
+  // Cycle turns back to seat 0
+  while (auction.nominatorSeatIndex !== 0) ok(auction.nominatorSeatIndex, { type: 'SQUAD_PASS' });
+
+  // Direct purchase does NOT spend a nomination
+  const dpCard = match.deck.find((p) => p.rarity === 'SILVER' && !p.is_legend)!;
+  ok(0, { type: 'SQUAD_DIRECT_PURCHASE', playerId: dpCard.player_id });
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).auctionState!.myNominationsRemaining, 1);
+  ok(0, { type: 'SQUAD_ASSIGN_LOT', slotKey: placeFor(0, dpCard) });
+  while (auction.activeLot) ok(match.activeSeatIndex, { type: 'SQUAD_PASS' });
+  while (auction.nominatorSeatIndex !== 0) ok(auction.nominatorSeatIndex, { type: 'SQUAD_PASS' });
+
+  // 2nd nomination via random deck uses final nomination
+  ok(0, { type: 'SQUAD_PICK_RANDOM' });
+  assert.equal(buildSquadSnapshot(match, SEATS, 0).auctionState!.myNominationsRemaining, 0);
+  for (const seat of [0, 1, 2]) ok(seat, { type: 'SQUAD_PASS' });
+  while (auction.nominatorSeatIndex !== 0) ok(auction.nominatorSeatIndex, { type: 'SQUAD_PASS' });
+
+  // 3rd attempt via either market nominate or random pick must be refused
+  const blocked = match.deck.find((p) => !p.is_legend)!;
+  const nomErr = act(0, { type: 'SQUAD_NOMINATE', playerId: blocked.player_id });
+  assert.ok(nomErr && nomErr.includes('used all 2 nominations'), `Expected limit error, got: ${nomErr}`);
+  const rndErr = act(0, { type: 'SQUAD_PICK_RANDOM' });
+  assert.ok(rndErr && rndErr.includes('used all 2 nominations'), `Expected random limit error, got: ${rndErr}`);
+
+  // Seat 0 can still pass turn or lock squad cleanly
+  ok(0, { type: 'SQUAD_PASS' });
+  refused(0, { type: 'SQUAD_NOMINATE', playerId: blocked.player_id });
+
+  // MultiplayerRoomManager room config clamping + propagation to squad match
+  const mgr = new MultiplayerRoomManager(() => {}, () => {});
+  const created = mgr.createRoom({
+    displayName: 'Host',
+    sport: kind === 'nba10' ? 'nba' : 'nfl',
+    basketballModeId: MODES.AUCTION,
+    nflModeId: MODES.AUCTION,
+  } as Parameters<MultiplayerRoomManager['createRoom']>[0]);
+  assert.equal(created.room.config.auctionNominations, 6);
+  mgr.handleWsMessage(created.room.code, 0, { type: 'UPDATE_CONFIG', patch: { auctionNominations: 0 } });
+  assert.equal(mgr.getSnapshotForSeat(created.room.code, 0)!.config.auctionNominations, 1);
+  mgr.handleWsMessage(created.room.code, 0, { type: 'UPDATE_CONFIG', patch: { auctionNominations: 99 } });
+  assert.equal(mgr.getSnapshotForSeat(created.room.code, 0)!.config.auctionNominations, 20);
+  mgr.handleWsMessage(created.room.code, 0, {
+    type: 'UPDATE_CONFIG',
+    patch: { maxPlayers: 2, fillWithBots: true, auctionNominations: 3 },
+  });
+  assert.equal(mgr.handleWsMessage(created.room.code, 0, { type: 'START_MATCH' }), null);
+  const startedSnap = mgr.getSnapshotForSeat(created.room.code, 0)!.match;
+  assert.ok(startedSnap && (startedSnap.kind === 'nba10' || startedSnap.kind === 'nfl11'));
+  assert.equal(startedSnap.auctionState!.nominationsLimit, 3);
+  assert.equal(startedSnap.auctionState!.myNominationsRemaining, 3);
 }
 
 function testOutOfCoins(kind: Kind) {
@@ -681,9 +756,12 @@ function playStep(match: SquadMatch, send: (message: Message) => void) {
   assert.ok(auction);
   const lot = auction.activeLot;
   if (!lot) {
+    const canNominate = auction.myNominationsRemaining > 0;
     const isFine = (l: { player: SquadPlayer; minPrice: number }) => l.minPrice <= auction.myCoins && helps(l.player);
     const taken = new Set(auction.marketTakenIds);
-    const pick = auction.marketListings.find((l) => !taken.has(l.player.player_id) && isFine(l));
+    const pick = canNominate
+      ? auction.marketListings.find((l) => !taken.has(l.player.player_id) && isFine(l))
+      : undefined;
     return send(pick ? { type: 'SQUAD_NOMINATE', playerId: pick.player.player_id } : { type: 'SQUAD_LOCK' });
   }
   if (lot.phase === 'ASSIGN_SLOT') return send({ type: 'SQUAD_ASSIGN_LOT', slotKey: weakest(lot.player) });
@@ -787,6 +865,7 @@ for (const kind of KINDS) {
   testAutoBonusPowers(kind);
   testDirectPurchase(kind);
   testAuctionRules(kind);
+  testNominationLimit(kind);
   testOutOfCoins(kind);
   testLock(kind);
   testRoulette(kind);

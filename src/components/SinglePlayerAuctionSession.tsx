@@ -25,6 +25,7 @@ import {
   getPlayerDirectPurchasePrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
+  normalizeAuctionNominations,
   type AuctionModeConfig,
 } from '../config/auctionConfig';
 import {
@@ -129,6 +130,7 @@ interface LocalAuctionMatchState {
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
   lockedSeats: number[];
+  nominationsUsedBySeat?: Record<number, number>;
   logs: string[];
 }
 
@@ -369,6 +371,7 @@ function createInitialLocalAuctionState(
     purchasedThisTurn: false,
     purchaseHistory: [],
     lockedSeats: [],
+    nominationsUsedBySeat: {},
     logs: [
       `Auction Mode${isDevUiEnabled() ? ' (Single Player Test)' : ''} started in ${league}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${config.startingCoins}. Click a lit position deck (GK/DEF/MID/ATT) to browse & buy from the Player Market!`,
     ],
@@ -996,6 +999,7 @@ function applyLocalAuctionAction(
     ownershipByAthleteId: { ...prev.ownershipByAthleteId },
     purchaseHistory: [...prev.purchaseHistory],
     lockedSeats: [...prev.lockedSeats],
+    nominationsUsedBySeat: { ...(prev.nominationsUsedBySeat ?? {}) },
     logs: [...prev.logs],
     activeLot: prev.activeLot ? { ...prev.activeLot } : null,
   };
@@ -1030,6 +1034,15 @@ function applyLocalAuctionAction(
       const nomName =
         next.seats.find((s) => s.seatIndex === next.nominatorSeatIndex)?.displayName ?? 'Manager';
       return { next: prev, error: `Wait for ${nomName} to pick a player to start the bid.` };
+    }
+    const nominationsLimit = normalizeAuctionNominations(next.config.nominationsPerParticipant);
+    const usedBySeat = next.nominationsUsedBySeat ?? (next.nominationsUsedBySeat = {});
+    const nominationsUsed = usedBySeat[seatIndex] ?? 0;
+    if (nominationsUsed >= nominationsLimit) {
+      return {
+        next: prev,
+        error: `You have used all ${nominationsLimit} nominations for this match.`,
+      };
     }
 
     let foundCard: PlayerCard | null = null;
@@ -1096,6 +1109,7 @@ function applyLocalAuctionAction(
     } else if (foundIdx >= 0) {
       next.auctionDecks[foundPos].splice(foundIdx, 1);
     }
+    usedBySeat[seatIndex] = nominationsUsed + 1;
 
     // Lock next sequential regular turn before bidding & any chained discard bids resolve
     next.pendingNextRegularTurnSeatIndex = findNextActiveLocalNominator(next, seatIndex);
@@ -1264,6 +1278,15 @@ function applyLocalAuctionAction(
     if (!POSITIONS.includes(msg.position)) {
       return { next: prev, error: 'Invalid position deck.' };
     }
+    const nominationsLimit = normalizeAuctionNominations(next.config.nominationsPerParticipant);
+    const usedBySeat = next.nominationsUsedBySeat ?? (next.nominationsUsedBySeat = {});
+    const nominationsUsed = usedBySeat[seatIndex] ?? 0;
+    if (nominationsUsed >= nominationsLimit) {
+      return {
+        next: prev,
+        error: `You have used all ${nominationsLimit} nominations for this match.`,
+      };
+    }
 
     const deck = next.auctionDecks[msg.position];
     const activeSeatIndices = getActiveLocalSeatIndices(next);
@@ -1294,6 +1317,7 @@ function applyLocalAuctionAction(
         error: `No affordable cards left in the ${msg.position === 'ATK' ? 'ATT' : msg.position} deck. Pick another position deck.`,
       };
     }
+    usedBySeat[seatIndex] = nominationsUsed + 1;
 
     const basePrice = getPlayerMarketPrice(nextCard, next.config);
     const autoPassed = activeSeatIndices.filter(
@@ -1888,12 +1912,16 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
             }
             const bSm = curr.seatMatches[seatIdx];
             if (!bSm) break;
+            const nominationsLimit = normalizeAuctionNominations(curr.config.nominationsPerParticipant);
+            const canNominateMore = (curr.nominationsUsedBySeat?.[seatIdx] ?? 0) < nominationsLimit;
             const pool = buildLocalUnavailablePool(curr, seatIdx);
             const marketPlayers: PlayerCard[] = [];
-            for (const pos of POSITIONS) {
-              for (const c of curr.auctionDecks[pos]) {
-                if (isLegendCard(c) || isCardRetiredOrOwned(curr, c)) continue;
-                marketPlayers.push(c);
+            if (canNominateMore) {
+              for (const pos of POSITIONS) {
+                for (const c of curr.auctionDecks[pos]) {
+                  if (isLegendCard(c) || isCardRetiredOrOwned(curr, c)) continue;
+                  marketPlayers.push(c);
+                }
               }
             }
             const regDecision = chooseAuctionBotRegularTurnAction({
@@ -1902,7 +1930,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
               botPowerState: bSm.powerState,
               botCoins: bSm.coins,
               marketPlayers,
-              discardMarket: curr.discardMarket,
+              discardMarket: canNominateMore ? curr.discardMarket : [],
               mode: AUCTION_MODE_DEF,
               league: curr.league,
               specialCard: curr.specialCard,
@@ -1945,7 +1973,7 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
               }
               continue;
             }
-            if (regDecision.kind === 'NOMINATE_PLAYER') {
+            if (regDecision.kind === 'NOMINATE_PLAYER' && canNominateMore) {
               const res = applyLocalAuctionAction(curr, seatIdx, {
                 type: 'AUCTION_NOMINATE_PLAYER',
                 athleteId: regDecision.athleteId,
@@ -2368,6 +2396,16 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
         discardMarket: matchState.discardMarket,
         myCoins: mySm.coins,
         myDirectPurchaseUsed: Boolean(mySm.directPurchaseUsed),
+        ...(() => {
+          const limit = normalizeAuctionNominations(matchState.config.nominationsPerParticipant);
+          const usedBySeat = matchState.nominationsUsedBySeat ?? {};
+          const used = usedBySeat[0] ?? 0;
+          return {
+            myNominationsUsed: used,
+            myNominationsRemaining: Math.max(0, limit - used),
+            nominationsUsedBySeat: { ...usedBySeat },
+          };
+        })(),
         seatCoins: Object.fromEntries(
           matchState.seats.map((s) => [s.seatIndex, matchState.seatMatches[s.seatIndex]?.coins ?? 0])
         ),

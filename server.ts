@@ -378,6 +378,7 @@ app.post('/api/rooms', (req, res) => {
       seriesLength?: 1 | 3 | 5;
       auctionBudget?: number;
       auctionPriceOverrides?: Record<string, number>;
+      auctionNominations?: number;
     };
     const created = roomManager.createRoom({
       displayName: body.displayName,
@@ -393,6 +394,7 @@ app.post('/api/rooms', (req, res) => {
       seriesLength: body.seriesLength,
       auctionBudget: body.auctionBudget,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
+      auctionNominations: body.auctionNominations,
     });
     res.status(201).json(created);
   } catch (err) {

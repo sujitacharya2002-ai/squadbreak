@@ -43,6 +43,7 @@ import {
   AUCTION_BID_TURN_SECONDS,
   AUCTION_DEFAULT_CONFIG,
   getPlayerMinDiscardPrice,
+  normalizeAuctionNominations,
 } from '../config/auctionConfig';
 import { scoreSinglePlayerSquad, signedModePenalty } from '../engine/matchEngine';
 import { TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
@@ -398,6 +399,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   // 4 Position Decks & Power Cards ONLY unlock when allowed to choose a player for bid
   const canUsePositionDecks = isMyRegularTurn && !auctionState.purchasedThisTurn;
   const canUsePowerCards = isMyRegularTurn;
+  const nominationsLimit = normalizeAuctionNominations(auctionState.config.nominationsPerParticipant);
+  const nominationsUsed = auctionState.myNominationsUsed ?? 0;
+  const nominationsRemaining =
+    auctionState.myNominationsRemaining ?? Math.max(0, nominationsLimit - nominationsUsed);
+  const canNominateAny = canUsePositionDecks && nominationsRemaining > 0;
 
   const regularTurnManagerName =
     room.seats.find((s) => s.seatIndex === auctionState.nominatorSeatIndex)?.displayName ??
@@ -1093,7 +1099,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     athleteId: string,
     openingBid?: number
   ) => {
-    if (!canUsePositionDecks) return;
+    if (!canUsePositionDecks || !canNominateAny) return;
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_NOMINATE_PLAYER', athleteId, openingBid });
     setMarketModalOpen(false);
@@ -1214,7 +1220,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   /** The picking arena only opens on your own turn; the bidding arena stays up the rest of the match */
   const isBiddingArena = !isEnded && !isMyRegularTurn;
-  const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
+  const canOpenMarketAction = canNominateAny || (canUsePositionDecks && !auctionState.myDirectPurchaseUsed);
+  const isPickAllowed = canOpenMarketAction && totalMarketDeckCount > 0;
   /** Tap to pick a player to auction. Phones show it beside the power cards, larger screens in the right column. */
   const pickDeck = (
     <div className="relative" onMouseEnter={prefetchAuctionMarketModal} onFocusCapture={prefetchAuctionMarketModal}>
@@ -1228,16 +1235,32 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         variant="PICK"
         count={totalMarketDeckCount}
         subtitle="AUCTION PICK"
-        footerText={totalMarketDeckCount === 0 ? 'EMPTY' : isPickAllowed ? 'PICK' : activeLot ? 'BIDDING' : 'WAIT'}
+        footerText={
+          totalMarketDeckCount === 0
+            ? 'EMPTY'
+            : isPickAllowed
+            ? nominationsRemaining > 0
+              ? 'PICK'
+              : 'DIRECT BUY'
+            : activeLot
+            ? 'BIDDING'
+            : canUsePositionDecks
+            ? '0 NOMS'
+            : 'WAIT'
+        }
         stackDepth
         glow={isPickAllowed}
         dimmed={!isPickAllowed}
         disabled={!isPickAllowed}
         tooltip={
           isPickAllowed
-            ? 'Pick a player to auction'
+            ? nominationsRemaining > 0
+              ? `Pick a player to auction (${nominationsRemaining}/${nominationsLimit} nominations left)`
+              : '0 nominations left — open to use your Direct Buy'
             : activeLot
             ? 'Finish the live bidding first'
+            : canUsePositionDecks
+            ? '0 nominations left — pass turn or lock squad'
             : `Wait for your turn (${totalMarketDeckCount} players left)`
         }
         onClick={handleOpenAuctionPickDeck}
@@ -1991,15 +2014,27 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     : amLocked
                     ? 'LOCKED'
                     : canUsePositionDecks
-                    ? 'YOUR TURN'
+                    ? `${nominationsRemaining}/${nominationsLimit} NOMS`
                     : `WAIT · ${regularTurnManagerName}`}
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 px-[clamp(6px,calc(0.65*var(--vw)),10px)] pt-[clamp(4px,calc(0.55*var(--vh)),8px)] pb-[clamp(4px,calc(0.45*var(--vh)),6px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 px-[clamp(6px,calc(0.65*var(--vw)),10px)] pt-[clamp(4px,calc(0.55*var(--vh)),8px)] pb-[clamp(4px,calc(0.45*var(--vh)),6px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col gap-1 overflow-hidden">
                 <div className="sb-auction-card-stage flex-1 min-h-0">
                   <div className="sb-auction-card-fit-pick">{pickDeck}</div>
                 </div>
+                {canUsePositionDecks && nominationsRemaining <= 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCardDiscard(settings.soundEnabled);
+                      sendWs({ type: 'AUCTION_PASS_TURN' });
+                    }}
+                    className="shrink-0 w-full rounded-lg border border-amber-400/60 bg-amber-500/20 px-2 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                  >
+                    Pass Turn (0 Noms Left)
+                  </button>
+                )}
               </div>
             </div>
             )}
@@ -2033,7 +2068,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                           !idleDiscard ||
                           isEnded ||
                           amLocked ||
-                          (canUsePositionDecks && auctionState.myCoins < idleDiscardMinPrice)
+                          (canUsePositionDecks &&
+                            (!canNominateAny || auctionState.myCoins < idleDiscardMinPrice))
                         }
                         onMouseEnter={prefetchAuctionMarketModal}
                         onFocus={prefetchAuctionMarketModal}
@@ -2052,7 +2088,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         ) : (
                           <>
                             <Gavel aria-hidden="true" />
-                            {idleDiscard ? `BID ${idleDiscardMinPrice}C` : 'BID'}
+                            {idleDiscard
+                              ? canUsePositionDecks && !canNominateAny
+                                ? '0 NOMS LEFT'
+                                : `BID ${idleDiscardMinPrice}C`
+                              : 'BID'}
                           </>
                         )}
                       </button>
@@ -2356,6 +2396,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               discardMarket={auctionState.discardMarket}
               myCoins={auctionState.myCoins}
               myDirectPurchaseUsed={Boolean(auctionState.myDirectPurchaseUsed)}
+              myNominationsRemaining={nominationsRemaining}
+              nominationsLimit={nominationsLimit}
               myPitchSlots={sm.myPitchSlots}
               specialCard={sm.specialCard}
               isMyTurn={canUsePositionDecks}

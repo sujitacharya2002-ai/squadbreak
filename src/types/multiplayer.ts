@@ -55,6 +55,7 @@ export interface MultiplayerRoomConfig {
   seriesLength?: SeriesLength;
   auctionBudget?: number;
   auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
+  auctionNominations?: number;
 }
 
 export interface RoomSeatInfo {
@@ -193,6 +194,9 @@ export interface AuctionMatchSnapshotState {
   discardMarket: AuctionDiscardListing[];
   myCoins: number;
   myDirectPurchaseUsed?: boolean;
+  myNominationsUsed?: number;
+  myNominationsRemaining?: number;
+  nominationsUsedBySeat?: Record<number, number>;
   seatCoins: Record<number, number>;
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];

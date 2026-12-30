@@ -41,6 +41,8 @@ interface AuctionMarketModalProps {
   discardMarket: AuctionDiscardListing[];
   myCoins: number;
   myDirectPurchaseUsed?: boolean;
+  myNominationsRemaining?: number;
+  nominationsLimit?: number;
   myPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   isMyTurn: boolean;
@@ -76,6 +78,8 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   discardMarket,
   myCoins,
   myDirectPurchaseUsed = false,
+  myNominationsRemaining = 6,
+  nominationsLimit = 6,
   myPitchSlots,
   specialCard,
   isMyTurn,
@@ -346,7 +350,12 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     : false;
   const selectedFits = !selectedListing || hasPlaceForPlayer(myPitchSlots, selectedListing.player);
   const canStartBid =
-    Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected && selectedFits;
+    Boolean(selectedListing) &&
+    isMyTurn &&
+    myNominationsRemaining > 0 &&
+    canAffordSelected &&
+    !isDuplicateSelected &&
+    selectedFits;
   const selectedDirectPrice = selectedListing
     ? getPlayerDirectPurchasePrice(selectedListing.player)
     : null;
@@ -402,8 +411,24 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             />
           )}
 
-          {/* Right Direct Buy Status + Coin Balance + Close */}
+          {/* Right Nominations + Direct Buy Status + Coin Balance + Close */}
           <div className="flex items-center gap-2 shrink-0">
+            <div
+              title={
+                myNominationsRemaining <= 0
+                  ? `You have used all ${nominationsLimit} nominations for this match`
+                  : `${myNominationsRemaining} of ${nominationsLimit} nominations remaining`
+              }
+              className={`inline-flex items-center gap-1.5 h-8 lg:h-10 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-xs font-extrabold ${
+                myNominationsRemaining <= 0
+                  ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+                  : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+              }`}
+            >
+              <Gavel className={`w-3.5 h-3.5 ${myNominationsRemaining <= 0 ? 'text-rose-300' : 'text-sky-300'}`} />
+              <span>{myNominationsRemaining}/{nominationsLimit} Noms</span>
+            </div>
+
             {onDirectPurchase && (
               <div
                 title={
@@ -763,6 +788,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                       Wait for Your Turn
                     </span>
                   )}
+                  {isMyTurn && myNominationsRemaining <= 0 && (
+                    <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">
+                      0 Nominations Left
+                    </span>
+                  )}
                   {!selectedFits && (
                     <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">{OVERSEAS_LIMIT_MESSAGE}</span>
                   )}
@@ -815,7 +845,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                     leftIcon={<Gavel className="w-4 h-4" />}
                     className="uppercase tracking-wider"
                   >
-                    Start Bid ({selectedListing.price} coins)
+                    {myNominationsRemaining <= 0
+                      ? '0 Nominations Left'
+                      : `Start Bid (${selectedListing.price} coins)`}
                   </Button>
                 </div>
               </>
@@ -823,7 +855,11 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               <div className="w-full flex items-center justify-between gap-3">
                 <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
                   {isMyTurn
-                    ? myDirectPurchaseUsed
+                    ? myNominationsRemaining <= 0
+                      ? myDirectPurchaseUsed
+                        ? '0 nominations left — close to pass turn or lock squad.'
+                        : '0 nominations left — select a player to use Direct Buy, or close to pass turn.'
+                      : myDirectPurchaseUsed
                       ? 'Pick a player to start the bid.'
                       : 'Pick a player to start the bid, or buy one player at once without bidding.'
                     : 'You can start a bid when it is your turn.'}

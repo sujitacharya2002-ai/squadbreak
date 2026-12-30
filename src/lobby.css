@@ -314,6 +314,16 @@ html[data-screen='portrait'] :is(.lob-code, .lob-invite) {
 .lob-col > .lob-label:not(:first-child) {
   margin-top: calc(var(--section) - 8px);
 }
+.lob-col--auction {
+  --section: 11px;
+  --row-h: calc(40px + 0.08 * var(--extra));
+  --coins-h: calc(46px + 0.08 * var(--extra));
+  --bids-btn-h: calc(44px + 0.08 * var(--extra));
+  gap: 6px;
+}
+.lob-col--auction > .lob-label:not(:first-child) {
+  margin-top: calc(var(--section) - 6px);
+}
 html[data-screen='phone'] .lob-cols {
   grid-template-columns: 250fr 278fr 260fr;
   gap: 12px;
@@ -323,6 +333,18 @@ html[data-screen='phone'] .lob-col {
 }
 html[data-screen='phone'] .lob-col > .lob-label:not(:first-child) {
   margin-top: calc(var(--section) - 5px);
+}
+html[data-screen='phone'] .lob-col--auction {
+  --label: 10.5px;
+  --label-h: 12px;
+  --section: 5px;
+  --row-h: calc(23px + 0.08 * var(--extra));
+  --coins-h: calc(27px + 0.08 * var(--extra));
+  --bids-btn-h: calc(27px + 0.08 * var(--extra));
+  gap: 3px;
+}
+html[data-screen='phone'] .lob-col--auction > .lob-label:not(:first-child) {
+  margin-top: 2px;
 }
 html[data-screen='portrait'] .lob-cols {
   grid-template-columns: minmax(0, 1fr);

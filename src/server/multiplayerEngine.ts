@@ -71,6 +71,7 @@ import {
   getPlayerMinDiscardPrice,
   mergeAuctionConfig,
   normalizeAuctionBudget,
+  normalizeAuctionNominations,
   normalizeAuctionRarityPrices,
   type AuctionModeConfig,
   type AuctionRarityPriceMap,
@@ -448,6 +449,7 @@ interface InternalAuctionMatchData {
   purchasedThisTurn: boolean;
   purchaseHistory: AuctionPurchaseRecord[];
   lockedSeats: number[];
+  nominationsUsedBySeat?: Record<number, number>;
 }
 
 interface InternalHotRushEvent {
@@ -689,6 +691,7 @@ export class MultiplayerRoomManager {
           fillWithBots: item.config?.fillWithBots !== false,
           seriesLength: normalizeSeriesLength(item.config?.seriesLength),
           auctionBudget: normalizeAuctionBudget(item.config?.auctionBudget),
+          auctionNominations: normalizeAuctionNominations(item.config?.auctionNominations),
           auctionPriceOverrides: item.config?.auctionPriceOverrides
             ? normalizeAuctionRarityPrices(item.config.auctionPriceOverrides)
             : undefined,
@@ -1079,6 +1082,7 @@ export class MultiplayerRoomManager {
     seriesLength?: SeriesLength;
     auctionBudget?: number;
     auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
+    auctionNominations?: number;
   }) {
     this.pruneOldRooms();
     const code = this.generateUniqueCode();
@@ -1151,6 +1155,7 @@ export class MultiplayerRoomManager {
         fillWithBots: true,
         seriesLength: normalizeSeriesLength(params.seriesLength),
         auctionBudget: normalizeAuctionBudget(params.auctionBudget),
+        auctionNominations: normalizeAuctionNominations(params.auctionNominations),
         auctionPriceOverrides: params.auctionPriceOverrides
           ? normalizeAuctionRarityPrices(params.auctionPriceOverrides)
           : undefined,
@@ -1526,6 +1531,9 @@ export class MultiplayerRoomManager {
       if (typeof patch.auctionBudget === 'number') {
         room.config.auctionBudget = normalizeAuctionBudget(patch.auctionBudget);
       }
+      if (typeof patch.auctionNominations === 'number') {
+        room.config.auctionNominations = normalizeAuctionNominations(patch.auctionNominations);
+      }
       if (patch.auctionPriceOverrides && typeof patch.auctionPriceOverrides === 'object') {
         room.config.auctionPriceOverrides = normalizeAuctionRarityPrices(
           patch.auctionPriceOverrides
@@ -1757,6 +1765,7 @@ export class MultiplayerRoomManager {
               seats: finalSeats,
               startingCoins: room.config.auctionBudget,
               prices: room.config.auctionPriceOverrides,
+              nominationsPerParticipant: room.config.auctionNominations,
             });
       return;
     }
@@ -1789,6 +1798,7 @@ export class MultiplayerRoomManager {
         const auctionConfig = mergeAuctionConfig({
           startingCoins: room.config.auctionBudget,
           rarityPrices: room.config.auctionPriceOverrides,
+          nominationsPerParticipant: room.config.auctionNominations,
         });
 
         const seatFormations = drawSeatFormations(finalSeats, matchFormations, room.matchNumber > 1);
@@ -1912,6 +1922,7 @@ export class MultiplayerRoomManager {
             purchasedThisTurn: false,
             purchaseHistory: [],
             lockedSeats: [],
+            nominationsUsedBySeat: {},
           },
           logs: [
             `Auction Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${auctionConfig.startingCoins}. ${finalSeats[0]?.displayName ?? 'Host'}'s turn — pick a position deck to browse the Player Market!`,
@@ -2273,6 +2284,7 @@ export class MultiplayerRoomManager {
         seats: finalSeats,
         startingCoins: room.config.auctionBudget,
         prices: room.config.auctionPriceOverrides,
+        nominationsPerParticipant: room.config.auctionNominations,
       });
     }
   }
@@ -5657,6 +5669,12 @@ export class MultiplayerRoomManager {
             room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
           return `Wait for ${nomName} to pick a player for auction.`;
         }
+        const nominationsLimit = normalizeAuctionNominations(auc.config.nominationsPerParticipant);
+        if (!auc.nominationsUsedBySeat) auc.nominationsUsedBySeat = {};
+        const nominationsUsed = auc.nominationsUsedBySeat[seatIndex] ?? 0;
+        if (nominationsUsed >= nominationsLimit) {
+          return `You have used all ${nominationsLimit} nominations for this match.`;
+        }
 
         let foundPos: Position | null = null;
         let foundIdx = -1;
@@ -5722,6 +5740,7 @@ export class MultiplayerRoomManager {
         } else if (foundIdx >= 0) {
           auc.auctionDecks[foundPos].splice(foundIdx, 1);
         }
+        auc.nominationsUsedBySeat[seatIndex] = nominationsUsed + 1;
 
         // Lock next sequential regular turn before bidding & any chained discard bids resolve
         auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
@@ -5940,6 +5959,12 @@ export class MultiplayerRoomManager {
             room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
           return `Wait for ${nomName} to pick a position deck.`;
         }
+        const nominationsLimit = normalizeAuctionNominations(auc.config.nominationsPerParticipant);
+        if (!auc.nominationsUsedBySeat) auc.nominationsUsedBySeat = {};
+        const nominationsUsed = auc.nominationsUsedBySeat[seatIndex] ?? 0;
+        if (nominationsUsed >= nominationsLimit) {
+          return `You have used all ${nominationsLimit} nominations for this match.`;
+        }
         if (!POSITIONS.includes(msg.position)) {
           return 'Invalid position deck.';
         }
@@ -5966,6 +5991,7 @@ export class MultiplayerRoomManager {
         }
 
         // Lock next sequential regular turn before bidding & any chained discard bids resolve
+        auc.nominationsUsedBySeat[seatIndex] = nominationsUsed + 1;
         auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
           room,
           auc,
@@ -7816,6 +7842,7 @@ export class MultiplayerRoomManager {
           return;
         }
         let skipPowerCards = false;
+        const nominationsLimit = normalizeAuctionNominations(auc.config.nominationsPerParticipant);
         for (let step = 0; step < 4; step++) {
           if (
             room.status !== 'PLAYING' ||
@@ -7825,20 +7852,24 @@ export class MultiplayerRoomManager {
           ) {
             return;
           }
+          const myNominationsUsed = auc.nominationsUsedBySeat?.[seatIndex] ?? 0;
+          const canNominateMore = myNominationsUsed < nominationsLimit;
           const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
-          const allAvailable = [
-            ...auc.auctionDecks.GK,
-            ...auc.auctionDecks.DEF,
-            ...auc.auctionDecks.MID,
-            ...auc.auctionDecks.ATK,
-          ].filter((c) => !isLegendCard(c) && !this.isAuctionCardRetiredOrOwned(auc, match, c));
+          const allAvailable = canNominateMore
+            ? [
+                ...auc.auctionDecks.GK,
+                ...auc.auctionDecks.DEF,
+                ...auc.auctionDecks.MID,
+                ...auc.auctionDecks.ATK,
+              ].filter((c) => !isLegendCard(c) && !this.isAuctionCardRetiredOrOwned(auc, match, c))
+            : [];
           const regDecision = chooseAuctionBotRegularTurnAction({
             botFormation: resolveFormation(sm.formationId),
             botPitchSlots: sm.pitchSlots,
             botPowerState: this.ensureSeatPowerState(sm),
             botCoins: sm.coins ?? 0,
             marketPlayers: allAvailable,
-            discardMarket: auc.discardMarket,
+            discardMarket: canNominateMore ? auc.discardMarket : [],
             mode: modeDef,
             league: match.league,
             specialCard: match.specialCard,
@@ -7867,27 +7898,37 @@ export class MultiplayerRoomManager {
             if (err) skipPowerCards = true;
             continue;
           }
-          if (regDecision.kind === 'NOMINATE_PLAYER') {
+          if (regDecision.kind === 'NOMINATE_PLAYER' && canNominateMore) {
             const err = this.handleSoccerAction(room, match, seatIndex, {
               type: 'AUCTION_NOMINATE_PLAYER',
               athleteId: regDecision.athleteId,
             });
             if (!err) return;
           }
-          const passErr = this.handleSoccerAction(room, match, seatIndex, {
-            type: 'AUCTION_LOCK_SQUAD',
+          const otherActiveCanNominate =
+            !canNominateMore &&
+            this.getActiveAuctionSeatIndices(room, auc).some(
+              (idx) => idx !== seatIndex && (auc.nominationsUsedBySeat?.[idx] ?? 0) < nominationsLimit
+            );
+          const fallbackErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: otherActiveCanNominate ? 'AUCTION_PASS_TURN' : 'AUCTION_LOCK_SQUAD',
           });
-          if (passErr && room.status === 'PLAYING' && !auc.activeLot) {
+          if (fallbackErr && room.status === 'PLAYING' && !auc.activeLot) {
             this.openNextAuctionLot(room, match, true);
           }
           return;
         }
         // Guaranteed fallback if loop hit step cap
         if (room.status === 'PLAYING' && !auc.activeLot && auc.nominatorSeatIndex === seatIndex) {
-          const passErr = this.handleSoccerAction(room, match, seatIndex, {
-            type: 'AUCTION_LOCK_SQUAD',
+          const otherActiveCanNominate =
+            (auc.nominationsUsedBySeat?.[seatIndex] ?? 0) >= nominationsLimit &&
+            this.getActiveAuctionSeatIndices(room, auc).some(
+              (idx) => idx !== seatIndex && (auc.nominationsUsedBySeat?.[idx] ?? 0) < nominationsLimit
+            );
+          const fallbackErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: otherActiveCanNominate ? 'AUCTION_PASS_TURN' : 'AUCTION_LOCK_SQUAD',
           });
-          if (passErr && room.status === 'PLAYING' && !auc.activeLot) {
+          if (fallbackErr && room.status === 'PLAYING' && !auc.activeLot) {
             this.openNextAuctionLot(room, match, true);
           }
         }
@@ -8653,6 +8694,16 @@ export class MultiplayerRoomManager {
                 discardMarket: m.auctionData.discardMarket,
                 myCoins: mySm.coins ?? 0,
                 myDirectPurchaseUsed: Boolean(mySm.directPurchaseUsed),
+                ...(() => {
+                  const limit = normalizeAuctionNominations(m.auctionData!.config.nominationsPerParticipant);
+                  const usedBySeat = m.auctionData!.nominationsUsedBySeat ?? {};
+                  const used = usedBySeat[resolvedSeatIndex] ?? 0;
+                  return {
+                    myNominationsUsed: used,
+                    myNominationsRemaining: Math.max(0, limit - used),
+                    nominationsUsedBySeat: { ...usedBySeat },
+                  };
+                })(),
                 seatCoins: Object.fromEntries(
                   room.seats
                     .filter((s) => isEnded || s.seatIndex === resolvedSeatIndex)

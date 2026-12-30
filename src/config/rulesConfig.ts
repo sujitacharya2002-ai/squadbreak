@@ -90,6 +90,7 @@ export const AUCTION_RULES = {
   missingTeammatesPenalty: 20,
   minBidIncrement: 25,
   bidTurnSeconds: 10,
+  nominationsPerParticipant: 6,
 } as const;
 
 export const MODE_SCORING_RULES = {
