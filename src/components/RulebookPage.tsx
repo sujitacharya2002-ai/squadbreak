@@ -198,9 +198,9 @@ export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: stri
   EURO_GLORY: { count: 11, who: 'from Europe' },
   AMERICAN_CAPTAIN: { count: 5, who: 'from the Americas' },
   ...Object.fromEntries(
-    Object.values(CRICKET_POWER_CARDS).map(({ id, need }) => [
+    Object.values(CRICKET_POWER_CARDS).map(({ id, need, worksOncePer }) => [
       id,
-      { count: need.count, who: need.text.replace(/^players from (the )?/, '').replace(/^(\w+) players$/, 'rated $1'), limit: id === 'COUNTRYMAN' ? 'Once per country' : 'Once per match' },
+      { count: need.count, who: need.text.replace(/^players from (the )?/, '').replace(/^(\w+) players$/, 'rated $1'), limit: `Once per ${worksOncePer ?? 'match'}` },
     ])
   ),
 };

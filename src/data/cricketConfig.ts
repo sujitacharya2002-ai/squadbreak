@@ -47,6 +47,8 @@ export interface CricketPowerCardDef {
     /** Reads after the count: "3 players from the same country". */
     text: string;
   };
+  /** A trade card that works again for each new country or team. Without it: once per match. */
+  worksOncePer?: 'country' | 'team';
   bonusPoints: number;
   accentColor: string;
 }
@@ -159,7 +161,7 @@ export function getCricketTeamLabel(player: Pick<CricketCatalogPlayer, 'league' 
 
 /**
  * Every cricket power card. Bonus points come and go with the players. A trade card is used by hand,
- * once per match, except Countryman, which works once for each country.
+ * once per match, except Countryman and Clubside, which work once for each country or team.
  */
 export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPowerCardDef>> = {
   COUNTRYMAN: {
@@ -167,6 +169,7 @@ export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPow
     title: 'Countryman',
     category: 'TRADE',
     need: { count: 3, from: 'SAME_COUNTRY', text: 'players from the same country' },
+    worksOncePer: 'country',
     bonusPoints: 0,
     accentColor: '#60A5FA',
   },
@@ -175,6 +178,7 @@ export const CRICKET_POWER_CARDS: Readonly<Record<CricketPowerCardId, CricketPow
     title: 'Clubside',
     category: 'TRADE',
     need: { count: 3, from: 'SAME_TEAM', text: 'players from the same team' },
+    worksOncePer: 'team',
     bonusPoints: 0,
     accentColor: '#60A5FA',
   },

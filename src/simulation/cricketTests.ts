@@ -274,28 +274,41 @@ function testPowerCards() {
       const done = trade(slotKey, picked);
       assert.ok(done.ok, done.error);
       assert.equal(done.nextPitchSlots[slotKey]?.athleteId, picked.athleteId);
-      const after = id === 'COUNTRYMAN' ? 'RESTRICTED' : 'USED';
+      const after = id === 'GOLD_DUCK' ? 'USED' : 'RESTRICTED';
       assert.equal(score(done.nextPitchSlots, done.nextPowerState).powerEvals[id].status, after);
-      assert.equal(score(squad, done.nextPowerState).powerEvals[id].status, after, 'Once per match or country');
-      if (id === 'COUNTRYMAN') {
-        const secondCountry = country === 'Australia' ? 'South Africa' : 'Australia';
-        // Three players from a second country make the card ready again, for that country only
+      assert.equal(score(squad, done.nextPowerState).powerEvals[id].status, after, 'Once per match, country or team');
+      if (id !== 'GOLD_DUCK') {
+        const groupOf = (c: PlayerCard | null) =>
+          c && (id === 'FRANCHISE' ? getCricketPlayer(c)?.iplTeam : c.nationality);
+        const secondGroup = id === 'FRANCHISE' ? 'Mumbai Indians' : country === 'Australia' ? 'South Africa' : 'Australia';
+        // Three players from a second country or team make the card ready again, for that one only
         let second = done.nextPitchSlots;
-        let placed = Object.values(second).filter((c) => c?.nationality === secondCountry).length;
+        let placed = Object.values(second).filter((c) => groupOf(c) === secondGroup).length;
         for (const key of Object.keys(second)) {
           if (placed >= 3) break;
-          if (second[key]?.nationality === secondCountry || key === slotKey) continue;
+          if (groupOf(second[key]) === secondGroup || key === slotKey) continue;
           const used = new Set(Object.values(second).map((c) => c?.name));
           const next = CRICKET_MATCH_CARDS[league].find(
-            (c) => c.position === second[key]!.position && c.nationality === secondCountry && c.tier !== 'LEGEND' && !used.has(c.name),
+            (c) => c.position === second[key]!.position && groupOf(c) === secondGroup && c.tier !== 'LEGEND' && !used.has(c.name),
           );
           if (!next || !fitsOverseasLimit(Object.values(second), second[key], next)) continue;
           second = { ...second, [key]: next };
           placed += 1;
         }
         const again = score(second, done.nextPowerState).powerEvals[id];
-        assert.equal(again.status, 'READY', 'A second country');
-        assert.deepEqual(again.tradeGroups.map((g) => g.label), [secondCountry]);
+        assert.equal(again.status, 'READY', `${id}: a second group`);
+        assert.deepEqual(again.tradeGroups.map((g) => g.label), [secondGroup]);
+        const secondPitch = Object.values(second).filter((c) => c !== null);
+        const [next] = again.tradeGroups[0].entries.flatMap((entry) =>
+          getMatchingLegendsForReplacement(id, again.tradeGroups[0].groupKey, entry.card, league, secondPitch, {
+            restrictToSelectedLeague: true,
+          }).map((legend) => ({ slot: entry.slotKey, legend }))
+        );
+        const twice = executeLegendaryTradePower(
+          id, again.tradeGroups[0].groupKey, next.slot, next.legend, mode, league, second, CRICKET_XI, null, done.nextPowerState, 2
+        );
+        assert.ok(twice.ok, twice.error);
+        assert.equal(twice.nextPowerState.usageCounts[id], 2);
       }
     }
   }

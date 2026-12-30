@@ -73,7 +73,7 @@ function describeCricketPower(powerId: PowerCardId, ev: PowerCardEvaluation, lea
   }
   if (ev.conditionMet) return 'Ready. Use it on your turn.';
   const aim = def.category === 'TRADE' ? `Get ${need}. ${def.effectDescription}` : `Get ${need} and ${reward} are added for you.`;
-  const again = def.oncePerCountry ? ' Works once for each country.' : '';
+  const again = def.worksOncePer ? ` Works once for each ${def.worksOncePer}.` : '';
   return `${aim}${again} You have ${ev.progress?.current ?? 0}.`;
 }
 
