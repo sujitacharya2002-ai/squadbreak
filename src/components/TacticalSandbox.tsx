@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FormationRevealStage } from './FormationRevealStage';
 import {
   ArrowLeft,
@@ -119,7 +119,8 @@ import {
   prefetchSpecPowerActivationModal,
 } from './lazyArenaModals';
 import { DeveloperTestingPanel } from './DeveloperTestingPanel';
-const SinglePlayerAuctionSession = lazy(() =>
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+const SinglePlayerAuctionSession = lazyWithRetry(() =>
   import('./SinglePlayerAuctionSession').then((m) => ({ default: m.SinglePlayerAuctionSession }))
 );
 import {

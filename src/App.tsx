@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MULTIPLAYER_ONLY_LAUNCH } from './config/launchMode';
 import { GameSettingsModal } from './components/GameSettingsModal';
+import { MultiplayerSetupPage } from './components/MultiplayerSetupPage';
 import { ProfileModal } from './components/ProfileModal';
 import { ArenaShell, PageShell } from './components/ResponsiveLayout';
 import { RulebookPage } from './components/RulebookPage';
@@ -62,23 +63,21 @@ import {
 import { playCardPlace } from './utils/soundFx';
 import { warmMultiplayerBackend } from './utils/multiplayerUrl';
 import { clearSoloAuctionResume, loadSoloAuctionResume } from './utils/soloAuctionStore';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const TutorialPage = lazy(() =>
+const TutorialPage = lazyWithRetry(() =>
   import('./components/TutorialPage').then((m) => ({ default: m.TutorialPage }))
 );
-const TacticalSandbox = lazy(() =>
+const TacticalSandbox = lazyWithRetry(() =>
   import('./components/TacticalSandbox').then((m) => ({ default: m.TacticalSandbox }))
 );
-const NbaTacticalSandbox = lazy(() =>
+const NbaTacticalSandbox = lazyWithRetry(() =>
   import('./components/NbaTacticalSandbox').then((m) => ({ default: m.NbaTacticalSandbox }))
 );
-const MultiplayerSetupPage = lazy(() =>
-  import('./components/MultiplayerSetupPage').then((m) => ({ default: m.MultiplayerSetupPage }))
-);
-const SinglePlayerDashboard = lazy(() =>
+const SinglePlayerDashboard = lazyWithRetry(() =>
   import('./components/SinglePlayerDashboard').then((m) => ({ default: m.SinglePlayerDashboard }))
 );
-const SinglePlayerChallengesView = lazy(() =>
+const SinglePlayerChallengesView = lazyWithRetry(() =>
   import('./components/SinglePlayerChallengesView').then((m) => ({
     default: m.SinglePlayerChallengesView,
   }))

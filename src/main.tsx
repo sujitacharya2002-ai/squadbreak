@@ -11,6 +11,7 @@ import './trivia.css';
 import './cricket.css';
 import './squad.css';
 import { startScreenScale } from './lib/screenScale';
+import { clearChunkReloadGuard } from './utils/lazyWithRetry';
 
 startScreenScale();
 
@@ -50,7 +51,10 @@ class AppErrorBoundary extends React.Component<
             <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={() => {
+                  clearChunkReloadGuard();
+                  window.location.reload();
+                }}
                 className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold cursor-pointer"
               >
                 Reload App
@@ -58,6 +62,7 @@ class AppErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={() => {
+                  clearChunkReloadGuard();
                   try {
                     window.localStorage.removeItem('squadbreak_custom_database_v1');
                   } catch {

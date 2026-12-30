@@ -1,20 +1,21 @@
-import React, { lazy } from 'react';
+import React from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 /** Start the auction picker chunk without mounting it. Safe to call repeatedly. */
 export function prefetchAuctionMarketModal(): void {
-  void import('./AuctionMarketModal');
+  import('./AuctionMarketModal').catch(() => {});
 }
 
 /** Start the power-card / Legend Trade chunk without mounting it. */
 export function prefetchSpecPowerActivationModal(): void {
-  void import('./SpecPowerActivationModal');
+  import('./SpecPowerActivationModal').catch(() => {});
 }
 
-export const LazyAuctionMarketModal = lazy(() =>
+export const LazyAuctionMarketModal = lazyWithRetry(() =>
   import('./AuctionMarketModal').then((mod) => ({ default: mod.AuctionMarketModal }))
 );
 
-export const LazySpecPowerActivationModal = lazy(() =>
+export const LazySpecPowerActivationModal = lazyWithRetry(() =>
   import('./SpecPowerActivationModal').then((mod) => ({ default: mod.SpecPowerActivationModal }))
 );
 
