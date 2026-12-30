@@ -2008,15 +2008,36 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase tracking-wider text-white truncate">
                   PLAYER&apos;S DECK
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase truncate text-[#FEF08A]">
-                  {isEnded
-                    ? 'ENDED'
-                    : amLocked
-                    ? 'LOCKED'
-                    : canUsePositionDecks
-                    ? `${nominationsRemaining}/${nominationsLimit} NOMS`
-                    : `WAIT · ${regularTurnManagerName}`}
-                </span>
+                {!isEnded && !amLocked && canUsePositionDecks ? (
+                  <button
+                    type="button"
+                    disabled={!isPickAllowed}
+                    onClick={handleOpenAuctionPickDeck}
+                    title={`${nominationsRemaining} of ${nominationsLimit} nominations left`}
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-white/25 bg-[#071948]/85 text-white font-display text-[clamp(10px,calc(0.82*var(--vw)),13px)] font-extrabold tracking-wide whitespace-nowrap shrink-0 transition-colors ${
+                      isPickAllowed ? 'hover:bg-[#0D2C7A] cursor-pointer' : 'opacity-80 cursor-default'
+                    }`}
+                  >
+                    <span>Nomination Left</span>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded font-mono text-[11px] font-black tabular-nums ${
+                        nominationsRemaining <= 0
+                          ? 'bg-emerald-700/80 text-white'
+                          : 'bg-emerald-500 text-slate-950 shadow-[0_0_6px_rgba(16,185,129,0.5)]'
+                      }`}
+                    >
+                      {nominationsRemaining}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase truncate text-[#FEF08A]">
+                    {isEnded
+                      ? 'ENDED'
+                      : amLocked
+                      ? 'LOCKED'
+                      : `WAIT · ${regularTurnManagerName}`}
+                  </span>
+                )}
               </div>
 
               <div className="flex-1 min-h-0 px-[clamp(6px,calc(0.65*var(--vw)),10px)] pt-[clamp(4px,calc(0.55*var(--vh)),8px)] pb-[clamp(4px,calc(0.45*var(--vh)),6px)] bg-[radial-gradient(circle_at_50%_46%,rgba(56,189,248,0.24)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col gap-1 overflow-hidden">

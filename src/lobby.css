@@ -75,9 +75,9 @@ html[data-screen='portrait'] .lob {
 
 .lob-shade {
   background:
-    radial-gradient(ellipse 60% 90% at 0% 45%, rgba(29, 78, 216, 0.5), rgba(29, 78, 216, 0)),
-    radial-gradient(ellipse 60% 90% at 100% 45%, rgba(200, 16, 46, 0.45), rgba(200, 16, 46, 0)),
-    rgba(2, 10, 34, 0.72);
+    radial-gradient(ellipse 60% 90% at 0% 45%, rgba(29, 78, 216, 0.44), rgba(29, 78, 216, 0)),
+    radial-gradient(ellipse 60% 90% at 100% 45%, rgba(200, 16, 46, 0.4), rgba(200, 16, 46, 0)),
+    rgba(2, 10, 34, 0.56);
 }
 .lob .sbp-stage {
   display: flex;
@@ -557,12 +557,6 @@ html[data-screen='portrait'] .lob-col--auction .lob-leagues {
 }
 html[data-screen='portrait'] .lob-col--auction .lob-leagues .lob-league strong {
   font-size: 14px;
-}
-.lob-lineup {
-  flex: none;
-  height: var(--row-h);
-  border-color: #35a80f;
-  background: #14650f;
 }
 /* Leagues with a picture fill whatever height the other settings leave */
 .lob-league-cards {

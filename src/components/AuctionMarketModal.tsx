@@ -104,6 +104,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('PRICE_ASC');
+  const [showNomDetails, setShowNomDetails] = useState<boolean>(false);
 
   const [selectedListing, setSelectedListing] = useState<SelectedListingState | null>(null);
 
@@ -413,21 +414,37 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
 
           {/* Right Nominations + Direct Buy Status + Coin Balance + Close */}
           <div className="flex items-center gap-2 shrink-0">
-            <div
+            <button
+              type="button"
+              onClick={() => setShowNomDetails((prev) => !prev)}
+              aria-pressed={showNomDetails}
               title={
                 myNominationsRemaining <= 0
                   ? `You have used all ${nominationsLimit} nominations for this match`
-                  : `${myNominationsRemaining} of ${nominationsLimit} nominations remaining`
+                  : `${myNominationsRemaining} of ${nominationsLimit} nominations left`
               }
-              className={`inline-flex items-center gap-1.5 h-8 lg:h-10 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1.5 h-8 lg:h-9 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-display text-xs font-extrabold transition-colors cursor-pointer ${
                 myNominationsRemaining <= 0
-                  ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
-                  : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+                  ? 'border-rose-400/60 bg-rose-950/70 text-rose-100 hover:bg-rose-900/70'
+                  : 'border-emerald-400/65 bg-[#0A225A] text-white hover:bg-[#102F78]'
               }`}
             >
-              <Gavel className={`w-3.5 h-3.5 ${myNominationsRemaining <= 0 ? 'text-rose-300' : 'text-sky-300'}`} />
-              <span>{myNominationsRemaining}/{nominationsLimit} Noms</span>
-            </div>
+              <Gavel className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>
+                {showNomDetails
+                  ? `Left of ${nominationsLimit}`
+                  : 'Nomination Left'}
+              </span>
+              <span
+                className={`inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-md font-mono text-xs font-black tabular-nums ${
+                  myNominationsRemaining <= 0
+                    ? 'bg-emerald-700/80 text-white'
+                    : 'bg-emerald-500 text-slate-950 shadow-[0_0_8px_rgba(16,185,129,0.45)]'
+                }`}
+              >
+                {myNominationsRemaining}
+              </span>
+            </button>
 
             {onDirectPurchase && (
               <div

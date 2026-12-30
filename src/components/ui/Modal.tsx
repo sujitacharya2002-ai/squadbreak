@@ -19,6 +19,7 @@ export interface ModalProps {
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
   showBackdropArt?: boolean;
+  backdropImage?: string;
   /** Set when the children render their own header with a close button. */
   hideHeader?: boolean;
   panelClassName?: string;
@@ -53,6 +54,7 @@ export const Modal: React.FC<ModalProps> = ({
   closeOnBackdrop = true,
   closeOnEscape = true,
   showBackdropArt = true,
+  backdropImage = '/assets/squadbreak/stadium-night.jpg',
   hideHeader = false,
   panelClassName = '',
   bodyClassName = '',
@@ -81,7 +83,7 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={closeOnBackdrop && onClose ? onClose : undefined}
       className={`sb-modal-backdrop ${Z_LAYER_CLASSES[zLayer]} ${showBackdropArt ? 'bg-[#030D2B]' : 'bg-[#020A22]/85 backdrop-blur-md'}`}
     >
-      {showBackdropArt && <img src="/assets/squadbreak/stadium-night.jpg" alt="" className="sb-modal-art" />}
+      {showBackdropArt && <img src={backdropImage} alt="" className="sb-modal-art" />}
 
       <div
         onClick={(e) => e.stopPropagation()}

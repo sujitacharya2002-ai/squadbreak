@@ -469,7 +469,13 @@ export default function App() {
       {showPreGameStadiumBg && (
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#02081E]">
           <img
-            src={STADIUM_BACKDROP}
+            src={
+              activeView === 'SPORT_HOME' && homeSport
+                ? getHubSport(homeSport).backdrop
+                : activeView === 'MULTIPLAYER' || activeView === 'SPORT_MENU' || activeView === 'PLAY'
+                  ? getHubSport(getRoomSport(selectedSport)).backdrop
+                  : STADIUM_BACKDROP
+            }
             alt=""
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover object-center opacity-95 brightness-95 saturate-110"
@@ -1301,7 +1307,12 @@ export default function App() {
       )}
 
       {/* Rulebook */}
-      {showRulebook && <RulebookPage onClose={() => setShowRulebook(false)} />}
+      {showRulebook && (
+        <RulebookPage
+          sport={homeSport ? getRoomSport(homeSport) : undefined}
+          onClose={() => setShowRulebook(false)}
+        />
+      )}
 
       {/* Manager Profile Modal */}
       {showProfile && (

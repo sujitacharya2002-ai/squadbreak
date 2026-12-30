@@ -19,7 +19,6 @@ import {
   User,
   UserCheck,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
@@ -39,7 +38,7 @@ import { CRICKET_LEAGUES, type CricketLeagueId } from '../data/cricketConfig';
 import { GAME_MODE_LEAGUES, type LeagueName } from '../data/gddData';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry';
 import type { CardRarityKey } from '../data/playerMetadata';
-import { type SharedSportModeId } from '../data/sportsConfig';
+import { getHubSport, getRoomSport, type SharedSportModeId } from '../data/sportsConfig';
 import type { ClientWsMessage, MultiplayerRoomConfig, MultiplayerRoomSnapshot } from '../types/multiplayer';
 import {
   isBrowserFullscreenActive,
@@ -51,7 +50,6 @@ import {
 } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
 import { normalizeSeriesLength, SERIES_OPTIONS } from '../utils/series';
-import { CricketLineupPage } from './CricketLineupPage';
 import { RewardedAdDialog } from './RewardedAdDialog';
 import { Modal, Stage } from './ui';
 
@@ -232,7 +230,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const [adFor, setAdFor] = useState<CustomSetting | null>(null);
   const [unlocked, setUnlocked] = useState<ReadonlySet<CustomSetting>>(() => new Set());
   const [showStandings, setShowStandings] = useState(false);
-  const [showLineup, setShowLineup] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [fullscreen, setFullscreen] = useState(() => isBrowserFullscreenActive());
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -260,6 +257,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   }, [copied]);
 
   const { config, isHost } = room;
+  const sportBackdrop = getHubSport(getRoomSport(config.sport)).backdrop;
   const isSoccer = config.sport === 'soccer';
   const isCricket = config.sport === 'cricket';
   const isBasketball = config.sport === 'nba';
@@ -395,7 +393,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   );
 
   return (
-    <Stage image={`${ART}/stadium-night.jpg`} shadeClass="lob-shade" className="lob">
+    <Stage image={sportBackdrop} shadeClass="lob-shade" className="lob">
       <header className="lob-bar">
         <button type="button" className="lob-back" aria-label="Leave room" onClick={onLeaveRoom}>
           <ArrowLeft />
@@ -525,28 +523,22 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           )}
 
           {isCricket && (
-            <>
-              <div
-                className={`lob-league-cards ${isAuction ? 'lob-league-cards--row' : ''}`}
-                role="group"
-                aria-label="Select cricket league"
-              >
-                {CRICKET_LEAGUES.map((league) => (
-                  <LeagueCard
-                    key={league.id}
-                    name={league.name}
-                    photo={`${ART}/league-${league.id.toLowerCase()}.jpg`}
-                    selected={activeCricketLeague === league.id}
-                    disabled={!isHost}
-                    onSelect={() => selectCricketLeague(league.id)}
-                  />
-                ))}
-              </div>
-              <button type="button" className="lob-btn lob-lineup" onClick={() => setShowLineup(true)}>
-                <Users />
-                Pitch and lineup
-              </button>
-            </>
+            <div
+              className={`lob-league-cards ${isAuction ? 'lob-league-cards--row' : ''}`}
+              role="group"
+              aria-label="Select cricket league"
+            >
+              {CRICKET_LEAGUES.map((league) => (
+                <LeagueCard
+                  key={league.id}
+                  name={league.name}
+                  photo={`${ART}/league-${league.id.toLowerCase()}.jpg`}
+                  selected={activeCricketLeague === league.id}
+                  disabled={!isHost}
+                  onSelect={() => selectCricketLeague(league.id)}
+                />
+              ))}
+            </div>
           )}
 
           {(isBasketball || isNfl) && (
@@ -850,10 +842,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         />
       )}
 
-      {showLineup && isCricket && (
-        <CricketLineupPage league={activeCricketLeague} onClose={() => setShowLineup(false)} />
-      )}
-
       <Modal
         open={showStandings}
         onClose={() => setShowStandings(false)}
@@ -861,6 +849,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         title="Standings"
         subtitle={`${room.matchNumber} ${room.matchNumber === 1 ? 'match' : 'matches'} played`}
         size="sm"
+        backdropImage={sportBackdrop}
       >
         <ol className="space-y-2">
           {room.leaderboard.map((entry, i) => (

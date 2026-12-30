@@ -22,6 +22,7 @@ import { playCardDiscard, playCardPlace } from '../utils/soundFx';
 import { LobbyPage } from './LobbyPage';
 import { MultiplayerArena } from './MultiplayerArena';
 import { CRICKET_LEAGUE_NAMES } from '../data/cricketMatch';
+import { getHubSport, getRoomSport } from '../data/sportsConfig';
 import { MatchSport } from './MatchSport';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
@@ -84,7 +85,7 @@ function upsertSavedRoom(record: SavedRoomRecord): SavedRoomRecord[] {
   return next;
 }
 
-const LOBBY_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
+const getSportLobbyBackdrop = (sport: RoomSport) => getHubSport(getRoomSport(sport)).backdrop;
 
 function extractRoomCodeFromInput(raw: string): string {
   const trimmed = raw.trim();
@@ -868,6 +869,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           subtitle="Enter a 6-character room code or paste an invite link to switch lobbies."
           size="sm"
           zLayer="overlay"
+          backdropImage={getSportLobbyBackdrop(room.config.sport)}
           bodyClassName="p-5"
         >
           <form
@@ -977,7 +979,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
                 : null
             }
           >
-            <RulebookPage onClose={() => setShowRulebook(false)} />
+            <RulebookPage sport={room.config.sport} onClose={() => setShowRulebook(false)} />
           </MatchSport>
         )}
       </>
@@ -985,11 +987,12 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
   }
 
   // INSTANT OPENING / FALLBACK STATE (No intermediate Create/Join page)
+  const lobbyBackdrop = getSportLobbyBackdrop(initialSport);
   return (
     <div className="relative z-10 w-full max-w-md mx-auto px-4 flex-1 h-full min-h-0 flex flex-col items-center justify-center overflow-hidden">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#02081E]">
         <img
-          src={LOBBY_STADIUM_BG}
+          src={lobbyBackdrop}
           alt=""
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover object-center opacity-95 brightness-95 saturate-110"

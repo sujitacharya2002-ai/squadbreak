@@ -11,6 +11,8 @@ import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
 import modeMysteryPhoto from '../assets/images/mode_mystery_realistic_1798302546375.jpg';
 import modeTriviaPhoto from '../assets/images/mode_trivia_realistic_1798606129344.jpg';
+import { getHubSport, getRoomSport } from '../data/sportsConfig';
+import type { RoomSport } from '../types/multiplayer';
 import { CricketTradingCard } from './CricketTradingCard';
 import { useCricketLeague, useTeamWord } from './MatchSport';
 import { SpecPowerTradingCard } from './PowerTradingCard';
@@ -245,14 +247,17 @@ const CRICKET_RANK_NOTES: Record<CardRarityKey, string> = {
 interface RulebookPageProps {
   onClose: () => void;
   initialMode?: RulebookMode;
+  sport?: RoomSport;
 }
 
 /** The rulebook: mode rules, power cards and card ranks, one page each behind the switch at the top. */
-export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode = 'auction' }) => {
+export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode = 'auction', sport }) => {
   const [section, setSection] = useState<Section>('modes');
   const [mode, setMode] = useState<RulebookMode>(initialMode);
   const teamWord = useTeamWord();
   const cricketLeague = useCricketLeague();
+  const resolvedSport: RoomSport | null = cricketLeague ? 'cricket' : sport ?? null;
+  const stageBackdrop = resolvedSport ? getHubSport(getRoomSport(resolvedSport)).backdrop : `${ART}/stadium-night.jpg`;
   const modes = Object.keys(MODES) as RulebookMode[];
   const powerCards = cricketLeague
     ? getMultiplayerSoccerModeDef('mode-mystery', CRICKET_LEAGUE_NAMES[cricketLeague]).allowedPowerCards
@@ -268,7 +273,7 @@ export const RulebookPage: React.FC<RulebookPageProps> = ({ onClose, initialMode
   }, [onClose]);
 
   return (
-    <Stage overlay label="Rulebook" className="sbp-book" image={`${ART}/stadium-night.jpg`} shadeClass="sbp-book-shade">
+    <Stage overlay label="Rulebook" className="sbp-book" image={stageBackdrop} shadeClass="sbp-book-shade">
       <h1 className="sbp-b sbp-title" style={place([48, 36, 290, undefined, 46], [20, 17, 150, undefined, 25])}>
         RULEBOOK
       </h1>

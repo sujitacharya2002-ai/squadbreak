@@ -37,7 +37,7 @@ export const CricketLineupPage: React.FC<CricketLineupPageProps> = ({ league, on
   }, [onClose]);
 
   return (
-    <Stage overlay className="cric" label="Cricket pitch and lineup">
+    <Stage overlay className="cric" image="/assets/squadbreak/cricket-night.jpg" shadeClass="lob-shade" label="Cricket pitch and lineup">
       <header className="cric-bar">
         <button type="button" autoFocus aria-label="Back to lobby" onClick={onClose}>
           <ArrowLeft />
