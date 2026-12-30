@@ -24,27 +24,23 @@ interface RuleStep {
   text: string;
 }
 
-function auctionSteps(_targetPoints: number, teammateText: string, hasClock: boolean): RuleStep[] {
+function auctionSteps(targetPoints: number, teammateText: string, hasClock: boolean): RuleStep[] {
   return [
-    {
-      icon: <Gavel color="#FFD23F" />,
-      title: 'Pick a player to bid',
-      text: `Take turns to pick a player, then everyone bids${hasClock ? ` for ${AUCTION_BID_TURN_SECONDS}s` : ''}. Players you win replace yours.`,
-    },
+    { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'On your turn, put any player up for auction.' },
     {
       icon: <Zap color="#38BDF8" />,
-      title: 'Direct buy & power cards',
-      text: 'You get 1 direct purchase and can use power cards anytime for bonuses or Legends.',
+      title: 'Bid or pass',
+      text: `${hasClock ? `You get ${AUCTION_BID_TURN_SECONDS} seconds. ` : ''}Win the bid and the player joins you.`,
     },
     {
       icon: <Star color="#C9A2FF" />,
-      title: `Collect ${TEAMMATES} Hot teammates`,
-      text: `${teammateText} Missing 3 costs −${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty} points.`,
+      title: `Collect ${TEAMMATES} teammates`,
+      text: teammateText,
     },
     {
       icon: <WhistleIcon color="#2EE8B5" />,
-      title: 'Lock your squad',
-      text: 'Lock it when you are done. When everyone has locked, the highest score wins.',
+      title: 'Blow the final whistle',
+      text: `Do it at ${targetPoints} points or more, and earn ${MODE_SCORING_RULES.AUCTION.callerBonus} bonus points.`,
     },
   ];
 }

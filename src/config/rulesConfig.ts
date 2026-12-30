@@ -85,21 +85,12 @@ export const AUCTION_RULES = {
     ELITE: 500,
     LEGEND: null,
   } as Record<CardRarityKey, number | null>,
-  winningPointsTarget: 0,
+  winningPointsTarget: 85,
   minHotTeammates: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
-  missingTeammatesPenalty: 20,
-  winnerFinishBonus: 0,
-  opponentFinishPenalty: 0,
+  winnerFinishBonus: 20,
+  opponentFinishPenalty: 20,
   minBidIncrement: 25,
   bidTurnSeconds: 10,
-  bidExtensionSeconds: 5,
-  /** Players still sold to the bots once every person has locked their squad. */
-  lastLots: 5,
-  /** Time to pick the next player to bid on. After that, a random one comes up. */
-  pickSeconds: 20,
-  botPickMs: 1400,
-  /** Time to choose who makes room for a player you won. After that, the weakest one does. */
-  placeSeconds: 15,
 } as const;
 
 export const MODE_SCORING_RULES = {
@@ -124,13 +115,12 @@ export const MODE_SCORING_RULES = {
     ruleBreakSupported: false,
   },
   AUCTION: {
-    koThreshold: 9999,
-    winningPointsTarget: 0,
-    callerBonus: 0,
-    defeatPenalty: 0,
-    missingTeammatesPenalty: AUCTION_RULES.missingTeammatesPenalty,
+    koThreshold: 85,
+    winningPointsTarget: 85,
+    callerBonus: AUCTION_RULES.winnerFinishBonus,
+    defeatPenalty: AUCTION_RULES.opponentFinishPenalty,
     incompleteObjectivesPenalty: 0,
-    totalMissPenalty: AUCTION_RULES.missingTeammatesPenalty,
+    totalMissPenalty: AUCTION_RULES.opponentFinishPenalty,
     ruleBreakSupported: false,
   },
   TRIVIA: {
@@ -194,16 +184,16 @@ export function getModeScoringSummary(modeId?: string | null): ModeScoringSummar
   }
   if (modeId === 'mode-auction') {
     return {
-      koThreshold: 0,
-      koShortLabel: 'Complete & Lock Squad',
-      callerBonus: 0,
-      callerBonusLabel: 'No Final Whistle bonus',
-      defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}P if <${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Hot TM`,
+      koThreshold: MODE_SCORING_RULES.AUCTION.winningPointsTarget,
+      koShortLabel: `${MODE_SCORING_RULES.AUCTION.winningPointsTarget}+ PTS Target`,
+      callerBonus: MODE_SCORING_RULES.AUCTION.callerBonus,
+      callerBonusLabel: `+${MODE_SCORING_RULES.AUCTION.callerBonus} PTS Winner`,
+      defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.defeatPenalty}P Rivals`,
       teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
       teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
-      teammateBonusPoints: 0,
+      teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,
       teammateTier2BonusThreshold: TEAMMATE_SYNERGY_RULES.tier2BonusThreshold,
-      teammateTier2BonusPoints: 0,
+      teammateTier2BonusPoints: TEAMMATE_SYNERGY_RULES.tier2BonusPoints,
     };
   }
   if (modeId === 'mode-trivia') {

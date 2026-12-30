@@ -691,20 +691,3 @@ export function chooseAuctionBotBidDecision(params: {
 
   return { kind: 'PASS_BID' };
 }
-
-/**
- * The player a bot puts up for bidding: a Hot teammate it still needs, or one of the best upgrades for the price. Null
- * when nobody would improve its squad.
- */
-export function pickPlayerToBid<T>(
-  players: readonly T[],
-  judge: (player: T) => { gain: number; price: number; isNeeded: boolean }
-): T | null {
-  const ranked = players
-    .map((player) => ({ player, ...judge(player) }))
-    .filter(({ gain, isNeeded }) => gain > 0 || isNeeded)
-    .map((entry) => ({ ...entry, value: entry.gain * 22 + (entry.isNeeded ? 260 : 0) - entry.price }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 5);
-  return ranked.length > 0 ? ranked[Math.floor(Math.random() * ranked.length)].player : null;
-}

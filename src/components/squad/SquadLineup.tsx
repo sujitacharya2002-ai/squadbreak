@@ -96,11 +96,7 @@ export const SquadLineup: React.FC<SquadLineupProps> = ({
     let face: React.ReactNode;
     if (!player) {
       face = (
-        <div
-          className={`aspect-[5/7] rounded-xl border-2 border-dashed grid place-items-center font-display text-xs font-bold ${
-            isOpen ? 'border-[#FDE047] bg-[#FDE047]/30 text-[#FEF08A]' : 'border-white/70 bg-[#041236]/70 text-white'
-          }`}
-        >
+        <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-white/80 bg-[#041236]/70 grid place-items-center font-display text-xs font-bold text-white">
           {shortLabel}
         </div>
       );

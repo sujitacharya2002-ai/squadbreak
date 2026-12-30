@@ -97,8 +97,6 @@ export interface MultiplayerSeatSummary {
   coins?: number;
   matchPoints?: number;
   eliminated?: boolean;
-  squadLocked?: boolean;
-  rank?: number;
 }
 
 export interface AuctionMarketListing {
@@ -155,8 +153,6 @@ export interface AuctionActiveLot {
   bidTurnStartedAt: number;
   bidTurnExpiresAt: number;
   bidTurnDurationSec: number;
-  bidExtended?: boolean;
-  bidExtensionCount?: number;
   bidHistory: AuctionBidEntry[];
   winnerSeatIndex: number | null;
   openedAt: number;
@@ -182,10 +178,7 @@ export interface AuctionMatchSnapshotState {
   config: AuctionModeConfig;
   activeLot: AuctionActiveLot | null;
   deckCounts: Record<Position, number>;
-  /** Whose turn it is to pick a player to bid on */
   nominatorSeatIndex: number;
-  /** When that turn runs out, while no player is up */
-  pickExpiresAt?: number | null;
   remainingDeckCount: number;
   retiredCount: number;
   /** Full pool. Empty when `marketUnchanged` is set; clients reuse the cached list. */
@@ -202,7 +195,6 @@ export interface AuctionMatchSnapshotState {
   purchaseHistory: AuctionPurchaseRecord[];
   ownedAthleteIdsCount: number;
   eliminatedSeats?: number[];
-  lockedSeats?: number[];
   transferRoulette?: AuctionTransferRouletteSnapshotState | null;
 }
 
@@ -689,7 +681,6 @@ export type ClientWsMessage =
   | { type: 'AUCTION_DIRECT_PURCHASE'; athleteId: string }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
-  | { type: 'AUCTION_LOCK_SQUAD' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }
   | { type: 'AUCTION_BUY_MARKET'; athleteId: string; slotKey: string }
   | { type: 'AUCTION_BUY_DISCARD'; athleteId: string; slotKey: string }

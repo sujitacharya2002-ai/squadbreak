@@ -632,15 +632,22 @@ export const AUCTION_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '9.0/10',
   difficultyNumeric: 9.0,
-  shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Random Squad · ${AUCTION_RULES.bidTurnSeconds}s Live Bids (+${AUCTION_RULES.bidExtensionSeconds}s Ext) · ${AUCTION_RULES.minHotTeammates}+ Hot Teammates (-${AUCTION_RULES.missingTeammatesPenalty}P if <${AUCTION_RULES.minHotTeammates})`,
+  shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Pick Position Table & Bid (${AUCTION_RULES.bidTurnSeconds}s Turns) · Opponents Bid Open Discard · ${AUCTION_RULES.winningPointsTarget}+ PTS`,
   winningConditionSummary:
-    `Start with ${AUCTION_RULES.startingCoins.toLocaleString()} coins (or custom budget), a random squad, and one Hot Player. Take turns to pick a player, then everyone bids live (${AUCTION_RULES.bidTurnSeconds}s, +${AUCTION_RULES.bidExtensionSeconds}s extension on last-second bids), use 1 Direct Purchase and competition power cards, and lock your squad when you are done. Collect ${AUCTION_RULES.minHotTeammates}+ Hot Teammates or take a -${AUCTION_RULES.missingTeammatesPenalty}P penalty. Highest final score wins (tiebreakers: Hot Teammates, then remaining coins, then shared rank).`,
-  ko100Summary: `Highest final score when all squads lock (Card points + active power bonuses − ${AUCTION_RULES.missingTeammatesPenalty}P if <${AUCTION_RULES.minHotTeammates} Hot Teammates)`,
+    `Pick a position to browse available players across clubs, select a player to start bidding at minimum price, raise turn-by-turn (${AUCTION_RULES.bidTurnSeconds}s each), bid on rivals’ Open Discards, use Power Cards, and reach ${AUCTION_RULES.winningPointsTarget}+ PTS & ${AUCTION_RULES.minHotTeammates}+ Hot Teammates.`,
+  ko100Summary: `${AUCTION_RULES.winningPointsTarget}+ Squad Points + ${AUCTION_RULES.minHotTeammates}+ Hot Teammates in a legal XI (+${AUCTION_RULES.winnerFinishBonus} PTS Final Whistle bonus, -${AUCTION_RULES.opponentFinishPenalty} PTS to rivals)`,
   objectives: [
+    {
+      id: 'auc-pts-85',
+      kind: 'MIN_TOTAL_POINTS',
+      label: `${AUCTION_RULES.winningPointsTarget}+ Squad Points`,
+      target: AUCTION_RULES.winningPointsTarget,
+      cannotBypassByRuleBreak: true,
+    },
     {
       id: 'auc-hot-tm',
       kind: 'SPECIAL_TEAMMATES',
-      label: `${AUCTION_RULES.minHotTeammates}+ Hot Player Teammates (−${AUCTION_RULES.missingTeammatesPenalty}P if fewer)`,
+      label: `${AUCTION_RULES.minHotTeammates}+ Hot Player Teammates`,
       target: AUCTION_RULES.minHotTeammates,
       cannotBypassByRuleBreak: true,
     },

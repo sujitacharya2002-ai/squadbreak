@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Brain, CircleHelp, Coins, Gavel, Layers, Lightbulb, Star, Timer, Trophy, X, Zap } from 'lucide-react';
-import { AUCTION_BID_EXTENSION_SECONDS, AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
+import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS, AUCTION_DEFAULT_CONFIG } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
 import { CRICKET_POWER_CARDS, getCricketRankSamples } from '../data/cricketConfig';
@@ -53,33 +53,33 @@ const MODES: Record<
     rules: [
       {
         icon: <Gavel color={YELLOW} />,
-        title: 'Pick a player to bid',
-        text: `Managers take turns to pick a player. Then everyone bids for ${AUCTION_BID_TURN_SECONDS} seconds, ${AUCTION_BID_INCREMENT} coins or more each time.`,
+        title: 'Pick a player',
+        text: 'On your turn, put any player up. You open at the minimum bid.',
       },
       {
         icon: <Zap color={BLUE} />,
-        title: 'Late bids add time',
-        text: `A bid in the last ${AUCTION_BID_EXTENSION_SECONDS} seconds gives everyone ${AUCTION_BID_EXTENSION_SECONDS} more seconds.`,
+        title: 'Bid or pass',
+        text: `You get ${AUCTION_BID_TURN_SECONDS} seconds. Raise by ${AUCTION_BID_INCREMENT} coins or more.`,
       },
       {
         icon: <ArrowLeftRight color={GREEN} />,
-        title: 'Improve your squad',
-        text: 'You start with a random squad. Each player you win replaces one of yours.',
+        title: 'Swap your winner in',
+        text: 'Replace a player in the same position. Rivals can bid on the one you drop.',
       },
       {
         icon: <Coins color={RED} />,
-        title: 'One direct buy',
-        text: 'Once per match, buy any player at a higher price, without bidding.',
+        title: 'Watch your coins',
+        text: 'If you run out before you can win, you are out of the match.',
       },
       {
         icon: <Star color={PURPLE} />,
         title: `Collect ${TEAMMATES} teammates`,
-        text: `With fewer Hot Player teammates, you lose ${AUCTION.missingTeammatesPenalty} points at the end.`,
+        text: 'They must play for the same club as the Hot Player.',
       },
       {
-        icon: <Trophy color={GREEN} />,
-        title: 'Highest score wins',
-        text: 'Lock your squad when you are done. When everyone has locked, the match ends.',
+        icon: <WhistleIcon color={GREEN} />,
+        title: 'Blow the final whistle',
+        text: `You need ${AUCTION.winningPointsTarget} points and ${TEAMMATES} teammates to win.`,
       },
     ],
   },
@@ -162,10 +162,7 @@ const MODES: Record<
 };
 
 function scoreRows(mode: RulebookMode) {
-  if (mode === 'auction') {
-    return [{ value: `-${AUCTION.missingTeammatesPenalty}`, label: `Fewer than ${TEAMMATES} teammates`, color: RED }];
-  }
-  const scoring = mode === 'trivia' ? TRIVIA : MYSTERY;
+  const scoring = mode === 'auction' ? AUCTION : mode === 'trivia' ? TRIVIA : MYSTERY;
   return [
     { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
     { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },

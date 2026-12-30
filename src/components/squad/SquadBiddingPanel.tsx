@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Clock, Gavel, Minus, Plus } from 'lucide-react';
 import { AUCTION_BID_INCREMENT, AUCTION_BID_TURN_SECONDS } from '../../config/auctionConfig';
-import { AUCTION_RULES } from '../../config/rulesConfig';
+import { SQUAD_CLOCKS_ON } from '../../config/squadConfig';
 import type { SquadAuction, SquadMatch } from '../../types/squad';
 import { AuctionTimerBar, BidMinimum } from '../AuctionModeArena';
-import { AuctionPickButton, AuctionPickDeck } from '../AuctionStatus';
+import { DeckCardBack } from '../DeckCardBack';
 import { SquadCard, type SquadSport } from './squadSport';
 
 interface SquadBiddingPanelProps {
@@ -18,7 +18,6 @@ interface SquadBiddingPanelProps {
   isTeammate: boolean;
   onBid: (amount: number) => void;
   onPass: () => void;
-  onPick: () => void;
 }
 
 const BIDDER_TONES = {
@@ -40,7 +39,6 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   isTeammate,
   onBid,
   onPass,
-  onPick,
 }) => {
   const me = match.mySeatIndex;
   const coins = auction.myCoins;
@@ -52,44 +50,39 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
   const [wanted, setWanted] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const isMyLocked = Boolean(
-    match.seatSummaries.find((s) => s.seatIndex === me)?.squadLocked || auction.lockedSeats?.includes(me)
-  );
-  const isEligible = Boolean(isLive && lot.eligibleSeatIndices.includes(me));
-  const isHighest = Boolean(lot && lot.highestBidderSeat === me);
-  const canBid = isLive && !isMyLocked && isEligible && !isHighest && coins >= minimum;
-  const canPass = isLive && !isMyLocked && isEligible && !isHighest && !lot.passedSeatIndices.includes(me);
+  const isMyBid = isLive && lot.activeBidderSeatIndex === me;
+  const canBid = isMyBid && coins >= minimum;
   const bid = Math.max(minimum, Math.min(wanted, coins));
   const seatName = (seat: number | null | undefined) =>
     match.seatSummaries.find((s) => s.seatIndex === seat)?.displayName ?? 'Rival';
 
-  const isLocked = (seat: number) =>
-    Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.squadLocked || auction.lockedSeats?.includes(seat));
+  const isOut = (seat: number) => Boolean(match.seatSummaries.find((s) => s.seatIndex === seat)?.isOut);
 
-  const isPicking = !lot && match.status === 'PLAYING';
-  const isMyPick = isPicking && !isMyLocked && auction.nominatorSeatIndex === me;
   const note = !lot
-    ? { tone: '', text: `${seatName(auction.nominatorSeatIndex)} PICKS`, hint: 'Next player soon' }
+    ? { tone: '', text: 'NEXT PLAYER', hint: `${seatName(auction.nominatorSeatIndex)} is picking` }
     : lot.phase === 'ASSIGN_SLOT'
     ? lot.winnerSeatIndex === me
-      ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap the player to replace' }
+      ? { tone: 'is-won', text: 'YOU WON!', hint: 'Tap a glowing card' }
       : { tone: '', text: `SOLD ${lot.currentBid}C`, hint: `to ${seatName(lot.winnerSeatIndex)}` }
-    : isMyLocked
-    ? { tone: '', text: 'SQUAD LOCKED', hint: 'Power cards still available' }
-    : !isEligible
-    ? { tone: '', text: 'TOO EXPENSIVE', hint: 'Waiting for the next player' }
-    : isHighest
-    ? { tone: '', text: `YOU LEAD ${lot.currentBid}C`, hint: 'Wait for countdown or higher bid' }
+    : isOut(me)
+    ? { tone: '', text: 'YOU ARE OUT', hint: 'No coins left' }
+    : lot.excludedSeatIndex === me
+    ? { tone: '', text: 'RIVALS BIDDING', hint: 'You let this player go' }
+    : lot.passedSeatIndices.includes(me)
+    ? { tone: '', text: 'YOU PASSED', hint: '' }
+    : !lot.eligibleSeatIndices.includes(me)
+    ? { tone: '', text: 'RIVALS BIDDING', hint: '' }
     : null;
 
   const bidderStatus = (seat: number): [string, keyof typeof BIDDER_TONES] => {
-    if (isLocked(seat)) return ['LOCKED', 'gold'];
-    if (!lot) return seat === auction.nominatorSeatIndex ? ['PICKING', 'gold'] : ['WAIT', 'wait'];
+    if (isOut(seat)) return ['OUT', 'out'];
+    if (!lot) return seat === auction.nominatorSeatIndex ? ['PICKING', 'gold'] : ['WAITING', 'wait'];
     if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seat) return [`WON ${lot.currentBid}C`, 'gold'];
-    if (lot.highestBidderSeat === seat) return [`LEADS ${lot.currentBid}C`, 'leads'];
+    if (lot.excludedSeatIndex === seat) return ['DISCARD', 'thrower'];
     if (lot.passedSeatIndices.includes(seat)) return ['PASSED', 'passed'];
-    if (isLive && lot.eligibleSeatIndices.includes(seat)) return ['OPEN', 'wait'];
-    return ['OUT', 'thrower'];
+    if (lot.highestBidderSeat === seat) return [`LEADS ${lot.currentBid}C`, 'leads'];
+    if (isLive && lot.activeBidderSeatIndex === seat) return [seat === me ? 'YOUR TURN' : 'BIDDING', 'gold'];
+    return ['WAITING', 'wait'];
   };
 
   const setBid = (amount: number) => {
@@ -101,13 +94,8 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
     <div className="sb-auction-bidding-panel">
       <div className="sb-auction-bidding-hdr">
         <Gavel aria-hidden="true" />
-        <span>{isPicking ? 'PICK A PLAYER' : 'LIVE BIDDING'}</span>
-        {isLive && lot?.bidExtended && (
-          <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 font-mono text-[10px] font-black text-amber-200 uppercase">
-            +5s EXT
-          </span>
-        )}
-        {(isLive || isPicking) && secondsLeft !== null && (
+        <span>LIVE BIDDING</span>
+        {isLive && secondsLeft !== null && (
           <span className="sb-auction-bidding-clock">
             <Clock aria-hidden="true" />
             <span className={secondsLeft <= 3 ? 'text-rose-200 animate-pulse font-black' : ''}>
@@ -116,13 +104,9 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
           </span>
         )}
       </div>
-      {expiresAt !== null && (
+      {SQUAD_CLOCKS_ON && (
         <div className="sb-auction-bid-timer">
-          <AuctionTimerBar
-            expiresAt={expiresAt}
-            durationSec={isPicking ? AUCTION_RULES.pickSeconds : lot?.bidTurnDurationSec ?? AUCTION_BID_TURN_SECONDS}
-            active={isLive || isPicking}
-          />
+          <AuctionTimerBar expiresAt={expiresAt} durationSec={AUCTION_BID_TURN_SECONDS} active={Boolean(isLive)} />
         </div>
       )}
 
@@ -132,7 +116,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
             {lot ? (
               <SquadCard sport={sport} player={lot.player} isTeammate={isTeammate} />
             ) : (
-              <AuctionPickDeck variant={sport.deckVariant} isMyPick={isMyPick} onPick={onPick} />
+              <DeckCardBack variant={sport.deckVariant} subtitle="NEXT PLAYER" footerText="WAIT" stackDepth={false} disabled />
             )}
           </div>
 
@@ -194,9 +178,7 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
               ))}
             </div>
 
-            {isMyPick ? (
-              <AuctionPickButton onPick={onPick} />
-            ) : note ? (
+            {note ? (
               <div role="status" className={`sb-auction-bid-note ${note.tone}`}>
                 <strong>{note.text}</strong>
                 {note.hint && <span>{note.hint}</span>}
@@ -212,18 +194,24 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
                   }}
                   className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
                 >
-                  {coins < minimum ? `NEED ${minimum}C` : `BID ${bid}C`}
+                  {!isMyBid
+                    ? lot?.highestBidderSeat === me
+                      ? 'YOU LEAD'
+                      : 'PLACE BID'
+                    : coins < minimum
+                    ? `NEED ${minimum}C`
+                    : `BID ${bid}C`}
                 </button>
                 <button
                   type="button"
-                  disabled={!canPass}
+                  disabled={!isMyBid}
                   onClick={() => {
                     setBid(0);
                     onPass();
                   }}
                   className="sb-auction-bid-btn sb-auction-bid-pass sb-auction-bid-off"
                 >
-                  {lot?.passedSeatIndices.includes(me) ? 'PASSED' : 'PASS'}
+                  PASS
                 </button>
               </div>
             )}

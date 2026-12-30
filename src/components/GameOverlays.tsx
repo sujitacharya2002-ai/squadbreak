@@ -83,10 +83,6 @@ export interface MatchRankingRow {
   ruleBreakActive: boolean;
   koEligible?: boolean;
   xpEligible: boolean;
-  rank?: number;
-  hotTeammatesCount?: number;
-  remainingCoins?: number;
-  isAuction?: boolean;
   netScore: number;
   legendCount: number;
   goldenCount: number;

@@ -82,12 +82,9 @@ export interface SquadSeat {
   displayName: string;
   totalScore: number;
   hotTeammateCount: number;
-  cardCount?: number;
   coins?: number;
   /** Out of the auction: no coins left, and no way to win */
   isOut: boolean;
-  squadLocked?: boolean;
-  rank?: number;
 }
 
 export interface SquadListing {
@@ -111,19 +108,13 @@ export interface SquadLot {
   activeBidderSeatIndex: number | null;
   /** Null while matches are played without a clock */
   bidTurnExpiresAt: number | null;
-  bidTurnDurationSec?: number;
-  bidExtended?: boolean;
-  bidExtensionCount?: number;
   winnerSeatIndex: number | null;
 }
 
 export interface SquadAuction {
   myCoins: number;
   activeLot: SquadLot | null;
-  /** Whose turn it is to pick a player to bid on */
   nominatorSeatIndex: number;
-  /** When that turn runs out, while no player is up */
-  pickExpiresAt?: number | null;
   marketVersion: number;
   /** The full list was sent before, so marketListings is empty */
   marketUnchanged: boolean;
@@ -138,7 +129,6 @@ export interface SquadAuction {
   rouletteSessionId: string | null;
   directPurchaseUsed: boolean;
   directPurchasePrices: Record<SquadRarity, number | null>;
-  lockedSeats?: number[];
 }
 
 export interface SquadSnatchResult {
@@ -251,7 +241,6 @@ export type SquadClientMessage =
   | { type: 'SQUAD_USE_POWER'; powerId: string }
   | { type: 'SQUAD_TRADE_LEGEND'; powerId: string; slotKey: string; legendId: string }
   | { type: 'SQUAD_CALL_FINISH' }
-  | { type: 'SQUAD_LOCK' }
   | { type: 'SQUAD_DRAW'; deckId: string }
   | { type: 'SQUAD_TAKE_DISCARD' }
   | { type: 'SQUAD_PLACE_DRAWN'; slotKey: string }

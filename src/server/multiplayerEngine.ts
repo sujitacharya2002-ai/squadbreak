@@ -28,7 +28,6 @@ import {
   getCardRarityKey,
   getHotTeammateGroupKey,
   getHotTeammateGroupLabel,
-  getSinglePlayerCardBasePoints,
   isLegendCard,
   isSpecialPlayerTeammate,
 } from '../data/playerMetadata.ts';
@@ -60,13 +59,10 @@ import {
   type MatchUnavailablePool,
 } from '../engine/powerCardEngine.ts';
 import {
-  AUCTION_BID_EXTENSION_SECONDS,
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
   AUCTION_TRANSFER_ROULETTE_COST,
   AUCTION_TRANSFER_ROULETTE_OPTIONS,
-  assignAuctionRanks,
-  compareAuctionRankings,
   getPlayerDirectPurchasePrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
@@ -84,7 +80,6 @@ import {
   chooseAuctionBotBidDecision,
   chooseAuctionBotRegularTurnAction,
   chooseAuctionBotSlotForWonCard,
-  pickPlayerToBid,
 } from '../engine/auctionBotEngine.ts';
 import {
   NBA_2K_SEED_PLAYERS,
@@ -174,14 +169,12 @@ import {
   pickTriviaQuestion,
   type ServerTriviaQuestion,
 } from './triviaQuestions.ts';
-import { AUCTION_RULES } from '../config/rulesConfig.ts';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import type { SquadMatch } from '../types/squad.ts';
 import {
   buildSquadSnapshot,
   createSquadMatch,
   executeSquadBotStep,
-  getSquadAuctionBotTurn,
   getSquadExpiresAt,
   getSquadMarketVersion,
   getSquadScore,
@@ -431,18 +424,14 @@ interface InternalSoccerSeatMatch {
   shieldedAthleteId?: string | null;
   coins?: number;
   directPurchaseUsed?: boolean;
-  squadLocked?: boolean;
   transferRouletteUsed?: boolean;
   transferRouletteSession?: AuctionTransferRouletteSession | null;
 }
 
 interface InternalAuctionMatchData {
-  /** Players still to come for the bots, once every person has locked their squad */
-  lastLots?: number;
   config: AuctionModeConfig;
   auctionDecks: Record<Position, PlayerCard[]>;
   nominatorSeatIndex: number;
-  pickExpiresAt?: number | null;
   pendingNextRegularTurnSeatIndex: number | null;
   retiredAthleteIds: string[];
   retiredNames: string[];
@@ -1818,7 +1807,9 @@ export class MultiplayerRoomManager {
           s.formationId = frm.id;
           const slots = pitchSlotsBySeat[orderIdx] ?? {};
           for (const card of Object.values(slots)) {
-            if (card) ownershipByAthleteId[card.athleteId] = s.seatIndex;
+            if (card) {
+              ownershipByAthleteId[card.athleteId] = s.seatIndex;
+            }
           }
           seatMatches[s.seatIndex] = {
             formationId: frm.id,
@@ -1840,19 +1831,14 @@ export class MultiplayerRoomManager {
             hotPlayerRevealedAt: Date.now(),
             coins: auctionConfig.startingCoins,
             directPurchaseUsed: false,
-            squadLocked: false,
-            transferRouletteUsed: true,
+            transferRouletteUsed: false,
             transferRouletteSession: null,
           };
         });
 
-        // Build 4 shuffled positional auction decks — STRICTLY non-Legend, deduplicated, excluding the Hot Player
+        // Build 4 shuffled positional auction decks — STRICTLY non-Legend, deduplicated, zero repeats
         const seenDeckIds = new Set<string>();
         const seenDeckNames = new Set<string>();
-        if (specialCard) {
-          seenDeckIds.add(specialCard.athleteId);
-          seenDeckNames.add(specialCard.name.trim().toLowerCase());
-        }
         const auctionDecks: Record<Position, PlayerCard[]> = { GK: [], DEF: [], MID: [], ATK: [] };
         let totalAuctionDeckSize = 0;
         for (const c of shuffle(remainingPool)) {
@@ -1905,7 +1891,7 @@ export class MultiplayerRoomManager {
           winnerSeat: null,
           matchStartedAt: now,
           turnStartedAt: now,
-          turnDurationSec: AUCTION_BID_TURN_SECONDS,
+          turnDurationSec: SOCCER_TURN_DURATION_SEC,
           telemetryEvents: initialEvents,
           auctionData: {
             config: auctionConfig,
@@ -1925,12 +1911,10 @@ export class MultiplayerRoomManager {
             eliminatedSeats: [],
           },
           logs: [
-            `Live Auction started in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Each manager starts with ${auctionConfig.startingCoins} coins & a random squad. 10s live bids (+5s extension on last-second bids).`,
+            `Auction Mode kicked off in ${effectiveLeague}! Hot Player: ${specialCard?.name ?? 'TBD'} (${getHotTeammateGroupLabel(specialCard)}). Starting coins: ${auctionConfig.startingCoins}. ${finalSeats[0]?.displayName ?? 'Host'}'s turn — pick a position deck to browse the Player Market!`,
           ],
         };
         room.match = auctionMatch;
-        // Immediately open the first live player lot
-        this.openNextAuctionLot(room, auctionMatch);
       } else if (modeDef.id === 'mode-trivia') {
         const activeCatalog = getLeagueCatalog(effectiveLeague, false).filter((c) => !isLegendCard(c));
         const groupCounts = new Map<string, number>();
@@ -3964,47 +3948,14 @@ export class MultiplayerRoomManager {
 
     const auc = room.match.auctionData;
     const lot = auc?.activeLot;
-    if (auc && lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex !== null) {
-      // The others wait, so after a while the weakest player makes room
-      const winner = lot.winnerSeatIndex;
-      const openUntil = lot.bidTurnExpiresAt;
-      room.turnTimer = setTimeout(() => {
-        room.turnTimer = null;
-        const live = room.match;
-        if (room.status !== 'PLAYING' || live?.kind !== 'soccer') return;
-        if (live.auctionData?.activeLot !== lot || lot.phase !== 'ASSIGN_SLOT') return;
-        const [place] = this.getAuctionPlacesFor(live, live.seatMatches[winner], lot.player);
-        this.completeWonAuctionSlotAssignment(room, live, winner, place);
-        if (room.status === 'PLAYING') this.schedulePersistRooms();
-        this.onRoomChanged(room.code);
-        this.scheduleBotIfNeeded(room);
-        this.scheduleTurnTimerIfNeeded(room);
-      }, Math.max(50, openUntil - Date.now()));
-      return;
-    }
-    if (auc && !lot && auc.pickExpiresAt) {
-      const pickUntil = auc.pickExpiresAt;
-      room.turnTimer = setTimeout(() => {
-        room.turnTimer = null;
-        const live = room.match;
-        if (room.status !== 'PLAYING' || live?.kind !== 'soccer') return;
-        if (live.auctionData !== auc || auc.activeLot || auc.pickExpiresAt !== pickUntil) return;
-        this.openRandomAuctionLot(room, live);
-        if (room.status === 'PLAYING') this.schedulePersistRooms();
-        this.onRoomChanged(room.code);
-        this.scheduleBotIfNeeded(room);
-        this.scheduleTurnTimerIfNeeded(room);
-      }, Math.max(50, pickUntil - Date.now()));
-      return;
-    }
-    if (!auc || !lot || lot.phase !== 'BIDDING') {
+    if (!auc || !lot || lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) {
       // Standard & Mystery Mode turn timers remain disabled.
       return;
     }
 
     const expectedLotId = lot.lotId;
-    const expectedExpiresAt = lot.bidTurnExpiresAt;
-    const delayMs = Math.max(50, expectedExpiresAt - Date.now());
+    const expectedBidder = lot.activeBidderSeatIndex;
+    const delayMs = Math.max(50, lot.bidTurnExpiresAt - Date.now());
 
     room.turnTimer = setTimeout(() => {
       room.turnTimer = null;
@@ -4016,11 +3967,24 @@ export class MultiplayerRoomManager {
         !curLot ||
         curLot.phase !== 'BIDDING' ||
         curLot.lotId !== expectedLotId ||
-        curLot.bidTurnExpiresAt !== expectedExpiresAt
+        curLot.activeBidderSeatIndex !== expectedBidder
       ) {
         return;
       }
-      this.settleActiveAuctionLot(room, room.match);
+      const timedOutName =
+        room.seats.find((s) => s.seatIndex === expectedBidder)?.displayName ?? 'Manager';
+      if (!curLot.passedSeatIndices.includes(expectedBidder)) {
+        curLot.passedSeatIndices.push(expectedBidder);
+      }
+      this.recordSoccerTelemetry(room, room.match, expectedBidder, 'AUCTION_BID_TIMEOUT', {
+        lotId: curLot.lotId,
+        athleteId: curLot.player.athleteId,
+      });
+      room.match.logs.unshift(
+        `⏱ ${timedOutName}'s ${curLot.bidTurnDurationSec}s clock expired — auto-passed on ${curLot.player.name}.`
+      );
+      room.match.logs = room.match.logs.slice(0, 14);
+      this.resolveActiveAuctionLotIfReady(room, room.match, expectedBidder);
       if (room.status === 'PLAYING') this.schedulePersistRooms();
       this.onRoomChanged(room.code);
       this.scheduleBotIfNeeded(room);
@@ -4632,69 +4596,7 @@ export class MultiplayerRoomManager {
     return Number.isFinite(minPrice) ? minPrice : this.getAuctionMinCardPrice(auc.config);
   }
 
-  /** A squad is locked once its manager says so, has no coins for another player, or has left the match. */
-  private isAuctionSquadLocked(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number): boolean {
-    const sm = match.seatMatches[seatIndex];
-    if (!sm || sm.squadLocked) return true;
-    const prices = Object.values(match.auctionData?.config.rarityPrices ?? {}).filter(
-      (price): price is number => typeof price === 'number' && price > 0
-    );
-    if ((sm.coins ?? 0) < Math.min(...prices)) return true;
-    const seat = room.seats.find((s) => s.seatIndex === seatIndex);
-    if (!seat || seat.isBot || seat.connected) return false;
-    return Date.now() - (seat.disconnectedAt ?? Date.now()) >= SQUAD_ABSENT_MANAGER_SEC * 1000;
-  }
-
-  /** The places a player can take, the one whose player is worth least first. */
-  private getAuctionPlacesFor(match: InternalSoccerMatch, sm: InternalSoccerSeatMatch, card: PlayerCard): string[] {
-    const squad = Object.values(sm.pitchSlots);
-    const worth = (current: PlayerCard | null) =>
-      current ? getSinglePlayerCardBasePoints(current) + (isSpecialPlayerTeammate(current, match.specialCard) ? 8 : 0) : -1;
-    return Object.entries(sm.pitchSlots)
-      .filter(
-        ([slotKey, current]) =>
-          extractSlotPositionFromKey(slotKey) === card.position && fitsOverseasLimit(squad, current, card)
-      )
-      .sort(([, a], [, b]) => worth(a) - worth(b))
-      .map(([slotKey]) => slotKey);
-  }
-
-  /** Puts a bought player in a squad. The player who makes room can be sold again later. */
-  private signAuctionPlayer(
-    match: InternalSoccerMatch,
-    auc: InternalAuctionMatchData,
-    seatIndex: number,
-    card: PlayerCard,
-    slotKey: string
-  ): PlayerCard | null {
-    const sm = match.seatMatches[seatIndex];
-    const outgoing = sm.pitchSlots[slotKey] ?? null;
-    sm.pitchSlots[slotKey] = card;
-    auc.ownershipByAthleteId[card.athleteId] = seatIndex;
-    if (outgoing) {
-      delete auc.ownershipByAthleteId[outgoing.athleteId];
-      if (!isLegendCard(outgoing)) auc.auctionDecks[outgoing.position].push(outgoing);
-    }
-    return outgoing;
-  }
-
-  private getLockedAuctionSeats(room: InternalRoom, match: InternalSoccerMatch): number[] {
-    return room.seats
-      .map((s) => s.seatIndex)
-      .filter((idx) => this.isAuctionSquadLocked(room, match, idx));
-  }
-
   private evaluateAuctionBankruptcyForSeat(
-    _room: InternalRoom,
-    _match: InternalSoccerMatch,
-    _seatIndex: number,
-    _forceWithoutReadyPowerGrace = false
-  ): boolean {
-    // No coin elimination in the redesigned live Auction Mode — match ends when all squads lock.
-    return false;
-  }
-
-  private _unusedOldBankruptcyStub(
     room: InternalRoom,
     match: InternalSoccerMatch,
     seatIndex: number,
@@ -4875,11 +4777,10 @@ export class MultiplayerRoomManager {
     return false;
   }
 
-  /** Whether a manager is unlocked, has an empty matching slot, has the coins, and meets the overseas limit. */
-  private canSeatBid(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number, card: PlayerCard, price: number): boolean {
+  /** Whether a manager has the coins for a bid, and a place in the squad for the player. */
+  private canSeatBid(match: InternalSoccerMatch, seatIndex: number, card: PlayerCard, price: number): boolean {
     const sm = match.seatMatches[seatIndex];
-    if (!sm || this.isAuctionSquadLocked(room, match, seatIndex)) return false;
-    return (sm.coins ?? 0) >= price && this.getAuctionPlacesFor(match, sm, card).length > 0;
+    return Boolean(sm) && (sm.coins ?? 0) >= price && hasPlaceForPlayer(sm.pitchSlots, card);
   }
 
   private hasAnyAffordableAuctionDeckCard(
@@ -4893,251 +4794,406 @@ export class MultiplayerRoomManager {
         if (isLegendCard(candidate)) return false;
         if (this.isAuctionCardRetiredOrOwned(auc, match, candidate)) return false;
         const price = getPlayerMarketPrice(candidate, auc.config);
-        return activeSeatIndices.some((idx) => this.canSeatBid(room, match, idx, candidate, price));
+        return activeSeatIndices.some((idx) => this.canSeatBid(match, idx, candidate, price));
       })
     );
     if (hasDeckOption) return true;
     return auc.discardMarket.some((d) =>
-      activeSeatIndices.some((idx) => this.canSeatBid(room, match, idx, d.player, d.minPrice))
+      activeSeatIndices.some((idx) => this.canSeatBid(match, idx, d.player, d.minPrice))
     );
   }
 
-  /** Gives the next manager their turn to pick a player to bid on, or ends the auction. */
   private openNextAuctionLot(
     room: InternalRoom,
-    match: InternalSoccerMatch
+    match: InternalSoccerMatch,
+    advanceNominatorOnDeckPhase = false
   ) {
     const auc = match.auctionData;
     if (!auc || room.status !== 'PLAYING') return;
     if (!auc.eliminatedSeats) auc.eliminatedSeats = [];
     if (!auc.pendingDiscardBidQueue) auc.pendingDiscardBidQueue = [];
 
-    const openSeats = room.seats.map((s) => s.seatIndex).filter((idx) => !this.isAuctionSquadLocked(room, match, idx));
-    const arePeopleDone = openSeats.every((idx) => room.seats.find((s) => s.seatIndex === idx)?.isBot);
-    // Once every person has locked, the bots get a few last players
-    if (arePeopleDone) auc.lastLots = (auc.lastLots ?? AUCTION_RULES.lastLots + 1) - 1;
-    if (openSeats.length === 0 || (arePeopleDone && auc.lastLots === 0)) {
-      auc.activeLot = null;
-      this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'All Squads Locked');
-      return;
-    }
+    let shouldAdvanceNominator = advanceNominatorOnDeckPhase;
+    const skippedLowCoinSeats = new Set<number>();
+    let safetyIterations = 0;
 
-    // The next manager who can buy someone picks. The first one of the match keeps the first turn.
-    const order = room.seats.map((s) => s.seatIndex);
-    const from = order.indexOf(auc.nominatorSeatIndex) + (auc.pickExpiresAt === undefined ? 0 : 1);
-    const picker = order
-      .map((_, step) => order[(from + step) % order.length])
-      .find((idx) => openSeats.includes(idx) && this.getPlayersToPick(room, match, idx).length > 0);
-    auc.activeLot = null;
-    if (picker === undefined) {
-      this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'Auction Market Exhausted');
-      return;
-    }
-    auc.nominatorSeatIndex = picker;
-    auc.pickExpiresAt = Date.now() + AUCTION_RULES.pickSeconds * 1000;
-    match.activeSeatIndex = picker;
-  }
+    while (room.status === 'PLAYING' && safetyIterations++ < 64) {
+      const activeSeatIndices = this.getActiveAuctionSeatIndices(room, auc);
+      if (activeSeatIndices.length === 1) {
+        const survivorSeat = activeSeatIndices[0];
+        auc.activeLot = null;
+        this.finishSoccerMatch(
+          room,
+          match,
+          'ENDED_GAME_UP',
+          survivorSeat,
+          'Last Manager Standing'
+        );
+        return;
+      }
+      if (activeSeatIndices.length === 0) {
+        auc.activeLot = null;
+        this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'All Managers Out of Coins');
+        return;
+      }
 
-  /** The players a manager can put up for bidding: they can pay the lowest bid and have a place. */
-  private getPlayersToPick(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number): PlayerCard[] {
-    const auc = match.auctionData!;
-    return POSITIONS.flatMap((pos) => auc.auctionDecks[pos]).filter(
-      (card) =>
-        !isLegendCard(card) &&
-        !this.isAuctionCardRetiredOrOwned(auc, match, card) &&
-        this.canSeatBid(room, match, seatIndex, card, getPlayerMarketPrice(card, auc.config))
-    );
-  }
-
-  /** Moves the turn on when the manager who has to pick can't any more, or when everyone has locked. */
-  private passAuctionPickIfNeeded(room: InternalRoom, match: InternalSoccerMatch) {
-    const auc = match.auctionData!;
-    if (room.status !== 'PLAYING' || auc.activeLot) return;
-    const isEveryoneLocked = this.getLockedAuctionSeats(room, match).length === room.seats.length;
-    if (isEveryoneLocked || this.getPlayersToPick(room, match, auc.nominatorSeatIndex).length === 0) {
-      this.openNextAuctionLot(room, match);
-    }
-  }
-
-  /** The manager did not pick in time, so a random player comes up. */
-  private openRandomAuctionLot(room: InternalRoom, match: InternalSoccerMatch) {
-    const auc = match.auctionData!;
-    const openSeats = room.seats.map((s) => s.seatIndex).filter((idx) => !this.isAuctionSquadLocked(room, match, idx));
-    const prioritizedPos = shuffle([...POSITIONS]);
-    let pickedCard: PlayerCard | null = null;
-    let pickedPos: Position | null = null;
-
-    for (const pos of prioritizedPos) {
-      const deck = auc.auctionDecks[pos];
-      for (let i = 0; i < deck.length; i++) {
-        const candidate = deck[i];
-        if (isLegendCard(candidate) || this.isAuctionCardRetiredOrOwned(auc, match, candidate)) {
-          deck.splice(i, 1);
-          i--;
+      // 1. Prioritize immediate Discard Bidding queue whenever a manager discards a card
+      if (auc.pendingDiscardBidQueue.length > 0) {
+        const nextDiscard = auc.pendingDiscardBidQueue.shift()!;
+        const card = nextDiscard.player;
+        // Legends are strictly trade-only, never bid on
+        if (isLegendCard(card) || card.athleteId in auc.ownershipByAthleteId) {
           continue;
         }
-        const price = getPlayerMarketPrice(candidate, auc.config);
-        const eligibleSeats = openSeats.filter((idx) =>
-          this.canSeatBid(room, match, idx, candidate, price)
+        const discardBasePrice = getPlayerMinDiscardPrice(card, auc.config);
+        nextDiscard.minPrice = discardBasePrice;
+        const excludedSeatIndex = nextDiscard.discardedBySeat;
+        const excludedSeatName =
+          room.seats.find((s) => s.seatIndex === excludedSeatIndex)?.displayName ?? 'Manager';
+        const eligibleSeatIndices = activeSeatIndices.filter((idx) => idx !== excludedSeatIndex);
+        const affordableEligible = eligibleSeatIndices.filter((idx) =>
+          this.canSeatBid(match, idx, card, discardBasePrice)
         );
-        if (eligibleSeats.length > 0) {
-          deck.splice(i, 1);
-          pickedCard = candidate;
-          pickedPos = pos;
-          break;
+        if (affordableEligible.length === 0) {
+          this.addToSharedOpenDiscard(auc, nextDiscard);
+          match.logs.unshift(
+            `Open Discard: ${card.name} moved to Shared Open Discard (${discardBasePrice}C — no opponent could make the minimum bid).`
+          );
+          match.logs = match.logs.slice(0, 14);
+          continue;
+        }
+
+        const autoPassed = eligibleSeatIndices.filter(
+          (idx) => !this.canSeatBid(match, idx, card, discardBasePrice)
+        );
+        auc.lotCounter += 1;
+        const now = Date.now();
+        const bidTurnMs = AUCTION_BID_TURN_SECONDS * 1000;
+        const draftLot: AuctionActiveLot = {
+          lotId: `lot-${auc.lotCounter}-${card.athleteId}`,
+          lotNumber: auc.lotCounter,
+          source: 'OPEN_DISCARD',
+          phase: 'BIDDING',
+          player: card,
+          basePrice: discardBasePrice,
+          minIncrement: AUCTION_BID_INCREMENT,
+          currentBid: 0,
+          highestBidderSeat: null,
+          highestBidderName: null,
+          excludedSeatIndex,
+          excludedSeatName,
+          nominatedBySeat: null,
+          nominatedPosition: card.position,
+          eligibleSeatIndices,
+          passedSeatIndices: autoPassed,
+          activeBidderSeatIndex: null,
+          bidTurnStartedAt: now,
+          bidTurnExpiresAt: now + bidTurnMs,
+          bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
+          bidHistory: [],
+          winnerSeatIndex: null,
+          openedAt: now,
+          lastBidAt: now,
+        };
+        const firstBidder = this.findNextClockwiseAuctionBidder(
+          room,
+          draftLot,
+          excludedSeatIndex
+        );
+        if (firstBidder === null) {
+          this.addToSharedOpenDiscard(auc, nextDiscard);
+          continue;
+        }
+        draftLot.activeBidderSeatIndex = firstBidder;
+        auc.activeLot = draftLot;
+        const firstName =
+          room.seats.find((s) => s.seatIndex === firstBidder)?.displayName ?? 'Manager';
+        match.logs.unshift(
+          `PLAYER AVAILABLE FOR BID: ${card.name} (${card.position} · ${card.club}) — Min ${discardBasePrice}C! Opponents of ${excludedSeatName} may Bid or Pass (${firstName}'s turn).`
+        );
+        match.logs = match.logs.slice(0, 14);
+        return;
+      }
+
+      // 2. No active Discard Bid — resume sequential regular turn rotation!
+      if (!this.hasAnyAffordableAuctionDeckCard(room, match, auc)) {
+        for (const sIdx of [...activeSeatIndices]) {
+          if (this.evaluateAuctionBankruptcyForSeat(room, match, sIdx, true)) {
+            return;
+          }
+        }
+        auc.activeLot = null;
+        this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'Auction Market Exhausted');
+        return;
+      }
+
+      auc.activeLot = null;
+      auc.purchasedThisTurn = false;
+
+      // Restore the exact next sequential regular-turn manager (discard bidding NEVER consumes a manager's upcoming regular turn!)
+      if (
+        auc.pendingNextRegularTurnSeatIndex !== null &&
+        auc.pendingNextRegularTurnSeatIndex !== undefined
+      ) {
+        const queuedSeat = auc.pendingNextRegularTurnSeatIndex;
+        auc.pendingNextRegularTurnSeatIndex = null;
+        shouldAdvanceNominator = false;
+        if (!auc.eliminatedSeats.includes(queuedSeat)) {
+          auc.nominatorSeatIndex = queuedSeat;
+        } else {
+          auc.nominatorSeatIndex = this.findNextActiveAuctionNominator(room, auc, queuedSeat);
+        }
+      } else if (
+        shouldAdvanceNominator ||
+        auc.eliminatedSeats.includes(auc.nominatorSeatIndex)
+      ) {
+        shouldAdvanceNominator = false;
+        auc.nominatorSeatIndex = this.findNextActiveAuctionNominator(
+          room,
+          auc,
+          auc.nominatorSeatIndex
+        );
+      }
+
+      // If the selected regular-turn manager cannot afford any remaining card, check bankruptcy
+      const minCardPrice = this.getMinAvailableAuctionPrice(match, auc);
+      const nomCoins = match.seatMatches[auc.nominatorSeatIndex]?.coins ?? 0;
+      if (nomCoins < minCardPrice) {
+        const ended = this.evaluateAuctionBankruptcyForSeat(
+          room,
+          match,
+          auc.nominatorSeatIndex,
+          true
+        );
+        if (ended) return;
+        if (auc.eliminatedSeats.includes(auc.nominatorSeatIndex)) {
+          continue;
+        }
+        // Manager survived (e.g. already meets 85+ pts & 3+ Hot Teammates) — let them act (call Final Whistle)
+        // unless we already checked them and another manager can buy
+        const nomSm = match.seatMatches[auc.nominatorSeatIndex];
+        const nomScored = nomSm
+          ? scoreSinglePlayerSquad({
+              pitchSlots: nomSm.pitchSlots,
+              formation: resolveFormation(nomSm.formationId),
+              mode: getSoccerModeDef(match.ruleIds, match.league),
+              league: match.league,
+              specialCard: match.specialCard,
+              powerState: this.ensureSeatPowerState(nomSm),
+              isCaller: false,
+              finishType: null,
+              unavailablePool: this.buildSoccerUnavailablePool(
+                room,
+                match,
+                auc.nominatorSeatIndex,
+                true
+              ),
+              hotPlayerUnlocked: true,
+            })
+          : null;
+        if (!nomScored?.canCallFinalWhistle && !skippedLowCoinSeats.has(auc.nominatorSeatIndex)) {
+          skippedLowCoinSeats.add(auc.nominatorSeatIndex);
+          const canSomeoneElseAct = this.getActiveAuctionSeatIndices(room, auc).some(
+            (idx) =>
+              idx !== auc.nominatorSeatIndex &&
+              (match.seatMatches[idx]?.coins ?? 0) >= minCardPrice
+          );
+          if (canSomeoneElseAct) {
+            auc.nominatorSeatIndex = this.findNextActiveAuctionNominator(
+              room,
+              auc,
+              auc.nominatorSeatIndex
+            );
+            continue;
+          }
         }
       }
-      if (pickedCard) break;
-    }
 
-    if (!pickedCard || !pickedPos) {
-      this.openNextAuctionLot(room, match);
+      match.activeSeatIndex = auc.nominatorSeatIndex;
+      if (advanceNominatorOnDeckPhase) {
+        const nextMgr =
+          room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
+        match.logs.unshift(
+          `${nextMgr}'s regular turn — pick a player from a Position Deck or Open Discard to start bidding, use Power Cards, or End Turn.`
+        );
+        match.logs = match.logs.slice(0, 14);
+      }
       return;
     }
 
-    auc.pickExpiresAt = null;
-    const basePrice = getPlayerMarketPrice(pickedCard, auc.config);
-    const eligibleSeatIndices = openSeats.filter((idx) =>
-      this.canSeatBid(room, match, idx, pickedCard!, basePrice)
-    );
-    auc.lotCounter += 1;
-    const now = Date.now();
-    const bidTurnMs = AUCTION_BID_TURN_SECONDS * 1000;
-
-    auc.activeLot = {
-      lotId: `lot-${auc.lotCounter}-${pickedCard.athleteId}`,
-      lotNumber: auc.lotCounter,
-      source: 'RANDOM_DECK',
-      phase: 'BIDDING',
-      player: pickedCard,
-      basePrice,
-      minIncrement: AUCTION_BID_INCREMENT,
-      currentBid: 0,
-      highestBidderSeat: null,
-      highestBidderName: null,
-      excludedSeatIndex: null,
-      excludedSeatName: null,
-      nominatedBySeat: null,
-      nominatedPosition: pickedPos,
-      eligibleSeatIndices,
-      passedSeatIndices: [],
-      activeBidderSeatIndex: null,
-      bidTurnStartedAt: now,
-      bidTurnExpiresAt: now + bidTurnMs,
-      bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
-      bidExtended: false,
-      bidExtensionCount: 0,
-      bidHistory: [],
-      winnerSeatIndex: null,
-      openedAt: now,
-      lastBidAt: now,
-    };
-
-    const posLabel = getPositionLabel(pickedPos, isCricketLeague(match.league));
-    match.logs.unshift(
-      `LOT #${auc.lotCounter}: ${pickedCard.name} (${posLabel} · ${getCardRarityKey(pickedCard)} · ${pickedCard.club}) — Start ${basePrice}C · ${AUCTION_BID_TURN_SECONDS}s live bid!`
-    );
-    match.logs = match.logs.slice(0, 14);
+    // Safety fallback if loop ever exhausted iterations
+    if (room.status === 'PLAYING') {
+      auc.activeLot = null;
+      this.finishSoccerMatch(room, match, 'ENDED_EMPTY_DECK', null, 'Auction Market Exhausted');
+    }
   }
 
-  private settleActiveAuctionLot(room: InternalRoom, match: InternalSoccerMatch) {
-    const auc = match.auctionData;
-    if (!auc || !auc.activeLot || auc.activeLot.phase !== 'BIDDING' || room.status !== 'PLAYING') {
-      return;
+  private findNextClockwiseAuctionBidder(
+    room: InternalRoom,
+    lot: AuctionActiveLot,
+    afterSeatIndex: number
+  ): number | null {
+    const eliminated =
+      room.match?.kind === 'soccer' ? room.match.auctionData?.eliminatedSeats ?? [] : [];
+    const ordered = room.seats.map((s) => s.seatIndex);
+    if (ordered.length === 0) return null;
+    const startPos = ordered.indexOf(afterSeatIndex);
+    const baseOffset = startPos >= 0 ? startPos + 1 : 0;
+    for (let step = 0; step < ordered.length; step++) {
+      const candidate = ordered[(baseOffset + step) % ordered.length];
+      if (eliminated.includes(candidate)) continue;
+      if (!lot.eligibleSeatIndices.includes(candidate)) continue;
+      if (lot.passedSeatIndices.includes(candidate)) continue;
+      if (candidate === lot.highestBidderSeat) continue;
+      return candidate;
     }
-    const lot = auc.activeLot;
-
-    if (lot.highestBidderSeat === null) {
-      this.recordSoccerTelemetry(room, match, 0, 'AUCTION_LOT_UNSOLD', {
-        lotId: lot.lotId,
-        source: lot.source,
-        athleteId: lot.player.athleteId,
-      });
-      this.retireAuctionCard(auc, lot.player);
-      match.logs.unshift(`UNSOLD: ${lot.player.name} received no bids — next player up!`);
-      match.logs = match.logs.slice(0, 14);
-      auc.activeLot = null;
-      this.openNextAuctionLot(room, match);
-      return;
-    }
-
-    const winnerIdx = lot.highestBidderSeat;
-    const winnerSm = match.seatMatches[winnerIdx];
-    const winnerSeat = room.seats.find((s) => s.seatIndex === winnerIdx);
-    const winnerName = winnerSeat?.displayName ?? 'Manager';
-    const price = lot.currentBid;
-
-    winnerSm.coins = Math.max(0, (winnerSm.coins ?? 0) - price);
-    lot.winnerSeatIndex = winnerIdx;
-    lot.activeBidderSeatIndex = null;
-    lot.phase = 'ASSIGN_SLOT';
-    lot.bidTurnExpiresAt = Date.now() + AUCTION_RULES.placeSeconds * 1000;
-
-    this.recordSoccerTelemetry(room, match, winnerIdx, 'AUCTION_WIN_LOT', {
-      lotId: lot.lotId,
-      source: lot.source,
-      athleteId: lot.player.athleteId,
-      price,
-      remainingCoins: winnerSm.coins,
-    });
-
-    const places = this.getAuctionPlacesFor(match, winnerSm, lot.player);
-    // Auto-place for bots, or when the player fits in one place only
-    if (winnerSeat?.isBot || places.length === 1) {
-      const assignErr = this.completeWonAuctionSlotAssignment(
-        room,
-        match,
-        winnerIdx,
-        places[0]
-      );
-      if (assignErr) {
-        auc.activeLot = null;
-        this.openNextAuctionLot(room, match);
-      }
-    } else {
-      match.logs.unshift(
-        `SOLD! ${winnerName} won ${lot.player.name} for ${price}C and picks who to replace.`
-      );
-      match.logs = match.logs.slice(0, 14);
-    }
+    return null;
   }
 
   private resolveActiveAuctionLotIfReady(
     room: InternalRoom,
     match: InternalSoccerMatch,
-    _lastActorSeatIndex?: number
+    lastActorSeatIndex?: number
   ) {
     const auc = match.auctionData;
     if (!auc || !auc.activeLot || auc.activeLot.phase !== 'BIDDING' || room.status !== 'PLAYING') {
       return;
     }
     const lot = auc.activeLot;
+    const eliminated = auc.eliminatedSeats ?? [];
+    lot.eligibleSeatIndices = lot.eligibleSeatIndices.filter((idx) => !eliminated.includes(idx));
+    if (lot.highestBidderSeat !== null && eliminated.includes(lot.highestBidderSeat)) {
+      lot.highestBidderSeat = null;
+      lot.highestBidderName = null;
+      lot.currentBid = 0;
+    }
 
     const nextMinBid =
       lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
 
-    lot.eligibleSeatIndices = room.seats
-      .map((s) => s.seatIndex)
-      .filter((sIdx) => {
-        if (sIdx === lot.highestBidderSeat) return true;
-        return this.canSeatBid(room, match, sIdx, lot.player, nextMinBid);
-      });
-
+    // Auto-pass any eligible non-leading manager who cannot make the next minimum bid
     for (const sIdx of lot.eligibleSeatIndices) {
       if (sIdx === lot.highestBidderSeat) continue;
       if (lot.passedSeatIndices.includes(sIdx)) continue;
-      if (!this.canSeatBid(room, match, sIdx, lot.player, nextMinBid)) {
+      if (!this.canSeatBid(match, sIdx, lot.player, nextMinBid)) {
         lot.passedSeatIndices.push(sIdx);
       }
     }
 
-    const activeContenders = lot.eligibleSeatIndices.filter(
-      (idx) => idx !== lot.highestBidderSeat && !lot.passedSeatIndices.includes(idx)
+    const awardLotToWinner = (winnerIdx: number) => {
+      const winnerSm = match.seatMatches[winnerIdx];
+      const winnerSeat = room.seats.find((s) => s.seatIndex === winnerIdx);
+      const winnerName = winnerSeat?.displayName ?? 'Manager';
+      const price = lot.currentBid;
+
+      winnerSm.coins = Math.max(0, (winnerSm.coins ?? 0) - price);
+      lot.winnerSeatIndex = winnerIdx;
+      lot.activeBidderSeatIndex = null;
+      lot.phase = 'ASSIGN_SLOT';
+
+      this.recordSoccerTelemetry(room, match, winnerIdx, 'AUCTION_WIN_LOT', {
+        lotId: lot.lotId,
+        source: lot.source,
+        athleteId: lot.player.athleteId,
+        price,
+        remainingCoins: winnerSm.coins,
+      });
+
+      if (winnerSeat?.isBot) {
+        const botFrm = resolveFormation(winnerSm.formationId);
+        let bestSlot = chooseAuctionBotSlotForWonCard({
+          player: lot.player,
+          botFormation: botFrm,
+          botPitchSlots: winnerSm.pitchSlots,
+          botPowerState: this.ensureSeatPowerState(winnerSm),
+          mode: getSoccerModeDef(match.ruleIds, match.league),
+          league: match.league,
+          specialCard: match.specialCard,
+        });
+        if (!bestSlot) {
+          bestSlot =
+            Object.keys(winnerSm.pitchSlots).find(
+              (k) => extractSlotPositionFromKey(k) === lot.player.position
+            ) ?? null;
+        }
+        const assignErr = bestSlot
+          ? this.completeWonAuctionSlotAssignment(room, match, winnerIdx, bestSlot)
+          : 'No compatible slot found.';
+        if (assignErr) {
+          auc.activeLot = null;
+          this.openNextAuctionLot(room, match, true);
+        }
+      } else {
+        match.logs.unshift(
+          `SOLD! ${winnerName} won ${lot.player.name} for ${price}C — select a ${lot.player.position} slot on your pitch!`
+        );
+        match.logs = match.logs.slice(0, 14);
+      }
+    };
+
+    const markLotUnsold = () => {
+      this.recordSoccerTelemetry(room, match, 0, 'AUCTION_LOT_UNSOLD', {
+        lotId: lot.lotId,
+        source: lot.source,
+        athleteId: lot.player.athleteId,
+      });
+      if (lot.source === 'OPEN_DISCARD') {
+        const discardBasePrice = getPlayerMinDiscardPrice(lot.player, auc.config);
+        // Nobody bid -> move discarded player into the Shared Open Discard market at base rarity price!
+        this.addToSharedOpenDiscard(auc, {
+          player: lot.player,
+          minPrice: discardBasePrice,
+          discardedBySeat: lot.excludedSeatIndex ?? 0,
+          discardedAt: Date.now(),
+        });
+        match.logs.unshift(
+          `NO BIDS: ${lot.player.name} moved to Shared Open Discard (${discardBasePrice}C). Regular turn rotation resumes.`
+        );
+      } else {
+        this.retireAuctionCard(auc, lot.player);
+        match.logs.unshift(`UNSOLD: ${lot.player.name} passed by all managers.`);
+      }
+      match.logs = match.logs.slice(0, 14);
+      auc.activeLot = null;
+      this.openNextAuctionLot(room, match, true);
+    };
+
+    const contenders = lot.eligibleSeatIndices.filter(
+      (idx) => !lot.passedSeatIndices.includes(idx)
     );
 
-    if (activeContenders.length === 0) {
-      this.settleActiveAuctionLot(room, match);
+    if (
+      lot.highestBidderSeat !== null &&
+      contenders.length <= 1 &&
+      (contenders.length === 0 || contenders[0] === lot.highestBidderSeat)
+    ) {
+      awardLotToWinner(lot.highestBidderSeat);
+      return;
     }
+
+    if (lot.highestBidderSeat === null && contenders.length === 0) {
+      markLotUnsold();
+      return;
+    }
+
+    // Advance turn-by-turn clockwise with a fresh 10-second clock for the next eligible bidder
+    const pivot = lastActorSeatIndex ?? lot.activeBidderSeatIndex ?? auc.nominatorSeatIndex;
+    const nextBidder = this.findNextClockwiseAuctionBidder(room, lot, pivot);
+    if (nextBidder === null) {
+      // Never leave a BIDDING lot stranded with activeBidderSeatIndex === null
+      if (lot.highestBidderSeat !== null) {
+        awardLotToWinner(lot.highestBidderSeat);
+      } else {
+        markLotUnsold();
+      }
+      return;
+    }
+
+    const now = Date.now();
+    lot.activeBidderSeatIndex = nextBidder;
+    lot.bidTurnStartedAt = now;
+    lot.bidTurnExpiresAt = now + AUCTION_BID_TURN_SECONDS * 1000;
+    lot.bidTurnDurationSec = AUCTION_BID_TURN_SECONDS;
   }
 
   private completeWonAuctionSlotAssignment(
@@ -5161,34 +5217,64 @@ export class MultiplayerRoomManager {
     }
     const slotPos = extractSlotPositionFromKey(slotKey);
     if (slotPos !== lot.player.position) {
-      return `${lot.player.name} (${lot.player.position}) cannot fill a ${slotPos ?? '?'} slot.`;
+      return `${lot.player.name} (${lot.player.position}) cannot replace a ${slotPos ?? '?'} slot.`;
     }
+
     const actorName = room.seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Manager';
     const incoming = lot.player;
-    if (!fitsOverseasLimit(Object.values(sm.pitchSlots), sm.pitchSlots[slotKey], incoming)) return OVERSEAS_LIMIT_MESSAGE;
+    const displaced = sm.pitchSlots[slotKey];
+    if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, incoming)) return OVERSEAS_LIMIT_MESSAGE;
 
-    const outgoing = this.signAuctionPlayer(match, auc, seatIndex, incoming, slotKey);
+    sm.pitchSlots[slotKey] = incoming;
+    auc.ownershipByAthleteId[incoming.athleteId] = seatIndex;
+
+    if (displaced) {
+      delete auc.ownershipByAthleteId[displaced.athleteId];
+      // Remove from raw position decks if somehow present
+      for (const pos of POSITIONS) {
+        auc.auctionDecks[pos] = auc.auctionDecks[pos].filter(
+          (c) => c.athleteId !== displaced.athleteId
+        );
+      }
+      // Newly displaced non-Legend card triggers an immediate Discard Bidding opportunity for all other managers!
+      if (!isLegendCard(displaced)) {
+        if (!auc.pendingDiscardBidQueue) auc.pendingDiscardBidQueue = [];
+        auc.pendingDiscardBidQueue.push({
+          player: displaced,
+          minPrice: getPlayerMinDiscardPrice(displaced, auc.config),
+          discardedBySeat: seatIndex,
+          discardedAt: Date.now(),
+        });
+      }
+    }
 
     auc.purchaseHistory.unshift({
       id: `auc-${Date.now()}-${seatIndex}`,
       seatIndex,
       buyerName: actorName,
-      source: 'MARKET',
+      source: lot.source === 'OPEN_DISCARD' ? 'DISCARD' : 'MARKET',
       incoming,
-      outgoing,
+      outgoing: displaced ?? null,
       price: lot.currentBid,
       timestamp: Date.now(),
     });
     auc.purchaseHistory = auc.purchaseHistory.slice(0, 30);
 
     match.logs.unshift(
-      `${actorName} signed ${incoming.name} for ${lot.currentBid}C`
+      `${actorName} slotted ${incoming.name} (${lot.currentBid}C)${displaced ? ` → ${displaced.name} offered for Discard Bid!` : ''}`
     );
     match.logs = match.logs.slice(0, 14);
 
     auc.activeLot = null;
     match.turnNumber += 1;
-    this.openNextAuctionLot(room, match);
+
+    // Bankruptcy check: if this manager spent their last coins and did NOT meet objectives, eliminate them!
+    if (this.evaluateAuctionBankruptcyForSeat(room, match, seatIndex, false)) {
+      return null;
+    }
+
+    // Preserve pendingNextRegularTurnSeatIndex so discard bidding NEVER consumes a manager's upcoming regular turn!
+    this.openNextAuctionLot(room, match, true);
     return null;
   }
 
@@ -5284,12 +5370,13 @@ export class MultiplayerRoomManager {
     const finishType = mapSoccerPhaseToVictoryType(phase);
     let bestSeat = callerSeat ?? 0;
     let bestScore = -Infinity;
-    const seatScores: Array<{
-      seat: InternalSeat;
-      score: number;
-      hotTeammates: number;
-      remainingCoins: number;
-    }> = [];
+    const seatScores: Array<{ seat: InternalSeat; score: number }> = [];
+
+    const eliminatedSet = new Set<number>(
+      modeDef.id === 'mode-auction' ? match.auctionData?.eliminatedSeats ?? [] : []
+    );
+    let bestNonEliminatedSeat: number | null = null;
+    let bestNonEliminatedScore = -Infinity;
 
     for (const s of room.seats) {
       const sm = match.seatMatches[s.seatIndex];
@@ -5303,41 +5390,35 @@ export class MultiplayerRoomManager {
         league: match.league,
         specialCard: match.specialCard,
         powerState,
-        isCaller: modeDef.id === 'mode-auction' ? false : callerSeat === s.seatIndex,
+        isCaller: callerSeat === s.seatIndex,
         finishType,
         hotPlayerUnlocked: sm.hotPlayerRevealed,
         mysteryFinalObjectivePassed: objStatus?.passed,
       });
-      seatScores.push({
-        seat: s,
-        score: sc.totalMatchPoints,
-        hotTeammates: sc.metrics.specialTeammatesCount,
-        remainingCoins: sm.coins ?? 0,
-      });
+      seatScores.push({ seat: s, score: sc.totalMatchPoints });
       if (sc.totalMatchPoints > bestScore) {
         bestScore = sc.totalMatchPoints;
         bestSeat = s.seatIndex;
       }
+      if (!eliminatedSet.has(s.seatIndex) && sc.totalMatchPoints > bestNonEliminatedScore) {
+        bestNonEliminatedScore = sc.totalMatchPoints;
+        bestNonEliminatedSeat = s.seatIndex;
+      }
     }
 
-    // Auction Mode ranking & tiebreaker priority:
-    // 1. Highest final score, 2. Highest Hot teammates, 3. Highest remaining coins, 4. Shared rank
-    if (modeDef.id === 'mode-auction') {
-      const ranked = [...seatScores].sort((a, b) =>
-        compareAuctionRankings(
-          { finalScore: a.score, hotTeammates: a.hotTeammates, remainingCoins: a.remainingCoins },
-          { finalScore: b.score, hotTeammates: b.hotTeammates, remainingCoins: b.remainingCoins }
-        )
-      );
-      match.winnerSeat = ranked[0]?.seat.seatIndex ?? bestSeat;
-    } else {
-      match.winnerSeat =
-        (modeDef.id === 'mode-balance' || modeDef.id === 'mode-trivia') &&
-        callerSeat !== null &&
-        phase !== 'ENDED_EMPTY_DECK'
+    // Auction Mode: caller (Final Whistle or Last Manager Standing) wins if not eliminated; otherwise highest surviving score.
+    // Trivia Mode: the first manager to reach both goals wins on the spot.
+    // Mystery Mode & Lv.2+ determine final winner by highest total score (including +20 caller / -20 rival adjustment).
+    match.winnerSeat =
+      modeDef.id === 'mode-auction'
+        ? callerSeat !== null && !eliminatedSet.has(callerSeat)
           ? callerSeat
-          : bestSeat;
-    }
+          : bestNonEliminatedSeat ?? bestSeat
+        : (modeDef.id === 'mode-balance' || modeDef.id === 'mode-trivia') &&
+          callerSeat !== null &&
+          phase !== 'ENDED_EMPTY_DECK'
+        ? callerSeat
+        : bestSeat;
 
     this.recordSoccerTelemetry(room, match, match.winnerSeat ?? 0, 'MATCH_END', {
       phase,
@@ -5472,7 +5553,10 @@ export class MultiplayerRoomManager {
     // Canonical Bonus Power Card Activation (Goldman, Chemistry, 10+, EuroGlory, World Champions)
     if (msg.type === 'SOCCER_ACTIVATE_BONUS_POWER') {
       if (modeDef.id === 'mode-auction') {
-        // Competition-specific power cards can be used anytime in live Auction Mode (even after squad locks)
+        const auc = match.auctionData;
+        if (!auc || auc.activeLot || auc.nominatorSeatIndex !== seatIndex) {
+          return 'Power Cards can only be used on your turn when choosing a player to bid.';
+        }
       } else if (modeDef.id === 'mode-trivia') {
         const trv = match.triviaData;
         if (
@@ -5527,7 +5611,10 @@ export class MultiplayerRoomManager {
     // Canonical Trade Power Card Activation (Legend Trade, Countrymen, EliteSquad, AmericanCaptain, Savannah, Rising Sun)
     if (msg.type === 'SOCCER_EXECUTE_TRADE_POWER') {
       if (modeDef.id === 'mode-auction') {
-        // Trade power cards can be used anytime in live Auction Mode (even after squad locks)
+        const auc = match.auctionData;
+        if (!auc || auc.activeLot || auc.nominatorSeatIndex !== seatIndex) {
+          return 'Power Cards can only be used on your turn when choosing a player to bid.';
+        }
       } else if (modeDef.id === 'mode-trivia') {
         const trv = match.triviaData;
         if (
@@ -5793,7 +5880,6 @@ export class MultiplayerRoomManager {
         if (isLegendCard(chosenCard)) {
           return 'Legends are strictly trade-only via Power Cards and cannot be auctioned.';
         }
-        if (this.isAuctionSquadLocked(room, match, seatIndex)) return 'Your squad is locked.';
         if (!hasPlaceForPlayer(sm.pitchSlots, chosenCard)) return OVERSEAS_LIMIT_MESSAGE;
         if (fromDiscardIdx >= 0) {
           if (chosenCard.athleteId in auc.ownershipByAthleteId) {
@@ -5870,7 +5956,6 @@ export class MultiplayerRoomManager {
           lastBidAt: now,
         };
 
-        auc.pickExpiresAt = null;
         this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_NOMINATE_PLAYER', {
           position: foundPos,
           fromDiscard: fromDiscardIdx >= 0,
@@ -5880,7 +5965,7 @@ export class MultiplayerRoomManager {
         });
         const posLabel = getPositionLabel(foundPos, isCricketLeague(match.league));
         match.logs.unshift(
-          `${actorName} brought up ${chosenCard.name} (${posLabel} · ${chosenCard.club}) — opening bid ${openingBid}C.`
+          `${actorName} brought up ${chosenCard.name} (${posLabel} · ${chosenCard.club}) — Opening Bid ${openingBid}C! Rivals have ${AUCTION_BID_TURN_SECONDS}s each to raise or pass.`
         );
         match.logs = match.logs.slice(0, 14);
 
@@ -5889,19 +5974,22 @@ export class MultiplayerRoomManager {
       }
 
       if (msg.type === 'AUCTION_DIRECT_PURCHASE') {
-        if (this.isAuctionSquadLocked(room, match, seatIndex)) {
-          return 'Your squad is locked.';
+        if (auc.activeLot) {
+          return 'Finish the current auction lot before making a direct purchase.';
+        }
+        if (seatIndex !== auc.nominatorSeatIndex) {
+          const nomName =
+            room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
+          return `Wait for ${nomName} to finish their turn before making a direct purchase.`;
         }
         if (sm.directPurchaseUsed) {
           return 'You have already used your 1 Direct Purchase for this match.';
-        }
-        if (auc.activeLot && auc.activeLot.player.athleteId === msg.athleteId) {
-          return 'That player is currently live on the auction block — place a bid instead.';
         }
 
         let foundPos: Position | null = null;
         let foundIdx = -1;
         let chosenCard: PlayerCard | null = null;
+        let fromDiscardIdx = -1;
 
         for (const pos of POSITIONS) {
           const idx = auc.auctionDecks[pos].findIndex((c) => c.athleteId === msg.athleteId);
@@ -5913,20 +6001,34 @@ export class MultiplayerRoomManager {
           }
         }
 
+        if (!chosenCard) {
+          const dIdx = auc.discardMarket.findIndex((d) => d.player.athleteId === msg.athleteId);
+          if (dIdx >= 0) {
+            fromDiscardIdx = dIdx;
+            chosenCard = auc.discardMarket[dIdx].player;
+            foundPos = chosenCard.position;
+          }
+        }
+
         if (!chosenCard || !foundPos) {
           return 'That player is no longer available in the auction pool.';
         }
         if (isLegendCard(chosenCard)) {
           return 'Legends are not available for Direct Purchase.';
         }
-        const [weakestPlace] = this.getAuctionPlacesFor(match, sm, chosenCard);
-        if (!weakestPlace) return OVERSEAS_LIMIT_MESSAGE;
+        if (!hasPlaceForPlayer(sm.pitchSlots, chosenCard)) return OVERSEAS_LIMIT_MESSAGE;
 
         const directPrice = getPlayerDirectPurchasePrice(chosenCard);
         if (directPrice === null) {
           return 'This card tier is not available for Direct Purchase.';
         }
-        if (this.isAuctionCardRetiredOrOwned(auc, match, chosenCard)) {
+
+        if (fromDiscardIdx >= 0) {
+          if (chosenCard.athleteId in auc.ownershipByAthleteId) {
+            auc.discardMarket.splice(fromDiscardIdx, 1);
+            return 'That player is already owned by another manager.';
+          }
+        } else if (this.isAuctionCardRetiredOrOwned(auc, match, chosenCard)) {
           auc.auctionDecks[foundPos].splice(foundIdx, 1);
           return 'That player is already owned or retired.';
         }
@@ -5936,40 +6038,85 @@ export class MultiplayerRoomManager {
           return `You need ${directPrice} coins for a Direct Purchase of ${chosenCard.name}.`;
         }
 
-        // Remove chosen player immediately in place of the weakest player in that position
-        auc.auctionDecks[foundPos].splice(foundIdx, 1);
+        // Remove chosen player from its source pool so it never repeats
+        if (fromDiscardIdx >= 0) {
+          auc.discardMarket.splice(fromDiscardIdx, 1);
+        } else if (foundIdx >= 0) {
+          auc.auctionDecks[foundPos].splice(foundIdx, 1);
+        }
+
         sm.coins = Math.max(0, myCoins - directPrice);
         sm.directPurchaseUsed = true;
-        const outgoing = this.signAuctionPlayer(match, auc, seatIndex, chosenCard, weakestPlace);
 
-        auc.purchaseHistory.unshift({
-          id: `direct-${Date.now()}-${seatIndex}`,
-          seatIndex,
-          buyerName: actorName,
-          source: 'MARKET',
-          incoming: chosenCard,
-          outgoing,
-          price: directPrice,
-          timestamp: Date.now(),
-        });
-        auc.purchaseHistory = auc.purchaseHistory.slice(0, 30);
+        // Lock next sequential regular turn before slot assignment & any chained discard bids resolve
+        auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
+          room,
+          auc,
+          seatIndex
+        );
+
+        auc.lotCounter += 1;
+        const now = Date.now();
+        auc.activeLot = {
+          lotId: `direct-${auc.lotCounter}-${chosenCard.athleteId}`,
+          lotNumber: auc.lotCounter,
+          source: fromDiscardIdx >= 0 ? 'OPEN_DISCARD' : 'RANDOM_DECK',
+          phase: 'ASSIGN_SLOT',
+          player: chosenCard,
+          basePrice: directPrice,
+          minIncrement: AUCTION_BID_INCREMENT,
+          currentBid: directPrice,
+          highestBidderSeat: seatIndex,
+          highestBidderName: actorName,
+          excludedSeatIndex: null,
+          excludedSeatName: null,
+          nominatedBySeat: seatIndex,
+          nominatedPosition: foundPos,
+          eligibleSeatIndices: [seatIndex],
+          passedSeatIndices: [],
+          activeBidderSeatIndex: null,
+          bidTurnStartedAt: now,
+          bidTurnExpiresAt: now,
+          bidTurnDurationSec: AUCTION_BID_TURN_SECONDS,
+          bidHistory: [
+            {
+              seatIndex,
+              displayName: actorName,
+              amount: directPrice,
+              timestamp: now,
+            },
+          ],
+          winnerSeatIndex: seatIndex,
+          openedAt: now,
+          lastBidAt: now,
+        };
 
         this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_DIRECT_PURCHASE', {
           position: foundPos,
-          fromDiscard: false,
-          lotId: `direct-${chosenCard.athleteId}`,
+          fromDiscard: fromDiscardIdx >= 0,
+          lotId: auc.activeLot.lotId,
           athleteId: chosenCard.athleteId,
           directPrice,
         });
 
         const posLabel = getPositionLabel(foundPos, isCricketLeague(match.league));
-        match.logs.unshift(
-          `DIRECT BUY! ${actorName} bought ${chosenCard.name} (${posLabel}) for ${directPrice}C`
-        );
-        match.logs = match.logs.slice(0, 14);
-
-        this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
-        this.passAuctionPickIfNeeded(room, match);
+        const seatObj = room.seats.find((s) => s.seatIndex === seatIndex);
+        if (seatObj?.isBot) {
+          const bestSlot =
+            Object.keys(sm.pitchSlots).find(
+              (k) =>
+                extractSlotPositionFromKey(k) === chosenCard!.position &&
+                fitsOverseasLimit(Object.values(sm.pitchSlots), sm.pitchSlots[k], chosenCard!)
+            ) ?? null;
+          if (bestSlot) {
+            this.completeWonAuctionSlotAssignment(room, match, seatIndex, bestSlot);
+          }
+        } else {
+          match.logs.unshift(
+            `DIRECT BUY! ${actorName} bought ${chosenCard.name} (${posLabel}) for ${directPrice}C (no bidding) — select a ${posLabel} slot on your pitch!`
+          );
+          match.logs = match.logs.slice(0, 14);
+        }
         return null;
       }
 
@@ -5994,7 +6141,7 @@ export class MultiplayerRoomManager {
           if (this.isAuctionCardRetiredOrOwned(auc, match, candidate)) continue;
           const candidateBase = getPlayerMarketPrice(candidate, auc.config);
           const anyCanAfford = activeSeatIndices.some((idx) =>
-            this.canSeatBid(room, match, idx, candidate, candidateBase)
+            this.canSeatBid(match, idx, candidate, candidateBase)
           );
           if (!anyCanAfford) {
             this.retireAuctionCard(auc, candidate);
@@ -6020,7 +6167,7 @@ export class MultiplayerRoomManager {
 
         const basePrice = getPlayerMarketPrice(nextCard, auc.config);
         const lotCard = nextCard;
-        const autoPassed = activeSeatIndices.filter((idx) => !this.canSeatBid(room, match, idx, lotCard, basePrice));
+        const autoPassed = activeSeatIndices.filter((idx) => !this.canSeatBid(match, idx, lotCard, basePrice));
         auc.lotCounter += 1;
         const now = Date.now();
         const firstBidder = autoPassed.includes(seatIndex)
@@ -6071,14 +6218,23 @@ export class MultiplayerRoomManager {
         if (!lot || lot.phase !== 'BIDDING') {
           return 'No active auction lot is open for bidding right now.';
         }
-        if (this.isAuctionSquadLocked(room, match, seatIndex)) {
-          return 'Your squad is locked.';
+        if (lot.excludedSeatIndex === seatIndex) {
+          return 'You threw this player into Open Discard — only opponents can bid on it.';
         }
-        if (this.getAuctionPlacesFor(match, sm, lot.player).length === 0) {
-          return OVERSEAS_LIMIT_MESSAGE;
+        if (!lot.eligibleSeatIndices.includes(seatIndex)) {
+          return 'You are not eligible to bid on this lot.';
+        }
+        if (lot.passedSeatIndices.includes(seatIndex)) {
+          return 'You already passed on this player.';
         }
         if (lot.highestBidderSeat === seatIndex) {
           return 'You already hold the highest bid on this player.';
+        }
+        if (lot.activeBidderSeatIndex !== null && lot.activeBidderSeatIndex !== seatIndex) {
+          const activeName =
+            room.seats.find((s) => s.seatIndex === lot.activeBidderSeatIndex)?.displayName ??
+            'Manager';
+          return `Wait for ${activeName}'s 10s bid turn.`;
         }
 
         const amount = Math.round(Number(msg.amount));
@@ -6095,32 +6251,17 @@ export class MultiplayerRoomManager {
           return `Insufficient coins (${myCoins} available, ${amount} required).`;
         }
 
-        // Allow re-entering bidding if manager previously passed before timer ended
-        lot.passedSeatIndices = lot.passedSeatIndices.filter((i) => i !== seatIndex);
-
-        const now = Date.now();
         lot.currentBid = amount;
         lot.highestBidderSeat = seatIndex;
         lot.highestBidderName = actorName;
-        lot.lastBidAt = now;
+        lot.lastBidAt = Date.now();
         lot.bidHistory.unshift({
           seatIndex,
           displayName: actorName,
           amount,
-          timestamp: now,
+          timestamp: lot.lastBidAt,
         });
         lot.bidHistory = lot.bidHistory.slice(0, 16);
-
-        // 5-second extension for last-second bids (when <= 5s left on clock)
-        const remainingMs = lot.bidTurnExpiresAt - now;
-        let extended = false;
-        if (remainingMs <= AUCTION_BID_EXTENSION_SECONDS * 1000) {
-          lot.bidTurnExpiresAt = now + AUCTION_BID_EXTENSION_SECONDS * 1000;
-          lot.bidTurnDurationSec = AUCTION_BID_EXTENSION_SECONDS;
-          lot.bidExtended = true;
-          lot.bidExtensionCount = (lot.bidExtensionCount ?? 0) + 1;
-          extended = true;
-        }
 
         this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_PLACE_BID', {
           lotId: lot.lotId,
@@ -6128,27 +6269,10 @@ export class MultiplayerRoomManager {
           athleteId: lot.player.athleteId,
           amount,
         });
-        match.logs.unshift(
-          `${actorName} bid ${amount}C for ${lot.player.name}${extended ? ` (+${AUCTION_BID_EXTENSION_SECONDS}s extension!)` : '!'}`
-        );
+        match.logs.unshift(`${actorName} raised bid to ${amount}C for ${lot.player.name}!`);
         match.logs = match.logs.slice(0, 14);
 
         this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
-        return null;
-      }
-
-      if (msg.type === 'AUCTION_LOCK_SQUAD') {
-        const lot = auc.activeLot;
-        if (sm.squadLocked) return 'Your squad is already locked.';
-        if (lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seatIndex) return 'Place your new player first.';
-        if (lot?.phase === 'BIDDING' && lot.highestBidderSeat === seatIndex) {
-          return 'You lead the bidding. Lock after this player.';
-        }
-        sm.squadLocked = true;
-        match.logs.unshift(`${actorName} locked their squad.`);
-        match.logs = match.logs.slice(0, 14);
-        this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
-        this.passAuctionPickIfNeeded(room, match);
         return null;
       }
 
@@ -6157,8 +6281,17 @@ export class MultiplayerRoomManager {
         if (!lot || lot.phase !== 'BIDDING') {
           return 'No active auction lot to pass on.';
         }
+        if (lot.excludedSeatIndex === seatIndex) {
+          return 'You threw this card — waiting for opponents to finish bidding.';
+        }
         if (lot.highestBidderSeat === seatIndex) {
           return 'You are currently winning the bid and cannot pass.';
+        }
+        if (lot.activeBidderSeatIndex !== null && lot.activeBidderSeatIndex !== seatIndex) {
+          const activeName =
+            room.seats.find((s) => s.seatIndex === lot.activeBidderSeatIndex)?.displayName ??
+            'Manager';
+          return `Wait for ${activeName}'s 10s bid turn.`;
         }
         if (!lot.passedSeatIndices.includes(seatIndex)) {
           lot.passedSeatIndices.push(seatIndex);
@@ -6174,11 +6307,32 @@ export class MultiplayerRoomManager {
       }
 
       if (msg.type === 'AUCTION_BUY_MARKET' || msg.type === 'AUCTION_BUY_DISCARD') {
-        return 'Use the live auction bid or your 1 Direct Purchase opportunity.';
+        return 'Direct purchases are disabled in Auction Mode — bring up a player to start live bidding.';
       }
 
       if (msg.type === 'AUCTION_PASS_TURN') {
-        return 'Auction Mode runs continuously with live 10s bidding rounds.';
+        if (auc.activeLot) {
+          return 'Finish the active discard bidding round before ending your turn.';
+        }
+        if (seatIndex !== auc.nominatorSeatIndex) {
+          const turnName =
+            room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex)?.displayName ?? 'Manager';
+          return `Wait for ${turnName}'s regular turn.`;
+        }
+        this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_PASS_TURN', {
+          coins: sm.coins ?? 0,
+        });
+        match.logs.unshift(`${actorName} ended their turn without making a purchase.`);
+        match.logs = match.logs.slice(0, 14);
+        if (this.endAuctionIfNobodyBuys(room, match, auc)) return null;
+        auc.pendingNextRegularTurnSeatIndex = this.findNextActiveAuctionNominator(
+          room,
+          auc,
+          seatIndex
+        );
+        match.turnNumber += 1;
+        this.openNextAuctionLot(room, match, true);
+        return null;
       }
 
       if (msg.type === 'AUCTION_ASSIGN_WON_CARD') {
@@ -6186,10 +6340,35 @@ export class MultiplayerRoomManager {
       }
 
       if (msg.type === 'SOCCER_CALL_GAME_UP') {
-        return 'Final Whistle is disabled in Auction Mode — the match ends when all squads are complete and locked.';
+        if (match.phase !== 'DRAW' && match.phase !== 'SWAP_OR_THROW') {
+          return 'Match has already ended.';
+        }
+        const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+        const res = resolveMatchVictory({
+          pitchSlots: sm.pitchSlots,
+          formation: frm,
+          mode: modeDef,
+          league: match.league,
+          specialCard: match.specialCard,
+          powerState,
+          requestedAction: 'CALL_FINAL_WHISTLE',
+          unavailablePool: tradePool,
+          hotPlayerUnlocked: true,
+        });
+        if (!res.shouldEndMatch || !res.victoryType) {
+          return 'Reach 85+ Squad Points and 3+ Hot Player teammates in a legal XI before calling Final Whistle.';
+        }
+        this.recordSoccerTelemetry(room, match, seatIndex, 'CALL_FINAL_WHISTLE', {
+          victoryType: res.victoryType,
+          totalMatchPoints: res.score.totalMatchPoints,
+        });
+        match.logs.unshift(`${actorName} called Final Whistle (+20 PTS)!`);
+        match.logs = match.logs.slice(0, 14);
+        this.finishSoccerMatch(room, match, 'ENDED_GAME_UP', seatIndex, 'Final Whistle');
+        return null;
       }
 
-      return 'Unsupported Auction Mode action. Place a bid, pass, use your Direct Purchase, or use Power Cards.';
+      return 'Unsupported Auction Mode action. Place a bid, pass, use Power Cards, or call Final Whistle.';
     }
 
     if (match.activeSeatIndex !== seatIndex) return 'Wait for your turn.';
@@ -7624,11 +7803,9 @@ export class MultiplayerRoomManager {
       const waitingSeat = getWaitingSeat(match);
       const next = isSquadTrivia(match)
         ? getSquadTriviaBotTurn(match, room.seats)
-        : match.mode === 'AUCTION'
-          ? getSquadAuctionBotTurn(match, room.seats)
-          : room.seats.some((s) => s.isBot && s.seatIndex === waitingSeat)
-            ? { seatIndex: waitingSeat, delayMs: SQUAD_BOT_MS }
-            : null;
+        : room.seats.some((s) => s.isBot && s.seatIndex === waitingSeat)
+          ? { seatIndex: waitingSeat, delayMs: SQUAD_BOT_MS }
+          : null;
       if (!next) return;
       room.botTimer = setTimeout(() => {
         room.botTimer = null;
@@ -7686,35 +7863,48 @@ export class MultiplayerRoomManager {
       return;
     }
 
-    // Auction Mode: real-time simultaneous live bidding — schedule eligible bots to bid competitively on the active lot
+    // Auction Mode: bot nominates a player from position table when no lot is open, or acts on its 10s bid turn
     if (room.match.kind === 'soccer' && room.match.auctionData) {
       const auc = room.match.auctionData;
-      if (!auc.activeLot) {
-        if (!auc.pickExpiresAt) this.openNextAuctionLot(room, room.match);
+      // Self-heal any stranded auction state before scheduling timers
+      if (!auc.activeLot && auc.eliminatedSeats?.includes(auc.nominatorSeatIndex)) {
+        this.openNextAuctionLot(room, room.match, true);
         if (room.status !== 'PLAYING') {
           this.onRoomChanged(room.code);
           return;
         }
-        const picker = room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex);
-        if (!picker?.isBot) return;
+      }
+      if (
+        auc.activeLot &&
+        auc.activeLot.phase === 'BIDDING' &&
+        (auc.activeLot.activeBidderSeatIndex === null ||
+          auc.eliminatedSeats?.includes(auc.activeLot.activeBidderSeatIndex))
+      ) {
+        this.resolveActiveAuctionLotIfReady(room, room.match);
+        if (room.status !== 'PLAYING') {
+          this.onRoomChanged(room.code);
+          return;
+        }
+      }
+
+      const lot = auc.activeLot;
+      if (!lot) {
+        const nominatorSeat = room.seats.find((s) => s.seatIndex === auc.nominatorSeatIndex);
+        if (!nominatorSeat?.isBot) return;
         if (room.botTimer) clearTimeout(room.botTimer);
         room.botTimer = setTimeout(() => {
           room.botTimer = null;
-          const live = room.match;
-          if (room.status !== 'PLAYING' || live?.kind !== 'soccer' || live.auctionData !== auc) return;
-          this.playBotAuctionPick(room, live, picker.seatIndex);
+          if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+          this.executeSoccerBotTurn(room, room.match, nominatorSeat.seatIndex);
           if (room.status === 'PLAYING') this.schedulePersistRooms();
           this.onRoomChanged(room.code);
           this.scheduleBotIfNeeded(room);
           this.scheduleTurnTimerIfNeeded(room);
-        }, AUCTION_RULES.botPickMs);
+        }, 400);
         return;
       }
 
-      const lot = auc.activeLot;
-      if (!lot) return;
-
-      // Safety net if a bot somehow entered ASSIGN_SLOT
+      // Safety net if a bot is in ASSIGN_SLOT
       if (lot.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex !== null) {
         const winSeat = room.seats.find((s) => s.seatIndex === lot.winnerSeatIndex);
         if (!winSeat?.isBot) return;
@@ -7725,52 +7915,59 @@ export class MultiplayerRoomManager {
           const activeLot = room.match.auctionData?.activeLot;
           if (!activeLot || activeLot.phase !== 'ASSIGN_SLOT' || activeLot.winnerSeatIndex === null) return;
           const bSm = room.match.seatMatches[activeLot.winnerSeatIndex];
-          const [place] = this.getAuctionPlacesFor(room.match, bSm, activeLot.player);
-          const assignErr = place
-            ? this.completeWonAuctionSlotAssignment(room, room.match, activeLot.winnerSeatIndex, place)
-            : 'No place found.';
+          let bestSlot = chooseAuctionBotSlotForWonCard({
+            player: activeLot.player,
+            botFormation: resolveFormation(bSm.formationId),
+            botPitchSlots: bSm.pitchSlots,
+            botPowerState: this.ensureSeatPowerState(bSm),
+            mode: getSoccerModeDef(room.match.ruleIds, room.match.league),
+            league: room.match.league,
+            specialCard: room.match.specialCard,
+          });
+          if (!bestSlot) {
+            bestSlot =
+              Object.keys(bSm.pitchSlots).find(
+                (k) => extractSlotPositionFromKey(k) === activeLot.player.position
+              ) ?? null;
+          }
+          const assignErr = bestSlot
+            ? this.completeWonAuctionSlotAssignment(
+                room,
+                room.match,
+                activeLot.winnerSeatIndex,
+                bestSlot
+              )
+            : 'No compatible slot found.';
           if (assignErr && room.match.auctionData) {
             room.match.auctionData.activeLot = null;
-            this.openNextAuctionLot(room, room.match);
+            this.openNextAuctionLot(room, room.match, true);
           }
           if (room.status === 'PLAYING') this.schedulePersistRooms();
           this.onRoomChanged(room.code);
           this.scheduleBotIfNeeded(room);
           this.scheduleTurnTimerIfNeeded(room);
-        }, 260);
+        }, 280);
         return;
       }
 
-      if (lot.phase !== 'BIDDING') return;
+      if (lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) return;
 
-      const nextMinBid =
-        lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
-      const candidateBots = room.seats.filter(
-        (s) =>
-          s.isBot &&
-          s.seatIndex !== lot.highestBidderSeat &&
-          !lot.passedSeatIndices.includes(s.seatIndex) &&
-          this.canSeatBid(room, room.match as InternalSoccerMatch, s.seatIndex, lot.player, nextMinBid)
+      // Turn-by-turn bidding: only act if the current activeBidderSeatIndex is a Bot
+      const activeBotSeat = room.seats.find(
+        (s) => s.isBot && s.seatIndex === lot.activeBidderSeatIndex
       );
-      if (candidateBots.length === 0) return;
-
-      const chosenBot = candidateBots[crypto.randomInt(candidateBots.length)];
-      const remainingMs = Math.max(0, lot.bidTurnExpiresAt - Date.now());
-      const delayMs =
-        remainingMs < 3500
-          ? Math.max(250, Math.min(remainingMs - 200, 750))
-          : 750 + crypto.randomInt(950);
+      if (!activeBotSeat) return;
 
       if (room.botTimer) clearTimeout(room.botTimer);
       room.botTimer = setTimeout(() => {
         room.botTimer = null;
         if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
-        this.executeSoccerBotTurn(room, room.match, chosenBot.seatIndex);
+        this.executeSoccerBotTurn(room, room.match, activeBotSeat.seatIndex);
         if (room.status === 'PLAYING') this.schedulePersistRooms();
         this.onRoomChanged(room.code);
         this.scheduleBotIfNeeded(room);
         this.scheduleTurnTimerIfNeeded(room);
-      }, delayMs);
+      }, 420);
       return;
     }
 
@@ -7806,30 +8003,6 @@ export class MultiplayerRoomManager {
     }, 650);
   }
 
-  private playBotAuctionPick(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number) {
-    const auc = match.auctionData!;
-    if (auc.activeLot || auc.nominatorSeatIndex !== seatIndex) return;
-    const sm = match.seatMatches[seatIndex];
-    const isHot = (card: PlayerCard | null) =>
-      card !== null && !isLegendCard(card) && isSpecialPlayerTeammate(card, match.specialCard);
-    const needsTeammates = Object.values(sm.pitchSlots).filter(isHot).length < AUCTION_RULES.minHotTeammates;
-    const best = pickPlayerToBid(this.getPlayersToPick(room, match, seatIndex), (card) => {
-      const current = sm.pitchSlots[this.getAuctionPlacesFor(match, sm, card)[0]] ?? null;
-      return {
-        gain: getSinglePlayerCardBasePoints(card) - (current ? getSinglePlayerCardBasePoints(current) : 0),
-        price: getPlayerMarketPrice(card, auc.config),
-        isNeeded: needsTeammates && isHot(card) && !isHot(current),
-      };
-    });
-    const error = this.handleSoccerAction(
-      room,
-      match,
-      seatIndex,
-      best ? { type: 'AUCTION_NOMINATE_PLAYER', athleteId: best.athleteId } : { type: 'AUCTION_LOCK_SQUAD' }
-    );
-    if (error && !auc.activeLot) this.openRandomAuctionLot(room, match);
-  }
-
   private executeSoccerBotTurn(room: InternalRoom, match: InternalSoccerMatch, seatIndex: number) {
     const sm = match.seatMatches[seatIndex];
     const botName = room.seats.find((s) => s.seatIndex === seatIndex)?.displayName ?? 'Bot';
@@ -7839,85 +8012,200 @@ export class MultiplayerRoomManager {
 
     if (modeDef.id === 'mode-auction' && match.auctionData) {
       const auc = match.auctionData;
-      const lot = auc.activeLot;
-      if (!lot || lot.phase !== 'BIDDING') return;
-      if (this.isAuctionSquadLocked(room, match, seatIndex)) return;
-      if (lot.highestBidderSeat === seatIndex) return;
-
-      const coins = sm.coins ?? 0;
-      const minBid =
-        lot.highestBidderSeat === null ? lot.basePrice : lot.currentBid + lot.minIncrement;
-      if (!this.canSeatBid(room, match, seatIndex, lot.player, minBid)) {
-        this.handleSoccerAction(room, match, seatIndex, { type: 'AUCTION_PASS_BID' });
+      if (auc.eliminatedSeats?.includes(seatIndex)) {
+        if (!auc.activeLot && auc.nominatorSeatIndex === seatIndex) {
+          this.openNextAuctionLot(room, match, true);
+        } else if (auc.activeLot?.phase === 'BIDDING' && auc.activeLot.activeBidderSeatIndex === seatIndex) {
+          this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
+        }
         return;
       }
 
-      const maxAffordable = coins;
-      /** How many points better a player is than the one who would make room */
-      const gainOf = (card: PlayerCard) => {
-        const [slotKey] = this.getAuctionPlacesFor(match, sm, card);
-        const current = slotKey ? sm.pitchSlots[slotKey] : undefined;
-        return slotKey ? getSinglePlayerCardBasePoints(card) - (current ? getSinglePlayerCardBasePoints(current) : 0) : -Infinity;
-      };
+      // A. Bot's Regular Turn (no active lot) — guaranteed forward progress
+      if (!auc.activeLot && seatIndex === auc.nominatorSeatIndex) {
+        this.tryBotTransferRoulette(room, match, seatIndex, botName);
+        if (room.status !== 'PLAYING' || auc.eliminatedSeats?.includes(seatIndex)) {
+          return;
+        }
+        let skipPowerCards = false;
+        for (let step = 0; step < 4; step++) {
+          if (
+            room.status !== 'PLAYING' ||
+            auc.activeLot ||
+            auc.nominatorSeatIndex !== seatIndex ||
+            auc.eliminatedSeats?.includes(seatIndex)
+          ) {
+            return;
+          }
+          const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+          const allAvailable = [
+            ...auc.auctionDecks.GK,
+            ...auc.auctionDecks.DEF,
+            ...auc.auctionDecks.MID,
+            ...auc.auctionDecks.ATK,
+          ].filter((c) => !isLegendCard(c) && !this.isAuctionCardRetiredOrOwned(auc, match, c));
+          const regDecision = chooseAuctionBotRegularTurnAction({
+            botFormation: resolveFormation(sm.formationId),
+            botPitchSlots: sm.pitchSlots,
+            botPowerState: this.ensureSeatPowerState(sm),
+            botCoins: sm.coins ?? 0,
+            marketPlayers: allAvailable,
+            discardMarket: auc.discardMarket,
+            mode: modeDef,
+            league: match.league,
+            specialCard: match.specialCard,
+            auctionConfig: auc.config,
+            unavailablePool: tradePool,
+            turnNumber: match.turnNumber,
+            skipPowerCards: skipPowerCards || step >= 2,
+          });
 
-      const currentTmCount = Object.values(sm.pitchSlots).filter(
-        (c) => c && !isLegendCard(c) && isSpecialPlayerTeammate(c, match.specialCard)
-      ).length;
-      const isHotTm =
-        Boolean(match.specialCard) &&
-        !isLegendCard(lot.player) &&
-        isSpecialPlayerTeammate(lot.player, match.specialCard);
-      const needsTm = currentTmCount < auc.config.minHotTeammates;
-
-      // Also consider 1 opportunistic Direct Purchase for a Hot Teammate we still need
-      if (
-        !sm.directPurchaseUsed &&
-        needsTm &&
-        Math.random() < 0.25 &&
-        match.specialCard
-      ) {
-        for (const pos of POSITIONS) {
-          const candidate = auc.auctionDecks[pos].find(
-            (c) =>
-              !isLegendCard(c) &&
-              c.athleteId !== lot.player.athleteId &&
-              gainOf(c) >= 0 &&
-              isSpecialPlayerTeammate(c, match.specialCard) &&
-              (getPlayerDirectPurchasePrice(c) ?? Infinity) <= maxAffordable
-          );
-          if (candidate) {
-            this.handleSoccerAction(room, match, seatIndex, {
-              type: 'AUCTION_DIRECT_PURCHASE',
-              athleteId: candidate.athleteId,
+          if (regDecision.kind === 'CALL_FINAL_WHISTLE') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_CALL_GAME_UP',
             });
-            if (room.status !== 'PLAYING' || !auc.activeLot || auc.activeLot.phase !== 'BIDDING') {
-              return;
-            }
-            break;
+            if (!err) return;
+            skipPowerCards = true;
+            continue;
+          }
+          if (regDecision.kind === 'ACTIVATE_BONUS_POWER') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_ACTIVATE_BONUS_POWER',
+              powerId: regDecision.powerId,
+            });
+            if (err) skipPowerCards = true;
+            continue;
+          }
+          if (regDecision.kind === 'EXECUTE_TRADE_POWER') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_EXECUTE_TRADE_POWER',
+              powerId: regDecision.powerId,
+              groupKey: regDecision.groupKey,
+              slotKey: regDecision.slotKey,
+              legendId: regDecision.legend.athleteId,
+            });
+            if (err) skipPowerCards = true;
+            continue;
+          }
+          if (regDecision.kind === 'NOMINATE_PLAYER') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'AUCTION_NOMINATE_PLAYER',
+              athleteId: regDecision.athleteId,
+            });
+            if (!err) return;
+          }
+          const passErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: 'AUCTION_PASS_TURN',
+          });
+          if (passErr && room.status === 'PLAYING' && !auc.activeLot) {
+            this.openNextAuctionLot(room, match, true);
+          }
+          return;
+        }
+        // Guaranteed fallback if loop hit step cap
+        if (room.status === 'PLAYING' && !auc.activeLot && auc.nominatorSeatIndex === seatIndex) {
+          const passErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: 'AUCTION_PASS_TURN',
+          });
+          if (passErr && room.status === 'PLAYING' && !auc.activeLot) {
+            this.openNextAuctionLot(room, match, true);
           }
         }
-      }
-
-      const gain = gainOf(lot.player);
-      if (gain <= 0 && !(isHotTm && needsTm)) {
-        this.handleSoccerAction(room, match, seatIndex, { type: 'AUCTION_PASS_BID' });
         return;
       }
-      const baseValue = lot.basePrice * 1.15 + Math.max(0, gain) * 22 + (isHotTm ? (needsTm ? 260 : 80) : 0);
-      const ceiling = Math.min(maxAffordable, Math.round(baseValue));
 
-      if (minBid <= ceiling && Math.random() < (isHotTm && needsTm ? 0.92 : 0.78)) {
-        const bump =
-          minBid + lot.minIncrement <= ceiling && Math.random() < 0.22 ? lot.minIncrement : 0;
-        const bidAmt = minBid + bump;
-        const err = this.handleSoccerAction(room, match, seatIndex, {
-          type: 'AUCTION_PLACE_BID',
-          amount: bidAmt,
-        });
-        if (!err) return;
+      // B. Bot's Active Bidding Turn — guaranteed forward progress
+      if (
+        auc.activeLot &&
+        auc.activeLot.phase === 'BIDDING' &&
+        auc.activeLot.activeBidderSeatIndex === seatIndex
+      ) {
+        let skipPowerCards = false;
+        for (let step = 0; step < 4; step++) {
+          if (
+            room.status !== 'PLAYING' ||
+            !auc.activeLot ||
+            auc.activeLot.phase !== 'BIDDING' ||
+            auc.activeLot.activeBidderSeatIndex !== seatIndex ||
+            auc.eliminatedSeats?.includes(seatIndex)
+          ) {
+            return;
+          }
+          const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
+          const decision = chooseAuctionBotBidDecision({
+            botName,
+            botSeatIndex: seatIndex,
+            botFormation: resolveFormation(sm.formationId),
+            botPitchSlots: sm.pitchSlots,
+            botPowerState: this.ensureSeatPowerState(sm),
+            botCoins: sm.coins ?? 0,
+            activeLot: auc.activeLot,
+            mode: modeDef,
+            league: match.league,
+            specialCard: match.specialCard,
+            auctionConfig: auc.config,
+            unavailablePool: tradePool,
+            turnNumber: match.turnNumber,
+            skipPowerCards: skipPowerCards || step >= 2,
+          });
+
+          if (decision.kind === 'CALL_FINAL_WHISTLE') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_CALL_GAME_UP',
+            });
+            if (!err) return;
+            skipPowerCards = true;
+            continue;
+          }
+          if (decision.kind === 'ACTIVATE_BONUS_POWER') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_ACTIVATE_BONUS_POWER',
+              powerId: decision.powerId,
+            });
+            if (err) skipPowerCards = true;
+            continue;
+          }
+          if (decision.kind === 'EXECUTE_TRADE_POWER') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'SOCCER_EXECUTE_TRADE_POWER',
+              powerId: decision.powerId,
+              groupKey: decision.groupKey,
+              slotKey: decision.slotKey,
+              legendId: decision.legend.athleteId,
+            });
+            if (err) skipPowerCards = true;
+            continue;
+          }
+          if (decision.kind === 'PLACE_BID') {
+            const err = this.handleSoccerAction(room, match, seatIndex, {
+              type: 'AUCTION_PLACE_BID',
+              amount: decision.amount,
+            });
+            if (!err) return;
+          }
+          const passErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: 'AUCTION_PASS_BID',
+          });
+          if (passErr && room.status === 'PLAYING' && auc.activeLot?.phase === 'BIDDING') {
+            this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
+          }
+          return;
+        }
+        // Guaranteed fallback if loop hit step cap
+        if (
+          room.status === 'PLAYING' &&
+          auc.activeLot?.phase === 'BIDDING' &&
+          auc.activeLot.activeBidderSeatIndex === seatIndex
+        ) {
+          const passErr = this.handleSoccerAction(room, match, seatIndex, {
+            type: 'AUCTION_PASS_BID',
+          });
+          if (passErr && room.status === 'PLAYING' && auc.activeLot?.phase === 'BIDDING') {
+            this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
+          }
+        }
+        return;
       }
-
-      this.handleSoccerAction(room, match, seatIndex, { type: 'AUCTION_PASS_BID' });
       return;
     }
 
@@ -8376,25 +8664,21 @@ export class MultiplayerRoomManager {
           seatScoreMap.set(s.seatIndex, sc);
           const usedLegendCount = (pState.usedTradeKeysByCard.LEGEND_TRADE ?? []).length;
           const completedObj = sc.objectiveEval.objectives.filter((o) => o.passed).length;
-          // In Auction Mode, rivals' squad counts, coins, and lock state are public so the shared live auction is readable.
-          const isSeatLocked =
-            modeDef.id === 'mode-auction' && this.isAuctionSquadLocked(room, m, s.seatIndex);
+          // Auction rivals stay secret until the match ends, so their numbers never leave the server.
           if (modeDef.id === 'mode-auction' && !isEnded && s.seatIndex !== resolvedSeatIndex) {
             return {
               seatIndex: s.seatIndex,
               displayName: s.displayName,
               isBot: s.isBot,
               isHost: s.isHost,
-              formationCode: frm.code,
-              cardCount: sc.metrics.playerCount,
+              formationCode: '',
+              cardCount: 0,
               liveScore: 0,
               powerBonusPts: 0,
               ruleBreakActive: false,
               usedLegendCount: 0,
               xpEligible: false,
-              coins: sm.coins ?? 0,
-              eliminated: false,
-              squadLocked: isSeatLocked,
+              eliminated: Boolean(m.auctionData?.eliminatedSeats?.includes(s.seatIndex)),
             };
           }
           return {
@@ -8425,26 +8709,12 @@ export class MultiplayerRoomManager {
                 : 0,
             coins: modeDef.id === 'mode-auction' ? sm.coins ?? 0 : undefined,
             matchPoints: sc.totalMatchPoints,
-            eliminated: false,
-            squadLocked: isSeatLocked,
+            eliminated:
+              modeDef.id === 'mode-auction'
+                ? Boolean(m.auctionData?.eliminatedSeats?.includes(s.seatIndex))
+                : false,
           };
         });
-
-      // Compute shared competition ranks for ended Auction Mode matches
-      if (modeDef.id === 'mode-auction' && isEnded) {
-        const sortedForRank = seatSummaries
-          .map((sum) => ({
-            sum,
-            finalScore: sum.liveScore,
-            hotTeammates: sum.teammatesCount ?? 0,
-            remainingCoins: sum.coins ?? 0,
-          }))
-          .sort((a, b) => compareAuctionRankings(a, b));
-        const ranks = assignAuctionRanks(sortedForRank);
-        sortedForRank.forEach((entry, i) => {
-          entry.sum.rank = ranks[i];
-        });
-      }
 
       const myTradePool = this.buildSoccerUnavailablePool(
         room,
@@ -8580,7 +8850,6 @@ export class MultiplayerRoomManager {
                   ATK: m.auctionData.auctionDecks.ATK.length,
                 },
                 nominatorSeatIndex: m.auctionData.nominatorSeatIndex,
-                pickExpiresAt: m.auctionData.activeLot ? null : m.auctionData.pickExpiresAt,
                 remainingDeckCount:
                   m.auctionData.auctionDecks.GK.length +
                   m.auctionData.auctionDecks.DEF.length +
@@ -8609,8 +8878,7 @@ export class MultiplayerRoomManager {
                   ? m.auctionData.purchaseHistory
                   : m.auctionData.purchaseHistory.filter((p) => p.seatIndex === resolvedSeatIndex),
                 ownedAthleteIdsCount: Object.keys(m.auctionData.ownershipByAthleteId).length,
-                eliminatedSeats: [],
-                lockedSeats: this.getLockedAuctionSeats(room, m),
+                eliminatedSeats: m.auctionData.eliminatedSeats ?? [],
                 transferRoulette: (() => {
                   const myUsed = Boolean(mySm.transferRouletteUsed);
                   const activeSession = mySm.transferRouletteSession ?? null;

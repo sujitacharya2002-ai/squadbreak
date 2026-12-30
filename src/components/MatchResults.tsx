@@ -24,10 +24,6 @@ export type MatchResultRow = Pick<
   | 'teammateBonusPoints'
   | 'powerBonusPts'
   | 'netScore'
-  | 'rank'
-  | 'hotTeammatesCount'
-  | 'remainingCoins'
-  | 'isAuction'
 >;
 
 const signed = (points: number) =>
@@ -45,18 +41,12 @@ const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: bool
 }) => {
   const teammates = row.teammateBonusPoints ?? 0;
   const outcome = row.netScore - row.basePoints - teammates - row.powerBonusPts;
-  const lines: Array<[string, string, boolean]> = row.isAuction
-    ? [
-        ['Card points', String(row.basePoints), false],
-        ['Power cards', signed(row.powerBonusPts), false],
-        ['Hot TM penalty', outcome < 0 ? signed(outcome) : '0', outcome < 0],
-      ]
-    : [
-        ['Squad', String(row.basePoints), false],
-        ['Teammates', signed(teammates), false],
-        ['Power cards', signed(row.powerBonusPts), false],
-        [isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0],
-      ];
+  const lines: Array<[string, string, boolean]> = [
+    ['Squad', String(row.basePoints), false],
+    ['Teammates', signed(teammates), false],
+    ['Power cards', signed(row.powerBonusPts), false],
+    [isWinner ? 'Victory' : 'Defeat', signed(outcome), outcome < 0],
+  ];
   return (
     <section className="sb-ft-panel sb-ft-points">
       <h2 className="sb-ft-label">{isMe ? 'Your points' : `${plainName(row)}’s points`}</h2>
@@ -256,9 +246,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
             : isPracticeMode
             ? 'Full time'
             : youWon
-            ? rows.filter((r) => (r.rank ?? 0) === 1).length > 1
-              ? 'Tie for 1st!'
-              : 'Victory!'
+            ? 'Victory!'
             : 'Defeat'}
         </h1>
         <p>
@@ -279,33 +267,25 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
         <ol>
           {rows.map((row, index) => {
             const standing = winsForRow(row);
-            const displayRank = row.rank ?? index + 1;
             return (
               <li key={row.seatIndex}>
                 <button
                   type="button"
                   className="sb-ft-seat"
                   aria-pressed={row.seatIndex === mySeatIndex}
-                  aria-label={`${displayRank}. ${seatName(row)}, ${row.netScore} points${
-                    row.isAuction
-                      ? `, ${row.hotTeammatesCount ?? 0} Hot teammates, ${row.remainingCoins ?? 0} coins`
-                      : ''
-                  }${standing ? `, ${standing.wins} series wins` : ''}. See the squad`}
+                  aria-label={`${index + 1}. ${seatName(row)}, ${row.netScore} points${
+                    standing ? `, ${standing.wins} series wins` : ''
+                  }. See the squad`}
                   onClick={() => setInspectedSeat(row.seatIndex)}
                 >
-                  <b className={displayRank === 1 ? 'text-[#FACC15]' : ''}>{displayRank}</b>
+                  <b className={index === 0 ? 'text-[#FACC15]' : ''}>{index + 1}</b>
                   <span className="truncate">{seatName(row)}</span>
-                  {row.isAuction && (
-                    <small className="text-sky-200/85 tabular-nums whitespace-nowrap">
-                      {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
-                    </small>
-                  )}
                   {standing && (
                     <small className="text-[#FFD23F]">
                       {standing.wins}/{series!.winsNeeded}W
                     </small>
                   )}
-                  {!row.isAuction && isEliminated(row) && <small>OUT</small>}
+                  {isEliminated(row) && <small>OUT</small>}
                   <strong>{row.netScore}</strong>
                   <Eye aria-hidden="true" />
                 </button>

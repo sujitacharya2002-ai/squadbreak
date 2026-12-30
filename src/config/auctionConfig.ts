@@ -9,7 +9,6 @@ export interface AuctionModeConfig {
   rarityPrices: AuctionRarityPriceMap;
   winningPointsTarget: number;
   minHotTeammates: number;
-  missingTeammatesPenalty: number;
   winnerFinishBonus: number;
   opponentFinishPenalty: number;
   enforceNoDuplicates: boolean;
@@ -17,8 +16,6 @@ export interface AuctionModeConfig {
 
 export const AUCTION_BID_INCREMENT = AUCTION_RULES.minBidIncrement;
 export const AUCTION_BID_TURN_SECONDS = AUCTION_RULES.bidTurnSeconds;
-export const AUCTION_BID_EXTENSION_SECONDS = AUCTION_RULES.bidExtensionSeconds;
-export const AUCTION_MISSING_TEAMMATES_PENALTY = AUCTION_RULES.missingTeammatesPenalty;
 export const AUCTION_TRANSFER_ROULETTE_COST = 200;
 export const AUCTION_TRANSFER_ROULETTE_OPTIONS = 3;
 
@@ -42,7 +39,6 @@ export const AUCTION_DEFAULT_CONFIG: AuctionModeConfig = {
   rarityPrices: { ...AUCTION_DEFAULT_RARITY_PRICES },
   winningPointsTarget: AUCTION_RULES.winningPointsTarget,
   minHotTeammates: AUCTION_RULES.minHotTeammates,
-  missingTeammatesPenalty: AUCTION_RULES.missingTeammatesPenalty,
   winnerFinishBonus: AUCTION_RULES.winnerFinishBonus,
   opponentFinishPenalty: AUCTION_RULES.opponentFinishPenalty,
   enforceNoDuplicates: true,
@@ -117,44 +113,4 @@ export function getRarityDisplayLabel(rarity: CardRarityKey): string {
     case 'LEGEND':
       return 'Legend';
   }
-}
-
-export interface AuctionRankInput {
-  finalScore: number;
-  hotTeammates: number;
-  remainingCoins: number;
-}
-
-/**
- * Auction Mode tiebreaker priority:
- * 1. Highest final score
- * 2. Highest number of Hot teammates
- * 3. Highest number of remaining coins
- * 4. Shared ranking if all three are equal
- */
-export function compareAuctionRankings(a: AuctionRankInput, b: AuctionRankInput): number {
-  if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore;
-  if (b.hotTeammates !== a.hotTeammates) return b.hotTeammates - a.hotTeammates;
-  return b.remainingCoins - a.remainingCoins;
-}
-
-export function isSameAuctionRank(a: AuctionRankInput, b: AuctionRankInput): boolean {
-  return (
-    a.finalScore === b.finalScore &&
-    a.hotTeammates === b.hotTeammates &&
-    a.remainingCoins === b.remainingCoins
-  );
-}
-
-/** Returns 1-based competition ranks (1, 1, 3, ...) for an array sorted by compareAuctionRankings. */
-export function assignAuctionRanks<T extends AuctionRankInput>(sortedRows: readonly T[]): number[] {
-  const ranks: number[] = [];
-  for (let i = 0; i < sortedRows.length; i++) {
-    if (i > 0 && isSameAuctionRank(sortedRows[i], sortedRows[i - 1])) {
-      ranks.push(ranks[i - 1]);
-    } else {
-      ranks.push(i + 1);
-    }
-  }
-  return ranks;
 }
