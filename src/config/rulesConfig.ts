@@ -191,9 +191,9 @@ export function getModeScoringSummary(modeId?: string | null): ModeScoringSummar
       defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}P if <${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Hot TM`,
       teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
       teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
-      teammateBonusPoints: 0,
+      teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,
       teammateTier2BonusThreshold: TEAMMATE_SYNERGY_RULES.tier2BonusThreshold,
-      teammateTier2BonusPoints: 0,
+      teammateTier2BonusPoints: TEAMMATE_SYNERGY_RULES.tier2BonusPoints,
     };
   }
   if (modeId === 'mode-trivia') {

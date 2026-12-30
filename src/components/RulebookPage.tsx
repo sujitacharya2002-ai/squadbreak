@@ -162,13 +162,19 @@ const MODES: Record<
 };
 
 function scoreRows(mode: RulebookMode) {
+  const teammateRows = [
+    { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
+    { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },
+  ];
   if (mode === 'auction') {
-    return [{ value: `-${AUCTION.missingTeammatesPenalty}`, label: `Fewer than ${TEAMMATES} teammates`, color: RED }];
+    return [
+      ...teammateRows,
+      { value: `-${AUCTION.missingTeammatesPenalty}`, label: `Fewer than ${TEAMMATES} teammates`, color: RED },
+    ];
   }
   const scoring = mode === 'trivia' ? TRIVIA : MYSTERY;
   return [
-    { value: `+${TEAMMATE_SYNERGY_RULES.bonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.bonusThreshold} teammates`, color: PURPLE },
-    { value: `+${TEAMMATE_SYNERGY_RULES.tier2BonusPoints}`, label: `${TEAMMATE_SYNERGY_RULES.tier2BonusThreshold} or more teammates`, color: PURPLE },
+    ...teammateRows,
     {
       value: `+${scoring.callerBonus}`,
       label: mode === 'mystery' ? 'Whistle or knockout' : 'Final whistle',

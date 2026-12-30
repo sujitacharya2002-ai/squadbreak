@@ -48,8 +48,9 @@ const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: bool
   const lines: Array<[string, string, boolean]> = row.isAuction
     ? [
         ['Card points', String(row.basePoints), false],
+        // The bonus for 4 or 5 of them, or the penalty for fewer than 3
+        ['Hot teammates', signed(teammates + outcome), teammates + outcome < 0],
         ['Power cards', signed(row.powerBonusPts), false],
-        ['Hot TM penalty', outcome < 0 ? signed(outcome) : '0', outcome < 0],
       ]
     : [
         ['Squad', String(row.basePoints), false],

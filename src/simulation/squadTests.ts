@@ -339,7 +339,10 @@ function testLock(kind: Kind) {
   assert.equal(match.status, 'ENDED');
   const after = [0, 1, 2].map((seat) => getSquadScore(match, seat).totalScore);
   assert.deepEqual(after, [before[0] - AUCTION_RULES.missingTeammatesPenalty, before[1], before[2]]);
-  assert.equal(getSquadScore(match, 2).teammateBonusPoints, 0);
+  assert.equal(getSquadScore(match, 2).teammateBonusPoints, 20);
+  setTeammates(match, 2, 4);
+  assert.equal(getSquadScore(match, 2).teammateBonusPoints, 10);
+  setTeammates(match, 2, 5);
   assert.equal(after[match.winnerSeatIndex!], Math.max(...after));
   const { seatSummaries } = buildSquadSnapshot(match, SEATS, 0);
   assert.equal(seatSummaries.find((s) => s.seatIndex === match.winnerSeatIndex)!.rank, 1);

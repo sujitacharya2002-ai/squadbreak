@@ -293,10 +293,9 @@ export function getSquadScore(match: InternalSquadMatch, seatIndex: number): Squ
       match.status === 'ENDED' && raw.hotTeammateCount < AUCTION_RULES.minHotTeammates
         ? -AUCTION_RULES.missingTeammatesPenalty
         : 0;
-    const totalScore = raw.basePoints + raw.powerBonusPoints + missingPenalty;
+    const totalScore = raw.totalScore + missingPenalty;
     return {
       ...raw,
-      teammateBonusPoints: 0,
       finishPoints: missingPenalty,
       totalScore,
       canFinishMatch: false,

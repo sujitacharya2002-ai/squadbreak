@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
+import { computeTeammateBonusPoints } from '../config/rulesConfig';
 
 interface LockSquadButtonProps {
   isLocked: boolean;
@@ -32,6 +33,7 @@ export const LockSquadButton: React.FC<LockSquadButtonProps> = ({
     if (isBlocked) setIsAsking(false);
   }, [isBlocked]);
 
+  const bonus = computeTeammateBonusPoints(hotTeammates);
   const isShort = hotTeammates < teammatesNeeded;
   const detail = isLocked
     ? 'Waiting for the others'
@@ -41,7 +43,7 @@ export const LockSquadButton: React.FC<LockSquadButtonProps> = ({
     ? isShort
       ? `${hotTeammates}/${teammatesNeeded} teammates · -${missingPenalty}P`
       : 'You can’t change it after'
-    : `${hotTeammates}/${teammatesNeeded} teammates${isShort ? ` · -${missingPenalty}P` : ''}`;
+    : `${hotTeammates}/${teammatesNeeded} teammates${isShort ? ` · -${missingPenalty}P` : bonus > 0 ? ` · +${bonus}P` : ''}`;
 
   return (
     <button

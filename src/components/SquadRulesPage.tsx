@@ -24,6 +24,8 @@ interface RuleStep {
   text: string;
 }
 
+const BONUS = TEAMMATE_SYNERGY_RULES;
+
 function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
   return [
     { icon: <Gavel color="#FFD23F" />, title: 'Pick a player', text: 'Everyone starts with a random squad. On your turn, put any player up.' },
@@ -35,7 +37,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
     {
       icon: <Star color="#C9A2FF" />,
       title: `Collect ${TEAMMATES} teammates`,
-      text: `${teammateText} Fewer than ${TEAMMATES} costs ${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty} points.`,
+      text: `${teammateText} ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold} add ${BONUS.tier2BonusPoints}. Fewer than ${TEAMMATES} costs ${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}.`,
     },
     {
       icon: <Lock color="#2EE8B5" />,
@@ -121,7 +123,7 @@ export const SquadRulesPage: React.FC<SquadRulesPageProps> = ({
   const teammateText = `They must play for the same ${teamWord} as the Hot Player.${squadSport ? ' Legends always count.' : ''}`;
   const steps =
     mode === 'auction'
-      ? auctionSteps(teammateText, hasClock)
+      ? auctionSteps(`Same ${teamWord} as the Hot Player${squadSport ? ', or a Legend' : ''}.`, hasClock)
       : mode === 'trivia'
       ? triviaSteps(teammateText, squadWord, hasClock)
       : mysterySteps(teammateText, squadWord);

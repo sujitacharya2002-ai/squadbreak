@@ -391,8 +391,9 @@ function testAuctionLock(sport: 'soccer' | 'cricket', guestLeaves: boolean) {
   const best = Math.max(...match.seatSummaries.map((s) => s.liveScore));
   for (const s of match.seatSummaries) {
     const { basePoints, powerBonusPts } = match.revealedSquads![s.seatIndex].scoreBreakdown!;
-    const penalty = s.teammatesCount! < 3 ? 20 : 0;
-    assert.equal(s.liveScore, basePoints + powerBonusPts - penalty, `${sport} score of ${s.displayName}`);
+    const count = s.teammatesCount!;
+    const teammatePoints = count < 3 ? -20 : count === 3 ? 0 : count === 4 ? 10 : 20;
+    assert.equal(s.liveScore, basePoints + powerBonusPts + teammatePoints, `${sport} score of ${s.displayName}`);
     if (s.rank === 1) assert.equal(s.liveScore, best);
   }
   assert.equal(match.seatSummaries.find((s) => s.seatIndex === match.winnerSeat)!.rank, 1);

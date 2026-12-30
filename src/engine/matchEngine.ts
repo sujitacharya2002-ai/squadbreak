@@ -171,7 +171,7 @@ export function scoreSinglePlayerSquad(params: {
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
   const baseSquadPoints = metrics.baseSquadPoints;
   const teammateBonusPoints =
-    isBalancedMode || (isMysteryMode && mysteryRevealed) || isTriviaMode
+    isBalancedMode || (isMysteryMode && mysteryRevealed) || isAuctionMode || isTriviaMode
       ? metrics.teammateBonusPoints
       : 0;
   const limits = getEffectiveModeLimits(mode);

@@ -634,7 +634,7 @@ export const AUCTION_MODE_DEF: GameModeDefinition = {
   difficultyNumeric: 9.0,
   shortSummary: `${AUCTION_RULES.startingCoins.toLocaleString()} Coins · Random Squad · Bid Turn by Turn · Lock Your Squad`,
   winningConditionSummary:
-    `Start with a random squad and ${AUCTION_RULES.startingCoins.toLocaleString()} coins, or a custom budget. Take turns to put a player up and bid, use Direct Buy and Transfer Roulette once each, and lock your squad when you are happy with it. Fewer than ${AUCTION_RULES.minHotTeammates} Hot Teammates costs ${AUCTION_RULES.missingTeammatesPenalty} points. Once everyone has locked, the highest score wins.`,
+    `Start with a random squad and ${AUCTION_RULES.startingCoins.toLocaleString()} coins, or a custom budget. Take turns to put a player up and bid, use Direct Buy and Transfer Roulette once each, and lock your squad when you are happy with it. Fewer than ${AUCTION_RULES.minHotTeammates} Hot Teammates costs ${AUCTION_RULES.missingTeammatesPenalty} points, 4 add 10 and 5 or more add 20. Once everyone has locked, the highest score wins.`,
   ko100Summary: `Highest score once all squads are locked (-${AUCTION_RULES.missingTeammatesPenalty} PTS with fewer than ${AUCTION_RULES.minHotTeammates} Hot Teammates)`,
   objectives: [
     {
