@@ -454,8 +454,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
             <div role="menu" aria-label="Lobby menu">
               {menuItem(<UserPlus />, 'Join another room', onOpenJoin)}
               {menuItem(<User />, 'Profile', onOpenProfile)}
-              {/* The rulebook covers soccer and cricket only */}
-              {!isBasketball && menuItem(<BookOpen />, 'Rulebook', onOpenRulebook)}
+              {menuItem(<BookOpen />, 'Rulebook', onOpenRulebook)}
               {menuItem(<Settings />, 'Settings', onOpenSettings)}
               {isBrowserFullscreenSupported() &&
                 menuItem(

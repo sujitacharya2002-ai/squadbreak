@@ -1,10 +1,13 @@
 import React from 'react';
-import { BookOpen, GraduationCap, Home, Maximize2, Minimize2, SlidersHorizontal, User } from 'lucide-react';
+import { BookOpen, GraduationCap, Home, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
+import { SportAvatar } from '../data/avatars';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export interface HomeTopBarProps {
   managerName: string;
-  level: number;
+  avatarId?: string;
+  /** Clicking the top-left game logo goes straight to the Home page. */
+  onGoHome: () => void;
   /** Shows a Home button that goes back to the four sports. */
   onOpenSports?: () => void;
   onOpenTutorial: () => void;
@@ -17,7 +20,8 @@ export interface HomeTopBarProps {
 /** Logo and menu along the top of the opening page and every sport's homepage. */
 export const HomeTopBar: React.FC<HomeTopBarProps> = ({
   managerName,
-  level,
+  avatarId,
+  onGoHome,
   onOpenSports,
   onOpenTutorial,
   onOpenProfile,
@@ -26,10 +30,16 @@ export const HomeTopBar: React.FC<HomeTopBarProps> = ({
   fullscreen,
 }) => (
   <header className="sbp-topbar">
-    <div className="sbp-brand">
+    <button
+      type="button"
+      className="sbp-brand sbp-brand--btn"
+      onClick={onGoHome}
+      aria-label="SquadBreak Home"
+      title="Go to Home"
+    >
       <img src="/assets/aistudio/image_4fc29623.png" alt="SquadBreak" />
       <span>Multiplayer</span>
-    </div>
+    </button>
     <nav aria-label="Main" className="sbp-nav">
       {onOpenSports && (
         <button type="button" className="sbp-btn" onClick={onOpenSports} aria-label="Home">
@@ -47,10 +57,14 @@ export const HomeTopBar: React.FC<HomeTopBarProps> = ({
         <GraduationCap />
         <span className="sbp-only-laptop">Tutorial</span>
       </button>
-      <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
-        <User />
+      <button
+        type="button"
+        className="sbp-btn sbp-btn--profile"
+        onClick={onOpenProfile}
+        aria-label={`Profile: ${managerName}`}
+      >
+        <SportAvatar avatarId={avatarId} size="1.65em" />
         <span className="sbp-only-laptop max-w-[9em] truncate">{managerName}</span>
-        <span className="font-mono text-[#FFD23F]">Lv.{level}</span>
       </button>
       <button type="button" className="sbp-btn" onClick={onOpenRulebook} aria-label="Rulebook">
         <BookOpen />

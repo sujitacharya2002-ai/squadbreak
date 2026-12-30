@@ -4408,3 +4408,65 @@ html[data-screen='phone'] .sb-mystery-ability-row {
   color: #e2e8f0;
   cursor: pointer;
 }
+
+/* Settings modal sliders (coral-red fill, crisp white track, pale blue thumb) */
+.sb-settings-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #e04864 0%,
+    #e04864 var(--slider-pct, 50%),
+    #ffffff var(--slider-pct, 50%),
+    #ffffff 100%
+  );
+  outline: none;
+}
+
+.sb-settings-slider:focus-visible {
+  outline: 2px solid #b8d4e8;
+  outline-offset: 6px;
+}
+
+.sb-settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #b8d4e8;
+  border: 2px solid #e6f2fa;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.sb-settings-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.sb-settings-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #b8d4e8;
+  border: 2px solid #e6f2fa;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+/* Video quality: Low reduces heavy backdrop blur and ambient animations */
+html[data-video-quality='low'] .sbp-fan-aura,
+html[data-video-quality='low'] .sbp-fan-float,
+html[data-video-quality='low'] .sbp-fan-rotator--center,
+html[data-video-quality='low'] .sbp-fan-slot--0 .sbp-fan-sheen::after {
+  animation: none !important;
+}
+
+html[data-video-quality='low'] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+

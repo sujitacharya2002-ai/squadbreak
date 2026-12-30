@@ -1,8 +1,16 @@
 export type BackgroundThemeId = 'emerald' | 'midnight' | 'mahogany' | 'royal';
 export type BotSpeedId = 'fast' | 'normal' | 'relaxed';
+export type VideoQualityId = 'low' | 'high';
+export const GAME_LANGUAGES = ['English', 'Spanish', 'French', 'Hindi', 'Portuguese'] as const;
+export type GameLanguage = (typeof GAME_LANGUAGES)[number];
 
 export interface GameSettings {
   soundEnabled: boolean;
+  videoQuality: VideoQualityId;
+  musicVolume: number;
+  sfxVolume: number;
+  language: GameLanguage;
+  avatarId: string;
   backgroundTheme: BackgroundThemeId;
   botSpeed: BotSpeedId;
   playerName: string;
@@ -34,6 +42,11 @@ export const XP_STORAGE_KEY = 'bys_xp_leaderboard_v1';
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   soundEnabled: true,
+  videoQuality: 'high',
+  musicVolume: 50,
+  sfxVolume: 75,
+  language: 'English',
+  avatarId: 'men-soccer',
   backgroundTheme: 'emerald',
   botSpeed: 'normal',
   playerName: 'You',
@@ -158,11 +171,36 @@ export function loadGameSettings(): GameSettings {
       typeof parsed.playerName === 'string' && parsed.playerName.trim().length > 0
         ? parsed.playerName.trim().slice(0, 18)
         : DEFAULT_GAME_SETTINGS.playerName;
+    const videoQuality: VideoQualityId =
+      parsed.videoQuality === 'low' || parsed.videoQuality === 'high'
+        ? parsed.videoQuality
+        : DEFAULT_GAME_SETTINGS.videoQuality;
+    const musicVolume =
+      typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
+        ? Math.max(0, Math.min(100, Math.round(parsed.musicVolume)))
+        : DEFAULT_GAME_SETTINGS.musicVolume;
+    const sfxVolume =
+      typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+        ? Math.max(0, Math.min(100, Math.round(parsed.sfxVolume)))
+        : typeof parsed.soundEnabled === 'boolean' && !parsed.soundEnabled
+        ? 0
+        : DEFAULT_GAME_SETTINGS.sfxVolume;
+    const language: GameLanguage =
+      typeof parsed.language === 'string' &&
+      (GAME_LANGUAGES as readonly string[]).includes(parsed.language)
+        ? (parsed.language as GameLanguage)
+        : DEFAULT_GAME_SETTINGS.language;
+    const avatarId =
+      typeof parsed.avatarId === 'string' && parsed.avatarId.trim().length > 0
+        ? parsed.avatarId.trim()
+        : DEFAULT_GAME_SETTINGS.avatarId;
     return {
-      soundEnabled:
-        typeof parsed.soundEnabled === 'boolean'
-          ? parsed.soundEnabled
-          : DEFAULT_GAME_SETTINGS.soundEnabled,
+      soundEnabled: sfxVolume > 0,
+      videoQuality,
+      musicVolume,
+      sfxVolume,
+      language,
+      avatarId,
       backgroundTheme: theme,
       botSpeed: speed,
       playerName,
@@ -178,6 +216,11 @@ export function loadGameSettings(): GameSettings {
   } catch {
     return DEFAULT_GAME_SETTINGS;
   }
+}
+
+export function applyVideoQuality(quality: VideoQualityId): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.videoQuality = quality;
 }
 
 export function saveGameSettings(settings: GameSettings): void {
