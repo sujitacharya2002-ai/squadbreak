@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
 import modeMysteryPhoto from '../assets/images/mode_mystery_realistic_1798302546375.jpg';
+import modeTriviaPhoto from '../assets/images/mode_trivia_realistic_1798606129344.jpg';
 import {
   AUCTION_DEFAULT_CONFIG,
   AUCTION_DEFAULT_RARITY_PRICES,
@@ -56,7 +57,7 @@ const ART = '/assets/squadbreak';
 const MODE_CARDS = [
   { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
   { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
-  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: `${ART}/mode-trivia.jpg`, accent: 'trivia' },
+  { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: modeTriviaPhoto, accent: 'trivia' },
 ] as const;
 
 /** Playful flag & trophy artwork for every soccer league (no official logos). */
@@ -475,7 +476,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                 disabled={!isHost}
                 onClick={() => selectMode(card.id)}
               >
-                <img src={card.photo} alt="" />
+                <img src={card.photo} alt="" referrerPolicy="no-referrer" />
                 {activeModeId === card.id && (
                   <i aria-hidden="true">
                     <Check />

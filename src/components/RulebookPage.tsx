@@ -10,6 +10,7 @@ import type { CardRarityKey } from '../data/playerMetadata';
 import { POWER_CARD_BY_ID, type PowerCardId } from '../data/powerCardsRegistry';
 import modeAuctionPhoto from '../assets/images/mode_auction_realistic_1798302546781.jpg';
 import modeMysteryPhoto from '../assets/images/mode_mystery_realistic_1798302546375.jpg';
+import modeTriviaPhoto from '../assets/images/mode_trivia_realistic_1798606129344.jpg';
 import { CricketTradingCard } from './CricketTradingCard';
 import { useCricketLeague, useTeamWord } from './MatchSport';
 import { SpecPowerTradingCard } from './PowerTradingCard';
@@ -124,7 +125,7 @@ const MODES: Record<
   trivia: {
     title: 'Trivia Mode',
     goal: 'Answer to build your eleven.',
-    art: `${ART}/stadium-night.jpg`,
+    art: modeTriviaPhoto,
     icon: <Brain color={GREEN} />,
     rules: [
       {

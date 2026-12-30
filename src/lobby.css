@@ -427,9 +427,9 @@ html:not([data-screen='wide']) .lob-mode strong {
 html:not([data-screen='wide']) .lob-mode small {
   font-size: 10px;
 }
-/* The square card on an upright phone: keep the football clear of the tick */
+/* The square card on an upright phone: keep the trivia cards and buzzers centered */
 html[data-screen='portrait'] .lob-mode--trivia img {
-  object-position: 84% 50%;
+  object-position: 52% 55%;
 }
 html[data-screen='portrait'] .lob-modes {
   flex: none;
