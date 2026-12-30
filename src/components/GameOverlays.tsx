@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   CheckCircle2,
   Crown,
@@ -18,6 +19,7 @@ import {
   PlayerCard,
   Position,
   RuleCardSpec,
+  XpLeaderboardEntry,
   getRuleDisplay,
 } from '../data/gddData';
 import {
@@ -26,12 +28,16 @@ import {
   isWorldCupLeague,
 } from '../data/playerMetadata';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
+import { PowerTradingCard } from './PowerTradingCard';
 import { POWER_CARDS_REGISTRY } from '../data/powerCardsRegistry';
 import { Button, Modal, Tabs } from './ui';
 import type { RoomSeatInfo, RoomSeriesState } from '../types/multiplayer';
 import { MatchResults } from './MatchResults';
 import { usesFourLines } from '../hooks/useAdaptiveArena';
-import type { SinglePlayerMatchRewardSummary } from '../utils/singlePlayerProgression';
+import {
+  getLevelSpec,
+  type SinglePlayerMatchRewardSummary,
+} from '../utils/singlePlayerProgression';
 import type { GameModeId } from '../data/gameModesRegistry';
 import type { VictoryType } from '../engine/matchEngine';
 import {
@@ -139,7 +145,7 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
           />
           <div className="min-w-0">
             <div className="font-mono text-xs sm:text-sm font-semibold text-amber-300 truncate">
-              {isPracticeMode ? 'PRACTICE · ' : ''}
+              {isPracticeMode ? 'PRACTICE (0 XP) · ' : ''}
               {league} · {playerCount} Players · {formationCode} ({formationName})
             </div>
             <span className="block truncate">Hot Player, Match Rules &amp; Power Chart</span>
@@ -215,6 +221,12 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
               <span className="font-bold text-blue-300">{scoringSummary.teammateBonusThreshold}+ for +{scoringSummary.teammateBonusPoints} PTS</span> or{' '}
               <span className="font-bold text-amber-300">{scoringSummary.teammateTier2BonusThreshold}+ for +{scoringSummary.teammateTier2BonusPoints} PTS</span>. The Hot Player cannot be drafted into any XI.
             </div>
+            {!isPracticeMode && (
+              <div className="rounded-xl border border-blue-400/35 bg-blue-500/12 px-5 py-3.5 text-sm sm:text-base text-blue-100 leading-snug">
+                <span className="font-bold text-blue-300">Collection Reward:</span> Winning this match permanently adds{' '}
+                <strong className="text-white">{specialCard.name}</strong> to your SquadBreak Player Collection.
+              </div>
+            )}
           </div>
 
           {/* Right: Active Mode + Point Rules + Power Chart */}
@@ -264,7 +276,7 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                   </div>
                 </div>
               </div>
-              {(maxActivations !== undefined || maxDirectBonus !== undefined) && (
+              {(maxActivations !== undefined || maxDirectBonus !== undefined || xpReward !== undefined) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono">
                   {maxActivations !== undefined && (
                     <span className="rounded-lg border border-blue-400/35 bg-[#020B24]/70 px-3 py-1.5 text-blue-200">
@@ -274,6 +286,11 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
                   {maxDirectBonus !== undefined && (
                     <span className="rounded-lg border border-blue-400/35 bg-[#020B24]/70 px-3 py-1.5 text-blue-200">
                       Direct Bonus Cap: <strong className="text-sky-300">+{maxDirectBonus} PTS</strong>
+                    </span>
+                  )}
+                  {xpReward !== undefined && !isPracticeMode && (
+                    <span className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-amber-200">
+                      Victory Reward: <strong>+{xpReward} XP</strong>
                     </span>
                   )}
                 </div>
@@ -544,37 +561,64 @@ export const LegendTradeOverlay: React.FC<LegendTradeOverlayProps> = ({
 };
 
 interface QuickReferenceOverlayProps {
+  tab: 'RULES' | 'XP';
+  onChangeTab: (tab: 'RULES' | 'XP') => void;
   league: LeagueName;
   ruleResults: EvaluatedRuleResult[];
   rulePassed: boolean;
   ruleBreakActive: boolean;
   koEligible?: boolean;
   specialCard: PlayerCard | null;
+  sortedXpBoard?: XpLeaderboardEntry[];
+  hideXpTab?: boolean;
   onClose: () => void;
 }
 
 export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
+  tab,
+  onChangeTab,
   league,
   ruleResults,
   rulePassed,
   ruleBreakActive,
   koEligible = false,
   specialCard,
+  sortedXpBoard = [],
+  hideXpTab = false,
   onClose,
 }) => {
+  const effectiveTab = hideXpTab ? 'RULES' : tab;
   return (
     <Modal
       open
       onClose={onClose}
-      ariaLabel="Match Rules and Scoring"
+      ariaLabel="Match Rules and Standings"
       size="lg"
       zLayer="overlay"
       panelClassName="border-blue-400/35 bg-[#051438]/95"
       title={
-        <span className="inline-flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-amber-300" />
-          <span>Modes &amp; Scoring</span>
-        </span>
+        <Tabs
+          ariaLabel="Quick Reference View"
+          variant="segmented"
+          value={effectiveTab}
+          onChange={onChangeTab}
+          items={[
+            {
+              id: 'RULES' as const,
+              label: 'Modes & Scoring',
+              icon: <BookOpen className="w-3.5 h-3.5" />,
+            },
+            ...(!hideXpTab
+              ? [
+                  {
+                    id: 'XP' as const,
+                    label: 'XP Leaderboard',
+                    icon: <Trophy className="w-3.5 h-3.5" />,
+                  },
+                ]
+              : []),
+          ]}
+        />
       }
       headerRight={
         <Button variant="secondary" size="sm" onClick={onClose}>
@@ -583,7 +627,8 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
       }
       bodyClassName="p-3.5 sm:p-4"
     >
-      <div className="space-y-3">
+          {effectiveTab === 'RULES' ? (
+            <div className="space-y-3">
               {/* Top Row: Universal Rule + Active Modes Side by Side */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <div className="md:col-span-5 rounded-xl border border-red-400/40 bg-[#C8102E]/15 p-3 space-y-1 flex flex-col justify-center">
@@ -712,7 +757,42 @@ export const QuickReferenceOverlay: React.FC<QuickReferenceOverlayProps> = ({
                   ))}
                 </div>
               </div>
-      </div>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-blue-400/20 bg-[#041033]/80">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-blue-400/20 text-blue-200/90">
+                  <tr>
+                    <th className="px-4 py-2.5 font-semibold">Rank</th>
+                    <th className="px-4 py-2.5 font-semibold">Player</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">Wins</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">Matches</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">Total XP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {sortedXpBoard.map((entry, idx) => (
+                    <tr
+                      key={entry.playerId}
+                      className={entry.playerId === 'seat-0' ? 'bg-[#081F56]/80 font-semibold' : ''}
+                    >
+                      <td className="px-4 py-2.5 font-mono text-amber-300 tabular-nums">#{idx + 1}</td>
+                      <td className="px-4 py-2.5 text-white">{entry.displayName}</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-blue-300">
+                        {entry.wins}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-300">
+                        {entry.matches}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono font-bold tabular-nums text-amber-200">
+                        {entry.xp} XP
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
     </Modal>
   );
 };
@@ -750,6 +830,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   victoryType,
   modeId,
   isPracticeMode = false,
+  spRewardSummary,
   rankingsTable,
   onRegame,
   onNextMatch,
@@ -760,6 +841,10 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   series,
   seriesSeats,
 }) => {
+  const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
+  const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
+    Boolean(spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery))
+  );
   const winnerRow =
     typeof winnerSeatIndex === 'number'
       ? rankingsTable.find((r) => r.seatIndex === winnerSeatIndex) ?? rankingsTable[0]
@@ -776,20 +861,112 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       : finishLabel ?? (endedByGameUp ? 'Final Whistle' : 'Empty-Deck Finish');
 
   return (
-    <MatchResults
-      rows={rankingsTable}
-      mySeatIndex={mySeatIndex}
-      winnerSeatIndex={winnerRow?.seatIndex}
-      youWon={youWon}
-      isPracticeMode={isPracticeMode}
-      fourLines={usesFourLines(modeId)}
-      finishLabel={resolvedFinishLabel}
-      rematchLabel={primaryActionLabel}
-      leaveLabel={secondaryActionLabel}
-      onRematch={onRegame}
-      onLeave={onNextMatch}
-      series={series}
-      seriesSeats={seriesSeats}
-    />
+    <>
+      <MatchResults
+        rows={rankingsTable}
+        mySeatIndex={mySeatIndex}
+        winnerSeatIndex={winnerRow?.seatIndex}
+        youWon={youWon}
+        isPracticeMode={isPracticeMode}
+        fourLines={usesFourLines(modeId)}
+        finishLabel={resolvedFinishLabel}
+        rematchLabel={primaryActionLabel}
+        leaveLabel={secondaryActionLabel}
+        onRematch={onRegame}
+        onLeave={onNextMatch}
+        series={series}
+        seriesSeats={seriesSeats}
+      />
+
+      {/* Dedicated Level-Up Celebration & Reward Reveal Modal */}
+      {spRewardSummary && spRewardSummary.unlockedLevelRewards.length > 0 && (
+        <Modal
+          open={showLevelUpModal}
+          onClose={() => setShowLevelUpModal(false)}
+          ariaLabel="Level Up Rewards Unlocked"
+          size="md"
+          zLayer="priority"
+          panelClassName="border-2 border-red-400/75 bg-gradient-to-b from-[#0A2568] via-[#051438] to-[#020B24]"
+          title={
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl border border-red-400 bg-[#C8102E]/25 flex items-center justify-center text-amber-300 shrink-0">
+                <Crown className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
+                  {spRewardSummary.didCompleteMastery
+                    ? 'Mastery Complete'
+                    : `Level ${spRewardSummary.previousLevel} → Level ${spRewardSummary.newLevel}`}
+                </div>
+                <span className="block truncate">
+                  {spRewardSummary.didCompleteMastery
+                    ? 'SquadBreak Icon Mastery Unlocked!'
+                    : `Promoted to Level ${spRewardSummary.newLevel}!`}
+                </span>
+              </div>
+            </div>
+          }
+          bodyClassName="p-4 sm:p-6 space-y-3"
+          footer={
+            <div className="flex items-center justify-end">
+              <Button variant="gold" size="md" onClick={() => setShowLevelUpModal(false)}>
+                Continue
+              </Button>
+            </div>
+          }
+        >
+          {spRewardSummary.unlockedLevelRewards.map((rw) => (
+            <div
+              key={rw.levelCompleted}
+              className="rounded-xl border border-blue-400/35 bg-[#041033]/75 p-3.5 flex flex-wrap items-center gap-4"
+            >
+              {rw.powerCardKind && (
+                <div className="w-[74px] shrink-0">
+                  <PowerTradingCard kind={rw.powerCardKind} state="ready" />
+                </div>
+              )}
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="font-mono text-[10.5px] font-bold text-amber-300">
+                  LEVEL {rw.levelCompleted} REWARDS UNLOCKED
+                </div>
+                {rw.powerCardTitle && (
+                  <div className="font-display text-sm font-extrabold text-white">
+                    Power Card: {rw.powerCardTitle}
+                  </div>
+                )}
+                {rw.specialEditionName && (
+                  <div className="text-xs font-semibold text-blue-300">
+                    Special Card: {rw.specialEditionName} ({rw.specialEditionLabel})
+                  </div>
+                )}
+                {rw.titleUnlock && (
+                  <div className="text-xs text-sky-200">Title Unlocked: {rw.titleUnlock}</div>
+                )}
+                {rw.avatarLabel && (
+                  <div className="text-xs text-amber-200">Avatar Crest: {rw.avatarLabel}</div>
+                )}
+                {rw.bonusXp > 0 && (
+                  <div className="font-mono text-xs font-bold text-amber-300">
+                    +{rw.bonusXp} Bonus XP
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {nextLevelSpec && !spRewardSummary.didCompleteMastery && (
+            <div className="rounded-xl border border-blue-400/25 bg-[#081F56]/55 p-3 space-y-1">
+              <div className="font-mono text-[10px] font-bold uppercase text-blue-300">
+                Next Up · Level {nextLevelSpec.level}: {nextLevelSpec.name}
+              </div>
+              <div className="text-xs text-slate-200">
+                Recommended: {nextLevelSpec.recommendedLeague} ·{' '}
+                {nextLevelSpec.challenges.map((c) => c.title).join(' & ')}
+              </div>
+            </div>
+          )}
+        </Modal>
+      )}
+    </>
   );
 };

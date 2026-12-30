@@ -7,20 +7,14 @@ export type AuctionRarityPriceMap = Record<CardRarityKey, number>;
 export interface AuctionModeConfig {
   startingCoins: number;
   rarityPrices: AuctionRarityPriceMap;
-  winningPointsTarget: number;
   minHotTeammates: number;
   missingTeammatesPenalty: number;
-  winnerFinishBonus: number;
-  opponentFinishPenalty: number;
-  nominationsPerParticipant: number;
   enforceNoDuplicates: boolean;
 }
 
 export const AUCTION_BID_INCREMENT = AUCTION_RULES.minBidIncrement;
 export const AUCTION_BID_TURN_SECONDS = AUCTION_RULES.bidTurnSeconds;
-export const AUCTION_BID_EXTENSION_SECONDS = AUCTION_RULES.bidExtensionSeconds;
 export const AUCTION_MISSING_TEAMMATES_PENALTY = AUCTION_RULES.missingTeammatesPenalty;
-export const AUCTION_DEFAULT_NOMINATIONS_PER_PLAYER = AUCTION_RULES.nominationsPerParticipant;
 export const AUCTION_TRANSFER_ROULETTE_COST = 200;
 export const AUCTION_TRANSFER_ROULETTE_OPTIONS = 3;
 
@@ -42,12 +36,8 @@ export const AUCTION_DIRECT_PURCHASE_PRICES: Record<CardRarityKey, number | null
 export const AUCTION_DEFAULT_CONFIG: AuctionModeConfig = {
   startingCoins: AUCTION_RULES.startingCoins,
   rarityPrices: { ...AUCTION_DEFAULT_RARITY_PRICES },
-  winningPointsTarget: AUCTION_RULES.winningPointsTarget,
   minHotTeammates: AUCTION_RULES.minHotTeammates,
   missingTeammatesPenalty: AUCTION_RULES.missingTeammatesPenalty,
-  winnerFinishBonus: AUCTION_RULES.winnerFinishBonus,
-  opponentFinishPenalty: AUCTION_RULES.opponentFinishPenalty,
-  nominationsPerParticipant: AUCTION_RULES.nominationsPerParticipant,
   enforceNoDuplicates: true,
 };
 
@@ -59,14 +49,6 @@ export function normalizeAuctionBudget(raw?: number | null): number {
   }
   const rounded = Math.round(raw);
   return Math.max(250, Math.min(10000, rounded));
-}
-
-export function normalizeAuctionNominations(raw?: number | null): number {
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-    return AUCTION_DEFAULT_CONFIG.nominationsPerParticipant;
-  }
-  const rounded = Math.round(raw);
-  return Math.max(1, Math.min(20, rounded));
 }
 
 export function normalizeAuctionRarityPrices(
@@ -87,13 +69,11 @@ export function normalizeAuctionRarityPrices(
 export function mergeAuctionConfig(params?: {
   startingCoins?: number | null;
   rarityPrices?: Partial<AuctionRarityPriceMap> | null;
-  nominationsPerParticipant?: number | null;
 }): AuctionModeConfig {
   return {
     ...AUCTION_DEFAULT_CONFIG,
     startingCoins: normalizeAuctionBudget(params?.startingCoins),
     rarityPrices: normalizeAuctionRarityPrices(params?.rarityPrices),
-    nominationsPerParticipant: normalizeAuctionNominations(params?.nominationsPerParticipant),
   };
 }
 

@@ -27,8 +27,6 @@ interface SquadPlayerPickerProps {
   headerRight?: React.ReactNode;
   hint: string;
   confirmLabel: (item: SquadPickerItem) => string;
-  confirmDisabled?: (item: SquadPickerItem) => boolean;
-  hideConfirm?: boolean;
   /** Shown beside the confirm button, for a second way to pick */
   extraAction?: React.ReactNode;
   /** Shown beside the confirm button based on the currently highlighted player */
@@ -126,8 +124,6 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   headerRight,
   hint,
   confirmLabel,
-  confirmDisabled,
-  hideConfirm = false,
   extraAction,
   secondaryAction,
   hasRanks = true,
@@ -165,22 +161,14 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
   const picked = list.items.find((item) => item.player.player_id === pickedId) ?? null;
 
   // A second tap on the picked card confirms it
-  const latest = useRef({ picked, onConfirm, confirmDisabled, hideConfirm });
+  const latest = useRef({ picked, onConfirm });
   useEffect(() => {
-    latest.current = { picked, onConfirm, confirmDisabled, hideConfirm };
+    latest.current = { picked, onConfirm };
   });
   const press = useCallback((playerId: string) => {
-    const {
-      picked: current,
-      onConfirm: confirm,
-      confirmDisabled: isConfirmDisabled,
-      hideConfirm: hidden,
-    } = latest.current;
-    if (current?.player.player_id === playerId && !hidden && !isConfirmDisabled?.(current)) {
-      confirm(current);
-    } else {
-      setPickedId(playerId);
-    }
+    const { picked: current, onConfirm: confirm } = latest.current;
+    if (current?.player.player_id === playerId) confirm(current);
+    else setPickedId(playerId);
   }, []);
 
   return (
@@ -288,16 +276,14 @@ export const SquadPlayerPicker: React.FC<SquadPlayerPickerProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             {extraAction}
             {secondaryAction?.(picked)}
-            {!hideConfirm && (
-              <Button
-                variant="gold"
-                size="md"
-                disabled={!picked || Boolean(picked.blocked) || Boolean(picked && confirmDisabled?.(picked))}
-                onClick={() => picked && !confirmDisabled?.(picked) && onConfirm(picked)}
-              >
-                {picked ? confirmLabel(picked) : 'Pick a player'}
-              </Button>
-            )}
+            <Button
+              variant="gold"
+              size="md"
+              disabled={!picked || Boolean(picked.blocked)}
+              onClick={() => picked && onConfirm(picked)}
+            >
+              {picked ? confirmLabel(picked) : 'Pick a player'}
+            </Button>
           </div>
         </div>
       </div>

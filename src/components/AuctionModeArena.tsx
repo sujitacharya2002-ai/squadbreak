@@ -19,7 +19,6 @@ import {
   Wifi,
   WifiOff,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   FORMATIONS,
@@ -40,10 +39,9 @@ import {
 } from '../data/playerMetadata';
 import {
   AUCTION_BID_INCREMENT,
+  AUCTION_MISSING_TEAMMATES_PENALTY,
   AUCTION_BID_TURN_SECONDS,
   AUCTION_DEFAULT_CONFIG,
-  assignAuctionRanks,
-  compareAuctionRankings,
   getPlayerMinDiscardPrice,
 } from '../config/auctionConfig';
 import { scoreSinglePlayerSquad, signedModePenalty } from '../engine/matchEngine';
@@ -75,7 +73,7 @@ import { useSquadReveal } from '../hooks/useMatchOpening';
 import { isDevUiEnabled } from '../config/testingConfig';
 import type { ArenaParticipantItem } from './AdaptiveArenaSystem';
 import { CanvasInspectToggleButton, GameViewport } from './GameViewport';
-import { WhistleIcon } from './ArenaVisuals';
+import { LockSquadButton } from './LockSquadButton';
 import {
   MatchRankingRow,
   VictoryResultsOverlay,
@@ -265,6 +263,18 @@ interface AuctionModeArenaProps {
   browserFs: boolean;
   timerPaused?: boolean;
   onUiPauseChange?: (paused: boolean) => void;
+  careerXpToast: {
+    xpEarned: number;
+    breakdown: string;
+    totalXp: number;
+    rankTitle: string;
+    level: number;
+  } | null;
+  mpSpecialCardEarned: {
+    card: PlayerCard;
+    isNew: boolean;
+    newCopyCount: number;
+  } | null;
 }
 
 async function copyShareUrl(code: string): Promise<boolean> {
@@ -312,6 +322,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   browserFs,
   timerPaused = false,
   onUiPauseChange,
+  careerXpToast,
+  mpSpecialCardEarned,
 }) => {
   const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(room.mySeatIndex);
   const [hoveredSwapSlotKey, setHoveredSwapSlotKey] = useState<string | null>(null);
@@ -329,7 +341,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const [showResultsModal, setShowResultsModal] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [marketModalOpen, setMarketModalOpen] = useState<boolean>(false);
-  const [marketDirectBuyOnly, setMarketDirectBuyOnly] = useState<boolean>(false);
   const [marketInitialTab, setMarketInitialTab] = useState<'MARKET' | 'DISCARD'>('MARKET');
   const [marketInitialPosition, setMarketInitialPosition] = useState<'ALL' | Position>('ALL');
   const [marketPreselectAthleteId, setMarketPreselectAthleteId] = useState<string | null>(null);
@@ -369,32 +380,24 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     purchasedThisTurn: false,
     purchaseHistory: [],
     ownedAthleteIdsCount: 0,
-    eliminatedSeats: [],
+    lockedSeats: [],
   };
 
-  const eliminatedSeats = auctionState.eliminatedSeats ?? [];
-  const amEliminated = false;
   const lockedSeats = auctionState.lockedSeats ?? [];
-  const amLocked = Boolean(
-    sm.seatSummaries.find((s) => s.seatIndex === sm.mySeatIndex)?.squadLocked ||
-      lockedSeats.includes(sm.mySeatIndex)
-  );
+  const amLocked = !isEnded && lockedSeats.includes(sm.mySeatIndex);
 
-  const targetPoints = auctionState.config.winningPointsTarget || 0;
   const activeLot = auctionState.activeLot;
-  const nominationsLimit =
-    auctionState.nominationsLimit ??
-    auctionState.config.nominationsPerParticipant ??
-    AUCTION_DEFAULT_CONFIG.nominationsPerParticipant;
-  const nominationsRemaining =
-    auctionState.myNominationsRemaining ??
-    Math.max(0, nominationsLimit - (auctionState.nominationsUsedBySeat?.[sm.mySeatIndex] ?? 0));
-  const upNextNomination = auctionState.nominationQueue?.[0] ?? null;
 
-  const isMyRegularTurn = false;
+  // Regular turn: no active discard bid, not locked, not ended, and it is our sequential turn
+  const isMyRegularTurn =
+    !isEnded &&
+    !amLocked &&
+    !activeLot &&
+    auctionState.nominatorSeatIndex === sm.mySeatIndex;
 
-  const canUsePositionDecks = !isEnded && !amLocked && nominationsRemaining > 0;
-  const canUsePowerCards = !isEnded;
+  // 4 Position Decks & Power Cards ONLY unlock when allowed to choose a player for bid
+  const canUsePositionDecks = isMyRegularTurn && !auctionState.purchasedThisTurn;
+  const canUsePowerCards = isMyRegularTurn;
 
   const regularTurnManagerName =
     room.seats.find((s) => s.seatIndex === auctionState.nominatorSeatIndex)?.displayName ??
@@ -402,6 +405,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const isWaitingForMySlot =
     !isEnded &&
+    !amLocked &&
     activeLot?.phase === 'ASSIGN_SLOT' &&
     activeLot.winnerSeatIndex === sm.mySeatIndex;
   const isWaitingForOtherSlot =
@@ -416,16 +420,17 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const hasPassedLot =
     Boolean(activeLot) && activeLot!.passedSeatIndices.includes(sm.mySeatIndex);
 
-  const isEligibleForLot =
-    Boolean(activeLot) &&
-    activeLot!.phase === 'BIDDING' &&
+  const isMyBidTurn =
+    !isEnded &&
     !amLocked &&
-    (activeLot!.eligibleSeatIndices.length === 0
-      ? hasPlaceForPlayer(sm.myPitchSlots, activeLot!.player)
-      : activeLot!.eligibleSeatIndices.includes(sm.mySeatIndex));
-  const isMyBidTurn = !isEnded && isEligibleForLot && !isHighestBidder;
+    activeLot?.phase === 'BIDDING' &&
+    activeLot.activeBidderSeatIndex === sm.mySeatIndex;
 
-  const activeBidderName = null;
+  const activeBidderName =
+    activeLot?.activeBidderSeatIndex !== null && activeLot?.activeBidderSeatIndex !== undefined
+      ? room.seats.find((s) => s.seatIndex === activeLot.activeBidderSeatIndex)?.displayName ??
+        'Manager'
+      : null;
 
   const bidDurationSec = activeLot?.bidTurnDurationSec ?? AUCTION_BID_TURN_SECONDS;
   const isLiveBidding = !isEnded && activeLot?.phase === 'BIDDING';
@@ -480,6 +485,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     isMyBidTurn &&
     !isExcludedThrower &&
     !isHighestBidder &&
+    !hasPassedLot &&
     auctionState.myCoins >= minRequiredBid;
 
   const canPassBidNow =
@@ -555,6 +561,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       setInspectedSeatIndex(sm.mySeatIndex);
     }
   }, [isEnded, sm.mySeatIndex]);
+
+  // Close market modal automatically when a live discard bidding round opens
+  useEffect(() => {
+    if (activeLot) {
+      setMarketModalOpen(false);
+    }
+  }, [activeLot?.lotId]);
 
   useEffect(() => {
     if (!isWaitingForMySlot) {
@@ -849,13 +862,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     mySquadPoints,
   ]);
 
-  const canCallFinalWhistle =
-    !isEnded &&
-    !amEliminated &&
-    !isWaitingForMySlot &&
-    Boolean(sm.myCanCallFinalWhistle ?? myLiveScore.canCallFinalWhistle) &&
-    myCards.length === 11;
-
   const outOfPosCount = useMemo(
     () =>
       Object.entries(displayedSlots).filter(([slotKey, card]) => {
@@ -869,14 +875,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
   const participantItems: ArenaParticipantItem[] = sm.seatSummaries.map((s) => {
     const isMe = s.seatIndex === sm.mySeatIndex;
     const isInspected = isEnded && inspectedSeatIndex === s.seatIndex;
-    const isSeatLocked = Boolean(s.squadLocked) || lockedSeats.includes(s.seatIndex);
+    const isLocked = Boolean(s.squadLocked) || lockedSeats.includes(s.seatIndex);
 
     let statusLabel = 'WAIT';
     let isActive = false;
-    if (isEnded) {
-      statusLabel = isInspected ? 'VIEWING' : 'VIEW XI';
-    } else if (isSeatLocked) {
+    if (isLocked) {
       statusLabel = 'LOCKED';
+    } else if (isEnded) {
+      statusLabel = isInspected ? 'VIEWING' : 'VIEW XI';
     } else if (activeLot) {
       if (activeLot.phase === 'ASSIGN_SLOT') {
         if (activeLot.winnerSeatIndex === s.seatIndex) {
@@ -885,30 +891,34 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         } else {
           statusLabel = 'WAIT';
         }
+      } else if (activeLot.excludedSeatIndex === s.seatIndex) {
+        statusLabel = 'DISCARDED';
+      } else if (activeLot.activeBidderSeatIndex === s.seatIndex) {
+        statusLabel = isMe ? 'YOUR BID' : 'BIDDING';
+        isActive = true;
       } else if (activeLot.highestBidderSeat === s.seatIndex) {
         statusLabel = `LEAD ${activeLot.currentBid}C`;
-        isActive = true;
       } else if (activeLot.passedSeatIndices.includes(s.seatIndex)) {
         statusLabel = 'PASSED';
       } else {
-        statusLabel = 'OPEN';
+        statusLabel = 'WAIT';
       }
+    } else if (s.seatIndex === auctionState.nominatorSeatIndex) {
+      statusLabel = isMe ? 'YOUR TURN' : 'TURN';
+      isActive = true;
     }
 
     return {
       id: s.seatIndex,
       name: s.displayName || (isMe ? 'You' : `Player ${s.seatIndex + 1}`),
-      subtitle: !isEnded
-        ? `${isSeatLocked ? 'LOCKED' : `${s.cardCount ?? (isMe ? myCards.length : 0)}/11`}${
-            s.coins !== undefined || isMe ? ` · ${(s.coins ?? auctionState.myCoins).toLocaleString()}C` : ''
-          }`
-        : undefined,
+      // Rivals' coins, points and formation stay hidden until the match ends.
+      subtitle: isMe ? `${auctionState.myCoins} Coins` : undefined,
       scoreLabel: isMe || isEnded ? `${s.liveScore}P` : '',
       statusLabel,
       isYou: isMe,
       isBot: s.isBot,
       isActiveTurn: isActive,
-      isEliminated: false,
+      isLocked,
       isInspected,
       clickable: isEnded,
       onClick: () => setInspectedSeatIndex(s.seatIndex),
@@ -926,98 +936,119 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     predicateJson: modeDef.id,
     evaluate: () => ({
       passed: myLiveScore.objectiveEval.allPassed,
-      progress: `${mySquadPoints}/${targetPoints} PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`,
+      progress: `${mySquadPoints} PTS · ${myLiveScore.metrics.specialTeammatesCount}/3 TM`,
     }),
   };
 
-  const auctionRankingsTable: MatchRankingRow[] = useMemo(() => {
-    if (!isEnded) return [];
-    const rows = sm.seatSummaries.map((s) => {
-      const revealed = sm.revealedSquads?.[s.seatIndex];
-      const seatFormation = resolveFormation(revealed?.formationId ?? s.formationCode);
-      const seatSlots =
-        revealed?.pitchSlots ?? (s.seatIndex === sm.mySeatIndex ? sm.myPitchSlots : {});
-      const seatCards = Object.values(seatSlots).filter((c): c is PlayerCard => c !== null);
-      const breakdown = revealed?.scoreBreakdown;
-      const scored = breakdown
-        ? null
-        : scoreSinglePlayerSquad({
-            mode: modeDef,
-            league: sm.league,
+  const auctionRankingsTable: MatchRankingRow[] = useMemo(
+    () =>
+      isEnded
+    ? [...sm.seatSummaries]
+        .map((s) => {
+          const revealed = sm.revealedSquads?.[s.seatIndex];
+          const seatFormation = resolveFormation(revealed?.formationId ?? s.formationCode);
+          const seatSlots =
+            revealed?.pitchSlots ??
+            (s.seatIndex === sm.mySeatIndex ? sm.myPitchSlots : {});
+          const seatCards = Object.values(seatSlots).filter(
+            (c): c is PlayerCard => c !== null
+          );
+          const breakdown = revealed?.scoreBreakdown;
+          const scored = breakdown
+            ? null
+            : scoreSinglePlayerSquad({
+                mode: modeDef,
+                league: sm.league,
+                pitchSlots: seatSlots,
+                formation: seatFormation,
+                specialCard: sm.specialCard,
+                powerState:
+                  revealed?.powerState ??
+                  (s.seatIndex === sm.mySeatIndex
+                    ? myPowerState
+                    : createInitialMatchPowerState()),
+                isCaller: false,
+                finishType: resolvedFinishType,
+                unavailablePool: matchUnavailablePool,
+                hotPlayerUnlocked: true,
+              });
+          const seatPassedCount =
+            s.objectivesCompletedCount ??
+            scored?.objectiveEval.objectives.filter((o) => o.passed).length ??
+            0;
+          const seatTotalCount =
+            s.objectivesTotalCount ?? scored?.objectiveEval.objectives.length ?? 0;
+          const baseName = formatManagerLabel(s.displayName, s.seatIndex === sm.mySeatIndex);
+          const penaltyPoints =
+            breakdown?.defeatPenaltyPoints ?? Math.abs(scored?.defeatPenaltyPoints ?? 0);
+          const incompletePenalty =
+            breakdown?.incompleteObjectivesPenaltyPoints ??
+            Math.abs(scored?.incompleteObjectivesPenaltyPoints ?? 0);
+          const ruleAdjustment = breakdown
+            ? breakdown.ruleAdjustment < 0
+              ? breakdown.ruleAdjustment
+              : penaltyPoints + incompletePenalty > 0
+              ? -(penaltyPoints + incompletePenalty)
+              : breakdown.ruleAdjustment
+            : signedModePenalty(scored?.modePenaltyPoints ?? 0);
+          return {
+            seatIndex: s.seatIndex,
+            id: `seat-${s.seatIndex}`,
+            name: baseName,
+            isAuction: true,
+            rank: s.rank,
+            hotTeammatesCount: s.teammatesCount ?? scored?.metrics.specialTeammatesCount ?? 0,
+            remainingCoins: s.coins ?? 0,
+            formationCode: seatFormation.code,
+            formationId: seatFormation.id,
             pitchSlots: seatSlots,
-            formation: seatFormation,
-            specialCard: sm.specialCard,
-            powerState:
-              revealed?.powerState ??
-              (s.seatIndex === sm.mySeatIndex ? myPowerState : createInitialMatchPowerState()),
-            isCaller: false,
-            finishType: resolvedFinishType,
-            unavailablePool: matchUnavailablePool,
-            hotPlayerUnlocked: true,
-          });
-      const hotTmCount =
-        scored?.metrics.specialTeammatesCount ??
-        seatCards.filter((c) => isSpecialPlayerTeammate(c, sm.specialCard)).length;
-      const remainingCoins = s.coins ?? 0;
-      const penaltyPoints = hotTmCount < 3 ? 20 : 0;
-      const basePoints = breakdown?.basePoints ?? scored?.baseSquadPoints ?? 0;
-      const powerBonusPts = breakdown?.powerBonusPts ?? scored?.directBonusPoints ?? 0;
-      const netScore = s.liveScore;
-      return {
-        seatIndex: s.seatIndex,
-        id: `seat-${s.seatIndex}`,
-        name: formatManagerLabel(s.displayName, s.seatIndex === sm.mySeatIndex),
-        formationCode: seatFormation.code,
-        formationId: seatFormation.id,
-        pitchSlots: seatSlots,
-        count: seatCards.length,
-        pitchCards: seatCards,
-        basePoints,
-        teammateBonusPoints: 0,
-        completionBonus: 0,
-        powerBonusPts,
-        gameUpCallerBonus: 0,
-        nonGameUpPenalty: 0,
-        defeatPenaltyPoints: 0,
-        incompleteObjectivesPenaltyPoints: penaltyPoints,
-        isComplete: seatCards.length === 11,
-        incompletePenalty: 0,
-        rulePassed: hotTmCount >= 3,
-        passedRulesCount: hotTmCount >= 3 ? 1 : 0,
-        totalRulesCount: 1,
-        ruleAdjustment: -penaltyPoints,
-        ruleResults: [
-          {
-            rule: activeRuleForIntro,
-            passed: hotTmCount >= 3,
-            progress: `${hotTmCount}/3 Hot Teammates`,
-            adjustment: -penaltyPoints,
-          },
-        ],
-        ruleBreakActive: false,
-        koEligible: false,
-        xpEligible: Boolean(s.xpEligible),
-        netScore,
-        hotTeammatesCount: hotTmCount,
-        remainingCoins,
-        isAuction: true,
-        legendCount: seatCards.filter((c) => isLegendCard(c)).length,
-        goldenCount: seatCards.filter(
-          (c) => !isLegendCard(c) && getSinglePlayerCardBasePoints(c) === 5
-        ).length,
-      };
-    });
-    const ranked = rows
-      .map((row) => ({
-        row,
-        finalScore: row.netScore,
-        hotTeammates: row.hotTeammatesCount ?? 0,
-        remainingCoins: row.remainingCoins ?? 0,
-      }))
-      .sort((a, b) => compareAuctionRankings(a, b));
-    const ranks = assignAuctionRanks(ranked);
-    return ranked.map((entry, idx) => ({ ...entry.row, rank: ranks[idx] ?? idx + 1 }));
-  }, [isEnded, sm, myPowerState, resolvedFinishType, matchUnavailablePool]);
+            count: seatCards.length,
+            pitchCards: seatCards,
+            basePoints: breakdown?.basePoints ?? scored?.baseSquadPoints ?? 0,
+            teammateBonusPoints: breakdown?.teammateBonusPoints ?? scored?.teammateBonusPoints ?? 0,
+            completionBonus: 0,
+            powerBonusPts: breakdown?.powerBonusPts ?? scored?.directBonusPoints ?? 0,
+            gameUpCallerBonus: breakdown?.finishBonus ?? scored?.callerBonusPoints ?? 0,
+            nonGameUpPenalty: 0,
+            defeatPenaltyPoints: penaltyPoints,
+            incompleteObjectivesPenaltyPoints: incompletePenalty,
+            isComplete: seatCards.length === 11,
+            incompletePenalty: 0,
+            rulePassed:
+              (s.objectivesPassed ?? scored?.objectiveEval.allPassed ?? false),
+            passedRulesCount: s.objectivesCompletedCount ?? seatPassedCount,
+            totalRulesCount: s.objectivesTotalCount ?? seatTotalCount,
+            ruleAdjustment,
+            ruleResults: [
+              {
+                rule: activeRuleForIntro,
+                passed:
+                  (s.objectivesPassed ?? scored?.objectiveEval.allPassed ?? false),
+                progress: `${s.objectivesCompletedCount ?? seatPassedCount}/${
+                  s.objectivesTotalCount ?? seatTotalCount
+                } Objectives`,
+                adjustment: ruleAdjustment,
+              },
+            ],
+            ruleBreakActive: false,
+            koEligible: false,
+            xpEligible: Boolean(s.xpEligible),
+            netScore: s.liveScore,
+            legendCount: seatCards.filter((c) => isLegendCard(c)).length,
+            goldenCount: seatCards.filter(
+              (c) => !isLegendCard(c) && getSinglePlayerCardBasePoints(c) === 5
+            ).length,
+          };
+        })
+        .sort((a, b) => {
+          if (a.seatIndex === sm.winnerSeat) return -1;
+          if (b.seatIndex === sm.winnerSeat) return 1;
+          if (a.rank !== b.rank) return (a.rank ?? 0) - (b.rank ?? 0);
+          return b.netScore - a.netScore;
+        })
+    : [],
+    [isEnded, sm, myPowerState, resolvedFinishType, matchUnavailablePool]
+  );
 
   const handleToggleFullscreen = () => {
     void toggleBrowserFullscreen();
@@ -1039,30 +1070,18 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     (auctionState.deckCounts?.ATK ?? 0);
 
   const handleOpenAuctionPickDeck = () => {
-    if (isEnded || amLocked) return;
-    if (totalMarketDeckCount + auctionState.discardMarket.length <= 0) return;
+    if (!canUsePositionDecks) return;
+    if (totalMarketDeckCount <= 0) return;
     playCardPlace(settings.soundEnabled);
-    setMarketDirectBuyOnly(false);
-    setMarketInitialTab(totalMarketDeckCount > 0 ? 'MARKET' : 'DISCARD');
-    setMarketInitialPosition('ALL');
-    setMarketPreselectAthleteId(null);
-    setMarketModalOpen(true);
-  };
-
-  const handleOpenDirectBuy = () => {
-    if (isEnded || amLocked || auctionState.myDirectPurchaseUsed) return;
-    playCardPlace(settings.soundEnabled);
-    setMarketDirectBuyOnly(true);
-    setMarketInitialTab(totalMarketDeckCount > 0 ? 'MARKET' : 'DISCARD');
+    setMarketInitialTab('MARKET');
     setMarketInitialPosition('ALL');
     setMarketPreselectAthleteId(null);
     setMarketModalOpen(true);
   };
 
   const handleOpenSharedDiscard = (preselectAthleteId: string | null = null) => {
-    if (isEnded || amEliminated) return;
+    if (isEnded || amLocked) return;
     playCardPlace(settings.soundEnabled);
-    setMarketDirectBuyOnly(false);
     setMarketInitialTab('DISCARD');
     setMarketInitialPosition('ALL');
     setMarketPreselectAthleteId(preselectAthleteId);
@@ -1084,7 +1103,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     _source: 'MARKET' | 'DISCARD',
     athleteId: string
   ) => {
-    if (isEnded || amLocked || auctionState.myDirectPurchaseUsed) return;
+    if (!canUsePositionDecks || auctionState.myDirectPurchaseUsed) return;
     playCardPlace(settings.soundEnabled);
     sendWs({ type: 'AUCTION_DIRECT_PURCHASE', athleteId });
     setMarketModalOpen(false);
@@ -1141,7 +1160,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
 
   const handleSlotWonCard = (slotKey: string) => {
     if (!isWaitingForMySlot || !activeLot) return;
-    if (sm.myPitchSlots[slotKey]) return;
     const slotPos = extractSlotPositionFromKey(slotKey);
     if (slotPos !== activeLot.player.position) return;
     playCardPlace(settings.soundEnabled);
@@ -1181,8 +1199,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
     setSelectingPowerId(null);
   };
 
-  const pointsProgressPct =
-    targetPoints > 0 ? Math.min(100, Math.round((panelSquadPoints / targetPoints) * 100)) : 0;
   const teammatesProgressPct = Math.min(
     100,
     Math.round(
@@ -1196,8 +1212,9 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
       ? room.seats.find((s) => s.seatIndex === activeLot.winnerSeatIndex)?.displayName ?? 'Manager'
       : '';
 
-  const isBiddingArena = !isEnded;
-  const isPickAllowed = !isEnded && !amLocked && !auctionState.myDirectPurchaseUsed && totalMarketDeckCount > 0;
+  /** The picking arena only opens on your own turn; the bidding arena stays up the rest of the match */
+  const isBiddingArena = !isEnded && !isMyRegularTurn;
+  const isPickAllowed = canUsePositionDecks && totalMarketDeckCount > 0;
   /** Tap to pick a player to auction. Phones show it beside the power cards, larger screens in the right column. */
   const pickDeck = (
     <div className="relative" onMouseEnter={prefetchAuctionMarketModal} onFocusCapture={prefetchAuctionMarketModal}>
@@ -1278,13 +1295,15 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     ? 'MATCH ENDED'
                     : activeLot
                     ? activeLot.phase === 'BIDDING'
-                      ? activeLot.bidExtended
-                        ? 'LIVE BID · +5s EXT'
-                        : 'LIVE AUCTION'
+                      ? `${activeLot.excludedSeatIndex !== null ? 'DISCARD BID' : 'LIVE BID'} · ${
+                          isMyBidTurn
+                            ? 'YOUR TURN'
+                            : (activeBidderName ?? 'RIVAL').toUpperCase()
+                        }`
                       : `WON · ${lotWinnerName.toUpperCase()} SLOTTING`
-                    : amLocked
-                    ? 'SQUAD LOCKED'
-                    : 'OPENING NEXT LOT'}
+                    : isMyRegularTurn
+                    ? 'YOUR TURN · PICK PLAYER'
+                    : `${regularTurnManagerName.toUpperCase()}'S TURN`}
                 </span>
                 {isLiveBidding && (
                   <AuctionCountdownText
@@ -1369,8 +1388,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           >
             {participantItems.map((p) => {
               const isHighlighted = p.isActiveTurn || p.isInspected;
-              const tabClasses = p.isEliminated
-                ? 'border-rose-500/60 bg-gradient-to-r from-[#3B0A18]/90 via-[#571024]/90 to-[#3B0A18]/90 text-rose-200/80 line-through opacity-80'
+              const tabClasses = p.isLocked && !isEnded
+                ? 'border-[#34D399]/50 bg-[#06301F]/80 text-[#A7F3D0]'
                 : p.isInspected
                 ? 'border-amber-300 bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
                 : p.isActiveTurn
@@ -1395,13 +1414,14 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   >
                     {p.name}
                   </span>
+                  {p.isLocked && !isEnded && <Lock aria-label="Squad locked" className="w-3.5 h-3.5 shrink-0" />}
                   {p.subtitle && !isEnded && (
                     <span
-                      className={`font-mono text-[clamp(11px,calc(0.92*var(--vw)),15px)] font-bold tabular-nums shrink-0 ${
+                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-bold tabular-nums shrink-0 ${
                         isHighlighted ? 'text-[#FEF08A]' : 'text-[#93C5FD]'
                       }`}
                     >
-                      · {p.subtitle}
+                      · {auctionState.myCoins.toLocaleString()}C
                     </span>
                   )}
                 </button>
@@ -1411,40 +1431,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         </div>
 
         {/* FLOATING NON-LAYOUT-SHIFTING NOTICES & TOASTS */}
-        {(amEliminated || serverError || (legendsFinishedNotice && !isEnded) || (turnPowerToast && !isEnded)) && (
+        {(serverError || (legendsFinishedNotice && !isEnded) || (turnPowerToast && !isEnded)) && (
           <div className="sb-auction-notices pointer-events-none absolute top-[clamp(52px,calc(7.5*var(--vh)),80px)] inset-x-4 z-40 flex flex-col items-center gap-1.5">
-            {amEliminated && (
-              <div className="pointer-events-auto max-w-3xl w-full rounded-xl border border-rose-400/80 bg-gradient-to-r from-[#7F0D1D]/95 via-[#B91C1C]/95 to-[#7F0D1D]/95 backdrop-blur-md px-3.5 py-1.5 text-xs text-white shadow-[0_8px_24px_rgba(225,29,56,0.45)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="font-display text-xs font-extrabold uppercase tracking-wide text-amber-200 shrink-0">
-                    ELIMINATED — OUT OF COINS
-                  </span>
-                  <span className="text-rose-100 text-xs font-medium truncate">
-                    Spectating remaining managers.
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {isLocalSolo && (
-                    <button
-                      type="button"
-                      onClick={() => sendWs({ type: 'REMATCH' })}
-                      className="h-6 px-2.5 rounded-lg bg-amber-300 text-slate-950 font-display text-xs font-extrabold uppercase hover:brightness-105 cursor-pointer"
-                    >
-                      New Match
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onLeaveRoom}
-                    className="h-6 px-2.5 rounded-lg border border-white/30 bg-black/25 text-white font-display text-xs font-extrabold uppercase hover:bg-black/40 cursor-pointer"
-                  >
-                    {isLocalSolo ? 'Exit' : 'Leave'}
-                  </button>
-                </div>
-              </div>
-            )}
-
             {serverError && (
               <div className="pointer-events-auto max-w-xl w-full rounded-lg bg-rose-950/95 border border-rose-400/70 backdrop-blur-md px-3.5 py-1.5 text-xs text-rose-100 font-semibold flex items-center justify-between gap-2 shadow-lg">
                 <span className="truncate">{serverError}</span>
@@ -1535,44 +1523,23 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               )}
             </div>
 
-            {/* B. AUCTION STATUS (Empty-squad build, Hot Teammates penalty, coins, Direct Buy) */}
+            {/* B. AUCTION OBJECTIVES (Blue Header + Required Bars + Bonus Footer) */}
             <div className="min-w-0 rounded-xl border border-[#2563EB]/40 bg-[#071948] overflow-hidden flex flex-col">
               <div className="sb-auction-panel-hdr shrink-0 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(3px,calc(0.45*var(--vh)),6px)] flex items-center justify-between gap-1">
                 <span className="sb-auction-panel-hdr-title font-display text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wider uppercase text-white truncate">
-                  AUCTION STATUS
+                  OBJECTIVES
                 </span>
-                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(11px,calc(0.92*var(--vw)),15px)] font-extrabold text-[#FEF08A] tabular-nums shrink-0">
-                  {amLocked ? 'LOCKED' : 'LIVE'}
+                <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold text-[#FEF08A] tabular-nums shrink-0">
+                  {`${panelScore.objectiveEval.objectives.filter((o) => o.passed).length}/${panelScore.objectiveEval.objectives.length || 1}`}
                 </span>
               </div>
 
               <div className="px-[clamp(7px,calc(0.7*var(--vw)),10px)] py-[clamp(5px,calc(0.75*var(--vh)),9px)] space-y-[clamp(5px,calc(0.7*var(--vh)),8px)]">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
-                    <span className="font-semibold text-white truncate">Squad</span>
-                    <span
-                      className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
-                        myCards.length >= 11 ? 'text-[#FDE047]' : 'text-[#93C5FD]'
-                      }`}
-                    >
-                      {amLocked ? 'LOCKED' : `${myCards.length}/11`}
+                    <span className="font-semibold text-white truncate">
+                      Teammates
                     </span>
-                  </div>
-                  <div className="h-[clamp(5px,calc(0.65*var(--vh)),7px)] rounded-full bg-[#020A22] border border-[#2563EB]/45 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        myCards.length >= 11
-                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
-                          : 'bg-gradient-to-r from-[#3B82F6] to-[#1D4ED8]'
-                      }`}
-                      style={{ width: `${Math.min(100, (myCards.length / 11) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1 text-[clamp(12px,calc(1.02*var(--vw)),17px)] leading-tight">
-                    <span className="font-semibold text-white truncate">Hot Teammates</span>
                     <span
                       className={`font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold shrink-0 tabular-nums ${
                         panelScore.metrics.specialTeammatesCount >=
@@ -1599,21 +1566,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     />
                   </div>
                 </div>
+                {panelScore.metrics.specialTeammatesCount < TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle && (
+                  <p className="text-xs font-semibold leading-tight text-[#FDA4AF]">
+                    Fewer than {TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} costs {AUCTION_MISSING_TEAMMATES_PENALTY} points
+                  </p>
+                )}
 
-                <div className="border-t border-[#2563EB]/35 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/90">
-                  <span>Coins: {auctionState.myCoins.toLocaleString()}C</span>
-                  <span className="text-rose-200">&lt;3 TM: -20P</span>
-                </div>
-                <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-sky-200/90">
-                  <span>Nominations</span>
-                  <span>
-                    {nominationsRemaining}/{nominationsLimit}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-emerald-200/90">
-                  <span>Direct Buy</span>
-                  <span>{auctionState.myDirectPurchaseUsed ? 'USED' : '1 LEFT'}</span>
-                </div>
               </div>
             </div>
 
@@ -1782,7 +1740,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     const card = displayedSlots[slotKey] ?? null;
                     const isEligibleSwapSlot =
                       isWaitingForMySlot &&
-                      !card &&
                       activeLot !== null &&
                       activeLot.player.position === pos &&
                       fitsOverseasLimit(Object.values(sm.myPitchSlots), card, activeLot.player);
@@ -2000,7 +1957,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
             </div>
           </section>
 
-          {/* RIGHT COLUMN (27%): TRANSFER ROULETTE | PLAYER'S DECK | LIVE BIDDING | FINAL WHISTLE */}
+          {/* RIGHT COLUMN (27%): TRANSFER ROULETTE | PLAYER'S DECK | LIVE BIDDING | LOCK MY SQUAD */}
           <aside
             className={`sb-auction-right sb-dock-stage ${
               isBiddingArena
@@ -2031,8 +1988,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 <span className="sb-auction-panel-hdr-meta font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold uppercase truncate text-[#FEF08A]">
                   {isEnded
                     ? 'ENDED'
-                    : amEliminated
-                    ? 'ELIMINATED'
+                    : amLocked
+                    ? 'LOCKED'
                     : canUsePositionDecks
                     ? 'YOUR TURN'
                     : `WAIT · ${regularTurnManagerName}`}
@@ -2075,7 +2032,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         disabled={
                           !idleDiscard ||
                           isEnded ||
-                          amEliminated ||
+                          amLocked ||
                           (canUsePositionDecks && auctionState.myCoins < idleDiscardMinPrice)
                         }
                         onMouseEnter={prefetchAuctionMarketModal}
@@ -2112,24 +2069,24 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               const canStepDown = canPlaceBidNow && bidAmount - bidStep >= minRequiredBid;
               const canStepUp = canPlaceBidNow && bidAmount + bidStep <= auctionState.myCoins;
               const canSubmitBid = canPlaceBidNow && bidAmount <= auctionState.myCoins;
-              const note = !activeLot
-                ? { tone: '', text: 'NEXT PLAYER', hint: 'Opening next live lot…' }
+              const note = amLocked
+                ? { tone: '', text: 'SQUAD LOCKED', hint: 'Rivals are still bidding' }
+                : !activeLot
+                ? { tone: '', text: 'NEXT PLAYER', hint: `${regularTurnManagerName} is picking` }
                 : isWaitingForMySlot
                 ? {
                     tone: 'is-won',
                     text: 'YOU WON!',
-                    hint: `Tap a glowing empty ${positionLabel(activeLot.player.position)}`,
+                    hint: `Tap a glowing ${positionLabel(activeLot.player.position)}`,
                   }
                 : isWaitingForOtherSlot
                 ? { tone: '', text: `SOLD ${activeLot.currentBid}C`, hint: `to ${lotWinnerName}` }
-                : amLocked
-                ? { tone: '', text: 'SQUAD LOCKED', hint: 'Power cards still available' }
-                : !isEligibleForLot
-                ? !hasPlaceForPlayer(sm.myPitchSlots, activeLot.player)
-                  ? { tone: '', text: 'NO PLACE', hint: 'You have 4 overseas players' }
-                  : { tone: '', text: 'SLOT FULL', hint: 'Waiting for next lot' }
-                : isHighestBidder
-                ? { tone: '', text: `YOU LEAD ${activeLot.currentBid}C`, hint: 'Wait for countdown or higher bid' }
+                : isExcludedThrower
+                ? { tone: '', text: 'RIVALS BIDDING' }
+                : hasPassedLot && !hasPlaceForPlayer(sm.myPitchSlots, activeLot.player)
+                ? { tone: '', text: 'NO PLACE', hint: 'You have 4 overseas players' }
+                : hasPassedLot
+                ? { tone: '', text: 'YOU PASSED' }
                 : null;
 
               return (
@@ -2137,11 +2094,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   <div className="sb-auction-bidding-hdr">
                     <Gavel aria-hidden="true" />
                     <span>LIVE BIDDING</span>
-                    {isLiveBidding && activeLot?.bidExtended && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 font-mono text-[10px] font-black text-amber-200 uppercase">
-                        +5s EXT
-                      </span>
-                    )}
                     {isLiveBidding && (
                       <span className="sb-auction-bidding-clock">
                         <Clock aria-hidden="true" />
@@ -2164,21 +2116,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       paused={Boolean(timerPaused)}
                     />
                   </div>
-                  {upNextNomination && (
-                    <div className="shrink-0 mx-[clamp(8px,calc(0.75*var(--vw)),14px)] mb-1 px-2.5 py-1 rounded-lg border border-sky-400/45 bg-sky-500/15 flex items-center justify-between gap-2 text-[clamp(10px,calc(0.82*var(--vw)),12px)] font-mono text-sky-100">
-                      <span className="truncate font-bold">
-                        UP NEXT: {upNextNomination.playerName} · by{' '}
-                        {upNextNomination.nominatedByName ||
-                          room.seats.find((s) => s.seatIndex === upNextNomination.nominatedBySeat)?.displayName ||
-                          'Manager'}
-                      </span>
-                      {(auctionState.nominationQueue?.length ?? 0) > 1 && (
-                        <span className="shrink-0 text-sky-300 font-black">
-                          +{(auctionState.nominationQueue?.length ?? 1) - 1} QUEUED
-                        </span>
-                      )}
-                    </div>
-                  )}
 
                   <div className="sb-auction-bidding-body">
                     <div className="sb-auction-lot">
@@ -2276,7 +2213,11 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                               onClick={() => handlePlaceBid(bidAmount)}
                               className="sb-auction-bid-btn sb-auction-bid-go sb-auction-bid-off"
                             >
-                              {auctionState.myCoins < minRequiredBid
+                              {!isMyBidTurn
+                                ? isHighestBidder
+                                  ? 'YOU LEAD'
+                                  : 'PLACE BID'
+                                : auctionState.myCoins < minRequiredBid
                                 ? `NEED ${minRequiredBid}C`
                                 : `BID ${bidAmount}C`}
                             </button>
@@ -2286,7 +2227,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                               onClick={handlePassBid}
                               className="sb-auction-bid-btn sb-auction-bid-pass sb-auction-bid-off"
                             >
-                              {hasPassedLot ? 'PASSED' : 'PASS'}
+                              PASS
                             </button>
                           </div>
                         )}
@@ -2296,47 +2237,49 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     <div className="sb-auction-bidder-grid" data-seats={room.seats.length}>
                       {room.seats.slice(0, 5).map((seat) => {
                       const isMeSeat = seat.seatIndex === sm.mySeatIndex;
-                      const summary = sm.seatSummaries.find((ss) => ss.seatIndex === seat.seatIndex);
-                      const isSeatLocked =
-                        Boolean(summary?.squadLocked) || lockedSeats.includes(seat.seatIndex);
+                      const isSeatLocked = lockedSeats.includes(seat.seatIndex);
+                      const isThrower = activeLot?.excludedSeatIndex === seat.seatIndex;
                       const hasPassed = Boolean(activeLot?.passedSeatIndices.includes(seat.seatIndex));
+                      const isCurrentTurn =
+                        activeLot?.phase === 'BIDDING' &&
+                        activeLot.activeBidderSeatIndex === seat.seatIndex;
                       const isLeader =
                         activeLot?.highestBidderSeat === seat.seatIndex;
                       const isWinnerSlotting =
                         activeLot?.phase === 'ASSIGN_SLOT' &&
                         activeLot.winnerSeatIndex === seat.seatIndex;
-                      const isOpenBidder =
-                        activeLot?.phase === 'BIDDING' &&
-                        (activeLot.eligibleSeatIndices.length === 0 ||
-                          activeLot.eligibleSeatIndices.includes(seat.seatIndex));
 
-                      let statusText = 'WAIT';
+                      const isPicking = !activeLot && auctionState.nominatorSeatIndex === seat.seatIndex;
+
+                      let statusText = 'WAITING';
                       let pillClass =
                         'border-[#2563EB]/40 bg-[#020B26]/85 text-[#E0F2FE]';
                       let statusTextClass = 'text-[#93C5FD]';
 
                       if (isSeatLocked) {
                         statusText = 'LOCKED';
-                        pillClass = 'border-[#F59E0B]/70 bg-[#3A2A06]/65 text-[#FEF3C7]';
-                        statusTextClass = 'text-[#FDE047]';
+                        pillClass = 'border-[#34D399]/50 bg-[#06301F]/60 text-[#A7F3D0]';
+                        statusTextClass = 'text-[#6EE7B7]';
                       } else if (isWinnerSlotting) {
                         statusText = `WON ${activeLot?.currentBid}C`;
                         pillClass = 'border-[#F59E0B]/80 bg-[#3A2A06]/70 text-[#FEF3C7]';
                         statusTextClass = 'text-[#FDE047]';
-                      } else if (isLeader) {
-                        statusText = `LEADS ${activeLot?.currentBid}C`;
-                        pillClass = 'border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]';
-                        statusTextClass = 'text-[#6EE7B7]';
+                      } else if (isThrower) {
+                        statusText = 'DISCARD';
+                        pillClass = 'border-slate-500/40 bg-slate-900/75 text-slate-300';
+                        statusTextClass = 'text-slate-300';
                       } else if (hasPassed) {
                         statusText = 'PASSED';
                         pillClass = 'border-[#FB7185]/35 bg-[#020B26]/70 text-[#FDA4AF]/90';
                         statusTextClass = 'text-[#FDA4AF]';
-                      } else if (isOpenBidder) {
-                        statusText = 'OPEN';
-                      } else if (activeLot?.phase === 'BIDDING') {
-                        statusText = 'FULL';
-                        pillClass = 'border-slate-500/40 bg-slate-900/75 text-slate-300';
-                        statusTextClass = 'text-slate-300';
+                      } else if (isLeader) {
+                        statusText = `LEADS ${activeLot?.currentBid}C`;
+                        pillClass = 'border-[#34D399]/65 bg-[#06301F]/75 text-[#A7F3D0]';
+                        statusTextClass = 'text-[#6EE7B7]';
+                      } else if (isCurrentTurn || isPicking) {
+                        statusText = isPicking ? 'PICKING' : isMeSeat ? 'YOUR TURN' : 'BIDDING';
+                        pillClass = 'border-[#F59E0B]/75 bg-[#3A2A06]/65 text-[#FEF3C7]';
+                        statusTextClass = 'text-[#FDE047]';
                       }
                         return (
                           <div key={seat.seatIndex} className={`sb-auction-bidder ${pillClass}`}>
@@ -2351,7 +2294,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               );
             })()}
 
-            {/* C. FINAL WHISTLE (same spot in both arenas) */}
+            {/* C. LOCK MY SQUAD (same spot in both arenas) */}
             <div className="sb-auction-whistle h-full min-h-0 min-w-0">
               {isEnded ? (
                 <div className="h-full grid grid-cols-2 gap-2">
@@ -2383,75 +2326,26 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="h-full grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={
-                      amLocked ||
-                      nominationsRemaining <= 0 ||
-                      totalMarketDeckCount + auctionState.discardMarket.length <= 0
-                    }
-                    onClick={handleOpenAuctionPickDeck}
-                    title={
-                      amLocked
-                        ? 'Squad locked'
-                        : nominationsRemaining <= 0
-                        ? `All ${nominationsLimit} nominations used`
-                        : 'Nominate a player to enter the auction queue'
-                    }
-                    className={`inline-flex flex-col items-center justify-center gap-0.5 h-full px-2 rounded-xl font-display font-extrabold transition-all shadow-md ${
-                      amLocked ||
-                      nominationsRemaining <= 0 ||
-                      totalMarketDeckCount + auctionState.discardMarket.length <= 0
-                        ? 'border border-white/15 bg-[#06153C] text-slate-400 opacity-60 cursor-not-allowed'
-                        : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border border-sky-300/60 text-white hover:brightness-110 cursor-pointer'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 text-[clamp(11px,calc(1*var(--vw)),16px)] uppercase leading-none">
-                      <Gavel className="w-[clamp(13px,calc(1.3*var(--vw)),17px)] h-[clamp(13px,calc(1.3*var(--vw)),17px)] shrink-0" />
-                      <span>Nominate</span>
-                    </span>
-                    <span className="font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-bold text-sky-100 tabular-nums leading-none">
-                      {nominationsRemaining}/{nominationsLimit} LEFT
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      amLocked ||
-                      Boolean(auctionState.myDirectPurchaseUsed) ||
-                      totalMarketDeckCount + auctionState.discardMarket.length <= 0
-                    }
-                    onClick={handleOpenDirectBuy}
-                    title={
-                      auctionState.myDirectPurchaseUsed
-                        ? 'Direct Purchase already used this match'
-                        : 'Sign one player immediately at fixed Direct Buy price (1 per match)'
-                    }
-                    className={`inline-flex flex-col items-center justify-center gap-0.5 h-full px-2 rounded-xl font-display font-extrabold transition-all shadow-md ${
-                      amLocked ||
-                      Boolean(auctionState.myDirectPurchaseUsed) ||
-                      totalMarketDeckCount + auctionState.discardMarket.length <= 0
-                        ? 'border border-white/15 bg-[#06153C] text-slate-400 opacity-60 cursor-not-allowed'
-                        : 'bg-gradient-to-b from-emerald-400 to-emerald-600 border border-emerald-200/80 text-slate-950 hover:brightness-105 cursor-pointer'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 text-[clamp(11px,calc(1*var(--vw)),16px)] uppercase leading-none">
-                      <Zap className="w-[clamp(13px,calc(1.3*var(--vw)),17px)] h-[clamp(13px,calc(1.3*var(--vw)),17px)] shrink-0" />
-                      <span>Direct Buy</span>
-                    </span>
-                    <span className="font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-bold tabular-nums leading-none">
-                      {auctionState.myDirectPurchaseUsed ? 'USED' : '1 LEFT'}
-                    </span>
-                  </button>
-                </div>
+                <LockSquadButton
+                  isLocked={amLocked}
+                  blockedBy={
+                    isWaitingForMySlot ? 'Place your player first' : isHighestBidder ? 'You lead the bidding' : null
+                  }
+                  hotTeammates={myLiveScore.metrics.specialTeammatesCount}
+                  teammatesNeeded={TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}
+                  missingPenalty={AUCTION_MISSING_TEAMMATES_PENALTY}
+                  onLock={() => {
+                    playCardPlace(settings.soundEnabled);
+                    sendWs({ type: 'AUCTION_LOCK_SQUAD' });
+                  }}
+                />
               )}
             </div>
           </aside>
         </div>
 
         {/* POSITION POOL & OPEN DISCARD NOMINATION MODAL */}
-        {marketModalOpen && !isEnded && (
+        {marketModalOpen && !activeLot && !isEnded && (
           <Suspense fallback={<PickerModalFallback label="Opening player pool" />}>
             <LazyAuctionMarketModal
               open
@@ -2464,11 +2358,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               myDirectPurchaseUsed={Boolean(auctionState.myDirectPurchaseUsed)}
               myPitchSlots={sm.myPitchSlots}
               specialCard={sm.specialCard}
-              directBuyOnly={marketDirectBuyOnly}
-              hasLiveLot={Boolean(activeLot)}
-              nominationsRemaining={nominationsRemaining}
-              nominationsLimit={nominationsLimit}
-              isMyTurn={!isEnded && !amLocked && nominationsRemaining > 0}
+              isMyTurn={canUsePositionDecks}
               unavailableAthleteIds={sm.unavailableAthleteIds ?? []}
               unavailableNames={sm.unavailableNames ?? []}
               onNominatePlayer={handleNominatePlayer}
@@ -2504,13 +2394,13 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
               ? {
                   ...rawEval,
                   status: 'RESTRICTED',
-                  disabledReason: amEliminated
-                    ? 'Eliminated (Out of Coins)'
+                  disabledReason: amLocked
+                    ? 'Your squad is locked'
                     : isEnded
                     ? 'Match Ended'
                     : 'Power Cards can only be used on your turn when choosing a player to bid.',
-                  progressText: amEliminated
-                    ? 'Eliminated'
+                  progressText: amLocked
+                    ? 'Squad locked'
                     : isEnded
                     ? 'Match Ended'
                     : 'Pick Turn Only',
@@ -2564,7 +2454,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           <SquadRulesPage
             mode="auction"
             league={sm.league}
-            targetPoints={auctionState.config.winningPointsTarget}
             onKickoff={() => {
               playCardPlace(settings.soundEnabled);
               setPreMatchStage('NONE');
@@ -2576,7 +2465,6 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
           <HotPlayerModal
             card={sm.specialCard}
             teammates={panelScore.metrics.specialTeammatesCount}
-            note="Collect at least 3 Hot teammates to avoid the −20 point penalty."
             onOpenRulebook={() => {
               setShowRulesModal(false);
               setShowRulebook(true);
@@ -2589,16 +2477,12 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
         {isEnded && showResultsModal && (
           <VictoryResultsOverlay
             endedByGameUp={false}
-            finishLabel={sm.finishReason ?? 'All squads locked'}
+            finishLabel={sm.finishReason ?? 'Match complete'}
             victoryType={resolvedFinishType}
             modeId={modeDef.id}
             rankingsTable={auctionRankingsTable}
             mySeatIndex={sm.mySeatIndex}
-            winnerSeatIndex={
-              (auctionRankingsTable.find((r) => r.seatIndex === sm.mySeatIndex)?.rank ?? 99) === 1
-                ? sm.mySeatIndex
-                : auctionRankingsTable[0]?.seatIndex ?? sm.winnerSeat
-            }
+            winnerSeatIndex={sm.winnerSeat}
             primaryActionLabel={getSeriesRematchLabel(room)}
             secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
             series={room.series}

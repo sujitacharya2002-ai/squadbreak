@@ -54,9 +54,7 @@ export interface MultiplayerRoomConfig {
   fillWithBots: boolean;
   seriesLength?: SeriesLength;
   auctionBudget?: number;
-  auctionNominations?: number;
   auctionPriceOverrides?: Partial<AuctionRarityPriceMap>;
-  friendLeagueId?: string;
 }
 
 export interface RoomSeatInfo {
@@ -200,16 +198,6 @@ export interface AuctionMatchSnapshotState {
   purchaseHistory: AuctionPurchaseRecord[];
   ownedAthleteIdsCount: number;
   lockedSeats?: number[];
-  nominationsLimit?: number;
-  nominationsUsedBySeat?: Record<number, number>;
-  myNominationsRemaining?: number;
-  nominationQueue?: Array<{
-    athleteId: string;
-    playerName: string;
-    position: Position;
-    nominatedBySeat: number;
-    nominatedByName: string;
-  }>;
   transferRoulette?: AuctionTransferRouletteSnapshotState | null;
 }
 

@@ -224,14 +224,8 @@ html[data-screen='portrait'] .lob .sbp-stage {
   border-radius: var(--r);
 }
 .lob-square {
-  flex: none;
   width: var(--bar-h);
   height: var(--bar-h);
-}
-.lob-save[aria-pressed='true'] {
-  border-color: #ffd23f;
-  background: #1d4ed8;
-  color: #ffd23f;
 }
 .lob-code {
   width: 184px;
@@ -336,30 +330,6 @@ html[data-screen='portrait'] .lob-cols {
 }
 html[data-screen='portrait'] .lob-col--wide {
   grid-column: auto;
-}
-.lob-col--auction {
-  --row-h: calc(36px + 0.08 * var(--extra));
-  --coins-h: calc(40px + 0.08 * var(--extra));
-  --bids-btn-h: calc(40px + 0.06 * var(--extra));
-  --section: 11px;
-  --gap: 6px;
-  --num: 22px;
-}
-html[data-screen='phone'] .lob-col--auction {
-  --row-h: calc(22px + 0.07 * var(--extra));
-  --coins-h: calc(24px + 0.08 * var(--extra));
-  --bids-btn-h: calc(24px + 0.06 * var(--extra));
-  --section: 5px;
-  --gap: 4px;
-  --label-h: 11px;
-  --label: 10px;
-  --num: 14px;
-}
-html[data-screen='portrait'] .lob-col--auction {
-  --row-h: 40px;
-  --coins-h: 44px;
-  --bids-btn-h: 44px;
-  --section: 14px;
 }
 
 /* Game mode */

@@ -55,6 +55,7 @@ interface SinglePlayerChallengesViewProps {
   onBack: () => void;
   onPlayChallenge: (league?: LeagueName, modeId?: string) => void;
   onOpenExchange: () => void;
+  onOpenCollection: () => void;
 }
 
 const CHALLENGES_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
@@ -161,6 +162,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
   onBack,
   onPlayChallenge,
   onOpenExchange,
+  onOpenCollection,
 }) => {
   const [spState, setSpState] = useState<SinglePlayerState>(() => loadSinglePlayerState());
   const [showWeeklyRewardsModal, setShowWeeklyRewardsModal] = useState<boolean>(false);
@@ -247,7 +249,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
       return;
     }
     if (ch.metric === 'COLLECTION_CHALLENGES_COMPLETED') {
-      onOpenExchange();
+      onOpenCollection();
       return;
     }
     if (ch.metric === 'OTHER_MODE_WIN') {
@@ -292,7 +294,9 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
       ? ` · +${res.rewardCard.name} (${res.rewardCard.tier})`
       : '';
     setNotice({
-      text: `Day ${res.rewardSpec?.day ?? dailyRewardStatus.activeDay} Daily Reward claimed${cardSuffix}`,
+      text: `Day ${res.rewardSpec?.day ?? dailyRewardStatus.activeDay} Daily Reward claimed: +${
+        res.bonusXp ?? 0
+      } XP${cardSuffix}`,
       tone: 'blue',
     });
   };
@@ -301,7 +305,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
     ? 'Unlock Power Card'
     : rewardSpecialMeta
     ? `Unlock ${rewardSpecialMeta.card.name}`
-    : 'Stage Reward';
+    : `Level ${currentLevelSpec.level} Reward`;
 
   const levelRewardSubtext = isRewardUnlocked
     ? `Unlocked · ${rewardPowerMeta?.title ?? rewardSpecialMeta?.card.name ?? 'Reward Claimed'}`
@@ -407,7 +411,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
               <div className="inline-flex items-center gap-1.5 text-[#D7E6FF]">
                 <Shield className="w-3.5 h-3.5 text-[#ECC953] shrink-0" />
                 <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-[0.08em] tabular-nums whitespace-nowrap">
-                  {currentLevelSpec.name}
+                  Level {currentLevelSpec.level}
                 </span>
               </div>
             </div>
@@ -451,12 +455,12 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                 />
                 <div className="relative z-10 min-w-0">
                   <h2 className="font-display text-lg sm:text-2xl font-extrabold uppercase tracking-tight bg-gradient-to-r from-[#FFF0A6] via-[#ECC953] to-[#D9A735] bg-clip-text text-transparent leading-tight">
-                    Stage Challenges
+                    Level Challenges
                   </h2>
                   <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#CBD5E1] tabular-nums">
                     {isMaxLevel
-                      ? 'Mastery Stage'
-                      : `Stage ${currentLevelSpec.level} → Stage ${nextLevelNumber}`}{' '}
+                      ? `Level ${currentLevelSpec.level} · Mastery`
+                      : `Level ${currentLevelSpec.level} → Level ${nextLevelNumber}`}{' '}
                     <span aria-hidden="true" className="mx-1 opacity-55">·</span>
                     <span className="text-[#ECC953]/90 font-semibold">
                       {levelCompletedCount}/{levelChallengeResults.length} Done
@@ -572,7 +576,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                   <div className="relative z-10 min-w-0 flex-1">
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-[#E6CE88]">
                       <Sparkles className="w-3 h-3 text-[#ECC953] shrink-0" />
-                      <span>Stage Reward</span>
+                      <span>Level Up Reward</span>
                     </div>
                     <div className="font-display text-base sm:text-xl font-extrabold text-white leading-tight mt-0.5 truncate group-hover:text-[#FFF2BE] transition-colors">
                       {levelRewardHeadline}
@@ -685,7 +689,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                               </>
                             ) : (
                               <span className="truncate">
-                                {tpl.rewardLabel}
+                                {tpl.rewardLabel} · +{tpl.xpReward} XP
                               </span>
                             )}
                           </span>
@@ -815,7 +819,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] font-bold uppercase text-[#93C5FD]">
-                          {mode.category}
+                          Lv.{mode.level} · {mode.category}
                         </span>
                         {isMastered ? (
                           <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 bg-blue-400/20 text-blue-200 font-mono text-[9.5px] font-bold uppercase">
@@ -917,7 +921,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
       {/* LEVEL UP REWARD DETAILS MODAL */}
       {showLevelRewardModal && (
         <Modal
-          ariaLabel="Stage Reward Details"
+          ariaLabel="Level Up Reward Details"
           size="sm"
           zLayer="overlay"
           onClose={() => setShowLevelRewardModal(false)}
@@ -927,7 +931,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
               {rewardPowerMeta?.title ?? rewardSpecialMeta?.card.name ?? levelRewardHeadline}
             </span>
           }
-          subtitle={`${currentLevelSpec.name} Reward`}
+          subtitle={`Level ${currentLevelSpec.level} Reward`}
           bodyClassName="p-5 flex flex-col items-center text-center gap-4"
           footer={
             <div className="flex justify-end">
@@ -962,6 +966,12 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
             <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
               {rewardPowerMeta?.architecturalNote ?? currentLevelSpec.subtitle}
             </p>
+            <div className="font-mono text-xs font-bold text-[#ECC953] tabular-nums">
+              {currentLevelSpec.reward.bonusXp
+                ? `+${currentLevelSpec.reward.bonusXp} Bonus XP · `
+                : ''}
+              {spState.xp.toLocaleString()} / {currentLevelSpec.requiredXp.toLocaleString()} XP
+            </div>
           </div>
         </Modal>
       )}
@@ -1002,7 +1012,7 @@ export const SinglePlayerChallengesView: React.FC<SinglePlayerChallengesViewProp
                     {tpl.rewardLabel}
                   </div>
                   <div className="text-xs text-[#93C5FD] truncate">
-                    {tpl.title}
+                    {tpl.title} · +{tpl.xpReward} XP
                   </div>
                 </div>
               </div>

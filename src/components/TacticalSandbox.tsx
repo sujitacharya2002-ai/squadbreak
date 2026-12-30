@@ -236,9 +236,9 @@ const PRACTICE_TUTORIAL_STEPS = [
     tip: 'Miniature active power cards appear right below the Power Card bar for instant access!',
   },
   {
-    title: '5. Point System & Finishing',
+    title: '5. Point System & Finishing (0 XP in Practice)',
     body: 'Power Cards only award bonus points (only Rule Break waives Mode Rule to let you call Final Whistle). Fulfilling the Mode Rule is mandatory (-50 PTS if missed) unless you have Rule Break (5+ Club) or 100-Point KO (100+ Squad Points from your 11 player cards only).',
-    tip: 'Calling Final Whistle or 100P KO awards +15 PTS. Practice lets you learn all rules freely!',
+    tip: 'Calling Final Whistle or 100P KO awards +15 PTS. Practice awards 0 XP so you can learn freely!',
   },
 ];
 
@@ -511,7 +511,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
   const [hotPlayerUnlocked, setHotPlayerUnlocked] = useState<boolean>(true);
   const [botHotPlayerUnlocked, setBotHotPlayerUnlocked] = useState<Record<number, boolean>>({});
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
-  const [showQuickOverlay, setShowQuickOverlay] = useState<boolean>(false);
+  const [quickOverlayTab, setQuickOverlayTab] = useState<'RULES' | 'XP' | null>(null);
   const [showVictoryOverlay, setShowVictoryOverlay] = useState<boolean>(false);
   const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(0);
   const [hoveredSandboxSlotKey, setHoveredSandboxSlotKey] = useState<string | null>(null);
@@ -608,8 +608,8 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (showQuickOverlay) {
-        setShowQuickOverlay(false);
+      if (quickOverlayTab) {
+        setQuickOverlayTab(null);
       } else if (selectingPowerId) {
         setSelectingPowerId(null);
       } else if (showDevTestingPanel) {
@@ -646,7 +646,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     };
   }, [
     isOverlayMode,
-    showQuickOverlay,
+    quickOverlayTab,
     selectingPowerId,
     showDevTestingPanel,
     showModeCollection,
@@ -740,7 +740,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     if (modeDef.id !== 'mode-mystery' && modeDef.id !== 'mode-auction') {
       const accessInfo = getModeAccessInfo(modeDef.id, spState);
       if (!accessInfo.canLaunch) {
-        showToast('Mode Locked', `Master the previous mode first to unlock ${modeDef.title}.`, 'sky');
+        showToast('Mode Locked', `Master Lv.${modeDef.level - 1} first to unlock ${modeDef.title}.`, 'sky');
         return;
       }
     }
@@ -922,16 +922,16 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     setShowPracticeTutorial(false);
     setShowVictoryOverlay(false);
     setInspectedSeatIndex(0);
-    setShowQuickOverlay(false);
+    setQuickOverlayTab(null);
     setTurnToast(null);
     setTurnLog([
       targetPractice
-        ? `Practice Mode ready (${activeModeDef.title} · ${targetLeague} · ${chosenFormation.code}).`
+        ? `Practice Mode ready (${activeModeDef.title} · ${targetLeague} · ${chosenFormation.code} · 0 XP).`
         : isMysteryDeal
         ? `Mystery Mode dealt in ${chosenFormation.code}! Field 5+ Gold/Elite/Legend footballers to reveal your hidden Hot Player.`
         : isRegame
         ? `Regame dealt (${activeModeDef.title} · ${targetLeague} · ${chosenFormation.code})! Hot Player: ${pickedSpecial.name}.`
-        : `${activeModeDef.title} dealt in ${chosenFormation.code}! Draw a card or manually activate a Power Card.`,
+        : `${activeModeDef.title} (Lv.${activeModeDef.level}) dealt in ${chosenFormation.code}! Draw a card or manually activate a Power Card.`,
     ]);
     if (goPlay) {
       setScreen('PLAYING');
@@ -1031,7 +1031,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
     setShowPracticeTutorial(false);
     setShowVictoryOverlay(false);
     setSelectingPowerId(null);
-    setShowQuickOverlay(false);
+    setQuickOverlayTab(null);
     setIsOverlayMode(true);
     setPickedFormationIndex(null);
     setScreen('STEP_MODE_PLAYERS');
@@ -1946,13 +1946,16 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             {isPracticeMode ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-400/50 bg-sky-500/20 font-mono text-[10px] font-bold text-sky-200 shrink-0">
                 <GraduationCap className="w-3 h-3" />
-                PRACTICE
+                PRACTICE · 0 XP
               </span>
             ) : (
               <div className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-400/45 bg-amber-500/15 font-mono text-[10px] font-bold text-amber-200 shrink-0 tabular-nums">
                   <Crown className="w-3 h-3 text-amber-300" />
-                  <span>{overallMasterySummary.masteredCount}/11 MASTERED</span>
+                  <span>LV.{activeModeDef.level}</span>
+                  <span className="hidden sm:inline text-blue-200/90">
+                    · {overallMasterySummary.masteredCount}/11 MASTERED
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -1981,7 +1984,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              title="Profile"
+              title="Profile & Career XP"
               className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-amber-300/35 bg-amber-400/10 text-xs font-bold text-amber-100 hover:bg-amber-400/20 cursor-pointer whitespace-nowrap shrink-0"
             >
               <User className="w-3.5 h-3.5 text-amber-300" />
@@ -2048,7 +2051,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 )}
                 {isPracticeMode && (
                   <span className="text-[11px] font-mono font-semibold text-sky-300">
-                    (Practice Tutorials)
+                    (Practice Tutorials · 0 XP)
                   </span>
                 )}
               </div>
@@ -2148,7 +2151,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                           ? `TESTING · ${mode.difficultyRating}`
                           : isTestingMode
                           ? `SPECIAL · ${mode.difficultyRating}`
-                          : `${mode.category} · ${mode.difficultyRating}`}
+                          : `LV.${mode.level} · ${mode.difficultyRating}`}
                       </span>
                       <span
                         className={`font-mono text-[9.5px] font-extrabold uppercase tracking-wide ${
@@ -2195,7 +2198,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
 
                     <div className="relative z-10 flex items-center justify-between text-[10px] font-mono text-blue-200/85 pt-1.5 border-t border-white/10">
                       <span>{mode.allowedPowerCards.length}/11 Powers</span>
-                      <span className="text-amber-300 font-bold">{mode.koThreshold ?? 100} KO</span>
+                      <span className="text-amber-300 font-bold">+{mode.xpReward} XP</span>
                     </div>
                   </button>
                 );
@@ -2359,7 +2362,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 </span>
                 {isPracticeMode && (
                   <span
-                    title="Practice Mode"
+                    title="Practice Mode (0 XP)"
                     className="inline-flex items-center gap-1 text-[10.5px] font-mono font-bold text-sky-300 whitespace-nowrap shrink-0"
                   >
                     <GraduationCap className="w-3.5 h-3.5" />
@@ -3674,7 +3677,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowQuickOverlay(true)}
+                  onClick={() => setQuickOverlayTab('RULES')}
                   className="rounded-xl border border-white/15 bg-black/35 hover:bg-white/10 hover:border-blue-400/50 p-4 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -3683,7 +3686,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="font-display text-base font-bold text-white">
-                        {activeModeDef.title}
+                        {activeModeDef.title} (Lv.{activeModeDef.level})
                       </div>
                       <div className="text-xs text-slate-300 truncate">
                         View active objectives, 10P Legends &amp; 11 Manual Power Cards
@@ -3752,10 +3755,10 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="font-display text-sm font-bold text-white">
-                            Single Player Dashboard
+                            Single Player Career Dashboard (Lv.{spState.level})
                           </div>
                           <div className="text-xs text-slate-300 truncate">
-                            View Challenges &amp; Power Loadout ({spState.equippedPowerCards.length}/5)
+                            View Challenges, Power Loadout ({spState.equippedPowerCards.length}/5), Collection &amp; Exchanges
                           </div>
                         </div>
                       </div>
@@ -4060,7 +4063,7 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
                 <span>{currentSlide.title}</span>
               </span>
             }
-            subtitle={`Practice Tutorial · Step ${practiceTutorialStep + 1} / ${PRACTICE_TUTORIAL_STEPS.length}`}
+            subtitle={`Practice Tutorial · Step ${practiceTutorialStep + 1} / ${PRACTICE_TUTORIAL_STEPS.length} · 0 XP`}
             panelClassName="border-2 border-sky-400/65 bg-[#071622]"
             bodyClassName="p-4 sm:p-5 space-y-3"
             footer={
@@ -4126,15 +4129,18 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
         );
       })()}
 
-      {showQuickOverlay && (
+      {quickOverlayTab && (
         <QuickReferenceOverlay
+          tab={quickOverlayTab}
+          onChangeTab={(tab) => setQuickOverlayTab(tab)}
           league={selectedLeague}
           ruleResults={toEvaluatedRuleResults(youScore, activeModeDef, selectedLeague)}
           rulePassed={youScore.objectiveEval.allPassed}
           ruleBreakActive={ruleBreakActive}
           koEligible={youScore.ko100Eligible}
           specialCard={specialCard}
-          onClose={() => setShowQuickOverlay(false)}
+          hideXpTab
+          onClose={() => setQuickOverlayTab(null)}
         />
       )}
 
@@ -4154,14 +4160,14 @@ export const TacticalSandbox: React.FC<TacticalSandboxProps> = ({
             </span>
           </span>
         }
-        subtitle={`${activeModeDef.title} · ${playerPowerState.activationsUsed}/${effectiveModeLimits.maxActivations} Activations · +${youScore.directBonusPoints}/${effectiveModeLimits.maxDirectBonus} Bonus PTS`}
+        subtitle={`${activeModeDef.title} (Lv.${activeModeDef.level}) · ${playerPowerState.activationsUsed}/${effectiveModeLimits.maxActivations} Activations · +${youScore.directBonusPoints}/${effectiveModeLimits.maxDirectBonus} Bonus PTS`}
         bodyClassName="p-3.5 sm:p-4 space-y-3"
       >
         <div className="rounded-xl border border-[#3B82F6]/45 bg-[#092058]/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-sky-100 font-semibold">
             {isMysteryMode
               ? 'Mystery Mode provides all 8 Power Cards from turn 1. Click any Power Card to inspect or activate.'
-              : 'Click any Power Card to inspect or manually activate.'}
+              : `Click any Power Card to inspect or manually activate. Cumulative Mode Powers allowed: Level 1–${activeModeDef.level}.`}
           </span>
           <span className="font-mono text-[11px] text-amber-300 font-bold">
             {playerPowerState.activationHistory.length} Activated This Match

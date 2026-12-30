@@ -421,12 +421,10 @@ function evaluateAuctionCandidateSquad(params: {
     hotPlayerUnlocked: true,
   });
 
-  if (score.metrics.hasDuplicates || (score.metrics.has11Players && !score.metrics.isLegalXI)) {
-    return -100000;
-  }
+  if (!score.metrics.isLegalXI) return -100000;
   if (score.canCallFinalWhistle) return 100000 + score.totalMatchPoints * 20;
 
-  let value = score.metrics.playerCount * 220 + score.totalMatchPoints * 18;
+  let value = score.totalMatchPoints * 18;
 
   // Mandatory 3+ Hot Player teammates + 4th teammate (+10P bonus)
   const tmCount = score.metrics.specialTeammatesCount;
@@ -495,7 +493,6 @@ export function chooseAuctionBotSlotForWonCard(params: {
   );
   if (compatibleKeys.length === 0) return null;
 
-  const hasAnyEmptyCompat = compatibleKeys.some((k) => botPitchSlots[k] === null);
   let bestSlot: string | null = null;
   let bestVal = -Infinity;
 
@@ -510,10 +507,6 @@ export function chooseAuctionBotSlotForWonCard(params: {
       specialCard,
       powerState: botPowerState,
     });
-    // In live Auction Mode where squads fill empty slots first, never replace a filled slot if an empty slot exists
-    if (existing !== null && hasAnyEmptyCompat) {
-      val -= 50000;
-    }
     // Strong reluctance to overwrite an existing Legend with a non-Legend
     if (existing && isLegendCard(existing) && !isLegendCard(player)) {
       val -= 600;

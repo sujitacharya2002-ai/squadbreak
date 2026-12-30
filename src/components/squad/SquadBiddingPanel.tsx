@@ -109,19 +109,6 @@ export const SquadBiddingPanel: React.FC<SquadBiddingPanelProps> = ({
           <AuctionTimerBar expiresAt={expiresAt} durationSec={AUCTION_BID_TURN_SECONDS} active={Boolean(isLive)} />
         </div>
       )}
-      {auction.nominationQueue && auction.nominationQueue.length > 0 && (
-        <div className="shrink-0 mx-[clamp(8px,calc(0.75*var(--vw)),14px)] mb-1 px-2.5 py-1 rounded-lg border border-sky-400/45 bg-sky-500/15 flex items-center justify-between gap-2 text-[clamp(10px,calc(0.82*var(--vw)),12px)] font-mono text-sky-100">
-          <span className="truncate font-bold">
-            UP NEXT: {auction.nominationQueue[0].playerName} · by{' '}
-            {auction.nominationQueue[0].nominatedByName || seatName(auction.nominationQueue[0].nominatedBySeat)}
-          </span>
-          {auction.nominationQueue.length > 1 && (
-            <span className="shrink-0 text-sky-300 font-black">
-              +{auction.nominationQueue.length - 1} QUEUED
-            </span>
-          )}
-        </div>
-      )}
 
       <div className="sb-auction-bidding-body">
         <div className="sb-auction-lot">

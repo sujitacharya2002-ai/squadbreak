@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BookmarkCheck,
-  BookmarkPlus,
   Bot,
   BookOpen,
   Check,
@@ -31,7 +29,6 @@ import {
   AUCTION_DEFAULT_CONFIG,
   AUCTION_DEFAULT_RARITY_PRICES,
   normalizeAuctionBudget,
-  normalizeAuctionNominations,
   normalizeAuctionRarityPrices,
 } from '../config/auctionConfig';
 import { CRICKET_LEAGUES, type CricketLeagueId } from '../data/cricketConfig';
@@ -49,7 +46,6 @@ import {
   type GameSettings,
 } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
-import { isRoomSaved, saveRoomFromSnapshot, subscribeProfileHub } from '../utils/profileHubStore';
 import { normalizeSeriesLength, SERIES_OPTIONS } from '../utils/series';
 import { CricketLineupPage } from './CricketLineupPage';
 import { RewardedAdDialog } from './RewardedAdDialog';
@@ -83,11 +79,10 @@ const BID_TIERS: ReadonlyArray<{ tier: CardRarityKey; label: string; color: stri
 ];
 
 /** Auction settings that a rewarded ad unlocks for as long as the lobby is open. */
-type CustomSetting = 'coins' | 'nominations' | 'bids';
+type CustomSetting = 'coins' | 'bids';
 
 interface LobbyPageProps {
   room: MultiplayerRoomSnapshot;
-  playerToken?: string | null;
   wsConnected: boolean;
   error: string | null;
   settings: GameSettings;
@@ -216,7 +211,6 @@ function getInitials(name: string): string {
 
 export const LobbyPage: React.FC<LobbyPageProps> = ({
   room,
-  playerToken,
   wsConnected,
   error,
   settings,
@@ -236,16 +230,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const [showStandings, setShowStandings] = useState(false);
   const [showLineup, setShowLineup] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
-  const [roomSaved, setRoomSaved] = useState<boolean>(() => isRoomSaved(room.code));
   const [fullscreen, setFullscreen] = useState(() => isBrowserFullscreenActive());
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => subscribeBrowserFullscreen(setFullscreen), []);
-
-  useEffect(() => {
-    setRoomSaved(isRoomSaved(room.code));
-    return subscribeProfileHub(() => setRoomSaved(isRoomSaved(room.code)));
-  }, [room.code]);
 
   useEffect(() => {
     if (!showMenu) return;
@@ -288,13 +276,10 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
   const isAuction = activeModeId === 'mode-auction';
   const lockedLeagues = isSoccer ? (soccerMode.lockedLeagues ?? []) : [];
   const budget = normalizeAuctionBudget(config.auctionBudget);
-  const nominations = normalizeAuctionNominations(config.auctionNominations);
   const prices = normalizeAuctionRarityPrices(config.auctionPriceOverrides);
 
   const bidsAreDefault = BID_TIERS.every(({ tier }) => prices[tier] === AUCTION_DEFAULT_RARITY_PRICES[tier]);
   const customCoins = unlocked.has('coins') || budget !== AUCTION_DEFAULT_CONFIG.startingCoins;
-  const customNominations =
-    unlocked.has('nominations') || nominations !== AUCTION_DEFAULT_CONFIG.nominationsPerParticipant;
   const customBids = unlocked.has('bids') || !bidsAreDefault;
 
   const minHumans = config.fillWithBots ? 1 : 2;
@@ -305,36 +290,35 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const selectMode = (modeId: SharedSportModeId) => {
     if (!isHost || activeModeId === modeId) return;
-    const auctionDefaultsPatch =
-      modeId === 'mode-auction'
-        ? {
-            ...(!config.auctionBudget ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins } : {}),
-            ...(!config.auctionNominations
-              ? { auctionNominations: AUCTION_DEFAULT_CONFIG.nominationsPerParticipant }
-              : {}),
-          }
-        : {};
     if (isSoccer) {
       const target = getMultiplayerSoccerModeDef(modeId);
       updateConfig({
         soccerRuleIds: [target.id],
         league: (target.lockedLeagues ?? []).includes(config.league) ? target.recommendedLeague : config.league,
-        ...auctionDefaultsPatch,
+        ...(target.id === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
       });
     } else if (isCricket) {
       updateConfig({
         cricketModeId: modeId,
-        ...auctionDefaultsPatch,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
       });
     } else if (isNfl) {
       updateConfig({
         nflModeId: modeId,
-        ...auctionDefaultsPatch,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
       });
     } else {
       updateConfig({
         basketballModeId: modeId,
-        ...auctionDefaultsPatch,
+        ...(modeId === 'mode-auction' && !config.auctionBudget
+          ? { auctionBudget: AUCTION_DEFAULT_CONFIG.startingCoins }
+          : {}),
       });
     }
     playCardPlace(settings.soundEnabled);
@@ -360,12 +344,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
   const copy = async (kind: 'code' | 'link') => {
     if (await onCopy(kind)) setCopied(kind);
-  };
-
-  const handleSaveRoom = () => {
-    saveRoomFromSnapshot(room, playerToken);
-    setRoomSaved(true);
-    playCardPlace(settings.soundEnabled);
   };
 
   const enterFullscreenIfWanted = () => {
@@ -444,16 +422,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         )}
         <button
           type="button"
-          className={`lob-btn lob-square lob-save ${roomSaved ? 'is-on' : ''}`}
-          aria-pressed={roomSaved}
-          aria-label={roomSaved ? 'Room saved to Profile' : 'Save room to Profile'}
-          title={roomSaved ? 'Saved in Profile' : 'Save room to Profile'}
-          onClick={handleSaveRoom}
-        >
-          {roomSaved ? <BookmarkCheck /> : <BookmarkPlus />}
-        </button>
-        <button
-          type="button"
           className="lob-btn lob-code"
           aria-label={copied === 'code' ? 'Room code copied' : `Copy room code ${room.code}`}
           onClick={() => void copy('code')}
@@ -478,7 +446,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           </button>
           {showMenu && (
             <div role="menu" aria-label="Lobby menu">
-              {menuItem(roomSaved ? <BookmarkCheck /> : <BookmarkPlus />, roomSaved ? 'Room saved' : 'Save room', handleSaveRoom)}
               {menuItem(<UserPlus />, 'Join another room', onOpenJoin)}
               {menuItem(<User />, 'Profile', onOpenProfile)}
               {/* The rulebook covers soccer and cricket only */}
@@ -524,7 +491,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
           </div>
         </section>
 
-        <section className={`lob-col ${isAuction ? 'lob-col--auction' : ''}`}>
+        <section className="lob-col">
           <h2 className="lob-label">League</h2>
           {isSoccer && (
             <div
@@ -612,49 +579,6 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
                     aria-label="Custom starting coins, watch an ad"
                     disabled={!isHost}
                     onClick={() => setAdFor('coins')}
-                  >
-                    Custom
-                    {watchAd}
-                  </button>
-                )}
-              </div>
-
-              <h2 className="lob-label">Nominations / player</h2>
-              <div className="lob-coins">
-                <button
-                  type="button"
-                  className="lob-btn"
-                  aria-label={`${AUCTION_DEFAULT_CONFIG.nominationsPerParticipant} nominations per player`}
-                  aria-pressed={nominations === AUCTION_DEFAULT_CONFIG.nominationsPerParticipant}
-                  disabled={!isHost}
-                  onClick={() =>
-                    updateConfig({
-                      auctionNominations: AUCTION_DEFAULT_CONFIG.nominationsPerParticipant,
-                    })
-                  }
-                >
-                  <b>{AUCTION_DEFAULT_CONFIG.nominationsPerParticipant}</b>
-                </button>
-                {customNominations ? (
-                  <NumberField
-                    value={
-                      nominations === AUCTION_DEFAULT_CONFIG.nominationsPerParticipant ? null : nominations
-                    }
-                    min={1}
-                    max={20}
-                    disabled={!isHost}
-                    label="Custom nominations per player"
-                    placeholder="1–20"
-                    className="sbp-field"
-                    onCommit={(auctionNominations) => updateConfig({ auctionNominations })}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="lob-btn lob-custom-coins"
-                    aria-label="Custom nominations per player, watch an ad"
-                    disabled={!isHost}
-                    onClick={() => setAdFor('nominations')}
                   >
                     Custom
                     {watchAd}
@@ -864,13 +788,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
 
       {adFor && (
         <RewardedAdDialog
-          reward={
-            adFor === 'coins'
-              ? 'custom starting coins'
-              : adFor === 'nominations'
-              ? 'custom nominations per player'
-              : 'custom minimum bids'
-          }
+          reward={adFor === 'coins' ? 'custom starting coins' : 'custom minimum bids'}
           onReward={() => {
             setUnlocked((prev) => new Set(prev).add(adFor));
             setAdFor(null);

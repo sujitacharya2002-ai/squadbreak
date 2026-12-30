@@ -32,6 +32,7 @@ import { playCardDiscard, playCardDraw, playCardPlace } from '../../utils/soundF
 import { ArenaIconButton, ArenaMeter, ArenaPanel } from '../ArenaPanels';
 import { MysteryObjectives } from '../MysteryObjectives';
 import { WhistleIcon } from '../ArenaVisuals';
+import { LockSquadButton } from '../LockSquadButton';
 import { BidMinimum } from '../AuctionModeArena';
 import { DeckCardBack } from '../DeckCardBack';
 import { GameViewport } from '../GameViewport';
@@ -119,7 +120,6 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const [roulettePick, setRoulettePick] = useState<SquadPlayer | null>(null);
   const [rouletteMinimized, setRouletteMinimized] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
-  const [marketDirectBuyOnly, setMarketDirectBuyOnly] = useState(false);
   const [snatchOpen, setSnatchOpen] = useState(false);
   const [shieldOpen, setShieldOpen] = useState(false);
   const [powerFlipOpen, setPowerFlipOpen] = useState(false);
@@ -202,13 +202,6 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   // A Hot Rush player is given, not chosen, so only the swap is left to do
   const reward = rewards?.find((player) => rewards.length === 1 || player.player_id === rewardId) ?? null;
 
-  const myNomLimit = auction?.nominationsLimit ?? 6;
-  const myNomRemaining =
-    auction?.myNominationsRemaining ??
-    Math.max(0, myNomLimit - (auction?.nominationsUsedBySeat?.[me] ?? 0));
-  const isViewerLocked = Boolean(
-    match.seatSummaries.find((s) => s.seatIndex === me)?.squadLocked || auction?.lockedSeats?.includes(me)
-  );
   const isMyPick = !isEnded && Boolean(auction) && !lot && auction?.nominatorSeatIndex === me;
   // A rival's Hot Rush or Snatch stops the match until they have placed their card
   const busySeat = mystery?.busySeatIndex ?? null;
@@ -221,10 +214,10 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     (trivia
       ? isMyTrivia && (trivia.turnPhase === 'QUESTION_SELECTION' || trivia.turnPhase === 'DIFFICULTY_SELECTION')
       : auction
-      ? !isEnded
+      ? isMyPick
       : isMyMysteryTurn && !drawn);
   const wonPlayer = lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === me ? lot.player : null;
-  const isBiddingArena = Boolean(auction) && !isEnded;
+  const isBiddingArena = Boolean(auction) && !isEnded && !isMyPick;
   const turnSeat = isEnded || kickingOff
     ? null
     : lot
@@ -315,8 +308,12 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
 
   const teammates = `${myScore.hotTeammateCount}/${match.requiredHotTeammates}`;
   const goals = [
-    { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
-    { label: 'Lineup', now: myScore.filledCount, target: rules.slotIds.length, done: myScore.isValidLineup },
+    ...(auction
+      ? []
+      : [
+          { label: 'Points', now: myScore.totalScore, target: match.targetScore, done: myScore.totalScore >= match.targetScore },
+          { label: 'Lineup', now: myScore.filledCount, target: rules.slotIds.length, done: myScore.isValidLineup },
+        ]),
     mystery && !match.myHotPlayerRevealed
       ? { label: 'Gold+ cards', now: mystery.goldPlusCount, target: GOLD_TO_REVEAL, done: false }
       : {
@@ -351,6 +348,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
     Object.entries(match.mySlots).map(([slotId, player]) => [slotId, player && sport.toTradingCard(player).card])
   );
   const hotCard = match.myHotPlayer ? sport.toTradingCard(match.myHotPlayer) : null;
+  const amLocked = Boolean(match.seatSummaries.find((seat) => seat.seatIndex === me)?.isLocked);
   const canFinish = myScore.canFinishMatch && !isEnded;
   const mysteryStep = getMysteryStep({
     hotPlayerRevealed: match.myHotPlayerRevealed,
@@ -392,76 +390,19 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
       </button>
     </div>
   ) : auction ? (
-    <div className="h-full grid grid-cols-2 gap-1.5">
-      <button
-        type="button"
-        disabled={
-          isViewerLocked ||
-          myNomRemaining <= 0 ||
-          auction.marketListings.length + auction.discardMarket.length <= 0
-        }
-        onClick={() => {
-          playCardPlace(soundEnabled);
-          setMarketDirectBuyOnly(false);
-          setMarketOpen(true);
-        }}
-        title={
-          isViewerLocked
-            ? 'Squad locked'
-            : myNomRemaining <= 0
-            ? `All ${myNomLimit} nominations used`
-            : 'Nominate a player into the auction queue'
-        }
-        className={`inline-flex flex-col items-center justify-center gap-0.5 h-full px-2 rounded-xl font-display font-extrabold transition-all shadow-md ${
-          isViewerLocked ||
-          myNomRemaining <= 0 ||
-          auction.marketListings.length + auction.discardMarket.length <= 0
-            ? 'border border-white/15 bg-[#06153C] text-slate-400 opacity-60 cursor-not-allowed'
-            : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border border-sky-300/60 text-white hover:brightness-110 cursor-pointer'
-        }`}
-      >
-        <span className="flex items-center gap-1.5 text-[clamp(11px,calc(1*var(--vw)),16px)] uppercase leading-none">
-          <Gavel className="w-[clamp(13px,calc(1.3*var(--vw)),17px)] h-[clamp(13px,calc(1.3*var(--vw)),17px)] shrink-0" />
-          <span>Nominate</span>
-        </span>
-        <span className="font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-bold text-sky-100 tabular-nums leading-none">
-          {myNomRemaining}/{myNomLimit} LEFT
-        </span>
-      </button>
-      <button
-        type="button"
-        disabled={
-          isViewerLocked ||
-          auction.directPurchaseUsed ||
-          auction.marketListings.length + auction.discardMarket.length <= 0
-        }
-        onClick={() => {
-          playCardPlace(soundEnabled);
-          setMarketDirectBuyOnly(true);
-          setMarketOpen(true);
-        }}
-        title={
-          auction.directPurchaseUsed
-            ? 'Direct Purchase already used this match'
-            : 'Sign one player immediately at fixed Direct Buy price (1 per match)'
-        }
-        className={`inline-flex flex-col items-center justify-center gap-0.5 h-full px-2 rounded-xl font-display font-extrabold transition-all shadow-md ${
-          isViewerLocked ||
-          auction.directPurchaseUsed ||
-          auction.marketListings.length + auction.discardMarket.length <= 0
-            ? 'border border-white/15 bg-[#06153C] text-slate-400 opacity-60 cursor-not-allowed'
-            : 'bg-gradient-to-b from-emerald-400 to-emerald-600 border border-emerald-200/80 text-slate-950 hover:brightness-105 cursor-pointer'
-        }`}
-      >
-        <span className="flex items-center gap-1.5 text-[clamp(11px,calc(1*var(--vw)),16px)] uppercase leading-none">
-          <Zap className="w-[clamp(13px,calc(1.3*var(--vw)),17px)] h-[clamp(13px,calc(1.3*var(--vw)),17px)] shrink-0" />
-          <span>Direct Buy</span>
-        </span>
-        <span className="font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-bold tabular-nums leading-none">
-          {auction.directPurchaseUsed ? 'USED' : '1 LEFT'}
-        </span>
-      </button>
-    </div>
+    <LockSquadButton
+      isLocked={amLocked}
+      blockedBy={
+        lot?.winnerSeatIndex === me ? 'Place your player first' : lot?.highestBidderSeat === me ? 'You lead the bidding' : null
+      }
+      hotTeammates={myScore.hotTeammateCount}
+      teammatesNeeded={match.requiredHotTeammates}
+      missingPenalty={MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}
+      onLock={() => {
+        playCardPlace(soundEnabled);
+        act({ type: 'SQUAD_LOCK' });
+      }}
+    />
   ) : (
     <button
       type="button"
@@ -511,17 +452,25 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
   const resultRows: MatchResultRow[] = (match.revealedSquads ?? [])
     .map((squad) => ({
       seatIndex: squad.seatIndex,
-      name: squad.isOut ? `${squad.displayName} · ELIMINATED` : squad.displayName,
+      name: squad.displayName,
       formationCode: '',
       basePoints: squad.score.basePoints,
       teammateBonusPoints: squad.score.teammateBonusPoints,
       powerBonusPts: squad.score.powerBonusPoints,
       netScore: squad.score.totalScore,
+      ...(auction && {
+        isAuction: true,
+        rank: match.seatSummaries.find((s) => s.seatIndex === squad.seatIndex)?.rank,
+        hotTeammatesCount: squad.score.hotTeammateCount,
+        remainingCoins: match.seatSummaries.find((s) => s.seatIndex === squad.seatIndex)?.coins ?? 0,
+      }),
     }))
     // The winner first, then by points
     .sort(
       (a, b) =>
-        Number(b.seatIndex === match.winnerSeatIndex) - Number(a.seatIndex === match.winnerSeatIndex) || b.netScore - a.netScore
+        Number(b.seatIndex === match.winnerSeatIndex) - Number(a.seatIndex === match.winnerSeatIndex) ||
+        ('rank' in a && 'rank' in b ? (a.rank ?? 0) - (b.rank ?? 0) : 0) ||
+        b.netScore - a.netScore
     );
 
   const arenaClass = trivia ? 'sb-auction-arena--pick trv-arena' : !auction ? '' : isBiddingArena ? 'sb-auction-arena--bid' : 'sb-auction-arena--pick';
@@ -622,17 +571,18 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                 key={seat.seatIndex}
                 title={`${seat.displayName}: ${seat.totalScore} points, ${seat.hotTeammateCount} Hot teammates${
                   seat.coins === undefined ? '' : `, ${seat.coins} coins`
-                }${seat.isOut ? ', out' : ''}`}
+                }${seat.isLocked ? ', squad locked' : ''}`}
                 className={`sb-auction-participant-tab min-w-0 rounded-lg border font-display font-extrabold tracking-wide uppercase flex items-center justify-center gap-1.5 ${
                   seat.seatIndex === turnSeat
                     ? 'border-[#FB7185] bg-gradient-to-r from-[#C8102E] to-[#E11D38] text-white'
-                    : seat.isOut
-                    ? 'border-rose-400/40 bg-[#1B0A24] text-rose-200/70'
+                    : seat.isLocked && !isEnded
+                    ? 'border-[#34D399]/50 bg-[#06301F]/80 text-[#A7F3D0]'
                     : 'border-[#2563EB]/40 bg-[#071948] text-[#DBEAFE]'
                 }`}
               >
                 <span className="truncate">{seat.displayName}</span>
-                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.isOut ? 'OUT' : seat.totalScore}</span>
+                <span className="shrink-0 tabular-nums text-[#FDE047]">{seat.totalScore}</span>
+                {seat.isLocked && !isEnded && <Lock aria-label="Squad locked" className="w-3.5 h-3.5 shrink-0" />}
               </div>
             ))}
           </div>
@@ -684,6 +634,11 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                     value={goal.done ? 'DONE' : `${goal.now}/${goal.target}`}
                   />
                 ))}
+                {auction && !myScore.hotRequirementMet && (
+                  <p className="text-xs font-semibold leading-tight text-[#FDA4AF]">
+                    Fewer than {match.requiredHotTeammates} costs {MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty} points
+                  </p>
+                )}
               </ArenaPanel>
             )}
 
@@ -1092,26 +1047,13 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           )}
         </div>
 
-        {marketOpen && !isEnded && !isViewerLocked && auction && (
+        {marketOpen && isMyPick && auction && (
           <SquadPlayerPicker
             sport={sport}
-            title={marketDirectBuyOnly ? 'Direct Purchase (1 per match)' : 'Pick a player to auction'}
+            title="Pick a player to auction"
             hasTeammates
             headerRight={
               <div className="flex items-center gap-2">
-                {!marketDirectBuyOnly && (
-                  <span
-                    title={`You can nominate up to ${myNomLimit} players during this match`}
-                    className={`hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border font-mono text-xs font-extrabold uppercase tracking-wide whitespace-nowrap ${
-                      myNomRemaining <= 0
-                        ? 'border-white/15 bg-white/5 text-slate-400'
-                        : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
-                    }`}
-                  >
-                    <Gavel className="w-3.5 h-3.5 shrink-0" />
-                    Noms {myNomRemaining}/{myNomLimit}
-                  </span>
-                )}
                 <span
                   title={
                     auction.directPurchaseUsed
@@ -1138,42 +1080,15 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
               { id: 'discard', label: 'Discard', items: auction.discardMarket, empty: 'Nobody has been discarded yet.' },
             ].map((list) => ({
               ...list,
-              items: list.items.map(({ player, minPrice }) => {
-                const directPrice = !player.is_legend ? auction.directPurchasePrices[player.rarity] ?? null : null;
-                const priceToCheck = marketDirectBuyOnly ? (directPrice ?? Number.POSITIVE_INFINITY) : minPrice;
-                return {
-                  player,
-                  price: marketDirectBuyOnly && directPrice !== null ? directPrice : minPrice,
-                  blocked:
-                    marketDirectBuyOnly && directPrice === null
-                      ? 'Legends are not available for Direct Buy'
-                      : priceToCheck > auction.myCoins
-                      ? `You need ${priceToCheck} coins`
-                      : undefined,
-                  isTeammate: isTeammate(player),
-                };
-              }),
+              items: list.items.map(({ player, minPrice }) => ({
+                player,
+                price: minPrice,
+                blocked: minPrice > auction.myCoins ? `You need ${minPrice} coins` : undefined,
+                isTeammate: isTeammate(player),
+              })),
             }))}
-            hint={
-              marketDirectBuyOnly
-                ? auction.directPurchaseUsed
-                  ? 'You already used your 1 Direct Purchase.'
-                  : 'Pick one available player to sign immediately'
-                : myNomRemaining <= 0
-                ? 'No nominations remaining — Direct Buy is still available'
-                : lot
-                ? 'Pick a player to queue next in the auction, or sign one with Direct Buy'
-                : 'Pick a player to start the bid or buy directly'
-            }
-            hideConfirm={marketDirectBuyOnly}
-            confirmDisabled={() => myNomRemaining <= 0}
-            confirmLabel={(item) =>
-              myNomRemaining <= 0
-                ? '0 nominations left'
-                : lot
-                ? `Queue nominate (${item.price}C)`
-                : `Start bid (${item.price} coins)`
-            }
+            hint="Pick a player to start the bid or buy directly"
+            confirmLabel={(item) => `Start bid (${item.price} coins)`}
             secondaryAction={(item) => {
               const directPrice = item && !item.player.is_legend ? auction.directPurchasePrices[item.player.rarity] ?? null : null;
               const canDirectBuy =
@@ -1437,7 +1352,7 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
           <HotPlayerModal
             {...hotCard}
             teammates={myScore.hotTeammateCount}
-            note={`Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
+            note={auction ? undefined : `Reach ${match.targetScore} points too, ${trivia ? 'before anyone else, to win' : 'then blow the final whistle'}.`}
             onClose={() => setShowHotPlayer(false)}
           />
         )}

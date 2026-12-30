@@ -4,6 +4,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 export interface HomeTopBarProps {
   managerName: string;
+  level: number;
   /** Shows a Home button that goes back to the four sports. */
   onOpenSports?: () => void;
   onOpenTutorial: () => void;
@@ -16,6 +17,7 @@ export interface HomeTopBarProps {
 /** Logo and menu along the top of the opening page and every sport's homepage. */
 export const HomeTopBar: React.FC<HomeTopBarProps> = ({
   managerName,
+  level,
   onOpenSports,
   onOpenTutorial,
   onOpenProfile,
@@ -45,9 +47,10 @@ export const HomeTopBar: React.FC<HomeTopBarProps> = ({
         <GraduationCap />
         <span className="sbp-only-laptop">Tutorial</span>
       </button>
-      <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}`}>
+      <button type="button" className="sbp-btn" onClick={onOpenProfile} aria-label={`Profile: ${managerName}, level ${level}`}>
         <User />
         <span className="sbp-only-laptop max-w-[9em] truncate">{managerName}</span>
+        <span className="font-mono text-[#FFD23F]">Lv.{level}</span>
       </button>
       <button type="button" className="sbp-btn" onClick={onOpenRulebook} aria-label="Rulebook">
         <BookOpen />

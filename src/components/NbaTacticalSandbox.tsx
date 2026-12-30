@@ -921,7 +921,7 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
               </button>
               <div className="min-w-0">
                 <div className="font-mono text-[11px] font-bold tracking-wider text-amber-300 truncate">
-                  NBA STARTING 5{initialPracticeMode ? ' · PRACTICE' : ''}
+                  NBA STARTING 5{initialPracticeMode ? ' · PRACTICE (0 XP)' : ''}
                 </div>
                 <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">
                   Choose Your NBA Game Mode
@@ -933,7 +933,7 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
               <button
                 type="button"
                 onClick={onOpenProfile}
-                title="Manager Profile"
+                title="Profile & Career XP"
                 className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-amber-300/35 bg-amber-400/10 text-xs font-bold text-amber-100 hover:bg-amber-400/20 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <User className="w-3.5 h-3.5 text-amber-300" />
@@ -1314,7 +1314,7 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              title="Manager Profile"
+              title="Manager Profile & XP"
               className="inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-semibold rounded-lg border border-amber-300/35 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20 cursor-pointer whitespace-nowrap shrink-0"
             >
               <User className="w-3.5 h-3.5 text-amber-300" />
@@ -2285,7 +2285,7 @@ export const NbaTacticalSandbox: React.FC<NbaTacticalSandboxProps> = ({
         size="sm"
         zLayer="overlay"
         title="How to Play Starting 5"
-        subtitle="NBA Practice Guide"
+        subtitle="NBA Practice Guide · 0 XP"
         panelClassName="border-2 border-sky-400/65"
         bodyClassName="p-4 space-y-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed"
         footer={

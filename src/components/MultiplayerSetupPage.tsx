@@ -14,13 +14,6 @@ import type {
 import { tryEnterBrowserFullscreen, type GameSettings } from '../utils/gameSettings';
 import { loadCareerProfile, updateCareerManagerName } from '../utils/careerProfile';
 import {
-  loadSavedRooms,
-  updateSavedRoomCode,
-  type CreateRoomLaunchConfig,
-  type PendingRoomLaunchRequest,
-  type SavedRoomEntry,
-} from '../utils/profileHubStore';
-import {
   buildMultiplayerApiUrl,
   isRemoteMultiplayerBackendConfigured,
   resolveMultiplayerWsUrl,
@@ -33,11 +26,19 @@ import { MatchSport } from './MatchSport';
 import { RulebookPage } from './RulebookPage';
 import { Button, Modal } from './ui';
 
+interface RoomPreview {
+  code: string;
+  status: 'LOBBY' | 'PLAYING' | 'ENDED';
+  config: MultiplayerRoomConfig;
+  playerCount: number;
+  maxPlayers: number;
+  hostName: string;
+  seats: Array<{ displayName: string; isHost: boolean; ready: boolean }>;
+}
+
 interface MultiplayerSetupPageProps {
   initialRoomCode?: string | null;
   initialSport?: RoomSport;
-  pendingRoomRequest?: PendingRoomLaunchRequest | null;
-  onRoomRequestHandled?: (nonce: number) => void;
   settings: GameSettings;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onOpenSettings: () => void;
@@ -49,6 +50,40 @@ interface MultiplayerSetupPageProps {
 
 const SESSION_TOKEN_PREFIX = 'squadbreak_mp_token_';
 const SESSION_NAME_KEY = 'squadbreak_mp_display_name';
+const SAVED_ROOMS_KEY = 'squadbreak_saved_rooms_v1';
+
+interface SavedRoomRecord {
+  code: string;
+  roomName: string;
+  displayName: string;
+  playerToken: string;
+  isHost: boolean;
+  sport: RoomSport;
+  updatedAt: number;
+}
+
+function loadSavedRooms(): SavedRoomRecord[] {
+  try {
+    const raw = localStorage.getItem(SAVED_ROOMS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function upsertSavedRoom(record: SavedRoomRecord): SavedRoomRecord[] {
+  const existing = loadSavedRooms().filter((r) => r.code !== record.code);
+  const next = [record, ...existing].slice(0, 8);
+  try {
+    localStorage.setItem(SAVED_ROOMS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
 const LOBBY_STADIUM_BG = '/assets/squadbreak/stadium-night.jpg';
 
 function extractRoomCodeFromInput(raw: string): string {
@@ -93,10 +128,8 @@ function findSavedRoomToken(code: string): string | undefined {
   } catch {
     // Ignore storage restrictions
   }
-  const fromSaved = loadSavedRooms().find(
-    (r) => r.code.toUpperCase() === code.toUpperCase()
-  )?.playerToken;
-  return fromSaved || undefined;
+  const fromLocal = loadSavedRooms().find((r) => r.code === code)?.playerToken;
+  return fromLocal || undefined;
 }
 
 function syncBrowserRoomQuery(code: string | null) {
@@ -141,8 +174,6 @@ async function copyTextSafely(text: string): Promise<boolean> {
 export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
   initialRoomCode,
   initialSport = 'soccer',
-  pendingRoomRequest,
-  onRoomRequestHandled,
   settings,
   onUpdateSettings,
   onOpenSettings,
@@ -185,20 +216,19 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       return 'Manager';
     }
   });
+  const [savedRooms, setSavedRooms] = useState<SavedRoomRecord[]>(() => loadSavedRooms());
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showJoinDialog, setShowJoinDialog] = useState<boolean>(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const wsAuthenticatedRef = useRef<boolean>(false);
   const pendingMessagesRef = useRef<Array<{ msg: ClientWsMessage; queuedAt: number }>>([]);
-  const pendingConfigPatchRef = useRef<Partial<MultiplayerRoomConfig> | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const wsPingTimerRef = useRef<number | null>(null);
   const wsPongTimeoutRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
   const authFailedRef = useRef<boolean>(false);
   const autoInitAttemptedRef = useRef<boolean>(false);
-  const handledRequestNonceRef = useRef<number | null>(null);
   const soundEnabledRef = useRef<boolean>(settings.soundEnabled);
 
   useEffect(() => {
@@ -378,20 +408,21 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
             setWsConnected(true);
             setRoom(applyMarketSnapshot(msg.room));
             setErrorBanner(null);
-            if (
-              pendingConfigPatchRef.current &&
-              msg.room.isHost &&
-              msg.room.status === 'LOBBY'
-            ) {
-              const patch = pendingConfigPatchRef.current;
-              pendingConfigPatchRef.current = null;
-              try {
-                socket.send(JSON.stringify({ type: 'UPDATE_CONFIG', patch }));
-              } catch {
-                // Ignore send errors
-              }
-            }
             flushPendingMessages(socket);
+            const mySeat = msg.room.seats.find((s) => s.seatIndex === msg.room.mySeatIndex);
+            if (mySeat) {
+              setSavedRooms(
+                upsertSavedRoom({
+                  code: msg.room.code,
+                  roomName: msg.room.roomName,
+                  displayName: mySeat.displayName,
+                  playerToken,
+                  isHost: msg.room.isHost,
+                  sport: msg.room.config.sport,
+                  updatedAt: Date.now(),
+                })
+              );
+            }
           } else if (msg.type === 'ERROR') {
             setErrorBanner(msg.message);
             playCardDiscard(soundEnabledRef.current);
@@ -596,18 +627,12 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     throw lastError ?? new Error('Unable to reach multiplayer server');
   };
 
-  const attemptJoinRoom = useCallback(
-    async (
-      codeOverride?: string,
-      existingToken?: string,
-      options?: { silentError?: boolean }
-    ): Promise<boolean> => {
+  const handleJoinRoom = useCallback(
+    async (codeOverride?: string, existingToken?: string) => {
       const codeToJoin = extractRoomCodeFromInput(codeOverride ?? joinInput);
       if (codeToJoin.length !== 6) {
-        if (!options?.silentError) {
-          setErrorBanner('Enter a valid 6-character room code or invite link.');
-        }
-        return false;
+        setErrorBanner('Enter a valid 6-character room code or invite link.');
+        return;
       }
       if (!existingToken && settings.autoFullscreen) {
         tryEnterBrowserFullscreen();
@@ -616,6 +641,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       setErrorBanner(null);
 
       const storedToken = existingToken ?? findSavedRoomToken(codeToJoin);
+
       const effectiveName = (joinPlayerName || displayName).trim() || 'Player';
       try {
         const res = await fetchWithColdStartRetry(
@@ -631,16 +657,15 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
         );
         const data = await readJsonSafely(res);
         if (!res.ok || !data || typeof data !== 'object' || !('room' in data) || !('playerToken' in data)) {
-          if (!options?.silentError) {
-            setErrorBanner(
-              typeof data.error === 'string' ? data.error : `Unable to join room ${codeToJoin}.`
-            );
-            playCardDiscard(settings.soundEnabled);
-          }
-          return false;
+          setErrorBanner(
+            typeof data.error === 'string' ? data.error : `Unable to join room ${codeToJoin}.`
+          );
+          playCardDiscard(settings.soundEnabled);
+          return;
         }
         const joined = data as unknown as CreateOrJoinRoomResponse;
 
+        // Cleanly vacate previous lobby seat when switching into another room
         if (
           room?.code &&
           room.code !== joined.room.code &&
@@ -661,17 +686,26 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
           // Ignore
         }
         syncBrowserRoomQuery(joined.room.code);
+        const mySeat = joined.room.seats.find((s) => s.seatIndex === joined.room.mySeatIndex);
+        const resolvedName = mySeat?.displayName || effectiveName;
+        setSavedRooms(
+          upsertSavedRoom({
+            code: joined.room.code,
+            roomName: joined.room.roomName,
+            displayName: resolvedName,
+            playerToken: joined.playerToken,
+            isHost: joined.room.isHost,
+            sport: joined.room.config.sport,
+            updatedAt: Date.now(),
+          })
+        );
         setJoinInput('');
         setShowJoinDialog(false);
         setPlayerToken(joined.playerToken);
         setRoom(joined.room);
         playCardPlace(settings.soundEnabled);
-        return true;
       } catch {
-        if (!options?.silentError) {
-          setErrorBanner('Failed to connect to multiplayer server.');
-        }
-        return false;
+        setErrorBanner('Failed to connect to multiplayer server.');
       } finally {
         setBusyAction(null);
       }
@@ -679,131 +713,67 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     [displayName, joinInput, joinPlayerName, room?.code, room?.status, settings.autoFullscreen, settings.soundEnabled]
   );
 
-  const handleJoinRoom = useCallback(
-    async (codeOverride?: string, existingToken?: string) => {
-      await attemptJoinRoom(codeOverride, existingToken);
-    },
-    [attemptJoinRoom]
-  );
-
-  const handleCreateRoom = useCallback(
-    async (cfg?: CreateRoomLaunchConfig): Promise<CreateOrJoinRoomResponse | null> => {
-      if (settings.autoFullscreen) {
-        tryEnterBrowserFullscreen();
-      }
-      setBusyAction('create');
-      setErrorBanner(null);
-      try {
-        const hostName = (loadCareerProfile().managerName || displayName).trim() || 'Host';
-        const sport = cfg?.sport ?? initialSport;
-        const modeId = cfg?.modeId ?? 'mode-mystery';
-        const res = await fetchWithColdStartRetry('/api/rooms', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            displayName: hostName,
-            roomName: cfg?.roomName,
-            sport,
-            league: (cfg?.league ?? 'Premier League') as LeagueName,
-            soccerMode: modeId,
-            nbaMode: 'REGULAR' as NbaGameModeId,
-            cricketLeague: cfg?.cricketLeague ?? 'INTERNATIONAL',
-            cricketModeId: modeId,
-            basketballModeId: modeId,
-            nflModeId: modeId,
-            seriesLength: cfg?.seriesLength,
-            auctionBudget: cfg?.auctionBudget,
-            auctionNominations: cfg?.auctionNominations,
-            friendLeagueId: cfg?.friendLeagueId,
-          }),
-        });
-        const data = await readJsonSafely(res);
-        if (!res.ok || !data || typeof data !== 'object' || !('room' in data) || !('playerToken' in data)) {
-          setErrorBanner(
-            typeof data.error === 'string' ? data.error : 'Could not create multiplayer room.'
-          );
-          return null;
-        }
-        const created = data as unknown as CreateOrJoinRoomResponse;
-
-        if (
-          room?.code &&
-          room.code !== created.room.code &&
-          room.status === 'LOBBY' &&
-          wsRef.current?.readyState === WebSocket.OPEN
-        ) {
-          try {
-            wsRef.current.send(JSON.stringify({ type: 'LEAVE_ROOM' }));
-            sessionStorage.removeItem(`${SESSION_TOKEN_PREFIX}${room.code}`);
-          } catch {
-            // Ignore
-          }
-        }
-
-        if (
-          typeof cfg?.maxPlayers === 'number' ||
-          typeof cfg?.fillWithBots === 'boolean'
-        ) {
-          pendingConfigPatchRef.current = {
-            ...(typeof cfg.maxPlayers === 'number' ? { maxPlayers: cfg.maxPlayers } : {}),
-            ...(typeof cfg.fillWithBots === 'boolean' ? { fillWithBots: cfg.fillWithBots } : {}),
-          };
-        } else {
-          pendingConfigPatchRef.current = null;
-        }
-
-        try {
-          sessionStorage.setItem(`${SESSION_TOKEN_PREFIX}${created.room.code}`, created.playerToken);
-        } catch {
-          // Ignore
-        }
-        syncBrowserRoomQuery(created.room.code);
-        setPlayerToken(created.playerToken);
-        setRoom(created.room);
-        playCardPlace(settings.soundEnabled);
-        return created;
-      } catch {
-        setErrorBanner('Could not reach multiplayer server to create room.');
-        return null;
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [displayName, initialSport, room?.code, room?.status, settings.autoFullscreen, settings.soundEnabled]
-  );
-
-  const handleOpenSavedRoom = useCallback(
-    async (saved: SavedRoomEntry) => {
-      const joined = await attemptJoinRoom(saved.code, saved.playerToken, { silentError: true });
-      if (joined) return;
-      const recreated = await handleCreateRoom({
-        sport: saved.sport,
-        roomName: saved.roomName,
-        league: saved.league,
-        cricketLeague: saved.cricketLeague,
-        modeId: saved.modeId,
-        seriesLength: saved.seriesLength,
-        auctionBudget: saved.auctionBudget,
-        auctionNominations: saved.auctionNominations,
-        maxPlayers: saved.maxPlayers,
-        fillWithBots: saved.fillWithBots,
-        friendLeagueId: saved.friendLeagueId,
+  const handleCreateRoom = useCallback(async () => {
+    if (settings.autoFullscreen) {
+      tryEnterBrowserFullscreen();
+    }
+    setBusyAction('create');
+    setErrorBanner(null);
+    try {
+      const hostName = displayName.trim() || 'Host';
+      const res = await fetchWithColdStartRetry('/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayName: hostName,
+          sport: initialSport,
+          league: 'Premier League' as LeagueName,
+          soccerMode: 'mode-mystery',
+          nbaMode: 'REGULAR' as NbaGameModeId,
+          cricketLeague: 'INTERNATIONAL',
+          cricketModeId: 'mode-mystery',
+          basketballModeId: 'mode-mystery',
+          nflModeId: 'mode-mystery',
+        }),
       });
-      if (recreated) {
-        updateSavedRoomCode(
-          saved.id,
-          recreated.room.code,
-          recreated.playerToken,
-          recreated.room.roomName
+      const data = await readJsonSafely(res);
+      if (!res.ok || !data || typeof data !== 'object' || !('room' in data) || !('playerToken' in data)) {
+        setErrorBanner(
+          typeof data.error === 'string' ? data.error : 'Could not create multiplayer room.'
         );
+        return;
       }
-    },
-    [attemptJoinRoom, handleCreateRoom]
-  );
+      const created = data as unknown as CreateOrJoinRoomResponse;
+      try {
+        sessionStorage.setItem(`${SESSION_TOKEN_PREFIX}${created.room.code}`, created.playerToken);
+      } catch {
+        // Ignore
+      }
+      syncBrowserRoomQuery(created.room.code);
+      setSavedRooms(
+        upsertSavedRoom({
+          code: created.room.code,
+          roomName: created.room.roomName,
+          displayName: hostName,
+          playerToken: created.playerToken,
+          isHost: true,
+          sport: created.room.config.sport,
+          updatedAt: Date.now(),
+        })
+      );
+      setPlayerToken(created.playerToken);
+      setRoom(created.room);
+      playCardPlace(settings.soundEnabled);
+    } catch {
+      setErrorBanner('Could not reach multiplayer server to create room.');
+    } finally {
+      setBusyAction(null);
+    }
+  }, [displayName, initialSport, settings.autoFullscreen, settings.soundEnabled]);
 
   // Immediately open Multiplayer Room Lobby on mount (auto-join invite link or auto-create new room)
   useEffect(() => {
-    if (autoInitAttemptedRef.current || room || pendingRoomRequest) return;
+    if (autoInitAttemptedRef.current || room) return;
     autoInitAttemptedRef.current = true;
     const inviteCode = initialRoomCode ? extractRoomCodeFromInput(initialRoomCode) : '';
     if (inviteCode.length === 6) {
@@ -811,21 +781,7 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
     } else {
       void handleCreateRoom();
     }
-  }, [initialRoomCode, room, pendingRoomRequest, handleJoinRoom, handleCreateRoom]);
-
-  // Execute explicit Profile room actions (Create Room, Open Saved Room, Start Friend League Match)
-  useEffect(() => {
-    if (!pendingRoomRequest) return;
-    if (handledRequestNonceRef.current === pendingRoomRequest.nonce) return;
-    handledRequestNonceRef.current = pendingRoomRequest.nonce;
-    autoInitAttemptedRef.current = true;
-    onRoomRequestHandled?.(pendingRoomRequest.nonce);
-    if (pendingRoomRequest.kind === 'CREATE') {
-      void handleCreateRoom(pendingRoomRequest.config);
-    } else {
-      void handleOpenSavedRoom(pendingRoomRequest.saved);
-    }
-  }, [pendingRoomRequest, onRoomRequestHandled, handleCreateRoom, handleOpenSavedRoom]);
+  }, [initialRoomCode, room, handleJoinRoom, handleCreateRoom]);
 
   const handleLeaveRoom = () => {
     playCardDiscard(settings.soundEnabled);
@@ -886,7 +842,6 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
       <>
         <LobbyPage
           room={room}
-          playerToken={playerToken}
           wsConnected={wsConnected}
           error={errorBanner}
           settings={settings}
@@ -959,6 +914,39 @@ export const MultiplayerSetupPage: React.FC<MultiplayerSetupPageProps> = ({
                 className="w-full h-10 rounded-xl border border-blue-400/30 bg-[#020A22] px-3.5 text-xs font-semibold text-white focus:outline-none focus:border-blue-400"
               />
             </div>
+
+            {savedRooms.filter((r) => r.code !== room.code).length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <div className="font-mono text-[11px] font-semibold text-amber-300">
+                  Your Named Rooms
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
+                  {savedRooms
+                    .filter((r) => r.code !== room.code)
+                    .map((saved) => (
+                      <button
+                        key={saved.code}
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleJoinRoom(saved.code, saved.playerToken)}
+                        className="w-full rounded-xl border border-blue-400/30 bg-[#041236] hover:border-fuchsia-400/65 hover:bg-[#071D52] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-display text-xs font-bold text-white truncate">
+                            {saved.roomName}
+                          </div>
+                          <div className="font-mono text-[10.5px] text-slate-300 truncate">
+                            {saved.code} · {saved.displayName} {saved.isHost ? '(Host)' : ''}
+                          </div>
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-blue-300 shrink-0">
+                          Rejoin
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <Button
