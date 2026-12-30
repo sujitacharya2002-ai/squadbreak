@@ -2426,8 +2426,6 @@ export const SinglePlayerAuctionSession: React.FC<SinglePlayerAuctionSessionProp
       browserFs={browserFs}
       timerPaused={effectivePaused}
       onUiPauseChange={setUiPaused}
-      careerXpToast={null}
-      mpSpecialCardEarned={null}
     />
   );
 };

@@ -392,7 +392,7 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
             </div>
           </div>
 
-          {/* 7 Soccer Game Modes + Special Player Card & XP Rules */}
+          {/* 7 Soccer Game Modes + Special Player Card Rules */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-6 rounded-xl border border-white/10 bg-slate-900/70 overflow-hidden">
               <div className="px-5 py-4 border-b border-white/10 bg-slate-900">
@@ -420,7 +420,7 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
 
             <div className="lg:col-span-6 rounded-xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
               <h3 className="font-display text-base font-bold text-white">
-                Hot Player Card Unlocks, 30-Pt Bonus &amp; XP Stakes
+                Hot Player Card Unlocks &amp; 30-Pt Bonus
               </h3>
               <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
                 <div className="rounded-lg border border-white/10 bg-black/25 p-3.5">
@@ -441,10 +441,10 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
                 </div>
                 <div className="rounded-lg border border-white/10 bg-black/25 p-3.5">
                   <div className="font-semibold text-white">
-                    3. Mandatory Rules, Game Up (+20 / -25) &amp; 1:1 XP
+                    3. Mandatory Rules &amp; Game Up (+20 / -25)
                   </div>
                   <p className="mt-1">
-                    Following all selected Game Modes is mandatory to call <span className="font-semibold text-amber-300">Game Up (+20 PTS)</span>—unless you use the 5-club Rule Break Card. Every other manager deducts <span className="font-semibold text-rose-300">-25 PTS</span> for not calling Game Up (e.g. 75 → 50), and Points convert <span className="font-semibold text-blue-300">1:1 to XP (100 PTS = 100 XP)</span>.
+                    Following all selected Game Modes is mandatory to call <span className="font-semibold text-amber-300">Game Up (+20 PTS)</span>—unless you use the 5-club Rule Break Card. Every other manager deducts <span className="font-semibold text-rose-300">-25 PTS</span> for not calling Game Up (e.g. 75 → 50).
                   </p>
                 </div>
               </div>
@@ -477,7 +477,7 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
                   Players, Mode, League &amp; Kick Off
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Set 2–5 players (randomized AI bots), pick Practice (0 XP) or 1 of 4 Competitive Modes (Legends = 10P in all), pick 1 of 7 leagues, choose Formation, and Kick Off to reveal Hot Player Attributes &amp; Power Chart.
+                  Set 2–5 players (randomized AI bots), pick Practice or 1 of 4 Competitive Modes (Legends = 10P in all), pick 1 of 7 leagues, choose Formation, and Kick Off to reveal Hot Player Attributes &amp; Power Chart.
                 </p>
               </div>
 
@@ -502,12 +502,12 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
               </div>
 
               <div className="rounded-xl border border-white/10 bg-slate-900/70 p-5 space-y-2">
-                <div className="font-mono text-xs font-semibold text-blue-400">Step 03 · Game Up &amp; 1:1 XP</div>
+                <div className="font-mono text-xs font-semibold text-blue-400">Step 03 · Game Up</div>
                 <h3 className="font-display text-base font-bold text-white">
-                  Game Up (+20 / -25) &amp; XP
+                  Game Up (+20 / -25)
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Following active modes (or Rule Break) is mandatory to call &quot;Game Up&quot; (+20 PTS). Non-callers deduct -25 PTS (75 → 50), and Points equal XP (100 PTS = 100 XP).
+                  Following active modes (or Rule Break) is mandatory to call &quot;Game Up&quot; (+20 PTS). Non-callers deduct -25 PTS (75 → 50).
                 </p>
               </div>
             </div>
@@ -614,12 +614,6 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
                         <td className="px-4 py-3 font-mono text-amber-300 font-semibold">Final Whistle (+15P: Mode Met + 3+ Club) · Rule Break Whistle (+15P: 5+ Club) · 100P KO (+15P) · Empty Deck</td>
                       </tr>
                       <tr>
-                        <td className="px-4 py-3 font-medium text-white">Career Manager XP</td>
-                        <td className="px-4 py-3 font-mono text-blue-300 font-semibold">
-                          Earned in Competitive Solo &amp; Multiplayer Rooms (Practice Mode = 0 XP for tutorials)
-                        </td>
-                      </tr>
-                      <tr>
                         <td className="px-4 py-3 font-medium text-white">Empty-Deck End</td>
                         <td className="px-4 py-3 text-slate-300">
                           Triggers immediately if any Position Deck hits 0 on draw (no reshuffle); all seats score current 11-card boards.
@@ -638,7 +632,7 @@ export const GamebookView: React.FC<GamebookViewProps> = ({
                   </h3>
                 </div>
                 <ol className="space-y-1.5 text-xs text-slate-300 list-decimal pl-4">
-                  <li>XP Eligibility First: Must pass active Game Mode (Legends = 10P) or use Rule Break Card.</li>
+                  <li>Eligibility First: Must pass active Game Mode (Legends = 10P) or use Rule Break Card.</li>
                   <li>Highest Net Match Score (floor of 0 pts).</li>
                   <li>Natural Mode Pass beats Rule Break on tie.</li>
                   <li>Legend (10pt), Elite (7pt), Gold (5pt), Silver (3pt), then Bronze (2pt) count.</li>

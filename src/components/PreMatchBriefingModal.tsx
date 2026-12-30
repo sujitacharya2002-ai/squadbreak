@@ -49,8 +49,6 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
       title={`${mode.title} · Match Rules & Briefing`}
       subtitle={
         <span className="inline-flex items-center gap-2 font-mono text-amber-300 font-bold flex-wrap">
-          <span>LV.{mode.level}</span>
-          <span>·</span>
           <span>{mode.category}</span>
           <span>·</span>
           <span>Difficulty {mode.difficultyRating}</span>
@@ -136,13 +134,13 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
 
         <Panel>
           <div className="font-mono text-xs uppercase text-slate-300">
-            Victory XP Reward
+            Knockout Target
           </div>
           <div className="font-display text-2xl sm:text-3xl font-extrabold text-sky-300 mt-1 tabular-nums">
-            +{mode.xpReward} XP
+            {mode.koThreshold ?? 100} PTS
           </div>
           <div className="text-xs sm:text-sm text-slate-300 mt-1">
-            {mode.koThreshold ?? 100} KO: {mode.ko100Summary.split('+')[0]}
+            {mode.ko100Summary.split('+')[0]}
           </div>
         </Panel>
       </div>
@@ -188,10 +186,7 @@ export const PreMatchBriefingModal: React.FC<PreMatchBriefingModalProps> = ({
               >
                 <div className="min-w-0">
                   <div className="font-bold text-sm text-white truncate">
-                    {p.title}{' '}
-                    <span className="font-mono text-[11px] text-slate-300">
-                      (Lv.{p.firstAvailableLevel})
-                    </span>
+                    {p.title}
                   </div>
                   <div className="text-xs text-slate-300 truncate mt-0.5">
                     {p.activationCondition}

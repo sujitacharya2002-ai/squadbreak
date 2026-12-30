@@ -377,7 +377,9 @@ app.post('/api/rooms', (req, res) => {
       nflModeId?: string;
       seriesLength?: 1 | 3 | 5;
       auctionBudget?: number;
+      auctionNominations?: number;
       auctionPriceOverrides?: Record<string, number>;
+      friendLeagueId?: string;
     };
     const created = roomManager.createRoom({
       displayName: body.displayName,
@@ -392,7 +394,9 @@ app.post('/api/rooms', (req, res) => {
       nflModeId: body.nflModeId as any,
       seriesLength: body.seriesLength,
       auctionBudget: body.auctionBudget,
+      auctionNominations: body.auctionNominations,
       auctionPriceOverrides: body.auctionPriceOverrides as any,
+      friendLeagueId: body.friendLeagueId,
     });
     res.status(201).json(created);
   } catch (err) {

@@ -59,7 +59,7 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
   return (
     <>
       <Modal
-        ariaLabel="Game Mode Collection"
+        ariaLabel="Game Modes"
         size="xl"
         zLayer="overlay"
         onClose={onClose}
@@ -146,10 +146,6 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] font-bold text-amber-300">
-                          LV.{mode.level}
-                        </span>
-                        <span className="text-slate-500">·</span>
                         <span className="font-mono text-[11px] text-slate-300 truncate">
                           {mode.category}
                         </span>
@@ -229,7 +225,7 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
                           ? ` · ${info.powerCount}/${info.requiredPowerCount} ${pwrDef?.shortLabel}`
                           : ''}
                       </span>
-                      <span className="text-amber-300 font-bold shrink-0">+{mode.xpReward} XP</span>
+                      <span className="text-amber-300 font-bold shrink-0">{mode.difficultyRating}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                       <div
@@ -280,7 +276,7 @@ export const GameModeCollectionModal: React.FC<GameModeCollectionModalProps> = (
           zLayer="priority"
           onClose={() => setInspectModeId(null)}
           title={inspectedInfo.mode.title}
-          subtitle={`LV.${inspectedInfo.mode.level} · ${inspectedInfo.mode.category} · Difficulty ${inspectedInfo.mode.difficultyRating}`}
+          subtitle={`${inspectedInfo.mode.category} · Difficulty ${inspectedInfo.mode.difficultyRating}`}
           bodyClassName="p-4 sm:p-5 space-y-3 text-xs"
           footer={
             <div className="flex items-center justify-end gap-2">

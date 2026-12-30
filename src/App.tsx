@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
   BookOpen,
   Clock,
   Globe,
@@ -31,8 +30,6 @@ import type { LeagueName } from './data/gddData';
 import { getHubSport, getRoomSport, type HubSportId } from './data/sportsConfig';
 import {
   SinglePlayerState,
-  getLevelChallengeProgress,
-  getLevelSpec,
   loadSinglePlayerState,
   resetSinglePlayerProgression,
   subscribeSinglePlayerState,
@@ -54,11 +51,17 @@ import {
 } from './utils/gameSettings';
 import {
   CareerProfile,
-  getManagerRank,
   loadCareerProfile,
   resetCareerProfile,
   subscribeCareerProfile,
 } from './utils/careerProfile';
+import {
+  importFriendLeagueFromInvite,
+  type CreateRoomLaunchConfig,
+  type FriendLeague,
+  type PendingRoomLaunchRequest,
+  type SavedRoomEntry,
+} from './utils/profileHubStore';
 import { playCardPlace } from './utils/soundFx';
 import { warmMultiplayerBackend } from './utils/multiplayerUrl';
 import { clearSoloAuctionResume, loadSoloAuctionResume } from './utils/soloAuctionStore';
@@ -191,6 +194,8 @@ export default function App() {
   const [career, setCareer] = useState<CareerProfile>(() => loadCareerProfile());
   const [spState, setSpState] = useState<SinglePlayerState>(() => loadSinglePlayerState());
   const [hubNotice, setHubNotice] = useState<string | null>(null);
+  const [pendingRoomRequest, setPendingRoomRequest] =
+    useState<PendingRoomLaunchRequest | null>(null);
 
   useEffect(() => {
     const unsub = subscribeBrowserFullscreen(setIsBrowserFs);
@@ -215,6 +220,20 @@ export default function App() {
 
   useEffect(() => {
     warmMultiplayerBackend();
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('league')) {
+        const res = importFriendLeagueFromInvite(window.location.href, loadCareerProfile().managerName);
+        if (res.league) {
+          setHubNotice(`Joined "${res.league.name}" — open Profile to view standings.`);
+          setShowProfile(true);
+        }
+        url.searchParams.delete('league');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {
+      // Ignore malformed invite link
+    }
     const unsubCareer = subscribeCareerProfile(setCareer);
     const unsubSp = subscribeSinglePlayerState(setSpState);
     let unsubAuth = () => {};
@@ -239,12 +258,6 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [hubNotice]);
 
-  const rank = getManagerRank(career.totalXp);
-  const spLevelSpec = getLevelSpec(spState.level);
-  const spRank = getManagerRank(spState.xp);
-  const spDoneChallenges = spLevelSpec.challenges.filter(
-    (ch) => getLevelChallengeProgress(ch, spState).completed
-  ).length;
   const theme = BACKGROUND_THEMES[settings.backgroundTheme];
   const showPreGameStadiumBg =
     activeView === 'HOME' ||
@@ -267,7 +280,7 @@ export default function App() {
     });
   };
 
-  const handleResetXp = () => {
+  const handleResetStats = () => {
     clearXpLeaderboardStorage();
     resetCareerProfile();
     resetSinglePlayerProgression();
@@ -426,6 +439,7 @@ export default function App() {
     } catch {
       // Ignore
     }
+    setPendingRoomRequest(null);
     setInitialRoomCode(null);
     setPlayPresetLeague(undefined);
     setPlayPresetModeId(undefined);
@@ -435,9 +449,40 @@ export default function App() {
     setActiveView(homeSport ? 'SPORT_HOME' : 'HOME');
   };
 
+  const handleCreateRoomFromProfile = (config: CreateRoomLaunchConfig) => {
+    playCardPlace(settings.soundEnabled);
+    if (settings.autoFullscreen) {
+      tryEnterBrowserFullscreen(true);
+    }
+    setSelectedSport(config.sport);
+    setInitialRoomCode(null);
+    setIsMatchPlaying(false);
+    setPendingRoomRequest({ kind: 'CREATE', config, nonce: Date.now() + Math.random() });
+    setActiveView('MULTIPLAYER');
+  };
+
+  const handleOpenSavedRoomFromProfile = (saved: SavedRoomEntry) => {
+    playCardPlace(settings.soundEnabled);
+    if (settings.autoFullscreen) {
+      tryEnterBrowserFullscreen(true);
+    }
+    setSelectedSport(saved.sport);
+    setInitialRoomCode(null);
+    setIsMatchPlaying(false);
+    setPendingRoomRequest({ kind: 'OPEN_SAVED', saved, nonce: Date.now() + Math.random() });
+    setActiveView('MULTIPLAYER');
+  };
+
+  const handleStartLeagueMatchFromProfile = (league: FriendLeague) => {
+    handleCreateRoomFromProfile({
+      sport: league.sport,
+      roomName: `${league.name} Match`,
+      friendLeagueId: league.id,
+    });
+  };
+
   const homeTopBar = {
     managerName: career.managerName,
-    level: rank.level,
     onOpenTutorial: () => {
       playCardPlace(settings.soundEnabled);
       setShowTutorial(true);
@@ -549,19 +594,13 @@ export default function App() {
                   variant="chip"
                   size="sm"
                   onClick={() => setShowProfile(true)}
-                  title="Open Manager Profile & XP"
-                  aria-label="Open Manager Profile & XP"
+                  title="Open Manager Profile"
+                  aria-label="Open Manager Profile"
                   className="sb-hub-nav-btn border-amber-300/40 bg-amber-400/10 hover:bg-amber-400/20 px-2 sm:px-2.5"
-                  leftIcon={<Award className="w-3.5 h-3.5 text-amber-300" />}
+                  leftIcon={<User className="w-3.5 h-3.5 text-amber-300" />}
                 >
                   <span className="sb-hub-nav-label font-bold text-white truncate max-w-[90px]">
                     {career.managerName}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${rank.badgeColor}`}>
-                    Lv.{rank.level}
-                  </span>
-                  <span className="sb-hub-nav-label font-mono font-extrabold text-amber-300 tabular-nums hidden md:inline">
-                    {career.totalXp.toLocaleString()} XP
                   </span>
                 </Button>
 
@@ -784,8 +823,8 @@ export default function App() {
                   variant="chip"
                   size="sm"
                   onClick={() => setShowProfile(true)}
-                  title="Open Manager Profile & XP"
-                  aria-label="Open Manager Profile & XP"
+                  title="Open Manager Profile"
+                  aria-label="Open Manager Profile"
                   className="sb-hub-nav-btn border-amber-300/40 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20 px-2 sm:px-2.5"
                   leftIcon={<User className="w-3.5 h-3.5 text-amber-300" />}
                 >
@@ -862,7 +901,7 @@ export default function App() {
                   <div className="min-w-0">
                     <div className="sb-hub-card-kicker font-mono font-bold text-sky-300 flex items-center gap-1">
                       <GraduationCap className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Coach Tutorials · 0 XP</span>
+                      <span className="truncate">Coach Tutorials</span>
                     </div>
                     <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
                       Practice
@@ -894,7 +933,7 @@ export default function App() {
                   <div className="min-w-0">
                     <div className="sb-hub-card-kicker font-mono font-bold text-rose-300 flex items-center gap-1">
                       <User className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Solo vs AI · Career XP</span>
+                      <span className="truncate">Solo vs AI</span>
                     </div>
                     <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
                       Single Player
@@ -1067,7 +1106,7 @@ export default function App() {
                     <div className="sb-hub-card-kicker font-mono font-bold text-blue-300 flex items-center gap-1 tabular-nums">
                       <Play className="w-3 h-3 shrink-0 fill-current" />
                       <span className="truncate">
-                        Lv.{spState.level} · {spState.equippedPowerCards.length}/5 Powers
+                        {spState.equippedPowerCards.length}/5 Powers
                       </span>
                     </div>
                     <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
@@ -1087,7 +1126,7 @@ export default function App() {
                 <div className="sb-hub-card-media bg-gradient-to-br from-amber-800 via-amber-950 to-slate-900">
                   <img
                     src={SP_BAR_CHALLENGES}
-                    alt="Single Player Level and Weekly Challenges"
+                    alt="Single Player Challenges"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
                   />
@@ -1101,7 +1140,7 @@ export default function App() {
                     <div className="sb-hub-card-kicker font-mono font-bold text-amber-300 flex items-center gap-1 tabular-nums">
                       <Target className="w-3 h-3 shrink-0" />
                       <span className="truncate">
-                        Lv.{spState.level} · {spDoneChallenges}/{spLevelSpec.challenges.length} Goals
+                        Weekly &amp; Stage Goals
                       </span>
                     </div>
                     <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
@@ -1121,7 +1160,7 @@ export default function App() {
                 <div className="sb-hub-card-media bg-gradient-to-br from-rose-950 via-[#051438] to-slate-950">
                   <img
                     src={SP_BAR_PROFILE}
-                    alt="Single Player Manager Profile, Rank and Career Stats"
+                    alt="Single Player Manager Profile and Career Stats"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.04]"
                   />
@@ -1135,7 +1174,7 @@ export default function App() {
                     <div className="sb-hub-card-kicker font-mono font-bold text-rose-200 flex items-center gap-1 tabular-nums">
                       <User className="w-3 h-3 shrink-0 text-amber-300" />
                       <span className="truncate">
-                        {career.managerName} · {spRank.title}
+                        {career.managerName} · {spState.selectedTitle}
                       </span>
                     </div>
                     <h2 className="sb-hub-card-title font-display font-extrabold text-white mt-0.5 truncate">
@@ -1164,7 +1203,6 @@ export default function App() {
             }}
             onPlayChallenge={(league, modeId) => handleStartSpMatch(league, modeId)}
             onOpenExchange={() => handleOpenSpDashboard('EXCHANGE')}
-            onOpenCollection={() => handleOpenSpDashboard('COLLECTION')}
           />
           </Suspense>
         </ArenaShell>
@@ -1179,7 +1217,7 @@ export default function App() {
             settings={settings}
             initialTab={spDashboardTab}
             onUpdateSettings={handleUpdateSettings}
-            onResetXp={handleResetXp}
+            onResetXp={handleResetStats}
             onOpenChallenges={handleOpenSpChallenges}
             onStartRecommendedMatch={(league, modeId) => handleStartSpMatch(league, modeId)}
             onStartCustomMatch={() => handleStartSpMatch(undefined, undefined)}
@@ -1269,6 +1307,10 @@ export default function App() {
           <MultiplayerSetupPage
             initialRoomCode={initialRoomCode}
             initialSport={selectedSport}
+            pendingRoomRequest={pendingRoomRequest}
+            onRoomRequestHandled={(nonce) =>
+              setPendingRoomRequest((cur) => (cur?.nonce === nonce ? null : cur))
+            }
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onOpenSettings={() => setShowSettings(true)}
@@ -1309,7 +1351,10 @@ export default function App() {
         <ProfileModal
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
-          onResetXp={handleResetXp}
+          onResetStats={handleResetStats}
+          onCreateRoom={handleCreateRoomFromProfile}
+          onOpenSavedRoom={handleOpenSavedRoomFromProfile}
+          onStartLeagueMatch={handleStartLeagueMatchFromProfile}
           onClose={() => setShowProfile(false)}
         />
       )}
@@ -1319,7 +1364,6 @@ export default function App() {
         <GameSettingsModal
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
-          onResetXp={handleResetXp}
           onClose={() => setShowSettings(false)}
         />
       )}

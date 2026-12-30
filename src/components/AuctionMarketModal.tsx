@@ -44,6 +44,10 @@ interface AuctionMarketModalProps {
   myPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   isMyTurn: boolean;
+  directBuyOnly?: boolean;
+  hasLiveLot?: boolean;
+  nominationsRemaining?: number;
+  nominationsLimit?: number;
   unavailableAthleteIds: string[];
   unavailableNames: string[];
   onNominatePlayer: (source: 'MARKET' | 'DISCARD', athleteId: string) => void;
@@ -79,6 +83,10 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   myPitchSlots,
   specialCard,
   isMyTurn,
+  directBuyOnly = false,
+  hasLiveLot = false,
+  nominationsRemaining,
+  nominationsLimit,
   unavailableAthleteIds,
   unavailableNames,
   onNominatePlayer,
@@ -345,8 +353,15 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     ? isPlayerDuplicate(selectedListing.source, selectedListing.player)
     : false;
   const selectedFits = !selectedListing || hasPlaceForPlayer(myPitchSlots, selectedListing.player);
+  const hasNominationsLeft = nominationsRemaining === undefined || nominationsRemaining > 0;
   const canStartBid =
-    Boolean(selectedListing) && isMyTurn && canAffordSelected && !isDuplicateSelected && selectedFits;
+    !directBuyOnly &&
+    Boolean(selectedListing) &&
+    isMyTurn &&
+    hasNominationsLeft &&
+    canAffordSelected &&
+    !isDuplicateSelected &&
+    selectedFits;
   const selectedDirectPrice = selectedListing
     ? getPlayerDirectPurchasePrice(selectedListing.player)
     : null;
@@ -355,7 +370,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
   const canDirectBuy =
     Boolean(selectedListing) &&
     Boolean(onDirectPurchase) &&
-    isMyTurn &&
+    (directBuyOnly || isMyTurn || hasNominationsLeft) &&
     !myDirectPurchaseUsed &&
     selectedDirectPrice !== null &&
     canAffordDirectSelected &&
@@ -366,7 +381,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      ariaLabel="Pick Player for Auction Bid"
+      ariaLabel={directBuyOnly ? 'Direct Purchase Player' : 'Pick Player for Auction Bid'}
       size="xl"
       zLayer="overlay"
       closeOnEscape={false}
@@ -378,10 +393,10 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
         <header className="sb-picker-header shrink-0 px-4 sm:px-5 py-2.5 border-b border-[#3B82F6]/50 bg-[#051438] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#3B82F6]/65 bg-[#0A2563] flex items-center justify-center text-amber-300 shrink-0 shadow">
-              <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />
+              {directBuyOnly ? <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300" /> : <Gavel className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
             <h2 className="font-display sb-modal-title font-extrabold uppercase tracking-tight text-white leading-tight truncate">
-              Pick a player
+              {directBuyOnly ? 'Direct Purchase (1 per match)' : 'Pick a player'}
             </h2>
           </div>
 
@@ -402,8 +417,22 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
             />
           )}
 
-          {/* Right Direct Buy Status + Coin Balance + Close */}
+          {/* Right Direct Buy Status + Nominations + Coin Balance + Close */}
           <div className="flex items-center gap-2 shrink-0">
+            {!directBuyOnly && nominationsRemaining !== undefined && nominationsLimit !== undefined && (
+              <div
+                title={`You can nominate up to ${nominationsLimit} players during this match`}
+                className={`hidden sm:inline-flex items-center gap-1.5 h-8 lg:h-10 px-2.5 rounded-xl border whitespace-nowrap shrink-0 font-mono text-xs font-extrabold ${
+                  nominationsRemaining <= 0
+                    ? 'border-white/15 bg-[#06153C] text-slate-400'
+                    : 'border-sky-400/75 bg-sky-500/15 text-sky-100'
+                }`}
+              >
+                <Gavel className="w-3.5 h-3.5 shrink-0" />
+                <span>Noms {nominationsRemaining}/{nominationsLimit}</span>
+              </div>
+            )}
+
             {onDirectPurchase && (
               <div
                 title={
@@ -661,7 +690,9 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--pick-w),1fr))] gap-1.5 lg:gap-2.5 justify-items-center">
                   {filteredItems.map(({ source, player, price }) => {
-                    const affordable = myCoins >= price;
+                    const directPrice = getPlayerDirectPurchasePrice(player);
+                    const effectivePrice = directBuyOnly ? directPrice ?? Number.POSITIVE_INFINITY : price;
+                    const affordable = myCoins >= effectivePrice;
                     const isHotTm = isSpecialPlayerTeammate(player, specialCard);
                     const isDup = isPlayerDuplicate(source, player);
                     const isSelected =
@@ -675,7 +706,7 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                         type="button"
                         disabled={disabled}
                         onClick={() => {
-                          if (isSelected && isMyTurn && !disabled) {
+                          if (!directBuyOnly && isSelected && isMyTurn && hasNominationsLeft && !disabled) {
                             onNominatePlayer(source, player.athleteId);
                             return;
                           }
@@ -683,13 +714,17 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                         }}
                         title={
                           !affordable
-                            ? `Insufficient coins (Min ${price}C needed, you have ${myCoins}C)`
+                            ? directBuyOnly && directPrice === null
+                              ? 'Legends are not available for Direct Purchase'
+                              : `Insufficient coins (${effectivePrice}C needed, you have ${myCoins}C)`
                             : isDup
                             ? 'Already active in match'
                             : !fits
                             ? OVERSEAS_LIMIT_MESSAGE
-                            : isMyTurn
-                            ? `Select ${player.name} to start bid at ${price}C (click again to start immediately)`
+                            : directBuyOnly
+                            ? `Select ${player.name} for Direct Buy at ${directPrice}C`
+                            : isMyTurn && hasNominationsLeft
+                            ? `Select ${player.name} to ${hasLiveLot ? 'queue' : 'start bid'} at ${price}C`
                             : `${player.name} — Min Bid ${price}C`
                         }
                         className={`relative w-[var(--pick-w)] flex flex-col items-center gap-1 rounded-xl p-1.5 border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
@@ -758,15 +793,19 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 ml-auto shrink-0">
-                  {!isMyTurn && (
+                  {!directBuyOnly && !hasNominationsLeft ? (
+                    <span className="font-mono text-xs sm:text-sm font-bold text-amber-200">
+                      0 Nominations Left
+                    </span>
+                  ) : !directBuyOnly && !isMyTurn ? (
                     <span className="font-mono text-xs sm:text-sm font-bold text-amber-200">
                       Wait for Your Turn
                     </span>
-                  )}
+                  ) : null}
                   {!selectedFits && (
                     <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">{OVERSEAS_LIMIT_MESSAGE}</span>
                   )}
-                  {!canAffordSelected && (
+                  {!(directBuyOnly ? canAffordDirectSelected : canAffordSelected) && (
                     <span className="font-mono text-xs sm:text-sm font-bold text-rose-300">
                       Insufficient Coins
                     </span>
@@ -804,29 +843,43 @@ export const AuctionMarketModal: React.FC<AuctionMarketModalProps> = ({
                       </span>
                     </button>
                   )}
-                  <Button
-                    variant="gold"
-                    size="md"
-                    disabled={!canStartBid}
-                    onClick={() => {
-                      if (!selectedListing) return;
-                      onNominatePlayer(selectedListing.source, selectedListing.player.athleteId);
-                    }}
-                    leftIcon={<Gavel className="w-4 h-4" />}
-                    className="uppercase tracking-wider"
-                  >
-                    Start Bid ({selectedListing.price} coins)
-                  </Button>
+                  {!directBuyOnly && (
+                    <Button
+                      variant="gold"
+                      size="md"
+                      disabled={!canStartBid}
+                      onClick={() => {
+                        if (!selectedListing) return;
+                        onNominatePlayer(selectedListing.source, selectedListing.player.athleteId);
+                      }}
+                      leftIcon={<Gavel className="w-4 h-4" />}
+                      className="uppercase tracking-wider"
+                    >
+                      {hasLiveLot
+                        ? `Queue Nominate (${selectedListing.price}C)`
+                        : `Start Bid (${selectedListing.price} coins)`}
+                    </Button>
+                  )}
                 </div>
               </>
             ) : (
               <div className="w-full flex items-center justify-between gap-3">
                 <span className="font-mono text-xs sm:text-sm text-sky-200/90 truncate">
-                  {isMyTurn
+                  {directBuyOnly
                     ? myDirectPurchaseUsed
+                      ? 'You already used your 1 Direct Purchase.'
+                      : 'Pick one available player to sign instantly into an empty slot.'
+                    : hasNominationsLeft && isMyTurn
+                    ? hasLiveLot
+                      ? myDirectPurchaseUsed
+                        ? 'Queue a player to go up next after the active lot.'
+                        : 'Queue a player for next bid, or sign one now with Direct Buy.'
+                      : myDirectPurchaseUsed
                       ? 'Pick a player to start the bid.'
                       : 'Pick a player to start the bid, or buy one player at once without bidding.'
-                    : 'You can start a bid when it is your turn.'}
+                    : myDirectPurchaseUsed
+                    ? 'No nominations remaining.'
+                    : 'No nominations remaining — Direct Buy is still available.'}
                 </span>
                 <Button variant="secondary" size="sm" onClick={onClose}>
                   Close

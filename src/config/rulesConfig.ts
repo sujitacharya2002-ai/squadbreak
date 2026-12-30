@@ -85,11 +85,15 @@ export const AUCTION_RULES = {
     ELITE: 500,
     LEGEND: null,
   } as Record<CardRarityKey, number | null>,
+  winningPointsTarget: 0,
   minHotTeammates: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
-  /** Lost at the end by a manager with fewer Hot teammates */
   missingTeammatesPenalty: 20,
+  winnerFinishBonus: 0,
+  opponentFinishPenalty: 0,
+  nominationsPerParticipant: 6,
   minBidIncrement: 25,
   bidTurnSeconds: 10,
+  bidExtensionSeconds: 5,
 } as const;
 
 export const MODE_SCORING_RULES = {
@@ -185,15 +189,15 @@ export function getModeScoringSummary(modeId?: string | null): ModeScoringSummar
   if (modeId === 'mode-auction') {
     return {
       koThreshold: 0,
-      koShortLabel: 'Lock your squad',
+      koShortLabel: 'Complete & Lock Squad',
       callerBonus: 0,
-      callerBonusLabel: 'Highest score',
+      callerBonusLabel: 'No Final Whistle bonus',
       defeatPenaltyLabel: `-${MODE_SCORING_RULES.AUCTION.missingTeammatesPenalty}P if <${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle} Hot TM`,
       teammateRequired: TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle,
       teammateBonusThreshold: TEAMMATE_SYNERGY_RULES.bonusThreshold,
-      teammateBonusPoints: TEAMMATE_SYNERGY_RULES.bonusPoints,
+      teammateBonusPoints: 0,
       teammateTier2BonusThreshold: TEAMMATE_SYNERGY_RULES.tier2BonusThreshold,
-      teammateTier2BonusPoints: TEAMMATE_SYNERGY_RULES.tier2BonusPoints,
+      teammateTier2BonusPoints: 0,
     };
   }
   if (modeId === 'mode-trivia') {

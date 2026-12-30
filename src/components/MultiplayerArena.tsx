@@ -8,7 +8,6 @@ import { getSeriesRematchLabel } from '../utils/series';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
   BarChart3,
   Bot,
   Check,
@@ -77,7 +76,8 @@ import {
   toggleBrowserFullscreen,
   tryEnterBrowserFullscreen,
 } from '../utils/gameSettings';
-import { getManagerRank, recordCareerMatch } from '../utils/careerProfile';
+import { recordCareerMatch } from '../utils/careerProfile';
+import { recordLeagueMatchResult } from '../utils/profileHubStore';
 import { recordMultiplayerMatchAndSyncCloud } from '../utils/singlePlayerProgression';
 import { playCardDiscard, playCardDraw, playCardPlace } from '../utils/soundFx';
 import {
@@ -218,19 +218,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [hasEnteredArena, setHasEnteredArena] = useState<boolean>(false);
   const [inspectedSeatIndex, setInspectedSeatIndex] = useState<number>(room.mySeatIndex);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
-  const [careerXpToast, setCareerXpToast] = useState<{
-    xpEarned: number;
-    breakdown: string;
-    totalXp: number;
-    rankTitle: string;
-    level: number;
-  } | null>(null);
-  const [mpSpecialCardEarned, setMpSpecialCardEarned] = useState<{
-    card: PlayerCard;
-    isNew: boolean;
-    newCopyCount: number;
-  } | null>(null);
   const recordedMatchKeyRef = useRef<string | null>(null);
+  const recordedLeagueMatchKeyRef = useRef<string | null>(null);
   const shownIntroKeyRef = useRef<string | null>(null);
   const formationTimerRef = useRef<number | null>(null);
 
@@ -555,21 +544,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           totalPlayers: room.match.seatSummaries.length,
           powerCardsCount: mySeatSummary?.powerCount ?? 0,
         });
-        const rankInfo = getManagerRank(res.profile.totalXp);
-        setCareerXpToast({
-          xpEarned: res.xpEarned,
-          breakdown: res.breakdown,
-          totalXp: res.profile.totalXp,
-          rankTitle: rankInfo.title,
-          level: rankInfo.level,
-        });
 
-        // Sync completed Multiplayer match + won Special Player card to shared local collection & Supabase database
+        // Sync completed Multiplayer match to shared local stats & Supabase database
         if (room.match.kind === 'soccer') {
           const mpModeId = ((room.match.modeId ?? room.match.ruleIds[0] ?? 'mode-balance') as GameModeId);
           const mpModeDef = getMultiplayerSoccerModeDef(mpModeId, room.match.league);
           const myRevealed = room.match.revealedSquads?.[room.mySeatIndex];
-          const syncRes = recordMultiplayerMatchAndSyncCloud({
+          recordMultiplayerMatchAndSyncCloud({
             matchId: matchKey,
             league: room.match.league,
             modeId: mpModeDef.id,
@@ -585,7 +566,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             powerCount: mySeatSummary?.powerCount ?? 0,
             specialCard: room.match.specialCard,
           });
-          setMpSpecialCardEarned(syncRes.specialCardEarned);
         } else {
           recordMultiplayerMatchAndSyncCloud({
             matchId: matchKey,
@@ -602,16 +582,50 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             powerCount: mySeatSummary?.powerCount ?? 0,
             specialCard: null,
           });
-          setMpSpecialCardEarned(null);
         }
       }
     } else {
       setShowResultsModal(false);
       setInspectedSeatIndex(room.mySeatIndex);
       recordedMatchKeyRef.current = null;
-      setCareerXpToast(null);
-      setMpSpecialCardEarned(null);
     }
+  }, [isEnded, room]);
+
+  // Update linked Friend League standings whenever any multiplayer room finishes (all sports)
+  useEffect(() => {
+    const friendLeagueId = room.config.friendLeagueId;
+    if (!friendLeagueId || !isEnded || !room.match) {
+      if (!isEnded) recordedLeagueMatchKeyRef.current = null;
+      return;
+    }
+    const matchKey = `fl-${room.code}-${room.matchNumber}-${room.match.kind}-${room.createdAt}-${room.match.turnNumber}`;
+    if (recordedLeagueMatchKeyRef.current === matchKey) return;
+    recordedLeagueMatchKeyRef.current = matchKey;
+
+    if (room.match.kind === 'nba10' || room.match.kind === 'nfl11') {
+      const winnerSeat = room.match.winnerSeatIndex;
+      const standings = [...room.match.seatSummaries]
+        .sort((a, b) => b.totalScore - a.totalScore)
+        .map((s) => ({
+          name: s.displayName,
+          score: s.totalScore,
+          won: winnerSeat !== null ? s.seatIndex === winnerSeat : false,
+        }));
+      if (standings.length > 0 && winnerSeat === null) standings[0].won = true;
+      recordLeagueMatchResult(friendLeagueId, matchKey, room.code, standings);
+      return;
+    }
+
+    const winnerSeat = room.match.winnerSeat;
+    const standings = [...room.match.seatSummaries]
+      .sort((a, b) => b.liveScore - a.liveScore)
+      .map((s) => ({
+        name: s.displayName,
+        score: s.liveScore,
+        won: winnerSeat !== null ? s.seatIndex === winnerSeat : false,
+      }));
+    if (standings.length > 0 && winnerSeat === null) standings[0].won = true;
+    recordLeagueMatchResult(friendLeagueId, matchKey, room.code, standings);
   }, [isEnded, room]);
 
   useEffect(() => {
@@ -793,8 +807,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           onOpenProfile={onOpenProfile}
           onReturnHome={onReturnHome}
           browserFs={browserFs}
-          careerXpToast={careerXpToast}
-          mpSpecialCardEarned={mpSpecialCardEarned}
         />
       );
     }
@@ -2322,7 +2334,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           leagueInfo:
             sm.league,
           onOpenRulebook: () => setShowRulebook(true),
-          careerXpToast,
         })}
 
           {showRulebook && <RulebookPage initialMode="mystery" onClose={() => setShowRulebook(false)} />}
@@ -3163,7 +3174,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         activeRuleLabels: [`NBA ${nm.mode} Mode`],
         leagueInfo: 'NBA Starting 5',
         onOpenRulebook: () => setShowRulebook(true),
-        careerXpToast,
       })}
 
         {showRulebook && <RulebookPage initialMode="mystery" onClose={() => setShowRulebook(false)} />}
@@ -3196,7 +3206,6 @@ function renderMenuAndResultsModals(params: {
   activeRuleLabels: string[];
   leagueInfo: string;
   onOpenRulebook?: () => void;
-  careerXpToast?: { xpEarned: number; breakdown: string; totalXp: number; rankTitle: string } | null;
 }) {
   const {
     showMenuModal,
@@ -3222,7 +3231,6 @@ function renderMenuAndResultsModals(params: {
     activeRuleLabels,
     leagueInfo,
     onOpenRulebook,
-    careerXpToast,
   } = params;
 
   const legacyMatch =
@@ -3341,21 +3349,6 @@ function renderMenuAndResultsModals(params: {
 
             {resultsTab === 'match' ? (
               <>
-                {careerXpToast && (
-                  <div className="rounded-xl border border-blue-400/45 bg-blue-950/55 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs">
-                      <Award className="w-4 h-4 text-amber-300 shrink-0" />
-                      <div>
-                        <span className="font-bold text-white">+{careerXpToast.xpEarned} Career XP Earned</span>
-                        <span className="text-slate-300 ml-2 font-mono text-xs">({careerXpToast.breakdown})</span>
-                      </div>
-                    </div>
-                    <span className="font-mono text-xs font-bold text-amber-300 tabular-nums">
-                      {careerXpToast.rankTitle} · {careerXpToast.totalXp.toLocaleString()} XP
-                    </span>
-                  </div>
-                )}
-
                 <div className="space-y-2">
                   {rankedSeats.map((s, idx) => {
                     const isWinner = s.seatIndex === legacyMatch.winnerSeat;

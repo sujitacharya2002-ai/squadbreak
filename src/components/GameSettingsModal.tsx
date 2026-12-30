@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Check } from 'lucide-react';
 import { BACKGROUND_THEME_LIST, BotSpeedId, GameSettings } from '../utils/gameSettings';
 import { playCardPlace } from '../utils/soundFx';
@@ -7,7 +7,6 @@ import { Button, Modal } from './ui';
 interface GameSettingsModalProps {
   settings: GameSettings;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
-  onResetXp: () => void;
   onClose: () => void;
 }
 
@@ -26,26 +25,12 @@ const Switch: React.FC<{ label: string; on: boolean; onToggle: () => void }> = (
 export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
   settings,
   onUpdateSettings,
-  onResetXp,
   onClose,
 }) => {
-  const [resetStep, setResetStep] = useState<'idle' | 'confirm' | 'done'>('idle');
-
   const handleToggleSound = () => {
     const next = !settings.soundEnabled;
     onUpdateSettings({ soundEnabled: next });
     if (next) playCardPlace(true);
-  };
-
-  const handleResetXp = () => {
-    if (resetStep !== 'confirm') {
-      setResetStep('confirm');
-      return;
-    }
-    onResetXp();
-    playCardPlace(settings.soundEnabled);
-    setResetStep('done');
-    window.setTimeout(() => setResetStep('idle'), 2200);
   };
 
   return (
@@ -118,12 +103,6 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
                 </button>
               ))}
             </div>
-          </div>
-          <div>
-            <span>XP</span>
-            <Button variant={resetStep === 'confirm' ? 'danger' : 'secondary'} size="sm" onClick={handleResetXp}>
-              {resetStep === 'confirm' ? 'Tap again to reset' : resetStep === 'done' ? 'XP reset' : 'Reset XP'}
-            </Button>
           </div>
         </div>
       </section>
