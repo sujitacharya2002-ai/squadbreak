@@ -100,8 +100,7 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
-import { HotRushButton } from './HotRushButton';
-import { HotRushOverlay } from './HotRushOverlay';
+import { HotPlayerMysteryPickerModal, MysteryDeckPicker } from './MysteryDeckPicker';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -242,7 +241,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
-  const [revealedInHotRush, setRevealedInHotRush] = useState(false);
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
@@ -283,7 +281,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     if (prev && prev.matchKey === key && !prev.revealed && soccerHotRevealed && soccerSpecialCardObj) {
       playCardPlace(settings.soundEnabled);
       setHotPlayerRevealModalCard(soccerSpecialCardObj);
-      setRevealedInHotRush(soccerHotRushActive);
     }
     prevRevealedKeyRef.current = { matchKey: key, revealed: soccerHotRevealed };
   }, [
@@ -365,11 +362,22 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.activeSeatIndex === room.match.mySeatIndex &&
     room.match.phase === 'DRAW';
 
-  const soccerHotRushActive =
+  const soccerIsMysteryMode =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery';
+
+  const soccerHotPlayerOffer =
     room.status === 'PLAYING' &&
     room.match?.kind === 'soccer' &&
-    room.match.modeId === 'mode-mystery' &&
-    Boolean(room.match.hotRush?.activeEvent);
+    room.match.modeId === 'mode-mystery'
+      ? room.match.mysteryHotPlayerOffer ?? null
+      : null;
+
+  const soccerMysteryTurnOffer =
+    room.status === 'PLAYING' &&
+    room.match?.kind === 'soccer' &&
+    room.match.modeId === 'mode-mystery'
+      ? room.match.mysteryTurnOffer ?? null
+      : null;
 
   const soccerPowerFlipActive =
     room.status === 'PLAYING' &&
@@ -377,12 +385,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery' &&
     Boolean(room.match.powerFlip?.activeEvent);
 
-  const soccerAbilityBusy = soccerHotRushActive || soccerPowerFlipActive;
+  const soccerAbilityBusy = Boolean(soccerHotPlayerOffer) || soccerPowerFlipActive;
 
   const soccerDeckCounts = room.match?.kind === 'soccer' ? room.match.deckCounts : null;
 
   useEffect(() => {
-    if (!soccerIsMyDraw || soccerAbilityBusy || !soccerDeckCounts) return;
+    if (!soccerIsMyDraw || soccerAbilityBusy) return;
     if (showMenuModal || showRulebook || selectingPowerId || showMatchIntro || showPowerFlipPicker) {
       return;
     }
@@ -395,6 +403,20 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       ) {
         return;
       }
+      if (soccerIsMysteryMode) {
+        if (!soccerMysteryTurnOffer) return;
+        const idx = ['1', '2', '3'].indexOf(e.key);
+        if (idx === -1 || idx >= soccerMysteryTurnOffer.cards.length) return;
+        e.preventDefault();
+        playCardDraw(settings.soundEnabled);
+        sendWs({
+          type: 'MYSTERY_PICK_TURN_CARD',
+          offerId: soccerMysteryTurnOffer.offerId,
+          slotIndex: idx,
+        });
+        return;
+      }
+      if (!soccerDeckCounts) return;
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx === -1) return;
       const pos = POSITIONS[idx];
@@ -408,6 +430,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   }, [
     soccerIsMyDraw,
     soccerAbilityBusy,
+    soccerIsMysteryMode,
+    soccerMysteryTurnOffer,
     soccerDeckCounts,
     showMenuModal,
     showRulebook,
@@ -1092,7 +1116,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     };
 
     const discardFits = !sm.topDiscard || hasPlaceForPlayer(sm.myPitchSlots, sm.topDiscard);
-    const canPickDiscard = isMyDraw && !soccerHotRushActive && Boolean(sm.topDiscard) && discardFits && !isEnded;
+    const canPickDiscard = isMyDraw && !soccerAbilityBusy && Boolean(sm.topDiscard) && discardFits && !isEnded;
     const displayedTotalPoints =
       displayedSummary?.liveScore ?? displayedScore.totalMatchPoints;
 
@@ -1407,11 +1431,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       }
     };
 
-    const hotRushEvent = isMysteryMode && !isEnded ? sm.hotRush?.activeEvent ?? null : null;
+    const hotPlayerOffer = isMysteryMode && !isEnded ? sm.mysteryHotPlayerOffer ?? null : null;
+    const isMyHotPlayerPick = Boolean(hotPlayerOffer && sm.myIsHotPlayerChooser && hotPlayerOffer.cards.length > 0);
     const powerFlipEvent = isMysteryMode && !isEnded ? sm.powerFlip?.activeEvent ?? null : null;
-    const isHotRushActive = Boolean(hotRushEvent);
     const isPowerFlipActive = Boolean(powerFlipEvent);
-    const isMysteryAbilityBusy = isHotRushActive || isPowerFlipActive;
+    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive;
     const totalMysteryDeckCount = POSITIONS.reduce(
       (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
       0
@@ -1426,7 +1450,26 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       sendWs({ type: 'SOCCER_DRAW', position: pos });
     };
 
-    const inlineFourPositionDecks = (
+    const inlineFourPositionDecks = isMysteryMode ? (
+      <MysteryDeckPicker
+        offer={sm.mysteryTurnOffer}
+        canPick={isMysteryPickAllowed}
+        isMySwap={isMySwap}
+        totalRemaining={totalMysteryDeckCount}
+        waitingText={
+          hotPlayerOffer
+            ? `${hotPlayerOffer.chooserName} picking Hot Player`
+            : isPowerFlipActive
+            ? 'Finish Power Flip first'
+            : `Wait · ${activeSeat?.displayName ?? 'Rival'}'s turn`
+        }
+        onPickCard={(offerId, slotIndex) => {
+          playCardDraw(settings.soundEnabled);
+          onDismissError();
+          sendWs({ type: 'MYSTERY_PICK_TURN_CARD', offerId, slotIndex });
+        }}
+      />
+    ) : (
       <div className="sb-mystery-deck-row" role="group" aria-label="Position Decks">
         {POSITIONS.map((pos, idx) => {
           const count = Math.max(0, sm.deckCounts[pos] ?? 0);
@@ -1456,8 +1499,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     ? `Draw ${posLabel} card (${count} left · Key ${idx + 1})`
                     : count === 0
                     ? `${posLabel} deck is empty`
-                    : isHotRushActive
-                    ? 'Complete Hot Rush first'
                     : isPowerFlipActive
                     ? 'Complete Power Flip first'
                     : isMySwap
@@ -1620,8 +1661,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
               <div className="sb-auction-topbar-info flex items-center justify-center gap-2 min-w-0 max-w-[calc(46*var(--vw))]">
                 <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
-                  {hotRushEvent
-                    ? `HOT RUSH · ${hotRushEvent.myCard ? 'YOU' : hotRushEvent.triggeredByName}`
+                  {hotPlayerOffer
+                    ? `PICKING HOT PLAYER · ${isMyHotPlayerPick ? 'YOU' : hotPlayerOffer.chooserName}`
                     : powerFlipEvent
                     ? `POWER FLIP · ${powerFlipEvent.myCard ? 'YOU' : powerFlipEvent.triggeredByName}`
                     : turnLabel}
@@ -1804,26 +1845,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             </section>
 
-            {/* Right: pick deck, open discard or drawn card, final whistle */}
+            {/* Right: mystery deck with clues (or position deck), open discard or drawn card, final whistle */}
             <aside
               className={`sb-auction-right sb-dock-stage ${
-                isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip)
-                  ? 'sb-auction-right--rush'
+                isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip)
+                  ? 'sb-auction-right--mystery3'
                   : ''
               }`}
             >
-              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip) && (
-                <div className="sb-mystery-ability-row">
-                  {sm.hotRush && (
-                    <HotRushButton
-                      hotRush={sm.hotRush}
-                      hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      onTrigger={() => {
-                        playCardPlace(settings.soundEnabled);
-                        sendWs({ type: 'HOT_RUSH_TRIGGER' });
-                      }}
-                    />
-                  )}
+              {isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip) && (
+                <div className="sb-mystery-ability-row sb-mystery-ability-row--three">
                   {sm.snatch && (
                     <SnatchButton
                       snatch={sm.snatch}
@@ -1865,18 +1896,22 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               )}
 
               <ArenaPanel
-                title="PLAYER'S DECK"
+                title={isMysteryMode ? 'MYSTERY DECK' : "PLAYER'S DECK"}
                 meta={
                   isEnded
                     ? 'ENDED'
-                    : isHotRushActive
-                    ? 'HOT RUSH'
+                    : hotPlayerOffer
+                    ? isMyHotPlayerPick
+                      ? 'PICK HOT PLAYER'
+                      : `WAIT · ${hotPlayerOffer.chooserName}`
                     : isPowerFlipActive
                     ? 'POWER FLIP'
                     : isMySwap
                     ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
-                    ? 'PICK A DECK'
+                    ? isMysteryMode
+                      ? 'PICK 1 OF 3'
+                      : 'PICK A DECK'
                     : `WAIT · ${activeSeat?.displayName ?? 'RIVAL'}`
                 }
                 className="h-full"
@@ -2016,17 +2051,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             </aside>
           </div>
 
-          {isMysteryMode && !isEnded && hotRushEvent && (
-            <HotRushOverlay
-              event={hotRushEvent}
-              myPitchSlots={sm.myPitchSlots}
-              onAssignSlot={(eventId, slotKey) => {
+          {isMysteryMode && !isEnded && isMyHotPlayerPick && hotPlayerOffer && (
+            <HotPlayerMysteryPickerModal
+              offer={hotPlayerOffer}
+              onPickHotPlayer={(offerId, slotIndex) => {
                 playCardPlace(settings.soundEnabled);
-                sendWs({ type: 'HOT_RUSH_ASSIGN_SLOT', eventId, slotKey });
-              }}
-              onRejectCard={(eventId) => {
-                playCardDiscard(settings.soundEnabled);
-                sendWs({ type: 'HOT_RUSH_REJECT_CARD', eventId });
+                onDismissError();
+                sendWs({ type: 'MYSTERY_PICK_HOT_PLAYER', offerId, slotIndex });
               }}
             />
           )}
@@ -2265,12 +2296,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             }}
           />
         )}
-        {hotPlayerRevealModalCard && !isHotRushActive && (
+        {hotPlayerRevealModalCard && !isMyHotPlayerPick && (
           <HotPlayerModal
             card={hotPlayerRevealModalCard}
             teammates={myLiveScore.metrics.specialTeammatesCount}
             title="Hot Player revealed"
-            note={`${revealedInHotRush ? '' : 'Your turn is over. '}Now reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget} points.`}
+            note={`Now collect 3 Hot Teammates and reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget} points.`}
             onClose={() => setHotPlayerRevealModalCard(null)}
           />
         )}

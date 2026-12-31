@@ -3331,6 +3331,19 @@ html[data-screen='phone'] .sb-auction-right--rush {
   grid-template-rows: 62px minmax(0, 1fr) minmax(0, min(46%, 300px)) 44px;
 }
 
+/* Soccer Mystery Mode (3 abilities: Snatch | Shield | Power Flip) + 3-card clue deck */
+.sb-auction-right--mystery3 {
+  --right-gap: 8px;
+  grid-template-rows: 48px minmax(0, 1.12fr) minmax(0, min(45%, 330px)) clamp(40px, calc(8*var(--vh)), 76px);
+  gap: var(--right-gap);
+  padding-top: 4px;
+}
+
+html[data-screen='phone'] .sb-auction-right--mystery3 {
+  --right-gap: 5px;
+  grid-template-rows: 42px minmax(0, 1.1fr) minmax(0, min(44%, 290px)) 44px;
+}
+
 /* The discard has no box: a red title strip, the card, and its button */
 .sb-open-discard {
   --discard-gap: 14px;
@@ -4449,7 +4462,13 @@ html[data-screen='portrait'] .sb-splash {
   align-items: stretch;
 }
 
-.sb-auction-right--rush > .sb-mystery-ability-row + * {
+.sb-mystery-ability-row--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.sb-auction-right--rush > .sb-mystery-ability-row + *,
+.sb-auction-right--mystery3 > .sb-mystery-ability-row + * {
   margin-top: calc(var(--right-gap) * 0.35);
   height: auto;
 }

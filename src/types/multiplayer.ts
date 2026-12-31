@@ -381,6 +381,36 @@ export interface SnatchMatchSnapshotState {
   latestResult: SnatchResultSnapshot | null;
 }
 
+/** Clue-only representation of a face-down Mystery card. Never includes exact name, athleteId, or full PlayerCard. */
+export interface MysteryCardClueSnapshot {
+  slotIndex: number;
+  position: Position;
+  rarityLabel: 'Bronze' | 'Silver' | 'Gold' | 'Elite' | 'Legend';
+  isGoldPlus: boolean;
+  /** Nation name for club leagues, or masked/hinted string for World Cup Hot Player picks. */
+  nationality: string;
+  ratingBand: string;
+  clubHint: string;
+  /** Strictly populated ONLY after the viewing seat has revealed the Hot Player. */
+  matchesHotGroup?: boolean;
+  /** Populated ONLY for the first-to-5 Hot Player Mystery Deck picker candidates. */
+  teammatesInPool?: number;
+}
+
+export interface MysteryTurnOfferSnapshot {
+  offerId: string;
+  turnNumber: number;
+  cards: MysteryCardClueSnapshot[];
+}
+
+export interface MysteryHotPlayerOfferSnapshot {
+  offerId: string;
+  chooserSeatIndex: number;
+  chooserName: string;
+  /** Populated ONLY for the chooser seat; always empty array for opponents. */
+  cards: MysteryCardClueSnapshot[];
+}
+
 /** The question in play, shown to every manager. Never holds the hint or the answer. */
 export interface TriviaLiveQuestion {
   category: string;
@@ -578,6 +608,9 @@ export interface SoccerMatchSnapshot {
   snatch?: SnatchMatchSnapshotState | null;
   myShield?: MysteryShieldSnapshot | null;
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
+  mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
+  mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
+  myIsHotPlayerChooser?: boolean;
   triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
 }
@@ -704,6 +737,9 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
   | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
+  // Mystery Mode 3-card clue deck & first-to-5 Hot Player picker actions
+  | { type: 'MYSTERY_PICK_TURN_CARD'; offerId: string; slotIndex: number }
+  | { type: 'MYSTERY_PICK_HOT_PLAYER'; offerId: string; slotIndex: number }
   // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)
   | { type: 'MYSTERY_POWER_FLIP_TRIGGER'; powerId: PowerCardId }
   | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT'; eventId: string; slotKey: string }

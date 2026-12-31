@@ -27,7 +27,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       icon: <Crosshair strokeWidth={2.8} aria-hidden="true" />,
       status: 'READY',
       title: hotRushActive
-        ? 'Finish the active Hot Rush before using Snatch'
+        ? 'Finish the active action before using Snatch'
         : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
     },
     READY: {
@@ -35,7 +35,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       icon: <Crosshair strokeWidth={2.8} aria-hidden="true" />,
       status: 'READY',
       title: hotRushActive
-        ? 'Finish the active Hot Rush before using Snatch'
+        ? 'Finish the active action before using Snatch'
         : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
     },
     USED: {

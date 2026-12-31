@@ -1771,7 +1771,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 </div>
               )}
 
-              {/* Dynamic Formation-Aware 11-Card Grid With Staggered Midfield Lines */}
+              {/* Four Horizontal Position Rows (ATT, MID, DEF, GK) */}
               <div
                 ref={pitchStageRef}
                 className="relative z-10 flex-1 min-h-0 w-full overflow-hidden"

@@ -50,7 +50,7 @@ export const ShieldButton: React.FC<ShieldButtonProps> = ({
         icon: <Shield strokeWidth={2.6} aria-hidden="true" />,
         status: 'READY',
         title: hotRushActive
-          ? 'Finish the active Hot Rush before activating Shield'
+          ? 'Finish the active action before activating Shield'
           : 'Shield one of your Hot Teammates against an opponent Snatch (once per match)',
       }
     : {
