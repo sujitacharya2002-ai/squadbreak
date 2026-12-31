@@ -27,8 +27,8 @@ export const ShieldButton: React.FC<ShieldButtonProps> = ({
     ? {
         className: 'is-off is-locked',
         icon: <Lock aria-hidden="true" />,
-        status: 'HOT PLAYER',
-        title: 'Shield: reveal your Hot Player to unlock',
+        status: 'LOCKED',
+        title: 'Shield: unlocks after collecting 5 Gold+ players',
       }
     : shield.active
     ? {

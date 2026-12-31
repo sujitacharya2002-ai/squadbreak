@@ -381,20 +381,14 @@ export interface SnatchMatchSnapshotState {
   latestResult: SnatchResultSnapshot | null;
 }
 
-/** Clue-only representation of a face-down Mystery card. Never includes exact name, athleteId, or full PlayerCard. */
+export type MysteryClueKind = 'POSITION' | 'CLUB' | 'NATION' | 'TIER';
+
+/** Strictly ONE straightforward clue for a face-down Mystery card. Never includes exact name, athleteId, initials, or Hot Teammate hints. */
 export interface MysteryCardClueSnapshot {
   slotIndex: number;
-  position: Position;
-  rarityLabel: 'Bronze' | 'Silver' | 'Gold' | 'Elite' | 'Legend';
-  isGoldPlus: boolean;
-  /** Nation name for club leagues, or masked/hinted string for World Cup Hot Player picks. */
-  nationality: string;
-  ratingBand: string;
-  clubHint: string;
-  /** Strictly populated ONLY after the viewing seat has revealed the Hot Player. */
-  matchesHotGroup?: boolean;
-  /** Populated ONLY for the first-to-5 Hot Player Mystery Deck picker candidates. */
-  teammatesInPool?: number;
+  clueKind: MysteryClueKind;
+  clueLabel: string;
+  clueValue: string;
 }
 
 export interface MysteryTurnOfferSnapshot {

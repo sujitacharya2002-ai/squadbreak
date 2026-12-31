@@ -19,8 +19,8 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
     LOCKED: {
       className: 'is-off is-locked',
       icon: <Lock aria-hidden="true" />,
-      status: 'HOT PLAYER',
-      title: 'Snatch: reveal your Hot Player to unlock',
+      status: 'LOCKED',
+      title: 'Snatch: unlocks after collecting 5 Gold+ players',
     },
     PROGRESS: {
       className: 'is-live',

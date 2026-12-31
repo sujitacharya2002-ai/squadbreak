@@ -244,6 +244,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
+  const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
@@ -302,6 +303,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     setShowSnatchOverlay(false);
     setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
+    setHotPlayerPickerHidden(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
   }, [room.code, room.matchNumber]);
@@ -311,6 +313,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowSnatchOverlay(false);
       setShowShieldOverlay(false);
       setShowPowerFlipPicker(false);
+      setHotPlayerPickerHidden(false);
     }
   }, [room.status]);
 
@@ -371,6 +374,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery'
       ? room.match.mysteryHotPlayerOffer ?? null
       : null;
+
+  const soccerHotPlayerOfferId = soccerHotPlayerOffer?.offerId ?? null;
+  useEffect(() => {
+    setHotPlayerPickerHidden(false);
+  }, [soccerHotPlayerOfferId]);
 
   const soccerMysteryTurnOffer =
     room.status === 'PLAYING' &&
@@ -1456,6 +1464,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         canPick={isMysteryPickAllowed}
         isMySwap={isMySwap}
         totalRemaining={totalMysteryDeckCount}
+        hotPlayerPickReady={isMyHotPlayerPick && hotPlayerPickerHidden}
+        onReopenHotPlayerPicker={() => setHotPlayerPickerHidden(false)}
         waitingText={
           hotPlayerOffer
             ? `${hotPlayerOffer.chooserName} picking Hot Player`
@@ -2051,9 +2061,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             </aside>
           </div>
 
-          {isMysteryMode && !isEnded && isMyHotPlayerPick && hotPlayerOffer && (
+          {isMysteryMode &&
+            !isEnded &&
+            isMyHotPlayerPick &&
+            hotPlayerOffer &&
+            preMatchStage === 'NONE' &&
+            !showMatchIntro &&
+            hasEnteredArena &&
+            !hotPlayerPickerHidden && (
             <HotPlayerMysteryPickerModal
               offer={hotPlayerOffer}
+              onViewSquad={() => setHotPlayerPickerHidden(true)}
               onPickHotPlayer={(offerId, slotIndex) => {
                 playCardPlace(settings.soundEnabled);
                 onDismissError();

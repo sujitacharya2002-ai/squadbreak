@@ -116,6 +116,7 @@ import type {
   MultiplayerRoomSnapshot,
   MultiplayerSeatSummary,
   MysteryCardClueSnapshot,
+  MysteryClueKind,
   MysteryHotPlayerOfferSnapshot,
   MysteryShieldSnapshot,
   MysteryTurnOfferSnapshot,
@@ -569,6 +570,8 @@ interface InternalMysteryTurnOffer {
   turnNumber: number;
   /** Server-only full PlayerCards; NEVER serialized directly to clients. */
   cards: PlayerCard[];
+  /** Fixed single clue kind assigned to each offered card for the duration of the turn. */
+  clueKinds?: MysteryClueKind[];
 }
 
 interface InternalMysteryHotPlayerOffer {
@@ -577,7 +580,9 @@ interface InternalMysteryHotPlayerOffer {
   advanceTurnAfterPick: boolean;
   /** Server-only candidate PlayerCards; NEVER serialized directly to clients. */
   cards: PlayerCard[];
-  /** Server-computed unowned teammate counts per candidate index. */
+  /** Fixed single clue kind assigned to each candidate card. */
+  clueKinds?: MysteryClueKind[];
+  /** Server-computed unowned teammate counts per candidate index (bot/internal only, never sent to clients). */
   teammatesInPool: number[];
 }
 
@@ -2300,14 +2305,10 @@ export class MultiplayerRoomManager {
             `Mystery Mode kicked off in ${effectiveLeague} (${playablePool.length} unique players, ${finalSeats.length} seats)! Pick from 3 clued Mystery cards each turn — first to 5+ Gold+ chooses the Hot Player.`,
           ],
         };
-        // If a manager starts with 5+ Gold+ in their opening XI, offer them the Hot Player Mystery Deck right away.
-        const earlyEligibleSeat = finalSeats.find(
-          (s) =>
-            Object.values(seatMatches[s.seatIndex].pitchSlots).filter((c) => isGoldPlusCard(c)).length >= 5
-        );
-        if (earlyEligibleSeat && room.match.kind === 'soccer') {
-          this.offerMysteryHotPlayerPick(room, room.match, earlyEligibleSeat.seatIndex, earlyEligibleSeat.displayName, false);
-        } else if (room.match.kind === 'soccer') {
+        // Always start with the squad visible and 3 clued Mystery cards on turn 1,
+        // even if a player happened to start with 5+ Gold+ cards. Their Hot Player
+        // Mystery Deck unlocks right after they inspect their squad and play a turn.
+        if (room.match.kind === 'soccer') {
           this.dealMysteryTurnOffer(room, room.match);
         }
       }
@@ -2456,37 +2457,43 @@ export class MultiplayerRoomManager {
     }
   }
 
-  private formatMysteryRatingBand(rating: number): string {
-    if (rating >= 90) return '90+';
-    if (rating >= 86) return '86–89';
-    if (rating >= 82) return '82–85';
-    if (rating >= 78) return '78–81';
-    if (rating >= 74) return '74–77';
-    return '<74';
+  private getAvailableMysteryClueKinds(card: PlayerCard): MysteryClueKind[] {
+    const kinds: MysteryClueKind[] = ['POSITION', 'TIER'];
+    if ((card.club || '').trim()) kinds.push('CLUB');
+    if ((card.nationality || '').trim()) kinds.push('NATION');
+    return kinds;
   }
 
-  private formatMysteryClubHint(card: PlayerCard): string {
-    const raw = (card.club || '').trim();
-    if (!raw) return 'Mystery Club';
-    const words = raw.split(/\s+/).filter(Boolean);
-    const first = raw[0]?.toUpperCase() ?? '?';
-    if (words.length >= 2) {
-      return `Starts "${first}" (${words.length} words)`;
-    }
-    return `Starts "${first}" (${raw.length} letters)`;
+  private getFixedMysteryClueKinds(
+    league: InternalSoccerMatch['league'],
+    cards: PlayerCard[]
+  ): MysteryClueKind[] {
+    const isWC = isWorldCupLeague(league);
+    const preferredOrder: MysteryClueKind[] = [
+      'POSITION',
+      isWC ? 'NATION' : 'CLUB',
+      'TIER',
+    ];
+    return cards.map((card, idx) => {
+      const options = this.getAvailableMysteryClueKinds(card);
+      const preferred = preferredOrder[idx];
+      if (preferred && options.includes(preferred)) {
+        return preferred;
+      }
+      if (preferred === 'CLUB' && options.includes('NATION')) return 'NATION';
+      if (preferred === 'NATION' && options.includes('CLUB')) return 'CLUB';
+      return options[0] ?? 'POSITION';
+    });
   }
 
   private buildMysteryClue(
     card: PlayerCard,
     slotIndex: number,
-    options: {
-      viewerSpecialCard: PlayerCard | null;
-      isHotPlayerCandidate?: boolean;
-      teammatesInPool?: number;
-    }
+    clueKind?: MysteryClueKind
   ): MysteryCardClueSnapshot {
+    const kind: MysteryClueKind = clueKind ?? 'POSITION';
     const rarity = getCardRarityKey(card);
-    const rarityLabel: MysteryCardClueSnapshot['rarityLabel'] =
+    const rarityLabel =
       rarity === 'LEGEND'
         ? 'Legend'
         : rarity === 'ELITE'
@@ -2496,31 +2503,23 @@ export class MultiplayerRoomManager {
         : rarity === 'SILVER'
         ? 'Silver'
         : 'Bronze';
-    const isGoldPlus = rarity === 'GOLD' || rarity === 'ELITE' || rarity === 'LEGEND';
-    const maskNationForWc =
-      Boolean(options.isHotPlayerCandidate) && isWorldCupLeague(card.league);
-    const nationRaw = (card.nationality || '').trim();
-    const nationality = maskNationForWc
-      ? nationRaw
-        ? `Nation "${nationRaw[0].toUpperCase()}•••"`
-        : 'Hidden Nation'
-      : nationRaw || 'Unknown';
-    const clue: MysteryCardClueSnapshot = {
-      slotIndex,
-      position: card.position,
-      rarityLabel,
-      isGoldPlus,
-      nationality,
-      ratingBand: this.formatMysteryRatingBand(card.fifaRating ?? 75),
-      clubHint: this.formatMysteryClubHint(card),
-    };
-    if (options.viewerSpecialCard && !options.isHotPlayerCandidate) {
-      clue.matchesHotGroup = isSpecialPlayerTeammate(card, options.viewerSpecialCard);
+
+    if (kind === 'CLUB') {
+      const club = (card.club || '').trim();
+      if (club) {
+        return { slotIndex, clueKind: 'CLUB', clueLabel: 'Club', clueValue: club };
+      }
     }
-    if (options.isHotPlayerCandidate && typeof options.teammatesInPool === 'number') {
-      clue.teammatesInPool = options.teammatesInPool;
+    if (kind === 'NATION') {
+      const nation = (card.nationality || '').trim();
+      if (nation) {
+        return { slotIndex, clueKind: 'NATION', clueLabel: 'Nation', clueValue: nation };
+      }
     }
-    return clue;
+    if (kind === 'TIER') {
+      return { slotIndex, clueKind: 'TIER', clueLabel: 'Tier', clueValue: rarityLabel };
+    }
+    return { slotIndex, clueKind: 'POSITION', clueLabel: 'Position', clueValue: card.position };
   }
 
   private dealMysteryTurnOffer(room: InternalRoom, match: InternalSoccerMatch) {
@@ -2586,59 +2585,83 @@ export class MultiplayerRoomManager {
       return pool[crypto.randomInt(pool.length)];
     };
 
-    // After revealing the Hot Player, gently ensure remaining Hot Teammates show up fairly in clues.
-    if (sm.hotPlayerRevealed && match.specialCard) {
-      const ownMates = Object.values(sm.pitchSlots).filter(
-        (c) => c && isSpecialPlayerTeammate(c, match.specialCard)
-      ).length;
-      if (ownMates < 3 && Math.random() < 0.6) {
-        const matesPool = available.filter(
-          (c) => !usedIds.has(c.athleteId) && isSpecialPlayerTeammate(c, match.specialCard)
-        );
-        const mate = pickOne(matesPool);
-        if (mate) {
-          chosen.push(mate);
-          usedIds.add(mate.athleteId);
-          usedPositions.add(mate.position);
-        }
-      }
-    } else {
-      // Before revealing, lightly encourage variety including a Gold+ chance if available.
-      const goldPool = available.filter((c) => {
+    const addCard = (card: PlayerCard | null) => {
+      if (!card || usedIds.has(card.athleteId)) return false;
+      chosen.push(card);
+      usedIds.add(card.athleteId);
+      usedPositions.add(card.position);
+      return true;
+    };
+
+    const needsMoreMates =
+      Boolean(sm.hotPlayerRevealed && match.specialCard) &&
+      Object.values(sm.pitchSlots).filter((c) => c && isSpecialPlayerTeammate(c, match.specialCard))
+        .length < 3;
+
+    // Fixed Slot #1: POSITION — rotates deterministically through GK, DEF, MID, ATK every turn.
+    const posIndex = Math.max(0, (match.turnNumber - 1) % POSITIONS.length);
+    const targetPos = POSITIONS[posIndex];
+    const slot1Pool = available.filter((c) => c.position === targetPos);
+    const slot1MatePool =
+      needsMoreMates && match.turnNumber % 2 === 1
+        ? slot1Pool.filter((c) => isSpecialPlayerTeammate(c, match.specialCard))
+        : [];
+    const slot1Pick = pickOne(
+      slot1MatePool.length > 0 ? slot1MatePool : slot1Pool.length > 0 ? slot1Pool : available
+    );
+    addCard(slot1Pick);
+
+    // Fixed Slot #2: CLUB (or NATION in World Cup) — distinct position, no forced Hot Club spoiler.
+    if (chosen.length < targetCount) {
+      const rem2 = available.filter((c) => !usedIds.has(c.athleteId));
+      const div2 = rem2.filter((c) => !usedPositions.has(c.position));
+      const isWC = isWorldCupLeague(match.league);
+      const validGroup2 = (div2.length > 0 ? div2 : rem2).filter((c) =>
+        isWC ? Boolean((c.nationality || '').trim()) : Boolean((c.club || '').trim())
+      );
+      addCard(pickOne(validGroup2.length > 0 ? validGroup2 : div2.length > 0 ? div2 : rem2));
+    }
+
+    // Fixed Slot #3: TIER — guarantees Gold/Elite before Hot Player reveal; after reveal alternates fairly
+    // and silently includes a Hot Teammate on even turns when the manager still needs mates.
+    if (chosen.length < targetCount) {
+      const rem3 = available.filter((c) => !usedIds.has(c.athleteId));
+      const div3 = rem3.filter((c) => !usedPositions.has(c.position));
+      const base3 = div3.length > 0 ? div3 : rem3;
+      const isGoldOrElite = (c: PlayerCard) => {
         const r = getCardRarityKey(c);
-        return !usedIds.has(c.athleteId) && (r === 'GOLD' || r === 'ELITE');
-      });
-      if (goldPool.length > 0 && Math.random() < 0.55) {
-        const g = pickOne(goldPool);
-        if (g) {
-          chosen.push(g);
-          usedIds.add(g.athleteId);
-          usedPositions.add(g.position);
+        return r === 'GOLD' || r === 'ELITE';
+      };
+
+      let slot3Pick: PlayerCard | null = null;
+      if (!sm.hotPlayerRevealed) {
+        const gold3 = base3.filter(isGoldOrElite);
+        const anyGold3 = rem3.filter(isGoldOrElite);
+        slot3Pick = pickOne(gold3.length > 0 ? gold3 : anyGold3.length > 0 ? anyGold3 : base3);
+      } else {
+        const alreadyHasMate = chosen.some((c) => isSpecialPlayerTeammate(c, match.specialCard));
+        if (needsMoreMates && !alreadyHasMate && match.turnNumber % 2 === 0) {
+          const mate3 = base3.filter((c) => isSpecialPlayerTeammate(c, match.specialCard));
+          const anyMate3 = rem3.filter((c) => isSpecialPlayerTeammate(c, match.specialCard));
+          slot3Pick = pickOne(mate3.length > 0 ? mate3 : anyMate3);
+        }
+        if (!slot3Pick) {
+          const high3 = base3.filter(isGoldOrElite);
+          slot3Pick = pickOne(
+            match.turnNumber % 2 === 0 && high3.length > 0 ? high3 : base3
+          );
         }
       }
+      addCard(slot3Pick);
     }
 
-    while (chosen.length < targetCount) {
-      const remaining = available.filter((c) => !usedIds.has(c.athleteId));
-      const diverse = remaining.filter((c) => !usedPositions.has(c.position));
-      const pick = pickOne(diverse.length > 0 ? diverse : remaining);
-      if (!pick) break;
-      chosen.push(pick);
-      usedIds.add(pick.athleteId);
-      usedPositions.add(pick.position);
-    }
-
-    // Shuffle final slot order so clue bonuses aren't always in slot 0.
-    for (let i = chosen.length - 1; i > 0; i--) {
-      const j = crypto.randomInt(i + 1);
-      [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
-    }
-
+    // Keep exact fixed slot order: #1 Position, #2 Club/Nation, #3 Tier.
     match.mysteryTurnOffer = {
       offerId: crypto.randomUUID(),
       seatIndex,
       turnNumber: match.turnNumber,
       cards: chosen,
+      clueKinds: this.getFixedMysteryClueKinds(match.league, chosen),
     };
   }
 
@@ -2738,6 +2761,7 @@ export class MultiplayerRoomManager {
       seatIndex,
       advanceTurnAfterPick,
       cards: candidates,
+      clueKinds: this.getFixedMysteryClueKinds(match.league, candidates),
       teammatesInPool,
     };
     match.logs.unshift(
@@ -7120,6 +7144,9 @@ export class MultiplayerRoomManager {
       match.logs = match.logs.slice(0, 14);
       sm.drawnCard = null;
       sm.pickedFromDiscardId = null;
+      if (this.checkAndHandleHotPlayerReveal(room, match, seatIndex, actorName, frm, sm)) {
+        return null;
+      }
       this.advanceSoccerTurn(room, match);
       return null;
     }
@@ -8981,23 +9008,44 @@ export class MultiplayerRoomManager {
       }
       if (match.phase === 'DRAW' && match.mysteryTurnOffer?.seatIndex === seatIndex) {
         const offer = match.mysteryTurnOffer;
-        const viewerSpecial = sm.hotPlayerRevealed ? match.specialCard : null;
         let bestIdx = 0;
         let bestClueScore = -Infinity;
         offer.cards.forEach((c, idx) => {
-          const clue = this.buildMysteryClue(c, idx, { viewerSpecialCard: viewerSpecial });
-          const posSlots = Object.entries(sm.pitchSlots).filter(([k]) => k.startsWith(`${clue.position}-`));
-          const weakestInPos = posSlots.reduce((min, [, existing]) => {
-            if (!existing) return -100;
-            return Math.min(min, existing.points ?? 0);
-          }, 100);
-          let sc = 0;
-          if (clue.matchesHotGroup) sc += 40;
-          if (!sm.hotPlayerRevealed && clue.isGoldPlus) sc += 25;
-          if (clue.rarityLabel === 'Elite') sc += 8;
-          else if (clue.rarityLabel === 'Gold') sc += 5;
-          else if (clue.rarityLabel === 'Silver') sc += 2;
-          sc += Math.max(0, 10 - weakestInPos);
+          const clue = this.buildMysteryClue(c, idx, offer.clueKinds?.[idx]);
+          let sc = 1;
+          if (clue.clueKind === 'POSITION') {
+            const posSlots = Object.entries(sm.pitchSlots).filter(([k]) =>
+              k.startsWith(`${clue.clueValue}-`)
+            );
+            const weakestInPos = posSlots.reduce((min, [, existing]) => {
+              if (!existing) return -100;
+              return Math.min(min, existing.points ?? 0);
+            }, 100);
+            sc += Math.max(0, 12 - weakestInPos);
+          } else if (clue.clueKind === 'TIER') {
+            if (!sm.hotPlayerRevealed && (clue.clueValue === 'Gold' || clue.clueValue === 'Elite')) {
+              sc += 30;
+            } else if (clue.clueValue === 'Elite') {
+              sc += 10;
+            } else if (clue.clueValue === 'Gold') {
+              sc += 6;
+            } else if (clue.clueValue === 'Silver') {
+              sc += 2;
+            }
+          } else if (sm.hotPlayerRevealed && match.specialCard) {
+            if (clue.clueKind === 'CLUB' && !isWorldCupLeague(match.league)) {
+              if (clue.clueValue.toLowerCase() === (match.specialCard.club || '').trim().toLowerCase()) {
+                sc += 40;
+              }
+            } else if (clue.clueKind === 'NATION' && isWorldCupLeague(match.league)) {
+              if (
+                clue.clueValue.toLowerCase() ===
+                (match.specialCard.nationality || '').trim().toLowerCase()
+              ) {
+                sc += 40;
+              }
+            }
+          }
           if (sc > bestClueScore) {
             bestClueScore = sc;
             bestIdx = idx;
@@ -9539,9 +9587,7 @@ export class MultiplayerRoomManager {
                 offerId: m.mysteryTurnOffer.offerId,
                 turnNumber: m.mysteryTurnOffer.turnNumber,
                 cards: m.mysteryTurnOffer.cards.map((c, idx) =>
-                  this.buildMysteryClue(c, idx, {
-                    viewerSpecialCard: canSeeHotPlayer ? m.specialCard : null,
-                  })
+                  this.buildMysteryClue(c, idx, m.mysteryTurnOffer!.clueKinds?.[idx])
                 ),
               } satisfies MysteryTurnOfferSnapshot)
             : null,
@@ -9557,11 +9603,7 @@ export class MultiplayerRoomManager {
                 cards:
                   m.mysteryHotPlayerOffer.seatIndex === resolvedSeatIndex
                     ? m.mysteryHotPlayerOffer.cards.map((c, idx) =>
-                        this.buildMysteryClue(c, idx, {
-                          viewerSpecialCard: null,
-                          isHotPlayerCandidate: true,
-                          teammatesInPool: m.mysteryHotPlayerOffer!.teammatesInPool[idx] ?? 0,
-                        })
+                        this.buildMysteryClue(c, idx, m.mysteryHotPlayerOffer!.clueKinds?.[idx])
                       )
                     : [],
               } satisfies MysteryHotPlayerOfferSnapshot)
