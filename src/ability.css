@@ -371,7 +371,6 @@ html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip
 .abl-bar--roulette small { font-size: 0.7em; letter-spacing: 0; }
 .abl-bar--roulette.is-gold small { font-size: 1.08em; }
 .abl-bar--roulette .abl-coin { width: 1.1em; height: 1.1em; }
-html[data-screen='phone'] .abl-bar--roulette { font-size: 18px; }
 
 @keyframes abl-spin { from { rotate: -360deg; } }
 @keyframes abl-fade { from { opacity: 0; } }
@@ -499,3 +498,6 @@ html[data-screen='phone'] .sb-mystery-goal-hint {
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+
+/* Larger than the other ability buttons: it has a wide row to itself */
+html[data-screen='phone'] .abl-bar--roulette.abl-bar--roulette { font-size: 14.5px; }

@@ -1336,6 +1336,8 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             ? 'YOUR TURN'
                             : (activeBidderName ?? 'RIVAL').toUpperCase()
                         }`
+                      : activeLot.hijackReveal
+                      ? 'BIDDING CLOSED'
                       : `WON · ${lotWinnerName.toUpperCase()} SLOTTING`
                     : isMyRegularTurn
                     ? 'YOUR TURN · PICK PLAYER'
@@ -1348,7 +1350,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                     paused={Boolean(timerPaused)}
                     format="paren"
                     className="font-extrabold text-[#FCD34D] tabular-nums shrink-0"
-                    urgentClassName="px-1.5 py-0.5 rounded bg-rose-600 text-white font-black animate-pulse shadow-[0_0_10px_rgba(244,63,94,0.7)]"
+                    urgentClassName="px-1.5 rounded leading-tight bg-rose-600 text-white font-black animate-pulse shadow-[0_0_10px_rgba(244,63,94,0.7)]"
                   />
                 )}
               </span>
@@ -2043,7 +2045,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                       isPickAllowed ? 'hover:bg-[#0D2C7A] cursor-pointer' : 'opacity-80 cursor-default'
                     }`}
                   >
-                    <span>Nomination Left</span>
+                    <span>{nominationsRemaining === 1 ? 'Nomination' : 'Nominations'} left</span>
                     <span
                       className={`inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded font-mono text-[11px] font-black tabular-nums ${
                         nominationsRemaining <= 0
@@ -2188,7 +2190,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                 ? {
                     tone: '',
                     text: 'HIJACK ARMED',
-                    hint: `Shown as Passed · ${hijackState?.myPendingPrice ?? ''}C reserved`,
+                    hint: `${hijackState?.myPendingPrice ?? ''}C held. Others see a pass.`,
                   }
                 : hasPassedLot && !hasPlaceForPlayer(sm.myPitchSlots, activeLot.player)
                 ? { tone: '', text: 'NO PLACE', hint: 'You have 4 overseas players' }
@@ -2244,7 +2246,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                         )}
                       </div>
 
-                      <div className="sb-auction-bid-controls">
+                      <div className={`sb-auction-bid-controls ${hijackState ? 'has-hijack' : ''}`}>
                         {activeLot?.phase === 'ASSIGN_SLOT' ? (
                           <BidMinimum label="PAID" amount={activeLot.currentBid} />
                         ) : (
@@ -2313,11 +2315,7 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             {note.hint && <span>{note.hint}</span>}
                           </div>
                         ) : (
-                          <div
-                            className={`sb-auction-bid-actions${
-                              hijackState ? ' sb-auction-bid-actions--with-hijack' : ''
-                            }`}
-                          >
+                          <div className="sb-auction-bid-actions">
                             <button
                               type="button"
                               disabled={!canSubmitBid}
@@ -2340,26 +2338,23 @@ export const AuctionModeArena: React.FC<AuctionModeArenaProps> = ({
                             >
                               PASS
                             </button>
-                            {hijackState && (
-                              <button
-                                type="button"
-                                disabled={!canHijackNow}
-                                onClick={handleHijack}
-                                title={
-                                  hijackState.disabledReason ??
-                                  `Secretly Hijack for ${hijackPriceLabel ?? ''}C (shown as Passed to opponents)`
-                                }
-                                className="sb-auction-bid-btn sb-auction-bid-hijack sb-auction-bid-off"
-                              >
-                                <Zap aria-hidden="true" />
-                                {hijackState.myUsed
-                                  ? 'USED'
-                                  : hijackPriceLabel !== null
-                                  ? `HIJACK ${hijackPriceLabel}C`
-                                  : 'HIJACK'}
-                              </button>
-                            )}
                           </div>
+                        )}
+                        {hijackState && !note && (
+                          <button
+                            type="button"
+                            disabled={!canHijackNow}
+                            onClick={handleHijack}
+                            title={hijackState.disabledReason ?? 'Take this player in secret. The others see you pass.'}
+                            className="sb-auction-bid-btn sb-auction-bid-hijack sb-auction-bid-off"
+                          >
+                            <Zap aria-hidden="true" />
+                            {hijackState.myUsed
+                              ? 'HIJACK USED'
+                              : hijackPriceLabel !== null
+                              ? `HIJACK ${hijackPriceLabel}C`
+                              : 'HIJACK'}
+                          </button>
                         )}
                       </div>
                     </div>

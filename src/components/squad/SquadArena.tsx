@@ -998,7 +998,14 @@ export const SquadArena: React.FC<SquadArenaProps> = ({
                     meta={
                       isEnded
                         ? 'ENDED'
-                        : `${auction.myNominationsRemaining}/${auction.nominationsLimit} NOMS`
+                        : (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-white/25 bg-[#071948]/85 text-white font-display text-[clamp(10px,calc(0.82*var(--vw)),13px)] font-extrabold normal-case tracking-wide whitespace-nowrap">
+                              {auction.myNominationsRemaining === 1 ? 'Nomination' : 'Nominations'} left
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1 rounded bg-emerald-500 font-mono text-[11px] font-black text-slate-950">
+                                {auction.myNominationsRemaining}
+                              </span>
+                            </span>
+                          )
                     }
                     className="h-full"
                     bodyClassName="px-[clamp(6px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),7px)] bg-[radial-gradient(circle_at_50%_46%,rgba(251,146,60,0.26)_0%,rgba(37,99,235,0.08)_50%,transparent_76%)] flex flex-col gap-1 overflow-hidden"

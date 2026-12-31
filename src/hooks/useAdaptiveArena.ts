@@ -304,9 +304,11 @@ export function useFormationCardSize(
   } = config;
 
   const [box, setBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  // The result page takes the pitch away, and a rematch brings a new one to measure
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(containerRef.current));
 
   useEffect(() => {
-    const el = containerRef.current;
     if (!el) return;
 
     const measure = () => {
@@ -333,7 +335,7 @@ export function useFormationCardSize(
 
     window.addEventListener('resize', measure, { passive: true });
     return () => window.removeEventListener('resize', measure);
-  }, [containerRef]);
+  }, [el]);
 
   const rowSignature = rowCounts.join(',');
 

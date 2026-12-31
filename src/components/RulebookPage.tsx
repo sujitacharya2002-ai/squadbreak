@@ -258,7 +258,7 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
     {
       icon: <Trophy color={YELLOW} />,
       title: 'Final whistle',
-      text: `Reach ${m.triviaTarget}+ points and ${TEAMMATES} Hot Teammates first to win. Others lose ${TRIVIA.defeatPenalty} points.`,
+      text: `Reach ${m.triviaTarget}+ points and ${TEAMMATES} Hot Teammates first to win.${TRIVIA.defeatPenalty > 0 ? ` Others lose ${TRIVIA.defeatPenalty} points.` : ''}`,
     },
   ];
 }
@@ -294,7 +294,9 @@ function scoreRows(mode: RulebookMode) {
       label: mode === 'mystery' ? 'Whistle or knockout' : 'Final whistle',
       color: GREEN,
     },
-    { value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED },
+    ...(scoring.defeatPenalty > 0
+      ? [{ value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED }]
+      : []),
   ];
 }
 

@@ -455,6 +455,12 @@ html:not([data-screen='wide']) .lob-mode small {
 html[data-screen='portrait'] .lob-mode--trivia img {
   object-position: 52% 55%;
 }
+html[data-screen='portrait'] .lob-mode-copy {
+  left: 10px;
+}
+html[data-screen='portrait'] .lob-mode strong {
+  font-size: 16.5px;
+}
 html[data-screen='portrait'] .lob-modes {
   flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -619,6 +625,9 @@ html[data-screen='portrait'] .lob-league-cards {
 }
 html[data-screen='portrait'] .lob-col--auction .lob-league-cards {
   height: 204px;
+}
+html[data-screen='portrait'] .lob-league-cards .lob-league strong {
+  font-size: 16px;
 }
 /* Side by side where there is no height for two */
 .lob-league-cards--row,

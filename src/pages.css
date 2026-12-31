@@ -495,7 +495,7 @@
 .sbp-rules-shade { background: linear-gradient(90deg, rgba(3, 13, 43, 0.94) 0%, rgba(3, 13, 43, 0.8) 40%, rgba(5, 24, 72, 0.36) 100%); }
 .sbp-rules { background: rgba(4, 17, 52, 0.78); }
 .sbp-step { display: flex; align-items: center; gap: 0.75em; }
-.sbp .sbp-step > svg { width: 1.9em; height: 1.9em; }
+.sbp .sbp-step > svg { flex: none; width: 1.9em; height: 1.9em; }
 .sbp-step strong { display: block; font-family: var(--font-display); font-weight: 700; line-height: 1.15; }
 .sbp-step small { display: block; margin-top: 0.2em; font-size: 0.64em; line-height: 1.35; color: #d5e0f8; }
 .sbp-worth { display: flex; }
@@ -629,36 +629,34 @@ html:not([data-screen='portrait']) .sbp-book-bonus ul span { min-height: 2.5em; 
   padding: calc(16 * var(--u)) calc(12 * var(--u)) calc(28 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-hero {
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: center;
-  gap: calc(12 * var(--u));
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: calc(30 * var(--u));
 }
-:where(html[data-screen='portrait']) .sbp-home-title { margin-bottom: calc(14 * var(--u)); font-size: calc(19 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home-title { margin-bottom: calc(20 * var(--u)); font-size: calc(34 * var(--u)); text-align: center; }
 :where(html[data-screen='portrait']) .sbp-home-copy {
   top: 0;
+  width: 100%;
   justify-content: center;
 }
-:where(html[data-screen='portrait']) .sbp-home-actions { gap: calc(10 * var(--u)); }
+:where(html[data-screen='portrait']) .sbp-home-actions { gap: calc(14 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-home-create {
-  height: calc(40 * var(--u));
-  border-radius: calc(9 * var(--u));
-  font-size: calc(13.5 * var(--u));
+  height: calc(58 * var(--u));
+  font-size: calc(19 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-join {
   width: 100%;
-  height: calc(36 * var(--u));
-  gap: calc(5 * var(--u));
-  font-size: calc(10.5 * var(--u));
+  height: calc(52 * var(--u));
+  gap: calc(10 * var(--u));
+  font-size: calc(15 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-input {
   flex: 1 1 0 !important;
-  padding-inline: calc(8 * var(--u));
-  border-radius: calc(8 * var(--u));
+  padding-inline: calc(14 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-join-btn {
   flex: 0 0 auto;
-  padding-inline: calc(8 * var(--u));
-  border-radius: calc(8 * var(--u));
+  padding-inline: calc(14 * var(--u));
 }
 :where(html[data-screen='portrait']) .sbp-home-notice { top: calc(100% + 8 * var(--u)); font-size: calc(11 * var(--u)); }
 :where(html[data-screen='portrait']) .sbp-home-shade {
@@ -719,12 +717,15 @@ html:not([data-screen='wide']) .sbp-book-rules :is(.sbp-step small, dt) { font-s
 html:not([data-screen='wide']) .sbp-book-panel ul strong { font-size: 1.75em; }
 html[data-screen='phone'] .sbp-book-panel p { margin-top: 0.2em; line-height: 1.3; }
 html[data-screen='phone'] .sbp-book-panel ul em { margin-top: 0.3em; padding: 0.15em 0.6em; }
+html[data-screen='phone'] .sbp-book-rules .sbp-step small { font-size: 0.72em; line-height: 1.25; text-wrap: wrap; }
+html[data-screen='phone'] .sbp-book-rules dt { white-space: nowrap; }
 html[data-screen='phone'] .sbp-book-modes .sbp-mode { flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 0.8em; }
 html[data-screen='portrait'] .sbp-book { display: block; }
 html[data-screen='portrait'] .sbp-book :is(.sbp-book-panel, .sbp-title) { height: auto; }
 html[data-screen='portrait'] .sbp-book .sbp-stage > .sbp-book-panel { gap: calc(14 * var(--u)); }
 html[data-screen='portrait'] .sbp-book-x { position: absolute; top: calc(10 * var(--u)); right: calc(16 * var(--u)); width: calc(44 * var(--u)); }
-html[data-screen='portrait'] .sbp-book-modes { height: calc(76 * var(--u)); grid-template-columns: 1fr 1fr; }
+html[data-screen='portrait'] .sbp-book-modes { height: calc(84 * var(--u)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-screen='portrait'] .sbp-book-modes .sbp-mode { flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 0.6em; font-size: calc(14 * var(--u)); }
 html[data-screen='portrait'] .sbp-book-rules ol { grid-template-columns: 1fr; gap: calc(14 * var(--u)); }
 html[data-screen='portrait'] .sbp-book-rules dl { grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); padding-top: calc(14 * var(--u)); }
 html[data-screen='portrait'] :is(.sbp-book-bonus, .sbp-book-ranks) ul { display: flex; flex-wrap: wrap; justify-content: center; row-gap: calc(18 * var(--u)); }
@@ -796,7 +797,7 @@ html[data-screen='portrait'] .sbp-book-hot img { width: 50%; }
   height: 100%;
   object-fit: cover;
 }
-.sbp-book-panel ul strong.sbp-squad-pwr-name {
+:is(html, html:not([data-screen='wide'])) .sbp-book-panel ul strong.sbp-squad-pwr-name {
   margin-top: 0.55em;
   font: 800 1em / 1.15 var(--font-display);
   white-space: normal;
@@ -817,3 +818,51 @@ html[data-screen='portrait'] .sbp-book-sports button {
   font-size: calc(12 * var(--u));
 }
 
+
+/* Profile and settings stay inside the screen. On a phone held sideways the profile uses two columns. */
+.sb-profile-card,
+.sb-settings-card {
+  max-height: calc(100 * var(--vh) - 24px);
+  overflow-y: auto;
+}
+html[data-screen='phone'] .sb-profile-card {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 28px;
+  max-width: 760px;
+  padding: 20px 28px;
+}
+html[data-screen='phone'] .sb-profile-pick {
+  grid-area: 1 / 2 / 4 / 3;
+  margin: 0;
+  padding-right: 28px;
+}
+html[data-screen='phone'] .sb-profile-save {
+  grid-column: 1;
+  align-self: end;
+}
+html[data-screen='phone'] .sb-settings-card {
+  padding: 18px 40px 20px;
+}
+html[data-screen='phone'] .sb-settings-head {
+  margin-bottom: 14px;
+}
+html[data-screen='phone'] .sb-settings-rows {
+  gap: 14px;
+}
+
+.sbp-book-trade ul em {
+  padding-inline: 0.5em;
+  font-size: 0.8em;
+}
+html[data-screen='phone'] .sbp-book-squad ul {
+  gap: calc(8 * var(--u));
+}
+html[data-screen='phone'] .sbp-book-squad ul strong.sbp-squad-pwr-name {
+  margin-top: 0.4em;
+  font-size: 0.86em;
+}
+html[data-screen='phone'] .sbp-book-squad .sbp-squad-pwr-art {
+  aspect-ratio: 1;
+}

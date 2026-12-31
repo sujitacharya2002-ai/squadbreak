@@ -58,7 +58,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     >
       <form
         onSubmit={handleSave}
-        className="relative w-full max-w-[500px] rounded-2xl bg-[#111D47] border border-blue-400/25 px-6 py-7 sm:px-8 sm:py-8 text-white shadow-[0_28px_80px_rgba(2,6,20,0.78)]"
+        className="sb-profile-card relative w-full max-w-[500px] rounded-2xl bg-[#111D47] border border-blue-400/25 px-6 py-6 sm:px-8 text-white shadow-[0_28px_80px_rgba(2,6,20,0.78)]"
       >
         <button
           type="button"
@@ -70,11 +70,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </button>
 
         {/* Selected avatar preview */}
-        <div className="flex flex-col items-center text-center mb-6">
+        <div className="sb-profile-who flex flex-col items-center text-center mb-4">
           <div className="relative mb-3">
             <SportAvatar
               avatarId={avatarDraft}
-              size={92}
+              size={84}
               alt={`${selectedAvatar.label} avatar`}
               className="shadow-[0_14px_32px_rgba(0,0,0,0.45)] transition-transform duration-200"
             />
@@ -88,7 +88,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {/* Display name */}
-        <div className="mb-6">
+        <div className="sb-profile-name mb-4">
           <label
             htmlFor="profile-display-name"
             className="block text-sm font-semibold text-blue-100 mb-2"
@@ -107,7 +107,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {/* Avatar picker */}
-        <div className="mb-7">
+        <div className="sb-profile-pick mb-5">
           <span className="block text-sm font-semibold text-blue-100 mb-2.5">Choose avatar</span>
           <div
             role="radiogroup"
@@ -163,7 +163,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* Save action */}
         <button
           type="submit"
-          className="w-full inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#FFC91F] px-6 py-2.5 font-display text-base font-bold text-[#1A1200] transition-all duration-150 hover:brightness-110 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="sb-profile-save w-full inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#FFC91F] px-6 py-2.5 font-display text-base font-bold text-[#1A1200] transition-all duration-150 hover:brightness-110 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           {saved ? (
             <>

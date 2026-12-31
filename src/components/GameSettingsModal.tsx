@@ -109,7 +109,7 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
         </button>
 
         {/* Header */}
-        <header className="mb-8 flex items-center justify-center gap-3.5">
+        <header className="sb-settings-head mb-8 flex items-center justify-center gap-3.5">
           <Settings className="h-8 w-8 text-white fill-white/15" strokeWidth={2.2} aria-hidden="true" />
           <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-[0.22em] text-white select-none">
             SETTINGS
@@ -117,7 +117,7 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
         </header>
 
         {!helpOpen ? (
-          <div className="flex flex-col gap-6 sm:gap-7">
+          <div className="sb-settings-rows flex flex-col gap-6 sm:gap-7">
             {/* Video quality */}
             <div className="grid grid-cols-[120px_1fr] sm:grid-cols-[156px_1fr] items-center gap-4">
               <span className="text-[15px] sm:text-base font-semibold tracking-wide text-white/95">
@@ -287,7 +287,7 @@ export const GameSettingsModal: React.FC<GameSettingsModalProps> = ({
                   </label>
                   <textarea
                     id="help-message"
-                    rows={4}
+                    rows={3}
                     required
                     maxLength={600}
                     value={messageText}

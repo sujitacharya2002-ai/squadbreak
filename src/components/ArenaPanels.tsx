@@ -113,7 +113,7 @@ export const SquadTag: React.FC<{
   const count = Object.values(squad).filter(isOverseasPlayer).length;
   return (
     <div className={`${className} cric-formation-tag`}>
-      {formationCode}
+      <b>{formationCode}</b>
       {league === CRICKET_LEAGUE_NAMES.IPL && (
         <span data-full={count >= MAX_OVERSEAS_PLAYERS}>
           Overseas {count}/{MAX_OVERSEAS_PLAYERS}

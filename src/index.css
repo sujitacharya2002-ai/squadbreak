@@ -1789,11 +1789,8 @@ html[data-screen='phone'] .sb-mystery-picker-footer {
   position: absolute;
   z-index: 20;
   left: calc(2.25% + 18px);
-  top: calc(2.6% + 10px);
-}
-
-.sb-auction-formation-tag--below-banner {
-  top: calc(2.6% + 48px);
+  /* Beside the goalkeeper: the forwards can fill the whole top line */
+  bottom: calc(2.6% + 10px);
 }
 
 /* ---- Auction Mode has two arenas on one stage ----
@@ -1839,11 +1836,6 @@ html[data-screen] .sb-auction-arena--bid .sb-auction-right--signing {
 /* The pitch is narrower here, so the power cards need less height and the squad gets it */
 .sb-auction-arena--bid .sb-auction-center {
   grid-template-rows: minmax(0, 1fr) clamp(88px, calc(15 * var(--vh)), 128px);
-}
-
-.sb-auction-arena--bid .sb-auction-formation-tag {
-  top: auto;
-  bottom: calc(2.6% + 10px);
 }
 
 /* A player card with its controls beside it, both the same height */
@@ -2140,18 +2132,31 @@ html[data-screen] .sb-auction-arena--bid .sb-auction-right--signing {
   min-height: 0;
 }
 
-.sb-auction-bid-actions--with-hijack {
-  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.8fr) minmax(0, 1.18fr);
-  gap: 7px;
-}
-
 .sb-auction-bid-actions .sb-auction-bid-btn {
   font-size: min(calc(7.6 * var(--cqh)), calc(5.1 * var(--cqw)));
 }
 
-.sb-auction-bid-actions--with-hijack .sb-auction-bid-btn {
-  font-size: min(calc(6.2 * var(--cqh)), calc(3.9 * var(--cqw)));
-  padding-inline: 0.35em;
+/* Hijack gets a row of its own under bid and pass. A note takes the place of both rows. */
+.sb-auction-bid-controls.has-hijack {
+  grid-template-rows: 56fr 64fr 46fr 68fr 56fr;
+  gap: calc(3.2 * var(--cqh));
+}
+
+.sb-auction-bid-controls.has-hijack > .sb-auction-bid-note {
+  grid-row: span 2;
+}
+
+.sb-auction-bid-controls.has-hijack > .sb-auction-bid-note span {
+  white-space: normal;
+  text-align: center;
+}
+
+.sb-auction-bid-controls.has-hijack :is(.sb-auction-bid-min, .sb-auction-bid-input) {
+  font-size: calc(8.6 * var(--cqh));
+}
+
+.sb-auction-bid-controls > .sb-auction-bid-hijack {
+  font-size: min(calc(6.6 * var(--cqh)), calc(4.6 * var(--cqw)));
 }
 
 .sb-auction-bid-hijack {
@@ -2225,6 +2230,68 @@ html[data-screen] .sb-auction-arena--bid .sb-auction-right--signing {
   .sb-hijack-announce {
     animation: none;
   }
+}
+
+/* The two Hijack announcements: the card on the left, the story on the right */
+.sb-hijack-box {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, calc(3 * var(--vw)), 44px);
+  width: min(calc(92 * var(--vw)), 760px);
+  padding: clamp(18px, calc(4.5 * var(--vh)), 36px) clamp(20px, calc(3 * var(--vw)), 44px);
+  overflow: hidden;
+  border: 2px solid rgba(255, 210, 63, 0.85);
+  border-radius: 20px;
+  background: linear-gradient(110deg, #0a2563 0%, #071948 45%, #050b1f 100%);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-family: var(--font-display);
+}
+
+.sb-hijack-box.is-revealed {
+  background: linear-gradient(110deg, #9f1239 0%, #3b0a2a 48%, #050b1f 100%);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), 0 0 60px rgba(244, 63, 94, 0.45);
+}
+
+.sb-hijack-box .sb-hijack-card {
+  width: clamp(130px, calc(36 * var(--vh)), 230px);
+}
+
+.sb-hijack-text {
+  position: relative;
+  display: grid;
+  gap: clamp(6px, calc(1.6 * var(--vh)), 14px);
+}
+
+.sb-hijack-text h2 {
+  font-size: clamp(28px, calc(4.4 * var(--vw)), 54px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.sb-hijack-text p {
+  font-size: clamp(14px, calc(1.6 * var(--vw)), 20px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.sb-hijack-text p b {
+  color: #ffd23f;
+}
+
+.sb-hijack-text .sb-hijack-kicker {
+  color: #ffd23f;
+  font-size: clamp(13px, calc(1.3 * var(--vw)), 17px);
+}
+
+.sb-hijack-text .sb-hijack-small {
+  color: #dbeafe;
+  font-size: clamp(13px, calc(1.25 * var(--vw)), 16px);
+  font-weight: 500;
 }
 
 /* What takes the place of the bid buttons when there is nothing to press */
@@ -3096,6 +3163,20 @@ html[data-screen='phone'] .sb-fulltime {
   font-weight: 900;
 }
 
+/* The name, and in an auction the teammates and coins under it */
+.sb-ft-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.15;
+}
+.sb-ft-seat .sb-ft-who small {
+  color: #bbd3ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .sb-ft-seat strong {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
@@ -3160,6 +3241,7 @@ html[data-screen='phone'] .sb-fulltime {
 
 .sb-ft-standings ol {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   grid-auto-rows: minmax(0, 1fr);
   gap: var(--ft-seat-gap);

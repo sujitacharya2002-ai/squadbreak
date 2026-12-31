@@ -295,12 +295,14 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
                   onClick={() => setInspectedSeat(row.seatIndex)}
                 >
                   <b className={displayRank === 1 ? 'text-[#FACC15]' : ''}>{displayRank}</b>
-                  <span className="truncate">{seatName(row)}</span>
-                  {row.isAuction && (
-                    <small className="text-sky-200/85 tabular-nums whitespace-nowrap">
-                      {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
-                    </small>
-                  )}
+                  <span className="sb-ft-who">
+                    <span className="truncate">{seatName(row)}</span>
+                    {row.isAuction && (
+                      <small>
+                        {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
+                      </small>
+                    )}
+                  </span>
                   {standing && (
                     <small className="text-[#FFD23F]">
                       {standing.wins}/{series!.winsNeeded}W

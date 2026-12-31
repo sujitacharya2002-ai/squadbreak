@@ -154,14 +154,27 @@
   right: 3.4%;
   bottom: auto;
   left: auto;
-  max-width: 10.5%;
-  padding: 3px 4px;
-  border-radius: 4px;
-  font-size: clamp(8.5px, calc(0.68 * var(--vw)), 10px);
-  line-height: 1.1;
+  max-width: 13%;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: clamp(9.5px, calc(0.86 * var(--vw)), 12px);
+  line-height: 1.12;
+  text-align: center;
 }
 .sb-auction-arena--bid .sb-pitch-stage .cric-formation-tag.cric-formation-tag {
-  right: 1.6%;
+  right: 1.4%;
+  max-width: none;
+  padding-inline: 4px;
+  font-size: clamp(8.5px, calc(0.82 * var(--vw)), 11px);
+}
+/* The pitch is narrow while bidding: only the overseas count stays */
+.sb-auction-arena--bid .cric-formation-tag:not(:has(span)),
+.sb-auction-arena--bid .cric-formation-tag b {
+  display: none;
+}
+.sb-auction-arena--bid .cric-formation-tag span {
+  width: min-content;
+  margin: 0;
 }
 .sb-pitch-stage .cric-formation-tag.sb-auction-formation-tag--below-banner {
   top: calc(4.9% + 44px);
