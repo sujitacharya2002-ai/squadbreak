@@ -82,7 +82,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <h2 className="font-display text-xl font-bold text-white truncate max-w-full">
             {nameDraft.trim() || 'Player'}
           </h2>
-          <p className="text-xs font-medium text-blue-200/75 mt-0.5">{selectedAvatar.label}</p>
+          <p className="text-xs font-medium text-blue-200/75 mt-0.5">
+            {selectedAvatar.group === 'men' ? "Men's" : "Women's"} · {selectedAvatar.label}
+          </p>
         </div>
 
         {/* Display name */}
@@ -109,43 +111,52 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <span className="block text-sm font-semibold text-blue-100 mb-2.5">Choose avatar</span>
           <div
             role="radiogroup"
-            aria-label="Choose sport face avatar"
-            className="grid grid-cols-4 gap-2.5"
+            aria-label="Choose cartoon sport avatar"
+            className="space-y-3"
           >
-            {SPORT_AVATARS.map((avatar) => {
-              const selected = avatar.id === avatarDraft;
-              return (
-                <button
-                  key={avatar.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={`${avatar.group === 'men' ? "Men's" : "Women's"} ${avatar.label}`}
-                  onClick={() => {
-                    setAvatarDraft(avatar.id);
-                    playCardPlace(settings.soundEnabled);
-                  }}
-                  className={`relative flex flex-col items-center gap-1.5 rounded-xl p-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
-                    selected
-                      ? 'bg-white/15 ring-2 ring-[#FFD23F] scale-[1.03]'
-                      : 'bg-[#0A163D]/70 hover:bg-white/10'
-                  }`}
-                >
-                  <SportAvatar avatarId={avatar.id} size={58} />
-                  <span className="text-[11px] font-semibold text-blue-100 whitespace-nowrap">
-                    {avatar.label}
-                  </span>
-                  {selected && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute right-1.5 top-1.5 inline-flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFD23F] text-[#1A1200] shadow"
-                    >
-                      <Check className="h-3 w-3" strokeWidth={3.5} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {(['men', 'women'] as const).map((group) => (
+              <div key={group}>
+                <span className="block text-xs font-medium text-blue-200/70 mb-1.5">
+                  {group === 'men' ? 'Men' : 'Women'}
+                </span>
+                <div className="grid grid-cols-4 gap-2">
+                  {SPORT_AVATARS.filter((avatar) => avatar.group === group).map((avatar) => {
+                    const selected = avatar.id === avatarDraft;
+                    return (
+                      <button
+                        key={avatar.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={`${avatar.group === 'men' ? "Men's" : "Women's"} ${avatar.label}`}
+                        onClick={() => {
+                          setAvatarDraft(avatar.id);
+                          playCardPlace(settings.soundEnabled);
+                        }}
+                        className={`relative flex flex-col items-center gap-1.5 rounded-xl p-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
+                          selected
+                            ? 'bg-white/15 ring-2 ring-[#FFD23F] scale-[1.03]'
+                            : 'bg-[#0A163D]/70 hover:bg-white/10'
+                        }`}
+                      >
+                        <SportAvatar avatarId={avatar.id} size="clamp(48px, 11vw, 62px)" />
+                        <span className="text-[11px] font-semibold text-blue-100 whitespace-nowrap">
+                          {avatar.label}
+                        </span>
+                        {selected && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-1.5 top-1.5 inline-flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFD23F] text-[#1A1200] shadow"
+                          >
+                            <Check className="h-3 w-3" strokeWidth={3.5} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

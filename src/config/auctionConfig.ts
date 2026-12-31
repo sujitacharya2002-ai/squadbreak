@@ -1,5 +1,5 @@
 import type { PlayerCard } from '../data/gddData.ts';
-import { getCardRarityKey, type CardRarityKey } from '../data/playerMetadata.ts';
+import { getCardRarityKey, isLegendCard, type CardRarityKey } from '../data/playerMetadata.ts';
 import { AUCTION_RULES } from './rulesConfig.ts';
 
 export type AuctionRarityPriceMap = Record<CardRarityKey, number>;
@@ -21,6 +21,9 @@ export const AUCTION_MIN_NOMINATIONS_PER_PLAYER = 1;
 export const AUCTION_MAX_NOMINATIONS_PER_PLAYER = 20;
 export const AUCTION_TRANSFER_ROULETTE_COST = 200;
 export const AUCTION_TRANSFER_ROULETTE_OPTIONS = 3;
+export const AUCTION_HIJACK_SURCHARGE = 200;
+export const AUCTION_HIJACK_ANNOUNCE_MS = 1800;
+export const AUCTION_HIJACK_REVEAL_MS = 3200;
 
 export const AUCTION_BIDDABLE_RARITIES: readonly CardRarityKey[] = [
   'BRONZE',
@@ -113,6 +116,19 @@ export function getPlayerMinDiscardPrice(
 export function getPlayerDirectPurchasePrice(card: PlayerCard): number | null {
   const rarity = getCardRarityKey(card);
   return AUCTION_DIRECT_PURCHASE_PRICES[rarity] ?? null;
+}
+
+/** Fixed Hijack price = base market price + 200 coins (Bronze 225, Silver 250, Gold 300, Elite 400). Legends return null. */
+export function getPlayerHijackPrice(
+  card: PlayerCard,
+  config: AuctionModeConfig = AUCTION_DEFAULT_CONFIG
+): number | null {
+  if (isLegendCard(card)) return null;
+  const rarity = getCardRarityKey(card);
+  if (rarity === 'LEGEND') return null;
+  const basePrice = config.rarityPrices[rarity] ?? AUCTION_DEFAULT_RARITY_PRICES[rarity];
+  if (!Number.isFinite(basePrice) || basePrice <= 0) return null;
+  return basePrice + AUCTION_HIJACK_SURCHARGE;
 }
 
 export function getRarityDisplayLabel(rarity: CardRarityKey): string {

@@ -127,7 +127,7 @@ export interface AuctionPurchaseRecord {
 }
 
 export type AuctionLotSource = 'RANDOM_DECK' | 'OPEN_DISCARD';
-export type AuctionLotPhase = 'BIDDING' | 'ASSIGN_SLOT';
+export type AuctionLotPhase = 'BIDDING' | 'ASSIGN_SLOT' | 'HIJACK_ANNOUNCE' | 'HIJACK_REVEAL';
 
 export interface AuctionBidEntry {
   seatIndex: number;
@@ -159,8 +159,32 @@ export interface AuctionActiveLot {
   bidTurnDurationSec: number;
   bidHistory: AuctionBidEntry[];
   winnerSeatIndex: number | null;
+  hijackReveal?: AuctionHijackRevealState | null;
   openedAt: number;
   lastBidAt: number;
+}
+
+export interface AuctionHijackRevealState {
+  stage: 'ANNOUNCING' | 'REVEALED';
+  originalWinnerSeat: number | null;
+  originalWinnerName: string | null;
+  originalBid: number;
+  hijackerSeat: number | null;
+  hijackerName: string | null;
+  hijackPrice: number | null;
+  displacedPlayerName: string | null;
+  startedAt: number;
+  stageEndsAt: number;
+}
+
+export interface AuctionHijackSnapshotState {
+  myUsed: boolean;
+  myPendingForCurrentLot: boolean;
+  myPendingPrice: number | null;
+  currentLotPrice: number | null;
+  canActivate: boolean;
+  disabledReason: string | null;
+  reservedCoins: number;
 }
 
 export interface AuctionTransferRouletteSession {
@@ -203,6 +227,7 @@ export interface AuctionMatchSnapshotState {
   ownedAthleteIdsCount: number;
   lockedSeats?: number[];
   transferRoulette?: AuctionTransferRouletteSnapshotState | null;
+  hijack?: AuctionHijackSnapshotState | null;
 }
 
 export type SoccerTelemetryEventType =
@@ -236,6 +261,7 @@ export type SoccerTelemetryEventType =
   | 'AUCTION_PASS_BID'
   | 'AUCTION_BID_TIMEOUT'
   | 'AUCTION_WIN_LOT'
+  | 'AUCTION_HIJACK_REVEALED'
   | 'AUCTION_LOT_UNSOLD'
   | 'AUCTION_LOCK_SQUAD'
   | 'AUCTION_SET_FORMATION'
@@ -688,6 +714,7 @@ export type ClientWsMessage =
   | { type: 'AUCTION_DIRECT_PURCHASE'; athleteId: string }
   | { type: 'AUCTION_PLACE_BID'; amount: number }
   | { type: 'AUCTION_PASS_BID' }
+  | { type: 'AUCTION_HIJACK' }
   | { type: 'AUCTION_LOCK_SQUAD' }
   | { type: 'AUCTION_ASSIGN_WON_CARD'; slotKey: string }
   | { type: 'AUCTION_BUY_MARKET'; athleteId: string; slotKey: string }

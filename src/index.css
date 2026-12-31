@@ -2140,8 +2140,91 @@ html[data-screen] .sb-auction-arena--bid .sb-auction-right--signing {
   min-height: 0;
 }
 
+.sb-auction-bid-actions--with-hijack {
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.8fr) minmax(0, 1.18fr);
+  gap: 7px;
+}
+
 .sb-auction-bid-actions .sb-auction-bid-btn {
   font-size: min(calc(7.6 * var(--cqh)), calc(5.1 * var(--cqw)));
+}
+
+.sb-auction-bid-actions--with-hijack .sb-auction-bid-btn {
+  font-size: min(calc(6.2 * var(--cqh)), calc(3.9 * var(--cqw)));
+  padding-inline: 0.35em;
+}
+
+.sb-auction-bid-hijack {
+  border-color: #fda4af;
+  background: linear-gradient(135deg, #e11d48 0%, #9f1239 55%, #4c0519 100%);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.4);
+  color: #fef3c7;
+}
+
+.sb-auction-bid-hijack:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+@keyframes sb-hijack-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.65) rotate(-3deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.95) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes sb-hijack-flash {
+  0% {
+    opacity: 0.85;
+    background: radial-gradient(circle at 50% 45%, rgba(255, 210, 63, 0.72), rgba(225, 29, 72, 0.42) 45%, transparent 72%);
+  }
+  100% {
+    opacity: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(255, 210, 63, 0), rgba(225, 29, 72, 0) 70%);
+  }
+}
+
+@keyframes sb-hijack-card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sb-hijack-slam {
+  animation: sb-hijack-slam 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-hijack-flash {
+  animation: sb-hijack-flash 650ms ease-out both;
+}
+
+.sb-hijack-card {
+  animation: sb-hijack-card-pop 460ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sb-hijack-announce {
+  animation: sb-hijack-card-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-hijack-slam,
+  .sb-hijack-flash,
+  .sb-hijack-card,
+  .sb-hijack-announce {
+    animation: none;
+  }
 }
 
 /* What takes the place of the bid buttons when there is nothing to press */

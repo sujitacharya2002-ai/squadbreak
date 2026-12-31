@@ -62,11 +62,14 @@ import {
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
+  AUCTION_HIJACK_ANNOUNCE_MS,
+  AUCTION_HIJACK_REVEAL_MS,
   AUCTION_TRANSFER_ROULETTE_COST,
   AUCTION_TRANSFER_ROULETTE_OPTIONS,
   assignAuctionRanks,
   compareAuctionRankings,
   getPlayerDirectPurchasePrice,
+  getPlayerHijackPrice,
   getPlayerMarketPrice,
   getPlayerMinDiscardPrice,
   mergeAuctionConfig,
@@ -101,6 +104,7 @@ import type {
 import type {
   AuctionActiveLot,
   AuctionDiscardListing,
+  AuctionHijackSnapshotState,
   AuctionMarketListing,
   AuctionPurchaseRecord,
   AuctionTransferRouletteSession,
@@ -429,6 +433,14 @@ interface InternalSoccerSeatMatch {
   directPurchaseUsed?: boolean;
   transferRouletteUsed?: boolean;
   transferRouletteSession?: AuctionTransferRouletteSession | null;
+  hijackUsed?: boolean;
+}
+
+interface InternalPendingHijack {
+  seatIndex: number;
+  price: number;
+  activatedAt: number;
+  order: number;
 }
 
 interface InternalAuctionMatchData {
@@ -450,6 +462,10 @@ interface InternalAuctionMatchData {
   purchaseHistory: AuctionPurchaseRecord[];
   lockedSeats: number[];
   nominationsUsedBySeat?: Record<number, number>;
+  /** Server-only confidential hijack queue keyed by lotId — never serialized into public snapshots. */
+  secretHijacks?: Record<string, InternalPendingHijack[]>;
+  /** Monotonic activation order counter for strict first-activation priority. */
+  hijackSeq?: number;
 }
 
 interface InternalHotRushEvent {
@@ -742,6 +758,9 @@ export class MultiplayerRoomManager {
               }
               if (typeof sm.transferRouletteUsed !== 'boolean') {
                 sm.transferRouletteUsed = false;
+              }
+              if (typeof sm.hijackUsed !== 'boolean') {
+                sm.hijackUsed = false;
               }
               if (
                 !sm.transferRouletteSession ||
@@ -1846,6 +1865,7 @@ export class MultiplayerRoomManager {
             directPurchaseUsed: false,
             transferRouletteUsed: false,
             transferRouletteSession: null,
+            hijackUsed: false,
           };
         });
 
@@ -3963,6 +3983,29 @@ export class MultiplayerRoomManager {
 
     const auc = room.match.auctionData;
     const lot = auc?.activeLot;
+    if (auc && lot && (lot.phase === 'HIJACK_ANNOUNCE' || lot.phase === 'HIJACK_REVEAL') && lot.hijackReveal) {
+      const expectedLotId = lot.lotId;
+      const expectedStage = lot.hijackReveal.stage;
+      const delayMs = Math.max(50, lot.hijackReveal.stageEndsAt - Date.now());
+      room.turnTimer = setTimeout(() => {
+        room.turnTimer = null;
+        if (room.status !== 'PLAYING' || !room.match || room.match.kind !== 'soccer') return;
+        const curAuc = room.match.auctionData;
+        const curLot = curAuc?.activeLot;
+        if (!curAuc || !curLot || curLot.lotId !== expectedLotId || !curLot.hijackReveal) return;
+        if (curLot.hijackReveal.stage !== expectedStage) return;
+        if (expectedStage === 'ANNOUNCING') {
+          this.revealHijackAndApplyTransfer(room, room.match, curAuc, curLot);
+        } else {
+          this.finishHijackReveal(room, room.match, curAuc, curLot);
+        }
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+        this.scheduleBotIfNeeded(room);
+        this.scheduleTurnTimerIfNeeded(room);
+      }, delayMs);
+      return;
+    }
     if (auc && this.scheduleAbsentAuctionManager(room, room.match, auc)) return;
     if (!auc || !lot || lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) {
       // Standard & Mystery Mode turn timers remain disabled.
@@ -4015,8 +4058,14 @@ export class MultiplayerRoomManager {
     auc: InternalAuctionMatchData
   ): boolean {
     const lot = auc.activeLot;
-    // The bid clock already passes for someone who is away
-    if (lot?.phase === 'BIDDING') return false;
+    // The bid clock already passes for someone who is away; hijack reveal runs on its own timer
+    if (
+      lot?.phase === 'BIDDING' ||
+      lot?.phase === 'HIJACK_ANNOUNCE' ||
+      lot?.phase === 'HIJACK_REVEAL'
+    ) {
+      return false;
+    }
     const seatIndex = lot ? lot.winnerSeatIndex : auc.nominatorSeatIndex;
     const people = room.seats.filter((s) => !s.isBot);
     const absent = people.find((s) => s.seatIndex === seatIndex && !s.connected);
@@ -4134,6 +4183,346 @@ export class MultiplayerRoomManager {
     return false;
   }
 
+  private getSeatReservedHijackCoins(
+    auc: InternalAuctionMatchData,
+    seatIndex: number
+  ): number {
+    const lot = auc.activeLot;
+    if (!lot || !auc.secretHijacks) return 0;
+    if (lot.phase !== 'BIDDING' && lot.phase !== 'HIJACK_ANNOUNCE') return 0;
+    const entry = (auc.secretHijacks[lot.lotId] ?? []).find((h) => h.seatIndex === seatIndex);
+    return entry ? entry.price : 0;
+  }
+
+  private isCardOwnedInAuction(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    athleteId: string
+  ): boolean {
+    if (athleteId in auc.ownershipByAthleteId) return true;
+    for (const s of room.seats) {
+      const seatSm = match.seatMatches[s.seatIndex];
+      if (!seatSm) continue;
+      if (Object.values(seatSm.pitchSlots).some((c) => c?.athleteId === athleteId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private getSeatHijackDisabledReason(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    seatIndex: number
+  ): { price: number | null; reason: string | null; pendingEntry: InternalPendingHijack | null } {
+    const sm = match.seatMatches[seatIndex];
+    const lot = auc.activeLot;
+    if (!sm) return { price: null, reason: 'Invalid player seat.', pendingEntry: null };
+    const pendingEntry =
+      lot && auc.secretHijacks
+        ? (auc.secretHijacks[lot.lotId] ?? []).find((h) => h.seatIndex === seatIndex) ?? null
+        : null;
+    if (sm.hijackUsed) {
+      return { price: null, reason: 'You already used your Hijack this match.', pendingEntry };
+    }
+    if (room.status !== 'PLAYING' || !lot || lot.phase !== 'BIDDING') {
+      return { price: null, reason: 'Hijack is only available during live bidding.', pendingEntry };
+    }
+    if (pendingEntry) {
+      return {
+        price: pendingEntry.price,
+        reason: 'Hijack armed confidentially for this player.',
+        pendingEntry,
+      };
+    }
+    if (auc.lockedSeats.includes(seatIndex)) {
+      return { price: null, reason: 'Your squad is already locked.', pendingEntry: null };
+    }
+    if (lot.excludedSeatIndex === seatIndex) {
+      return {
+        price: null,
+        reason: 'You cannot Hijack a player you threw into Open Discard.',
+        pendingEntry: null,
+      };
+    }
+    if (!lot.eligibleSeatIndices.includes(seatIndex)) {
+      return { price: null, reason: 'You are not eligible for this lot.', pendingEntry: null };
+    }
+    if (lot.passedSeatIndices.includes(seatIndex)) {
+      return { price: null, reason: 'You already passed on this player.', pendingEntry: null };
+    }
+    if (lot.highestBidderSeat === seatIndex) {
+      return { price: null, reason: 'You already hold the highest bid.', pendingEntry: null };
+    }
+    const price = getPlayerHijackPrice(lot.player, auc.config);
+    if (price === null) {
+      return { price: null, reason: 'Legends are not eligible for Hijack.', pendingEntry: null };
+    }
+    if (this.isCardOwnedInAuction(room, match, auc, lot.player.athleteId)) {
+      return { price, reason: 'This player is already owned by a manager.', pendingEntry: null };
+    }
+    if (!hasPlaceForPlayer(sm.pitchSlots, lot.player)) {
+      return { price, reason: OVERSEAS_LIMIT_MESSAGE, pendingEntry: null };
+    }
+    const myCoins = sm.coins ?? 0;
+    if (myCoins < price) {
+      return {
+        price,
+        reason: `Insufficient coins (${myCoins}C available, ${price}C required for Hijack).`,
+        pendingEntry: null,
+      };
+    }
+    return { price, reason: null, pendingEntry: null };
+  }
+
+  private getValidPendingHijacks(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    lot: AuctionActiveLot
+  ): InternalPendingHijack[] {
+    const list = auc.secretHijacks?.[lot.lotId];
+    if (!list || list.length === 0) return [];
+    if (getPlayerHijackPrice(lot.player, auc.config) === null) return [];
+    if (this.isCardOwnedInAuction(room, match, auc, lot.player.athleteId)) return [];
+    return [...list]
+      .sort((a, b) => a.order - b.order)
+      .filter((entry) => {
+        const hSm = match.seatMatches[entry.seatIndex];
+        if (!hSm || hSm.hijackUsed) return false;
+        if (auc.lockedSeats.includes(entry.seatIndex)) return false;
+        if ((hSm.coins ?? 0) < entry.price) return false;
+        return hasPlaceForPlayer(hSm.pitchSlots, lot.player);
+      });
+  }
+
+  private startHijackAnnouncement(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    lot: AuctionActiveLot
+  ) {
+    const now = Date.now();
+    lot.phase = 'HIJACK_ANNOUNCE';
+    lot.activeBidderSeatIndex = null;
+    lot.hijackReveal = {
+      stage: 'ANNOUNCING',
+      originalWinnerSeat: lot.highestBidderSeat,
+      originalWinnerName: lot.highestBidderName,
+      originalBid: lot.currentBid,
+      hijackerSeat: null,
+      hijackerName: null,
+      hijackPrice: null,
+      displacedPlayerName: null,
+      startedAt: now,
+      stageEndsAt: now + AUCTION_HIJACK_ANNOUNCE_MS,
+    };
+    if (lot.highestBidderSeat !== null) {
+      match.logs.unshift(
+        `SOLD! ${lot.highestBidderName ?? 'Manager'} won ${lot.player.name} for ${lot.currentBid}C!`
+      );
+    } else {
+      match.logs.unshift(`NO BIDS: ${lot.player.name} passed by all managers.`);
+    }
+    match.logs = match.logs.slice(0, 14);
+  }
+
+  private chooseBestHijackSlot(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    seatIndex: number,
+    player: PlayerCard
+  ): string | null {
+    const sm = match.seatMatches[seatIndex];
+    if (!sm) return null;
+    const candidate = chooseAuctionBotSlotForWonCard({
+      player,
+      botFormation: resolveFormation(sm.formationId),
+      botPitchSlots: sm.pitchSlots,
+      botPowerState: this.ensureSeatPowerState(sm),
+      mode: getSoccerModeDef(match.ruleIds, match.league),
+      league: match.league,
+      specialCard: match.specialCard,
+    });
+    if (
+      candidate &&
+      candidate in sm.pitchSlots &&
+      extractSlotPositionFromKey(candidate) === player.position &&
+      fitsOverseasLimit(Object.values(sm.pitchSlots), sm.pitchSlots[candidate], player)
+    ) {
+      return candidate;
+    }
+    return (
+      Object.keys(sm.pitchSlots).find(
+        (k) =>
+          extractSlotPositionFromKey(k) === player.position &&
+          fitsOverseasLimit(Object.values(sm.pitchSlots), sm.pitchSlots[k], player)
+      ) ?? null
+    );
+  }
+
+  private revealHijackAndApplyTransfer(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    lot: AuctionActiveLot
+  ) {
+    const valid = this.getValidPendingHijacks(room, match, auc, lot);
+    const chosen = valid.find(
+      (entry) => this.chooseBestHijackSlot(room, match, entry.seatIndex, lot.player) !== null
+    );
+
+    if (!chosen) {
+      // Defensive fallback if no pending hijacker can legally complete the transfer
+      if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
+      lot.hijackReveal = null;
+      if (lot.highestBidderSeat !== null) {
+        const winSm = match.seatMatches[lot.highestBidderSeat];
+        const winSeat = room.seats.find((s) => s.seatIndex === lot.highestBidderSeat);
+        if (winSm) {
+          winSm.coins = Math.max(0, (winSm.coins ?? 0) - lot.currentBid);
+          lot.winnerSeatIndex = lot.highestBidderSeat;
+          lot.phase = 'ASSIGN_SLOT';
+          if (winSeat?.isBot) {
+            const botSlot = this.chooseBestHijackSlot(
+              room,
+              match,
+              lot.highestBidderSeat,
+              lot.player
+            );
+            const err = botSlot
+              ? this.completeWonAuctionSlotAssignment(
+                  room,
+                  match,
+                  lot.highestBidderSeat,
+                  botSlot
+                )
+              : 'No slot';
+            if (err) {
+              auc.activeLot = null;
+              this.openNextAuctionLot(room, match, true);
+            }
+          }
+          return;
+        }
+      }
+      if (lot.source === 'OPEN_DISCARD') {
+        this.addToSharedOpenDiscard(auc, {
+          player: lot.player,
+          minPrice: getPlayerMinDiscardPrice(lot.player, auc.config),
+          discardedBySeat: lot.excludedSeatIndex ?? 0,
+          discardedAt: Date.now(),
+        });
+      } else {
+        this.retireAuctionCard(auc, lot.player);
+      }
+      auc.activeLot = null;
+      this.openNextAuctionLot(room, match, true);
+      return;
+    }
+
+    const hijackerSeat = chosen.seatIndex;
+    const hijackerSm = match.seatMatches[hijackerSeat];
+    const hijackerName =
+      room.seats.find((s) => s.seatIndex === hijackerSeat)?.displayName ?? 'Manager';
+    const slotKey = this.chooseBestHijackSlot(room, match, hijackerSeat, lot.player)!;
+    const incoming = lot.player;
+    const displaced = hijackerSm.pitchSlots[slotKey];
+
+    // Atomic transfer: deduct fixed Hijack price from hijacker only; original highest bidder keeps all coins!
+    hijackerSm.coins = Math.max(0, (hijackerSm.coins ?? 0) - chosen.price);
+    hijackerSm.hijackUsed = true;
+    hijackerSm.pitchSlots[slotKey] = incoming;
+    auc.ownershipByAthleteId[incoming.athleteId] = hijackerSeat;
+
+    if (displaced) {
+      delete auc.ownershipByAthleteId[displaced.athleteId];
+      for (const pos of POSITIONS) {
+        auc.auctionDecks[pos] = auc.auctionDecks[pos].filter(
+          (c) => c.athleteId !== displaced.athleteId
+        );
+      }
+      if (!isLegendCard(displaced)) {
+        if (!auc.pendingDiscardBidQueue) auc.pendingDiscardBidQueue = [];
+        auc.pendingDiscardBidQueue.push({
+          player: displaced,
+          minPrice: getPlayerMinDiscardPrice(displaced, auc.config),
+          discardedBySeat: hijackerSeat,
+          discardedAt: Date.now(),
+        });
+      }
+    }
+
+    auc.purchaseHistory.unshift({
+      id: `hijack-${Date.now()}-${hijackerSeat}`,
+      seatIndex: hijackerSeat,
+      buyerName: hijackerName,
+      source: lot.source === 'OPEN_DISCARD' ? 'DISCARD' : 'MARKET',
+      incoming,
+      outgoing: displaced ?? null,
+      price: chosen.price,
+      timestamp: Date.now(),
+    });
+    auc.purchaseHistory = auc.purchaseHistory.slice(0, 30);
+
+    // Clear all pending hijacks for this lot — runner-up hijackers automatically retain their Hijack & coins!
+    if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
+
+    const originalWinnerSeat = lot.hijackReveal?.originalWinnerSeat ?? lot.highestBidderSeat;
+    const originalWinnerName = lot.hijackReveal?.originalWinnerName ?? lot.highestBidderName;
+    const originalBid = lot.hijackReveal?.originalBid ?? lot.currentBid;
+    const now = Date.now();
+
+    lot.winnerSeatIndex = hijackerSeat;
+    lot.currentBid = chosen.price;
+    lot.phase = 'HIJACK_REVEAL';
+    lot.hijackReveal = {
+      stage: 'REVEALED',
+      originalWinnerSeat,
+      originalWinnerName,
+      originalBid,
+      hijackerSeat,
+      hijackerName,
+      hijackPrice: chosen.price,
+      displacedPlayerName: displaced?.name ?? null,
+      startedAt: now,
+      stageEndsAt: now + AUCTION_HIJACK_REVEAL_MS,
+    };
+
+    this.recordSoccerTelemetry(room, match, hijackerSeat, 'AUCTION_HIJACK_REVEALED', {
+      lotId: lot.lotId,
+      source: lot.source,
+      athleteId: incoming.athleteId,
+      hijackPrice: chosen.price,
+      originalWinnerSeat,
+      originalBid,
+      remainingCoins: hijackerSm.coins,
+    });
+
+    match.logs.unshift(
+      `TRANSFER HIJACKED! ${hijackerName} hijacked ${incoming.name} for ${chosen.price}C!`
+    );
+    match.logs = match.logs.slice(0, 14);
+  }
+
+  private finishHijackReveal(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    auc: InternalAuctionMatchData,
+    lot: AuctionActiveLot
+  ) {
+    const hijackerSeat = lot.hijackReveal?.hijackerSeat ?? lot.winnerSeatIndex;
+    if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
+    auc.activeLot = null;
+    match.turnNumber += 1;
+    if (hijackerSeat !== null && hijackerSeat !== undefined) {
+      this.lockAuctionSquadIfBroke(room, match, hijackerSeat, false);
+    }
+    this.openNextAuctionLot(room, match, true);
+  }
+
   private getSeatAvailableCoinsForRoulette(
     auc: InternalAuctionMatchData,
     sm: InternalSoccerSeatMatch,
@@ -4145,7 +4534,8 @@ export class MultiplayerRoomManager {
       auc.activeLot.highestBidderSeat === seatIndex
         ? auc.activeLot.currentBid
         : 0;
-    return Math.max(0, (sm.coins ?? 0) - reservedForLeadingBid);
+    const reservedForHijack = this.getSeatReservedHijackCoins(auc, seatIndex);
+    return Math.max(0, (sm.coins ?? 0) - reservedForLeadingBid - reservedForHijack);
   }
 
   private getAvailableTransferRoulettePool(
@@ -4988,11 +5378,21 @@ export class MultiplayerRoomManager {
       contenders.length <= 1 &&
       (contenders.length === 0 || contenders[0] === lot.highestBidderSeat)
     ) {
+      if (this.getValidPendingHijacks(room, match, auc, lot).length > 0) {
+        this.startHijackAnnouncement(room, match, auc, lot);
+        return;
+      }
+      if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
       awardLotToWinner(lot.highestBidderSeat);
       return;
     }
 
     if (lot.highestBidderSeat === null && contenders.length === 0) {
+      if (this.getValidPendingHijacks(room, match, auc, lot).length > 0) {
+        this.startHijackAnnouncement(room, match, auc, lot);
+        return;
+      }
+      if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
       markLotUnsold();
       return;
     }
@@ -5001,6 +5401,11 @@ export class MultiplayerRoomManager {
     const pivot = lastActorSeatIndex ?? lot.activeBidderSeatIndex ?? auc.nominatorSeatIndex;
     const nextBidder = this.findNextClockwiseAuctionBidder(room, lot, pivot);
     if (nextBidder === null) {
+      if (this.getValidPendingHijacks(room, match, auc, lot).length > 0) {
+        this.startHijackAnnouncement(room, match, auc, lot);
+        return;
+      }
+      if (auc.secretHijacks) delete auc.secretHijacks[lot.lotId];
       // Never leave a BIDDING lot stranded with activeBidderSeatIndex === null
       if (lot.highestBidderSeat !== null) {
         awardLotToWinner(lot.highestBidderSeat);
@@ -6139,6 +6544,52 @@ export class MultiplayerRoomManager {
         return null;
       }
 
+      if (msg.type === 'AUCTION_HIJACK') {
+        const lot = auc.activeLot;
+        if (!lot || lot.phase !== 'BIDDING') {
+          return 'No active auction lot is open for Hijack.';
+        }
+        const check = this.getSeatHijackDisabledReason(room, match, auc, seatIndex);
+        if (check.reason || check.price === null) {
+          return check.reason ?? 'Hijack is not available for this player.';
+        }
+        if (!auc.secretHijacks) auc.secretHijacks = {};
+        if (!auc.secretHijacks[lot.lotId]) auc.secretHijacks[lot.lotId] = [];
+        auc.hijackSeq = (auc.hijackSeq ?? 0) + 1;
+        auc.secretHijacks[lot.lotId].push({
+          seatIndex,
+          price: check.price,
+          activatedAt: Date.now(),
+          order: auc.hijackSeq,
+        });
+
+        // Appear identically as Passed to every opponent — zero leaks in logs, telemetry count, or activeLot!
+        if (!lot.passedSeatIndices.includes(seatIndex)) {
+          lot.passedSeatIndices.push(seatIndex);
+        }
+        this.recordSoccerTelemetry(room, match, seatIndex, 'AUCTION_PASS_BID', {
+          lotId: lot.lotId,
+          athleteId: lot.player.athleteId,
+        });
+        match.logs.unshift(`${actorName} passed on ${lot.player.name}.`);
+        match.logs = match.logs.slice(0, 14);
+
+        const contenders = lot.eligibleSeatIndices.filter(
+          (idx) => !lot.passedSeatIndices.includes(idx)
+        );
+        const shouldSettle =
+          lot.activeBidderSeatIndex === seatIndex ||
+          contenders.length === 0 ||
+          (lot.highestBidderSeat !== null &&
+            contenders.length === 1 &&
+            contenders[0] === lot.highestBidderSeat);
+
+        if (shouldSettle) {
+          this.resolveActiveAuctionLotIfReady(room, match, seatIndex);
+        }
+        return null;
+      }
+
       if (msg.type === 'AUCTION_BUY_MARKET' || msg.type === 'AUCTION_BUY_DISCARD') {
         return 'Direct purchases are disabled in Auction Mode — bring up a player to start live bidding.';
       }
@@ -6174,6 +6625,9 @@ export class MultiplayerRoomManager {
       if (msg.type === 'AUCTION_LOCK_SQUAD') {
         const lot = auc.activeLot;
         if (sm.transferRouletteSession) return 'Choose one of your Roulette players first.';
+        if (this.getSeatReservedHijackCoins(auc, seatIndex) > 0) {
+          return 'Wait for the current bidding round to finish before locking your squad.';
+        }
         if (lot?.phase === 'ASSIGN_SLOT' && lot.winnerSeatIndex === seatIndex) return 'Place your new player first.';
         if (lot?.phase === 'BIDDING' && lot.highestBidderSeat === seatIndex) {
           return 'You lead the bidding. Lock after this player.';
@@ -7764,6 +8218,7 @@ export class MultiplayerRoomManager {
         return;
       }
 
+      if (lot.phase === 'HIJACK_ANNOUNCE' || lot.phase === 'HIJACK_REVEAL') return;
       if (lot.phase !== 'BIDDING' || lot.activeBidderSeatIndex === null) return;
 
       // Turn-by-turn bidding: only act if the current activeBidderSeatIndex is a Bot
@@ -8751,6 +9206,36 @@ export class MultiplayerRoomManager {
                     poolTooSmall,
                     activeSession,
                   } satisfies AuctionTransferRouletteSnapshotState;
+                })(),
+                hijack: (() => {
+                  const myUsed = Boolean(mySm.hijackUsed);
+                  const check = this.getSeatHijackDisabledReason(
+                    room,
+                    m,
+                    m.auctionData!,
+                    resolvedSeatIndex
+                  );
+                  const lot = m.auctionData!.activeLot;
+                  const currentLotPrice =
+                    lot &&
+                    lot.phase === 'BIDDING' &&
+                    !this.isCardOwnedInAuction(room, m, m.auctionData!, lot.player.athleteId)
+                      ? getPlayerHijackPrice(lot.player, m.auctionData!.config)
+                      : null;
+                  const myPendingForCurrentLot = Boolean(check.pendingEntry);
+                  const reservedCoins = this.getSeatReservedHijackCoins(
+                    m.auctionData!,
+                    resolvedSeatIndex
+                  );
+                  return {
+                    myUsed,
+                    myPendingForCurrentLot,
+                    myPendingPrice: check.pendingEntry?.price ?? null,
+                    currentLotPrice,
+                    canActivate: !isEnded && !myUsed && !myPendingForCurrentLot && !check.reason && check.price !== null,
+                    disabledReason: check.reason,
+                    reservedCoins,
+                  } satisfies AuctionHijackSnapshotState;
                 })(),
               }
             : null,
