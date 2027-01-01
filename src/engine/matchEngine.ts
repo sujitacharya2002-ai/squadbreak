@@ -171,7 +171,7 @@ export function scoreSinglePlayerSquad(params: {
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
   const baseSquadPoints = metrics.baseSquadPoints;
   const teammateBonusPoints =
-    isBalancedMode || (isMysteryMode && mysteryRevealed) || isAuctionMode || isTriviaMode
+    isBalancedMode || isAuctionMode || isTriviaMode
       ? metrics.teammateBonusPoints
       : 0;
   const limits = getEffectiveModeLimits(mode);
@@ -221,13 +221,9 @@ export function scoreSinglePlayerSquad(params: {
     rawMatchTotal >= koThreshold &&
     objectiveEval.koObjectivesPassed;
 
-  // Final Whistle: disabled in Auction Mode; in Mystery Mode unlocks with 3+ Hot Teammates & fulfilled Mysteryman demand
-  const canCallFinalWhistle = isAuctionMode
+  // Final Whistle: disabled in Auction and Quest Mode (Quest ends via the Final Response Round)
+  const canCallFinalWhistle = isAuctionMode || isMysteryMode
     ? false
-    : isMysteryMode
-    ? metrics.isLegalXI &&
-      metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle &&
-      Boolean(mysteryFinalObjectivePassed)
     : hasMysteryObjectiveGate
     ? squadVictoryEligible
     : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
@@ -253,19 +249,12 @@ export function scoreSinglePlayerSquad(params: {
       totalMatchPoints = rawMatchTotal;
     }
   } else if (isMysteryMode) {
-    // Mysteryman Mode: pure Total Squad Score (Active XI + active power card bonuses) + 20P Final Whistle caller bonus.
-    callerBonusPoints =
-      isShowdownEnded &&
-      isCaller &&
-      (finishType === 'FINAL_WHISTLE' ||
-        finishType === 'KO_100' ||
-        finishType === 'SQUAD_VICTORY')
-        ? MODE_SCORING_RULES.MYSTERY.callerBonus
-        : 0;
+    // Quest Mode: pure XI card points + active power card bonuses. No KO, Final Whistle bonus, or penalties.
+    callerBonusPoints = 0;
     defeatPenaltyPoints = 0;
     incompleteObjectivesPenaltyPoints = 0;
     modePenaltyPoints = 0;
-    totalMatchPoints = rawMatchTotal + callerBonusPoints;
+    totalMatchPoints = rawMatchTotal;
   } else if (isBalancedMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED

@@ -120,10 +120,10 @@ import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
 import {
-  MysterymanApprovesOverlay,
-  MysterymanPanel,
-  MysterymanRevealOverlay,
-} from './MysterymanPanel';
+  QuestEventToast,
+  QuestObjectivePanel,
+  QuestRevealedOverlay,
+} from './QuestPanel';
 import { HotTradeButton, HotTradeModal } from './HotTradeModal';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
@@ -248,8 +248,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
   const [showHotTradeModal, setShowHotTradeModal] = useState(false);
-  const [showMysterymanReveal, setShowMysterymanReveal] = useState(false);
-  const [showMysterymanApproves, setShowMysterymanApproves] = useState(false);
+  const [showQuestReveal, setShowQuestReveal] = useState(false);
   const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
@@ -321,14 +320,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
       ? Boolean(room.match.myHotTrade?.used)
       : false;
+  const questMatchKey =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery' && room.match.quest
+      ? `${room.code}-${room.matchNumber}`
+      : null;
 
   useEffect(() => {
     setShowSnatchOverlay(false);
     setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
     setShowHotTradeModal(false);
-    setShowMysterymanReveal(false);
-    setShowMysterymanApproves(false);
+    setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING'));
     setHotPlayerPickerHidden(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
@@ -336,7 +338,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     prevMysteryQualifiedRef.current = null;
     mysteryRevealOpenRef.current = false;
     pendingMysteryApprovesRef.current = false;
-  }, [room.code, room.matchNumber]);
+  }, [room.code, room.matchNumber, questMatchKey]);
 
   useEffect(() => {
     if (room.status !== 'PLAYING') {
@@ -344,8 +346,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowShieldOverlay(false);
       setShowPowerFlipPicker(false);
       setShowHotTradeModal(false);
-      setShowMysterymanReveal(false);
-      setShowMysterymanApproves(false);
+      setShowQuestReveal(false);
       setHotPlayerPickerHidden(false);
       prevMysteryRevealedRef.current = null;
       prevMysteryQualifiedRef.current = null;
@@ -359,65 +360,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowHotTradeModal(false);
     }
   }, [soccerHotTradeUsed]);
-
-  useEffect(() => {
-    if (
-      room.status !== 'PLAYING' ||
-      room.match?.kind !== 'soccer' ||
-      room.match.modeId !== 'mode-mystery'
-    ) {
-      prevMysteryRevealedRef.current = null;
-      return;
-    }
-    const key = `${room.code}-${room.matchNumber}`;
-    const prev = prevMysteryRevealedRef.current;
-    if (prev && prev.matchKey === key && !prev.revealed && soccerMysteryRevealed) {
-      playCardPlace(settings.soundEnabled);
-      mysteryRevealOpenRef.current = true;
-      setShowMysterymanReveal(true);
-    }
-    prevMysteryRevealedRef.current = { matchKey: key, revealed: soccerMysteryRevealed };
-  }, [
-    room.status,
-    room.code,
-    room.matchNumber,
-    room.match?.kind,
-    room.match?.kind === 'soccer' ? room.match.modeId : null,
-    soccerMysteryRevealed,
-    settings.soundEnabled,
-  ]);
-
-  useEffect(() => {
-    if (
-      room.status !== 'PLAYING' ||
-      room.match?.kind !== 'soccer' ||
-      room.match.modeId !== 'mode-mystery'
-    ) {
-      prevMysteryQualifiedRef.current = null;
-      pendingMysteryApprovesRef.current = false;
-      return;
-    }
-    const key = `${room.code}-${room.matchNumber}`;
-    const prev = prevMysteryQualifiedRef.current;
-    if (prev && prev.matchKey === key && !prev.qualified && soccerMysteryQualified) {
-      if (mysteryRevealOpenRef.current || showMysterymanReveal) {
-        pendingMysteryApprovesRef.current = true;
-      } else {
-        playCardPlace(settings.soundEnabled);
-        setShowMysterymanApproves(true);
-      }
-    }
-    prevMysteryQualifiedRef.current = { matchKey: key, qualified: soccerMysteryQualified };
-  }, [
-    room.status,
-    room.code,
-    room.matchNumber,
-    room.match?.kind,
-    room.match?.kind === 'soccer' ? room.match.modeId : null,
-    soccerMysteryQualified,
-    showMysterymanReveal,
-    settings.soundEnabled,
-  ]);
 
   // A Snatch that still needs my choice opens by itself, for example after a page refresh
   const pendingSnatchId =
@@ -1252,10 +1194,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
       const progressBadge = isEnded
         ? `${s.liveScore}P`
-        : isMe
-        ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+${
-            s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0}/3 TM` : ' · ?'
+        : isMysteryMode
+        ? `${s.liveScore}P · ${s.questProgressText ?? `${s.exactGoldCount ?? 0}/5 G`}${
+            s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0} TM` : ''
+          }${s.protectedHotCount ? ` · ${s.protectedHotCount}P` : ''}${
+            s.snatchAvailable ? ' · S' : ''
           }`
+        : isMe
+        ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+`
         : `${s.goldOrHigherCount ?? 0}/5 G+`;
 
       return {
@@ -1273,14 +1219,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       };
     });
 
-    const myMysteryman = sm.myMysteryman ?? null;
+    const questState = sm.quest ?? null;
+    const myExactGold = questState?.myObjective.exactGoldCount ?? 0;
+    const myHotTmTarget = questState?.myObjective.hotTeammatesRequired ?? 3;
 
     const objectivePanel =
-      isMysteryMode && myMysteryman ? (
-        <MysterymanPanel
-          mysteryman={myMysteryman}
+      isMysteryMode && questState ? (
+        <QuestObjectivePanel
+          quest={questState}
+          squadPoints={myLiveScore.totalMatchPoints}
           hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
-          goldPlusCount={myLiveScore.metrics.goldOrHigherCount}
+          onInspectDetails={() => setShowQuestReveal(true)}
         />
       ) : (
       <ArenaPanel
@@ -1354,13 +1303,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 footerText={
                   myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
                     ? 'PICK NOW'
-                    : `${displayedScore.metrics.goldOrHigherCount}/5 GOLD+`
+                    : `${myExactGold}/5 GOLD`
                 }
                 stackDepth={false}
                 glow={
                   myCanPickHotNow ||
                   (myHotPickPending && hotPlayerPickerHidden) ||
-                  displayedScore.metrics.goldOrHigherCount === 4
+                  myExactGold === 4
                 }
                 onClick={() => {
                   if (myHotPickPending && hotPlayerPickerHidden) {
@@ -1391,7 +1340,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             HOT TEAMMATES
           </>
         }
-        meta={teammatesLocked ? <Lock aria-label="Locked" className="w-[1em] h-[1em]" /> : `${teammateCount}/3`}
+        meta={
+          teammatesLocked ? (
+            <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+          ) : (
+            `${teammateCount}/${myHotTmTarget}`
+          )
+        }
         className="h-full"
         bodyClassName="px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col text-[clamp(12px,calc(1.02*var(--vw)),17px)]"
       >
@@ -1411,8 +1366,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         ) : (
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
-              ? 'Need 5 Gold+ cards'
-              : `Need 3 ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
+              ? 'Need 5 exact Gold cards'
+              : `Need ${myHotTmTarget} ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
           </div>
         )}
       </ArenaPanel>
@@ -1512,6 +1467,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             </svg>
             {/* Centered Floodlight Bloom & Soft Perimeter Vignette */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_72%_46%_at_50%_0%,rgba(254,240,138,0.18),transparent_64%),radial-gradient(ellipse_at_center,transparent_44%,rgba(2,10,12,0.44)_100%)]" />
+          </div>
+        )}
+
+        {/* Final Response Round Banner in Quest Mode */}
+        {isMysteryMode && !isEnded && questState?.phase === 'FINAL_RESPONSE' && (
+          <div className="sb-quest-final-banner" role="status" aria-live="polite">
+            <span>
+              Final Response Round — {questState.finalResponseTriggeredByName ?? 'A manager'} completed the Quest!
+            </span>
+            <span className="tabular-nums shrink-0">
+              {questState.finalResponsePendingSeats.length} turn
+              {questState.finalResponsePendingSeats.length === 1 ? '' : 's'} left
+            </span>
           </div>
         )}
 
@@ -1751,10 +1719,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               rank: s.rank,
               hotTeammatesCount: s.teammatesCount,
               isMysteryman: isMysteryMode,
-              mysteryQualified: s.mysteryQualified,
-              mysteryObjectiveName: s.mysteryObjectiveName,
-              mysteryObjectiveCompleted: s.mysteryObjectiveCompleted,
-              mysteryObjectiveProgress: s.mysteryObjectiveProgress,
+              mysteryQualified: s.questCompleted ?? s.mysteryQualified,
+              mysteryObjectiveName: questState?.myObjective.name ?? s.mysteryObjectiveName,
+              mysteryObjectiveCompleted: s.questObjectiveMet ?? s.mysteryObjectiveCompleted,
+              mysteryObjectiveProgress: s.questProgressText ?? s.mysteryObjectiveProgress,
+              questSnatches: s.questSnatches,
+              questHotTrades: s.questHotTrades,
+              questFlipcards: s.questFlipcards,
+              protectedHotCount: s.protectedHotCount,
               netScore: authorNetScore,
               legendCount: seatCards.filter((c) => isLegendCard(c)).length,
               goldenCount: seatCards.filter(
@@ -2177,54 +2149,31 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       <span>Results</span>
                     </button>
                   </div>
-                ) : isMysteryMode && myMysteryman ? (
-                  (() => {
-                    const mysteryWhistleReady =
-                      myMysteryman.status === 'VICTORY_QUALIFIED' && !isMysteryAbilityBusy;
-                    return (
-                      <button
-                        type="button"
-                        disabled={!mysteryWhistleReady}
-                        onClick={() => {
-                          if (!mysteryWhistleReady) return;
-                          playCardPlace(settings.soundEnabled);
-                          onDismissError();
-                          sendWs({ type: 'SOCCER_CALL_GAME_UP' });
-                        }}
-                        title={
-                          mysteryWhistleReady
-                            ? 'Call Final Whistle to complete the match (+20 PTS)'
-                            : `Have 3+ Hot Teammates and complete Mysteryman's demand to call Final Whistle (+20 PTS)`
-                        }
-                        className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
-                          mysteryWhistleReady
-                            ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.5)]'
-                            : myMysteryman.status === 'QUALIFICATION_LOST'
-                            ? 'bg-gradient-to-b from-rose-900/90 to-rose-950/95 border border-rose-400/70 text-rose-100 cursor-not-allowed'
-                            : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
-                        }`}
-                      >
-                        <div className="flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
-                          <WhistleIcon
-                            className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
-                            tone={mysteryWhistleReady ? 'dark' : 'white'}
-                          />
-                          <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
-                            FINAL WHISTLE
-                          </span>
-                        </div>
-                        <span
-                          className={`font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
-                            mysteryWhistleReady ? 'text-[#3A2304]/85' : 'text-[#FFD9DF]'
-                          }`}
-                        >
-                          {mysteryWhistleReady
-                            ? 'CALL NOW · +20P'
-                            : `${myMysteryman.hotTeammatesCount}/${myMysteryman.hotTeammatesTarget} TM · ${myMysteryman.statusLabel}`}
-                        </span>
-                      </button>
-                    );
-                  })()
+                ) : isMysteryMode && questState ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuestReveal(true)}
+                    className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden cursor-pointer ${
+                      questState.phase === 'FINAL_RESPONSE'
+                        ? 'bg-gradient-to-b from-orange-500 to-amber-700 border border-amber-300/80 text-white'
+                        : questState.myObjective.completed
+                        ? 'bg-gradient-to-b from-emerald-500 to-teal-700 border border-emerald-200/75 text-white'
+                        : 'bg-gradient-to-b from-[#1a224d] to-[#0b112c] border border-amber-400/45 text-white hover:border-amber-300/80'
+                    }`}
+                  >
+                    <span className="text-[clamp(11px,calc(1.1*var(--vw)),17px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
+                      {questState.phase === 'FINAL_RESPONSE'
+                        ? 'FINAL RESPONSE'
+                        : questState.myObjective.completed
+                        ? 'QUEST COMPLETE'
+                        : `QUEST · ${questState.myObjective.name}`}
+                    </span>
+                    <span className="font-mono text-[clamp(10px,calc(0.82*var(--vw)),12.5px)] font-bold uppercase tabular-nums leading-none text-amber-200/95 truncate max-w-full">
+                      {questState.myObjective.id === 'HOT_POT'
+                        ? `${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`
+                        : `${questState.myObjective.primaryProgressText} · ${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`}
+                    </span>
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -2408,24 +2357,18 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
           {isMysteryMode &&
             !isEnded &&
-            showMysterymanReveal &&
-            sm.myMysteryman?.revealed && (
-              <MysterymanRevealOverlay
-                mysteryman={sm.myMysteryman}
-                onDismiss={() => {
-                  mysteryRevealOpenRef.current = false;
-                  setShowMysterymanReveal(false);
-                  if (pendingMysteryApprovesRef.current) {
-                    pendingMysteryApprovesRef.current = false;
-                    playCardPlace(settings.soundEnabled);
-                    setShowMysterymanApproves(true);
-                  }
-                }}
+            showQuestReveal &&
+            questState &&
+            preMatchStage === 'NONE' &&
+            hasEnteredArena && (
+              <QuestRevealedOverlay
+                quest={questState}
+                onDismiss={() => setShowQuestReveal(false)}
               />
             )}
 
-          {isMysteryMode && !isEnded && !showMysterymanReveal && showMysterymanApproves && (
-            <MysterymanApprovesOverlay onDismiss={() => setShowMysterymanApproves(false)} />
+          {isMysteryMode && !isEnded && questState?.latestEvent && (
+            <QuestEventToast event={questState.latestEvent} />
           )}
 
           {isMysteryMode && !isEnded && incomingSnatchNotice && (
@@ -2560,7 +2503,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             card={hotPlayerRevealModalCard}
             teammates={myLiveScore.metrics.specialTeammatesCount}
             title="Hot Player revealed"
-            note="Collect 3 Hot Teammates to reveal Mysteryman's private demand, then maintain both until Full Time."
+            note={
+              isMysteryMode
+                ? `Collect ${myHotTmTarget} Hot Teammates and finish ${questState?.myObjective.name ?? 'the Quest'} to win.`
+                : 'Collect 3 Hot Teammates to qualify.'
+            }
             isReveal
             onClose={() => setHotPlayerRevealModalCard(null)}
           />
@@ -2581,6 +2528,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
             series={room.series}
             seriesSeats={room.seats}
+            questSummary={
+              isMysteryMode && questState
+                ? {
+                    objectiveName: questState.myObjective.name,
+                    hotPlayerName: sm.specialCard?.name ?? null,
+                    roundsPlayed: questState.roundNumber,
+                    incomplete: questState.incompleteQuest,
+                  }
+                : null
+            }
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()

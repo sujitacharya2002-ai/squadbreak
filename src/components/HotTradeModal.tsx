@@ -31,7 +31,7 @@ export const HotTradeButton: React.FC<HotTradeButtonProps> = ({
         className: 'is-off is-locked',
         icon: <Lock aria-hidden="true" />,
         status: 'LOCKED',
-        title: 'HotTrade: unlocks after collecting 5 Gold+ players',
+        title: 'HotTrade: unlocks after collecting 5 exact Gold players',
       }
     : busy
     ? {
@@ -113,9 +113,14 @@ export const HotTradeModal: React.FC<HotTradeModalProps> = ({
         </div>
       }
     >
-      <p className="text-sm text-sky-100/90 leading-snug">
-        Sacrifice one Legend player from your active XI for a guaranteed same-position Hot Teammate. Available once per match.
-      </p>
+      <div className="space-y-1">
+        <p className="font-display font-bold text-base text-amber-300 leading-snug">
+          Sacrifice greatness for chemistry?
+        </p>
+        <p className="text-sm text-sky-100/90 leading-snug">
+          Your Legend will be exchanged for a mystery Hot Teammate of any card tier.
+        </p>
+      </div>
 
       {hotTrade.eligibleLegendSlots.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-black/25 p-4 text-center text-xs text-sky-200/80">

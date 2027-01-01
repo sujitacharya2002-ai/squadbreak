@@ -227,7 +227,7 @@ export const PowerFlipOverlay: React.FC<PowerFlipOverlayProps> = ({
         className="sbp-b abl-label is-hot"
         style={onBoards((b, laptop) => [b.margin, laptop ? 110 : 48, b.width - 2 * b.margin, 32, laptop ? 22 : 13])}
       >
-        Sacrifice one active or ready power card permanently for a Hot teammate
+        Give up power for chemistry?
       </p>
 
       <div role="radiogroup" aria-label="Power cards to flip">
@@ -275,7 +275,7 @@ export const PowerFlipOverlay: React.FC<PowerFlipOverlayProps> = ({
           className="sbp-b abl-label"
           style={onBoards((b, laptop) => [b.margin, laptop ? 566 : 308, b.width - 2 * b.margin, 28, laptop ? 20 : 12])}
         >
-          {activeChoice.title} ({activeChoice.categoryLabel}) will be permanently removed this match
+          Your selected power card and its bonus will be unavailable for the rest of the match.
         </p>
       )}
 

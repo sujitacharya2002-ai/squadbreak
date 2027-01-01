@@ -92,6 +92,10 @@ export interface MatchRankingRow {
   mysteryObjectiveName?: string;
   mysteryObjectiveCompleted?: boolean;
   mysteryObjectiveProgress?: string;
+  questSnatches?: number;
+  questHotTrades?: number;
+  questFlipcards?: number;
+  protectedHotCount?: number;
   netScore: number;
   legendCount: number;
   goldenCount: number;
@@ -821,6 +825,12 @@ interface VictoryResultsOverlayProps {
   secondaryActionLabel?: string;
   series?: RoomSeriesState | null;
   seriesSeats?: ReadonlyArray<Pick<RoomSeatInfo, 'seatIndex' | 'displayName' | 'isBot' | 'playerId'>>;
+  questSummary?: {
+    objectiveName: string;
+    hotPlayerName: string | null;
+    roundsPlayed: number;
+    incomplete: boolean;
+  } | null;
 }
 
 const VICTORY_TYPE_LABELS: Record<VictoryType, string> = {
@@ -847,6 +857,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   secondaryActionLabel = 'New Match',
   series,
   seriesSeats,
+  questSummary,
 }) => {
   const nextLevelSpec = spRewardSummary ? getLevelSpec(spRewardSummary.newLevel) : null;
   const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
@@ -863,7 +874,9 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
       ? winnerSeatIndex === mySeatIndex
       : winnerRow?.seatIndex === mySeatIndex && Boolean(winnerRow?.xpEligible));
   const resolvedFinishLabel = noQualifiedWinner
-    ? "No manager fulfilled Mysteryman's demands"
+    ? questSummary
+      ? `Incomplete Quest · ${questSummary.roundsPlayed} rounds`
+      : 'Incomplete Quest — Round limit reached'
     : victoryType === 'KO_100' && modeId === 'mode-balance'
     ? '85-Point Knockout'
     : victoryType
@@ -887,6 +900,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
         onLeave={onNextMatch}
         series={series}
         seriesSeats={seriesSeats}
+        questSummary={questSummary}
       />
 
       {/* Dedicated Level-Up Celebration & Reward Reveal Modal */}

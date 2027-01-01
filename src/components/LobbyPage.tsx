@@ -58,7 +58,7 @@ const ART = '/assets/squadbreak';
 /** Pictures and short names for the three mode cards, in the order they are shown. */
 const MODE_CARDS = [
   { id: 'mode-auction', name: 'Auction', tagline: 'Bid to Build.', photo: modeAuctionPhoto, accent: 'auction' },
-  { id: 'mode-mystery', name: 'Mystery', tagline: 'Reveal to Build.', photo: modeMysteryPhoto, accent: 'mystery' },
+  { id: 'mode-mystery', name: 'Quest', tagline: 'Same mission. One winner.', photo: modeMysteryPhoto, accent: 'mystery' },
   { id: 'mode-trivia', name: 'Trivia', tagline: 'Answer to Build.', photo: modeTriviaPhoto, accent: 'trivia' },
 ] as const;
 

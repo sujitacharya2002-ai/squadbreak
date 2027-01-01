@@ -19,6 +19,7 @@ import type {
 import type { SquadClientMessage, SquadMatch } from './squad.ts';
 import type { MysteryFinalObjectiveStatus } from '../config/mysteryObjectives.ts';
 import type { MysterymanObjectiveSnapshot } from '../config/mysterymanObjectives.ts';
+import type { QuestObjectiveId, QuestObjectiveSnapshot } from '../config/questObjectives.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
@@ -111,6 +112,19 @@ export interface MultiplayerSeatSummary {
   mysteryObjectiveCompleted?: boolean;
   mysteryObjectiveProgress?: string;
   mysteryQualifiedSince?: number | null;
+  /** Quest Mode public progress & match stats */
+  exactGoldCount?: number;
+  protectedHotCount?: number;
+  snatchAvailable?: boolean;
+  questObjectiveMet?: boolean;
+  questCompleted?: boolean;
+  questProgressText?: string;
+  questCompletedSince?: number | null;
+  questSnatches?: number;
+  questHotTrades?: number;
+  questFlipcards?: number;
+  questObjectiveRatio?: number;
+  questChemistryRatio?: number;
 }
 
 export interface AuctionMarketListing {
@@ -391,7 +405,7 @@ export interface SnatchMatchSnapshotState {
   latestResult: SnatchResultSnapshot | null;
 }
 
-export type MysteryClueKind = 'POSITION' | 'CLUB' | 'NATION' | 'TIER';
+export type MysteryClueKind = 'POSITION' | 'CLUB' | 'NATION' | 'CONTINENT' | 'TIER';
 
 /** Strictly ONE straightforward clue for a face-down Mystery card. Never includes exact name, athleteId, initials, or Hot Teammate hints. */
 export interface MysteryCardClueSnapshot {
@@ -631,12 +645,61 @@ export interface SoccerMatchSnapshot {
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
   myMysteryman?: MysterymanObjectiveSnapshot | null;
   mysteryNoQualifiedWinner?: boolean;
+  quest?: QuestMatchSnapshotState | null;
   mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
   mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
   myIsHotPlayerChooser?: boolean;
   myCanOpenHotPlayerPick?: boolean;
   triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
+}
+
+export type QuestEventKind =
+  | 'QUEST_REVEALED'
+  | 'HOT_PLAYER_UNLOCKED'
+  | 'HOT_PLAYER_REVEALED'
+  | 'HOT_TEAMMATE_FOUND'
+  | 'SNATCH'
+  | 'PLAYER_SHIELDED'
+  | 'LEGEND_SACRIFICED'
+  | 'POWER_CARD_SACRIFICED'
+  | 'QUEST_COMPLETED'
+  | 'FINAL_RESPONSE_ROUND'
+  | 'QUEST_INTERRUPTED'
+  | 'QUEST_CHAMPION';
+
+export interface QuestEventNotification {
+  id: string;
+  kind: QuestEventKind;
+  title: string;
+  message: string;
+  timestamp: number;
+}
+
+export interface QuestMatchSnapshotState {
+  objectiveId: QuestObjectiveId;
+  myObjective: QuestObjectiveSnapshot;
+  phase: 'PRE_REVEAL' | 'POST_REVEAL' | 'FINAL_RESPONSE';
+  roundNumber: number;
+  maxRounds: number;
+  hotPlayerUnlocked: boolean;
+  hotPlayerChooserSeat: number | null;
+  hotPlayerChooserName: string | null;
+  finalResponseTriggeredBySeat: number | null;
+  finalResponseTriggeredByName: string | null;
+  finalResponsePendingSeats: number[];
+  incompleteQuest: boolean;
+  latestEvent: QuestEventNotification | null;
+  /** End-of-match counters per seat for Quest results screen */
+  seatStats?: Record<
+    number,
+    {
+      snatches: number;
+      hotTrades: number;
+      flipcards: number;
+      protectedCount: number;
+    }
+  >;
 }
 
 export interface NbaMatchSnapshot {
