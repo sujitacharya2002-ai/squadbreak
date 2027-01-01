@@ -119,7 +119,11 @@ import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
-import { MysterymanApprovesOverlay, MysterymanPanel } from './MysterymanPanel';
+import {
+  MysterymanApprovesOverlay,
+  MysterymanPanel,
+  MysterymanRevealOverlay,
+} from './MysterymanPanel';
 import { HotTradeButton, HotTradeModal } from './HotTradeModal';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
@@ -244,6 +248,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
   const [showHotTradeModal, setShowHotTradeModal] = useState(false);
+  const [showMysterymanReveal, setShowMysterymanReveal] = useState(false);
   const [showMysterymanApproves, setShowMysterymanApproves] = useState(false);
   const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
@@ -255,7 +260,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   } | null>(null);
   const lastSeenIncomingSnatchRef = useRef<string | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
+  const prevMysteryRevealedRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
   const prevMysteryQualifiedRef = useRef<{ matchKey: string; qualified: boolean } | null>(null);
+  const mysteryRevealOpenRef = useRef(false);
+  const pendingMysteryApprovesRef = useRef(false);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
   const hotCardStageRef = useRef<HTMLDivElement | null>(null);
@@ -301,6 +309,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' ? room.match.snatch?.latestResult ?? null : null;
   const soccerMySeatIdx = room.match?.kind === 'soccer' ? room.match.mySeatIndex : -1;
 
+  const soccerMysteryRevealed =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
+      ? Boolean(room.match.myMysteryman?.revealed)
+      : false;
   const soccerMysteryQualified =
     room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
       ? room.match.myMysteryman?.status === 'VICTORY_QUALIFIED'
@@ -315,11 +327,15 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
     setShowHotTradeModal(false);
+    setShowMysterymanReveal(false);
     setShowMysterymanApproves(false);
     setHotPlayerPickerHidden(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
+    prevMysteryRevealedRef.current = null;
     prevMysteryQualifiedRef.current = null;
+    mysteryRevealOpenRef.current = false;
+    pendingMysteryApprovesRef.current = false;
   }, [room.code, room.matchNumber]);
 
   useEffect(() => {
@@ -328,9 +344,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowShieldOverlay(false);
       setShowPowerFlipPicker(false);
       setShowHotTradeModal(false);
+      setShowMysterymanReveal(false);
       setShowMysterymanApproves(false);
       setHotPlayerPickerHidden(false);
+      prevMysteryRevealedRef.current = null;
       prevMysteryQualifiedRef.current = null;
+      mysteryRevealOpenRef.current = false;
+      pendingMysteryApprovesRef.current = false;
     }
   }, [room.status]);
 
@@ -346,14 +366,46 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       room.match?.kind !== 'soccer' ||
       room.match.modeId !== 'mode-mystery'
     ) {
+      prevMysteryRevealedRef.current = null;
+      return;
+    }
+    const key = `${room.code}-${room.matchNumber}`;
+    const prev = prevMysteryRevealedRef.current;
+    if (prev && prev.matchKey === key && !prev.revealed && soccerMysteryRevealed) {
+      playCardPlace(settings.soundEnabled);
+      mysteryRevealOpenRef.current = true;
+      setShowMysterymanReveal(true);
+    }
+    prevMysteryRevealedRef.current = { matchKey: key, revealed: soccerMysteryRevealed };
+  }, [
+    room.status,
+    room.code,
+    room.matchNumber,
+    room.match?.kind,
+    room.match?.kind === 'soccer' ? room.match.modeId : null,
+    soccerMysteryRevealed,
+    settings.soundEnabled,
+  ]);
+
+  useEffect(() => {
+    if (
+      room.status !== 'PLAYING' ||
+      room.match?.kind !== 'soccer' ||
+      room.match.modeId !== 'mode-mystery'
+    ) {
       prevMysteryQualifiedRef.current = null;
+      pendingMysteryApprovesRef.current = false;
       return;
     }
     const key = `${room.code}-${room.matchNumber}`;
     const prev = prevMysteryQualifiedRef.current;
     if (prev && prev.matchKey === key && !prev.qualified && soccerMysteryQualified) {
-      playCardPlace(settings.soundEnabled);
-      setShowMysterymanApproves(true);
+      if (mysteryRevealOpenRef.current || showMysterymanReveal) {
+        pendingMysteryApprovesRef.current = true;
+      } else {
+        playCardPlace(settings.soundEnabled);
+        setShowMysterymanApproves(true);
+      }
     }
     prevMysteryQualifiedRef.current = { matchKey: key, qualified: soccerMysteryQualified };
   }, [
@@ -363,6 +415,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind,
     room.match?.kind === 'soccer' ? room.match.modeId : null,
     soccerMysteryQualified,
+    showMysterymanReveal,
     settings.soundEnabled,
   ]);
 
@@ -1701,6 +1754,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               mysteryQualified: s.mysteryQualified,
               mysteryObjectiveName: s.mysteryObjectiveName,
               mysteryObjectiveCompleted: s.mysteryObjectiveCompleted,
+              mysteryObjectiveProgress: s.mysteryObjectiveProgress,
               netScore: authorNetScore,
               legendCount: seatCards.filter((c) => isLegendCard(c)).length,
               goldenCount: seatCards.filter(
@@ -2352,7 +2406,25 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             />
           )}
 
-          {isMysteryMode && !isEnded && showMysterymanApproves && (
+          {isMysteryMode &&
+            !isEnded &&
+            showMysterymanReveal &&
+            sm.myMysteryman?.revealed && (
+              <MysterymanRevealOverlay
+                mysteryman={sm.myMysteryman}
+                onDismiss={() => {
+                  mysteryRevealOpenRef.current = false;
+                  setShowMysterymanReveal(false);
+                  if (pendingMysteryApprovesRef.current) {
+                    pendingMysteryApprovesRef.current = false;
+                    playCardPlace(settings.soundEnabled);
+                    setShowMysterymanApproves(true);
+                  }
+                }}
+              />
+            )}
+
+          {isMysteryMode && !isEnded && !showMysterymanReveal && showMysterymanApproves && (
             <MysterymanApprovesOverlay onDismiss={() => setShowMysterymanApproves(false)} />
           )}
 
@@ -2489,6 +2561,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             teammates={myLiveScore.metrics.specialTeammatesCount}
             title="Hot Player revealed"
             note="Collect 3 Hot Teammates to reveal Mysteryman's private demand, then maintain both until Full Time."
+            isReveal
             onClose={() => setHotPlayerRevealModalCard(null)}
           />
         )}

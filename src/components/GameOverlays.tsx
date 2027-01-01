@@ -91,6 +91,7 @@ export interface MatchRankingRow {
   mysteryQualified?: boolean;
   mysteryObjectiveName?: string;
   mysteryObjectiveCompleted?: boolean;
+  mysteryObjectiveProgress?: string;
   netScore: number;
   legendCount: number;
   goldenCount: number;

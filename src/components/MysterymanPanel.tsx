@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, Lock, ShieldCheck, X } from 'lucide-react';
-import type { MysterymanObjectiveSnapshot, MysterymanStatus } from '../config/mysterymanObjectives';
+import {
+  MYSTERYMAN_OBJECTIVES,
+  type MysterymanObjectiveSnapshot,
+  type MysterymanStatus,
+} from '../config/mysterymanObjectives';
 import { ArenaPanel } from './ArenaPanels';
-import { Modal } from './ui';
+import { Button, Modal } from './ui';
 
 const MYSTERYMAN_AVATAR_SRC = '/src/assets/images/mysteryman_owner_portrait_1798757235735.jpg';
 
@@ -197,6 +201,147 @@ export const MysterymanPanel: React.FC<{
   );
 };
 
+export const MysterymanRevealOverlay: React.FC<{
+  mysteryman: MysterymanObjectiveSnapshot;
+  onDismiss: () => void;
+}> = ({ mysteryman, onDismiss }) => {
+  const [done, setDone] = useState(false);
+
+  const objectiveCode =
+    (mysteryman.id && MYSTERYMAN_OBJECTIVES.find((o) => o.id === mysteryman.id)?.code) || '??';
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setDone(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setDone(true), 920);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!done) setDone(true);
+        else onDismiss();
+      } else if ((e.key === ' ' || e.key === 'Enter') && !done) {
+        e.preventDefault();
+        setDone(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [done, onDismiss]);
+
+  return (
+    <div
+      className="sb-mm-reveal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mysteryman private demand revealed"
+      onClick={() => {
+        if (!done) setDone(true);
+      }}
+    >
+      <div className="sb-mm-reveal-spotlight" aria-hidden="true" />
+
+      <div
+        className={`sb-mm-reveal-dossier ${done ? 'sb-mm-reveal-done' : ''}`}
+        onClick={(e) => {
+          if (done) e.stopPropagation();
+        }}
+      >
+        <span className="sb-mm-reticle sb-mm-reticle--tl" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--tr" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--bl" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--br" aria-hidden="true" />
+
+        <div className="flex flex-col items-center text-center gap-3.5">
+          <div className="sb-mm-reveal-portrait">
+            <span className="sb-mm-reveal-portrait-ring" aria-hidden="true" />
+            <MysterymanAvatar size="lg" />
+          </div>
+
+          <div
+            className="sb-mm-reveal-step space-y-0.5"
+            style={{ '--mm-delay': '220ms' } as React.CSSProperties}
+          >
+            <div className="font-display text-lg font-black uppercase tracking-[0.14em] text-white">
+              Mysteryman
+            </div>
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+              Private Demand
+            </div>
+          </div>
+
+          <div className="sb-mm-reveal-divider" aria-hidden="true" />
+
+          <div className="sb-mm-reveal-stamp space-y-1">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300/85 tabular-nums">
+              Demand {objectiveCode}
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">
+              {mysteryman.name}
+            </h2>
+          </div>
+
+          {mysteryman.demandQuote && (
+            <p
+              className="sb-mm-reveal-step text-sm text-sky-100/95 italic leading-relaxed max-w-sm"
+              style={{ '--mm-delay': '460ms' } as React.CSSProperties}
+            >
+              &ldquo;{mysteryman.demandQuote}&rdquo;
+            </p>
+          )}
+
+          <div
+            className="sb-mm-reveal-step w-full border-t border-white/10 pt-3 space-y-2 text-xs text-left"
+            style={{ '--mm-delay': '540ms' } as React.CSSProperties}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sky-300/75 shrink-0">Requirement</span>
+              <span className="text-right font-semibold text-white">
+                {mysteryman.requirement}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sky-300/75 shrink-0">Snatch Shield</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Permanent
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 tabular-nums">
+              <span className="text-sky-300/75 shrink-0">Final Whistle</span>
+              <span className="font-mono font-bold text-amber-300">
+                3+ TM + Demand = +20P
+              </span>
+            </div>
+          </div>
+
+          <div
+            className="sb-mm-reveal-step w-full pt-2 flex flex-col items-center gap-2"
+            style={{ '--mm-delay': '640ms' } as React.CSSProperties}
+          >
+            <Button variant="gold" size="md" className="w-full" onClick={onDismiss}>
+              Accept Demand
+            </Button>
+            {!done && (
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-amber-200/60">
+                Tap anywhere to skip
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const MysterymanApprovesOverlay: React.FC<{ onDismiss: () => void }> = ({ onDismiss }) => {
   useEffect(() => {
     const timer = window.setTimeout(onDismiss, 3600);
@@ -209,7 +354,11 @@ export const MysterymanApprovesOverlay: React.FC<{ onDismiss: () => void }> = ({
       role="status"
       aria-live="polite"
     >
-      <div className="pointer-events-auto relative max-w-sm w-full rounded-2xl border border-emerald-400/70 bg-gradient-to-b from-[#0C2644]/96 via-[#081A36]/96 to-[#040E24]/98 p-5 text-center shadow-[0_24px_70px_rgba(0,0,0,0.65)] animate-overlay-pop">
+      <div className="sb-mm-approves-card pointer-events-auto max-w-sm w-full rounded-2xl p-5 text-center animate-overlay-pop">
+        <span className="sb-mm-reticle sb-mm-reticle--tl !border-emerald-300/80" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--tr !border-emerald-300/80" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--bl !border-emerald-300/80" aria-hidden="true" />
+        <span className="sb-mm-reticle sb-mm-reticle--br !border-emerald-300/80" aria-hidden="true" />
         <button
           type="button"
           onClick={onDismiss}
@@ -219,16 +368,21 @@ export const MysterymanApprovesOverlay: React.FC<{ onDismiss: () => void }> = ({
           <X className="w-4 h-4" />
         </button>
         <div className="flex justify-center mb-3">
-          <MysterymanAvatar size="lg" />
+          <div className="relative">
+            <span className="sb-mm-approves-ring" aria-hidden="true" />
+            <MysterymanAvatar size="lg" />
+          </div>
         </div>
-        <div className="inline-flex items-center gap-1.5 text-emerald-300 font-display font-black uppercase tracking-[0.08em] text-base">
+        <div className="inline-flex items-center gap-1.5 text-emerald-300 font-display font-black uppercase tracking-[0.1em] text-base">
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Mysteryman Approves</span>
         </div>
-        <p className="mt-1.5 text-xs text-sky-100/90 leading-relaxed">
+        <div className="my-2.5 h-px w-full bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent" />
+        <p className="text-xs text-sky-100/90 leading-relaxed">
           Your squad meets my expectations. Now prove it&apos;s the best.
         </p>
       </div>
     </div>
   );
 };
+

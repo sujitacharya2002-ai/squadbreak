@@ -32,6 +32,7 @@ export type MatchResultRow = Pick<
   | 'mysteryQualified'
   | 'mysteryObjectiveName'
   | 'mysteryObjectiveCompleted'
+  | 'mysteryObjectiveProgress'
 >;
 
 const signed = (points: number) =>
@@ -236,12 +237,33 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
           </button>
         ))}
       </nav>
-      <div className="sb-ft-side">
+      <div className={`sb-ft-side ${inspected.isMysteryman ? 'sb-ft-side--with-obj' : ''}`}>
         <PointsPanel
           row={inspected}
           isMe={inspected.seatIndex === mySeatIndex}
           isWinner={inspected.seatIndex === winnerSeatIndex}
         />
+        {inspected.isMysteryman && (
+          <div
+            className={`sb-ft-objective-bar ${
+              inspected.mysteryQualified
+                ? 'sb-ft-objective-bar--met'
+                : 'sb-ft-objective-bar--missed'
+            }`}
+            aria-label={`Objective: ${inspected.mysteryObjectiveName ?? 'Demand'}, ${
+              inspected.mysteryObjectiveCompleted ? 'completed' : 'incomplete'
+            }${inspected.mysteryObjectiveProgress ? `, ${inspected.mysteryObjectiveProgress}` : ''}`}
+          >
+            <span className="sb-ft-objective-bar__name">
+              {inspected.mysteryObjectiveName ?? 'Demand'}{' '}
+              {inspected.mysteryObjectiveCompleted ? '✓' : '✗'}
+            </span>
+            <span className="sb-ft-objective-bar__meta">
+              {inspected.mysteryObjectiveProgress ? `${inspected.mysteryObjectiveProgress} · ` : ''}
+              {inspected.hotTeammatesCount ?? 0} TM
+            </span>
+          </div>
+        )}
         {rematchButton}
         <button type="button" className="sb-ft-btn sb-ft-btn--gold" onClick={() => setInspectedSeat(null)}>
           <Trophy aria-hidden="true" />
@@ -311,27 +333,12 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
                       {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
                     </small>
                   )}
-                  {row.isMysteryman && (
-                    <small
-                      className={`tabular-nums whitespace-nowrap ${
-                        row.mysteryQualified ? 'text-emerald-300' : 'text-sky-200/75'
-                      }`}
-                    >
-                      {row.hotTeammatesCount ?? 0} TM · {row.mysteryObjectiveName ?? 'Demand'}{' '}
-                      {row.mysteryObjectiveCompleted ? '✓' : '✗'} ·{' '}
-                      {row.mysteryQualified
-                        ? displayRank === 1 && !noQualifiedWinner
-                          ? 'Winner'
-                          : 'Qualified'
-                        : 'Unqualified'}
-                    </small>
-                  )}
                   {standing && (
                     <small className="text-[#FFD23F]">
                       {standing.wins}/{series!.winsNeeded}W
                     </small>
                   )}
-                  {!row.isAuction && !row.isMysteryman && isEliminated(row) && <small>OUT</small>}
+                  {!row.isAuction && isEliminated(row) && <small>OUT</small>}
                   <strong>{row.netScore}</strong>
                   <Eye aria-hidden="true" />
                 </button>
