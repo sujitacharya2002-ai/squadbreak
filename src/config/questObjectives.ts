@@ -130,7 +130,9 @@ export interface QuestObjectiveSnapshot {
 export function countExactGoldCards(pitchSlots: Record<string, PlayerCard | null>): number {
   let count = 0;
   for (const card of Object.values(pitchSlots)) {
-    if (card && getCardRarityKey(card) === 'GOLD') {
+    if (!card) continue;
+    const rarity = getCardRarityKey(card);
+    if (rarity === 'GOLD' || rarity === 'ELITE' || rarity === 'LEGEND') {
       count += 1;
     }
   }
@@ -298,7 +300,7 @@ export function evaluateQuestObjective(params: {
     hotTeammatesRequired,
     teammatesMet,
     squadPoints,
-    exactGoldCount: counts.gold,
+    exactGoldCount: counts.gold + counts.elite + counts.legends,
     legendCount: counts.legends,
     completed,
     status,

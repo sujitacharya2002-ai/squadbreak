@@ -31,7 +31,7 @@ export const HotTradeButton: React.FC<HotTradeButtonProps> = ({
         className: 'is-off is-locked',
         icon: <Lock aria-hidden="true" />,
         status: 'LOCKED',
-        title: 'HotTrade: unlocks after collecting 5 exact Gold players',
+        title: 'HotTrade: unlocks after collecting 5 Gold or higher players',
       }
     : busy
     ? {

@@ -52,7 +52,7 @@ export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
           QUEST
         </span>
         <span className="sb-quest-panel__round tabular-nums">
-          R{Math.min(roundNumber, maxRounds)}/{maxRounds}
+          R{roundNumber}
         </span>
       </div>
 
@@ -113,7 +113,7 @@ export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
       <div className="sb-quest-panel__foot tabular-nums">
         <span>{squadPoints} pts</span>
         <span>
-          {hotPlayerRevealed ? 'Hot Player Live' : `${myObjective.exactGoldCount}/5 Gold`}
+          {hotPlayerRevealed ? 'Hot Player Live' : `${myObjective.exactGoldCount}/5 Gold+`}
         </span>
       </div>
     </button>
@@ -175,7 +175,7 @@ export const QuestRevealedOverlay: React.FC<QuestRevealedOverlayProps> = ({ ques
             <Sparkles className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
             <div>
               <strong>Hot Player Unlock</strong>
-              <span>First manager to hold 5 exact Gold players picks the Hot Player for everyone.</span>
+              <span>First manager to hold 5 Gold or higher players picks the Hot Player for everyone.</span>
             </div>
           </div>
         </div>

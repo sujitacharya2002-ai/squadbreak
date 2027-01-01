@@ -118,7 +118,7 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
         className="w-full shrink-0 flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-gradient-to-b from-[#ffe066] via-[#facc15] to-[#eab308] text-[#1f1200] font-display font-black uppercase tracking-wide text-[clamp(10px,calc(0.82*var(--vw)),12px)] py-1.5 px-2.5 shadow-[0_0_16px_rgba(250,204,21,0.45)] hover:brightness-105 cursor-pointer transition-all"
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>5 Gold! Pick Hot Player</span>
+        <span>5 Gold+! Pick Hot Player</span>
       </button>
     ) : null;
 
@@ -222,7 +222,7 @@ export const HotPlayerMysteryPickerModal: React.FC<HotPlayerMysteryPickerModalPr
       bodyClassName="p-4 sm:p-5 space-y-4"
     >
       <p className="text-sm text-indigo-100/90 leading-snug">
-        You reached <strong className="text-amber-300">5 exact Gold players</strong> first! Unseal{' '}
+        You reached <strong className="text-amber-300">5 Gold or higher players</strong> first! Unseal{' '}
         <strong className="text-amber-300">1 of 3 mystery cards</strong> to reveal the Hot Player for every manager.
       </p>
 

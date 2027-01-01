@@ -2387,7 +2387,7 @@ export class MultiplayerRoomManager {
               `${qDef.tagline} ${qDef.shortRequirement}`
             );
           }
-          // If any starting XI already has 5 exact Gold cards, follow turn order to let them pick the Hot Player!
+          // If any starting XI already has 5 Gold or higher cards, follow turn order to let them pick the Hot Player!
           const firstStarter = finalSeats.find(
             (s) => countExactGoldCards(room.match!.kind === 'soccer' ? room.match!.seatMatches[s.seatIndex].pitchSlots : {}) >= QUEST_EXACT_GOLD_TO_REVEAL
           );
@@ -2670,21 +2670,6 @@ export class MultiplayerRoomManager {
       match.turnNumber += 1;
       if (modeDef.id === 'mode-mystery') {
         match.questRoundNumber = (match.questRoundNumber ?? 1) + 1;
-        const maxRounds = match.questMaxRounds ?? QUEST_MAX_ROUNDS;
-        if (
-          match.questRoundNumber > maxRounds &&
-          (!match.questFinalResponsePendingSeats || match.questFinalResponsePendingSeats.length === 0)
-        ) {
-          match.questIncompleteResult = true;
-          this.finishSoccerMatch(
-            room,
-            match,
-            'ENDED_FULL_TIME',
-            null,
-            `Round Limit (${maxRounds} Rounds) Reached`
-          );
-          return;
-        }
       }
     }
     match.activeSeatIndex = nextIdx;
@@ -2934,14 +2919,14 @@ export class MultiplayerRoomManager {
       teammatesInPool,
     };
     match.logs.unshift(
-      `${actorName} reached 5/5 Gold first — selecting the common Hot Player!`
+      `${actorName} reached 5/5 Gold+ first — selecting the common Hot Player!`
     );
     match.logs = match.logs.slice(0, 14);
     this.emitQuestEvent(
       match,
       'HOT_PLAYER_UNLOCKED',
       'HOT PLAYER UNLOCKED',
-      `${actorName} collected 5 exact Gold players and is choosing the common Hot Player.`
+      `${actorName} collected 5 Gold or higher players and is choosing the common Hot Player.`
     );
     return true;
   }
@@ -3506,7 +3491,7 @@ export class MultiplayerRoomManager {
 
     const shouldAdvanceTurn = options?.advanceTurn !== false;
 
-    // Quest Mode: FIRST player to reach 5 exact Gold picks the common Hot Player from 3 clued Mystery cards!
+    // Quest Mode: FIRST player to reach 5 Gold or higher picks the common Hot Player from 3 clued Mystery cards!
     if (modeDef.id === 'mode-mystery' && !match.specialCard) {
       if (match.mysteryHotPlayerOffer) {
         return false;
@@ -6642,7 +6627,7 @@ export class MultiplayerRoomManager {
       }
       const exactGold = countExactGoldCards(sm.pitchSlots);
       if (exactGold < QUEST_EXACT_GOLD_TO_REVEAL) {
-        return `Collect at least ${QUEST_EXACT_GOLD_TO_REVEAL} exact Gold players first (${exactGold}/${QUEST_EXACT_GOLD_TO_REVEAL}).`;
+        return `Collect at least ${QUEST_EXACT_GOLD_TO_REVEAL} Gold or higher players first (${exactGold}/${QUEST_EXACT_GOLD_TO_REVEAL}).`;
       }
       const opened = this.offerMysteryHotPlayerPick(room, match, seatIndex, actorName, false);
       return opened ? null : 'No eligible Hot Player Mystery Deck candidates remain.';
@@ -9636,7 +9621,7 @@ export class MultiplayerRoomManager {
             sc += Math.max(0, 12 - weakestInPos);
           } else if (clue.clueKind === 'TIER') {
             const qId = match.questObjectiveId;
-            if (!sm.hotPlayerRevealed && clue.clueValue === 'Gold') {
+            if (!sm.hotPlayerRevealed && (clue.clueValue === 'Gold' || clue.clueValue === 'Elite' || clue.clueValue === 'Legend')) {
               sc += 35;
             } else if (qId === 'GOLD_MINE' && clue.clueValue === 'Gold') {
               sc += 28;
@@ -9685,7 +9670,7 @@ export class MultiplayerRoomManager {
           Boolean(sm.hotPlayerRevealed && match.specialCard) &&
           isSpecialPlayerTeammate(card, match.specialCard);
         const cardRarity = getCardRarityKey(card);
-        const cardIsExactGold = cardRarity === 'GOLD';
+        const cardIsGoldPlus = cardRarity === 'GOLD' || cardRarity === 'ELITE' || cardRarity === 'LEGEND';
 
         let bestSlot: string | null = null;
         let bestGain = -Infinity;
@@ -9708,14 +9693,14 @@ export class MultiplayerRoomManager {
             Boolean(sm.hotPlayerRevealed && match.specialCard) &&
             isSpecialPlayerTeammate(existing, match.specialCard);
           const existingRarity = getCardRarityKey(existing);
-          const existingIsExactGold = existingRarity === 'GOLD';
+          const existingIsGoldPlus = existingRarity === 'GOLD' || existingRarity === 'ELITE' || existingRarity === 'LEGEND';
           const qId = match.questObjectiveId;
           let gain = (card.points ?? 0) - (existing.points ?? 0);
           if (cardIsMate && !existingIsMate) gain += 55;
           if (!cardIsMate && existingIsMate) gain -= 65;
           if (!sm.hotPlayerRevealed) {
-            if (cardIsExactGold && !existingIsExactGold) gain += 42;
-            if (!cardIsExactGold && existingIsExactGold) gain -= 45;
+            if (cardIsGoldPlus && !existingIsGoldPlus) gain += 42;
+            if (!cardIsGoldPlus && existingIsGoldPlus) gain -= 45;
           } else if (qId === 'GOLD_MINE') {
             const cardQualifies = cardRarity === 'GOLD' || cardRarity === 'LEGEND';
             const existQualifies = existingRarity === 'GOLD' || existingRarity === 'LEGEND';

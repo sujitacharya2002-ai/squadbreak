@@ -1195,7 +1195,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       const progressBadge = isEnded
         ? `${s.liveScore}P`
         : isMysteryMode
-        ? `${s.liveScore}P · ${s.questProgressText ?? `${s.exactGoldCount ?? 0}/5 G`}${
+        ? `${s.liveScore}P · ${s.questProgressText ?? `${s.exactGoldCount ?? 0}/5 G+`}${
             s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0} TM` : ''
           }${s.protectedHotCount ? ` · ${s.protectedHotCount}P` : ''}${
             s.snatchAvailable ? ' · S' : ''
@@ -1303,7 +1303,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 footerText={
                   myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
                     ? 'PICK NOW'
-                    : `${myExactGold}/5 GOLD`
+                    : `${myExactGold}/5 GOLD+`
                 }
                 stackDepth={false}
                 glow={
@@ -1366,7 +1366,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         ) : (
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
-              ? 'Need 5 exact Gold cards'
+              ? 'Need 5 Gold+ cards'
               : `Need ${myHotTmTarget} ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
           </div>
         )}

@@ -52,7 +52,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',
-    text: 'Collect 5 exact Gold players first to choose the Hot Player for everyone. Unlocks Snatch, Shield, HotTrade and Flipcard.',
+    text: 'Collect 5 Gold or higher players first to choose the Hot Player for everyone. Unlocks Snatch, Shield, HotTrade and Flipcard.',
   },
   {
     icon: <Star color="#C9A2FF" />,

@@ -578,10 +578,10 @@ export const MYSTERY_MODE_DEF: GameModeDefinition = {
   category: 'Foundation',
   difficultyRating: '8.5/10',
   difficultyNumeric: 8.5,
-  shortSummary: 'Common Quest Objective · 5 Exact Gold Unlock Hot Player · Mystery Deck · Snatch, Shield, HotTrade & Flipcard',
+  shortSummary: 'Common Quest Objective · 5 Gold+ Unlock Hot Player · Mandatory Hot Teammates & Final Whistle (+10 PTS)',
   winningConditionSummary:
-    'All managers share one Quest objective (Balanced, DreamTeam, HighRate, GoldMine, or HotPot). Collect 5 exact Gold players first to choose the common Hot Player from 3 mystery cards, then satisfy both the Quest objective and required Hot Teammates through the Final Response Round.',
-  ko100Summary: 'No automatic KO bonuses — Quest finishes via the Final Response Round.',
+    'All managers share one Quest objective (Balanced, DreamTeam, HighRate, GoldMine, or HotPot). Collect 5 Gold or higher players first to choose the common Hot Player from 3 mystery cards, then satisfy both the Quest objective and required Hot Teammates to press Final Whistle (+10 PTS).',
+  ko100Summary: 'No fixed round cap — meet the Quest objective and required Hot Teammates, then press Final Whistle (+10 PTS).',
   objectives: [
     {
       id: 'mys-gold-plus',
