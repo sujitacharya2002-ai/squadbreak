@@ -30,6 +30,7 @@ export const QUEST_GOLD_MINE_TARGET = 8;
 export const QUEST_HOT_POT_TARGET = 4;
 export const QUEST_STANDARD_TEAMMATE_TARGET = 3;
 export const QUEST_EXACT_GOLD_TO_REVEAL = 5;
+export const QUEST_FINAL_WHISTLE_BONUS = 10;
 export const QUEST_BALANCED_TARGET = {
   silver: 4,
   gold: 5,

@@ -3,6 +3,7 @@ import { buildSingleLeagueMatchPool } from '../data/gddData.ts';
 import type { GameModeDefinition } from '../data/gameModesRegistry.ts';
 import { fitsOverseasLimit, isCricketLeague } from '../data/cricketMatch.ts';
 import { computeMysteryPenalty } from '../config/mysteryObjectives.ts';
+import { QUEST_FINAL_WHISTLE_BONUS } from '../config/questObjectives.ts';
 import {
   MATCH_POWER_CARDS,
   POWER_CARD_BY_ID,
@@ -221,9 +222,11 @@ export function scoreSinglePlayerSquad(params: {
     rawMatchTotal >= koThreshold &&
     objectiveEval.koObjectivesPassed;
 
-  // Final Whistle: disabled in Auction and Quest Mode (Quest ends via the Final Response Round)
-  const canCallFinalWhistle = isAuctionMode || isMysteryMode
+  // Final Whistle: disabled in Auction; enabled in Quest Mode once all Quest requirements are met
+  const canCallFinalWhistle = isAuctionMode
     ? false
+    : isMysteryMode
+    ? Boolean(mysteryFinalObjectivePassed)
     : hasMysteryObjectiveGate
     ? squadVictoryEligible
     : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
@@ -249,12 +252,15 @@ export function scoreSinglePlayerSquad(params: {
       totalMatchPoints = rawMatchTotal;
     }
   } else if (isMysteryMode) {
-    // Quest Mode: pure XI card points + active power card bonuses. No KO, Final Whistle bonus, or penalties.
-    callerBonusPoints = 0;
+    // Quest Mode: XI card points + active power card bonuses + 10 bonus points for calling Final Whistle.
+    callerBonusPoints =
+      isShowdownEnded && isCaller && finishType === 'FINAL_WHISTLE'
+        ? QUEST_FINAL_WHISTLE_BONUS
+        : 0;
     defeatPenaltyPoints = 0;
     incompleteObjectivesPenaltyPoints = 0;
     modePenaltyPoints = 0;
-    totalMatchPoints = rawMatchTotal;
+    totalMatchPoints = rawMatchTotal + callerBonusPoints;
   } else if (isBalancedMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED

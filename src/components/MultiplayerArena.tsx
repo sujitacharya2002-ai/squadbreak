@@ -2150,30 +2150,53 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     </button>
                   </div>
                 ) : isMysteryMode && questState ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowQuestReveal(true)}
-                    className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden cursor-pointer ${
-                      questState.phase === 'FINAL_RESPONSE'
-                        ? 'bg-gradient-to-b from-orange-500 to-amber-700 border border-amber-300/80 text-white'
-                        : questState.myObjective.completed
-                        ? 'bg-gradient-to-b from-emerald-500 to-teal-700 border border-emerald-200/75 text-white'
-                        : 'bg-gradient-to-b from-[#1a224d] to-[#0b112c] border border-amber-400/45 text-white hover:border-amber-300/80'
-                    }`}
-                  >
-                    <span className="text-[clamp(11px,calc(1.1*var(--vw)),17px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
-                      {questState.phase === 'FINAL_RESPONSE'
-                        ? 'FINAL RESPONSE'
-                        : questState.myObjective.completed
-                        ? 'QUEST COMPLETE'
-                        : `QUEST · ${questState.myObjective.name}`}
-                    </span>
-                    <span className="font-mono text-[clamp(10px,calc(0.82*var(--vw)),12.5px)] font-bold uppercase tabular-nums leading-none text-amber-200/95 truncate max-w-full">
-                      {questState.myObjective.id === 'HOT_POT'
+                  (() => {
+                    const questWhistleReady =
+                      Boolean(questState.myObjective.completed) && !isMysteryAbilityBusy;
+                    const progressLabel =
+                      questState.myObjective.id === 'HOT_POT'
                         ? `${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`
-                        : `${questState.myObjective.primaryProgressText} · ${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`}
-                    </span>
-                  </button>
+                        : `${questState.myObjective.primaryProgressText} · ${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!questWhistleReady}
+                        onClick={() => {
+                          if (!questWhistleReady) return;
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          sendWs({ type: 'SOCCER_CALL_GAME_UP' });
+                        }}
+                        title={
+                          questWhistleReady
+                            ? 'Press Final Whistle to end the match (+10 PTS)'
+                            : `Meet all ${questState.myObjective.name} requirements and Hot Teammates to call Final Whistle (+10 PTS)`
+                        }
+                        className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
+                          questWhistleReady
+                            ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.5)]'
+                            : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
+                          <WhistleIcon
+                            className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
+                            tone={questWhistleReady ? 'dark' : 'white'}
+                          />
+                          <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
+                            FINAL WHISTLE
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono text-[clamp(10px,calc(0.82*var(--vw)),12.5px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+                            questWhistleReady ? 'text-[#3A2304]/85' : 'text-[#FFD9DF]'
+                          }`}
+                        >
+                          {questWhistleReady ? 'CALL NOW · +10P' : progressLabel}
+                        </span>
+                      </button>
+                    );
+                  })()
                 ) : (
                   <button
                     type="button"

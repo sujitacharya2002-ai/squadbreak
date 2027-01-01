@@ -61,8 +61,8 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
-    title: 'Final Response Round',
-    text: 'When someone finishes the Quest, every rival gets 1 last turn to respond or Snatch before the champion is crowned.',
+    title: 'Final Whistle',
+    text: 'Once you meet all requirements, press Final Whistle to end the match and earn +10 bonus points.',
   },
 ];
 
