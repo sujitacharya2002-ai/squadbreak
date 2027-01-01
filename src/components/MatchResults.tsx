@@ -332,7 +332,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
                 !noQualifiedWinner && !youWon && winner ? ` · ${plainName(winner)} won` : ''
               }`
             : noQualifiedWinner
-            ? 'Incomplete Quest — Round limit reached'
+            ? 'Incomplete Quest — No cards left'
             : seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
         </p>
       </header>

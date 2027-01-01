@@ -193,6 +193,20 @@ export function fitsOverseasLimit(
   return Array.from(squad).filter(isOverseasPlayer).length < MAX_OVERSEAS_PLAYERS;
 }
 
+/** Whether `incoming` can really go into the squad: same position, overseas limit, and nobody twice. */
+export function canEnterSquad(pitchSlots: Record<string, PlayerCard | null>, incoming: PlayerCard): boolean {
+  const squad = Object.values(pitchSlots);
+  const name = incoming.name.trim().toLowerCase();
+  const isSame = (card: PlayerCard | null) =>
+    Boolean(card) && (card!.athleteId === incoming.athleteId || card!.name.trim().toLowerCase() === name);
+  return Object.entries(pitchSlots).some(
+    ([slotKey, current]) =>
+      slotKey.startsWith(`${incoming.position}-`) &&
+      fitsOverseasLimit(squad, current, incoming) &&
+      squad.filter(isSame).length === (isSame(current) ? 1 : 0)
+  );
+}
+
 /** Whether the overseas limit leaves a place in the squad for `incoming`. Always true in soccer. */
 export function hasPlaceForPlayer(pitchSlots: Record<string, PlayerCard | null>, incoming: PlayerCard): boolean {
   if (!isOverseasPlayer(incoming)) return true;

@@ -164,6 +164,14 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
     return () => window.clearTimeout(timer);
   }, [searching]);
 
+  // No answer came back: go back to the choice instead of searching for ever
+  const isWaiting = attempted && !searching && !result && !pending;
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = window.setTimeout(() => setAttempted(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [isWaiting]);
+
   // The server refused: let the manager try again
   useEffect(() => {
     if (!serverError) return;

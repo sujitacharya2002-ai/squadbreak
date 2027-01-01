@@ -1,5 +1,5 @@
-import React from 'react';
-import { Eye, Globe2, HelpCircle, Shield, Sparkles, User } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Eye, Globe2, Shield, Sparkles, User } from 'lucide-react';
 import type {
   MysteryCardClueSnapshot,
   MysteryHotPlayerOfferSnapshot,
@@ -108,6 +108,14 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
   onPickCard,
 }) => {
   const cricket = useIsCricket();
+  // One tap picks one card, also when it is a double tap
+  const [sentOfferId, setSentOfferId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sentOfferId) return;
+    const timer = window.setTimeout(() => setSentOfferId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [sentOfferId]);
+
   if (hotPlayerPickReady && onReopenHotPlayerPicker) {
     return (
       <div className="sb-mystery-ready w-full h-full flex flex-col items-center justify-center gap-2 rounded-xl px-3 py-3 text-center">
@@ -136,15 +144,19 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
 
   if (!offer || offer.cards.length === 0) {
     return (
-      <div className="sb-mystery-empty w-full h-full flex flex-col items-center justify-center gap-2 rounded-xl px-3 py-2 text-center">
+      <div className="w-full h-full flex flex-col gap-1.5 min-h-0">
         {pickBanner}
-        <div className="inline-flex items-center gap-1.5 text-amber-100/90 font-display font-bold text-[clamp(11px,calc(0.95*var(--vw)),14px)] uppercase tracking-wide">
-          <HelpCircle className="w-4 h-4 text-amber-300/85 shrink-0" />
-          <span>{isMySwap ? 'Place or throw card' : waitingText}</span>
+        <div className="sb-mystery-row" aria-hidden="true">
+          {[0, 1, 2].map((slot) => (
+            <div key={slot} className="sb-mystery-card is-locked">
+              <strong>?</strong>
+            </div>
+          ))}
         </div>
-        <span className="text-[clamp(11px,calc(0.9*var(--vw)),13px)] text-sky-200/80 tabular-nums">
-          {totalRemaining} cards left
-        </span>
+        <p className="sb-mystery-caption">
+          {isMySwap ? 'Place or throw your card' : waitingText}
+          <span> · {totalRemaining} left</span>
+        </p>
       </div>
     );
   }
@@ -153,12 +165,12 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
     <div className="w-full h-full flex flex-col gap-1.5 min-h-0">
       {pickBanner}
       <div
-        className="w-full flex-1 min-h-0 grid grid-cols-3 gap-[clamp(5px,calc(0.5*var(--vw)),9px)] items-stretch"
+        className="sb-mystery-row"
         role="group"
         aria-label="Choose one of three sealed mystery cards"
       >
         {offer.cards.map((clue) => {
-          const disabled = !canPick;
+          const disabled = !canPick || sentOfferId === offer.offerId;
           const ariaLabel = `Sealed Mystery card ${clue.slotIndex + 1}, ${clue.clueLabel}: ${clueText(clue, cricket)}`;
 
           return (

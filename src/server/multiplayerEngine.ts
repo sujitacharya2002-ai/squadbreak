@@ -178,6 +178,7 @@ import {
   CRICKET_FORMATIONS,
   fitsOverseasLimit,
   getPositionLabel,
+  canEnterSquad,
   hasPlaceForPlayer,
   isCricketLeague,
   isOverseasPlayer,
@@ -1447,7 +1448,9 @@ export class MultiplayerRoomManager {
     this.autoSkipDisconnectedSeatInPowerFlip(room, seat.seatIndex);
     const { match } = room;
     const isAuction = match?.kind === 'soccer' && Boolean(match.auctionData);
-    if (room.status === 'PLAYING' && (match?.kind === 'nba10' || match?.kind === 'nfl11' || isAuction)) this.scheduleTurnTimerIfNeeded(room);
+    if (room.status === 'PLAYING' && (match?.kind === 'nba10' || match?.kind === 'nfl11' || isAuction || this.isQuestMatch(match))) {
+      this.scheduleTurnTimerIfNeeded(room);
+    }
   }
 
   public markDisconnected(code: string, seatIndex: number) {
@@ -2697,9 +2700,15 @@ export class MultiplayerRoomManager {
     cards: PlayerCard[],
     includeNation = true
   ): MysteryClueKind[] {
+    // Three different clues, so there is always something to compare
+    const used = new Set<MysteryClueKind>();
     return cards.map((card) => {
-      const options = this.getAvailableMysteryClueKinds(card, includeNation);
-      return options[crypto.randomInt(options.length)] ?? 'POSITION';
+      const all = this.getAvailableMysteryClueKinds(card, includeNation);
+      const fresh = all.filter((kind) => !used.has(kind));
+      const options = fresh.length > 0 ? fresh : all;
+      const kind = options[crypto.randomInt(options.length)] ?? 'POSITION';
+      used.add(kind);
+      return kind;
     });
   }
 
@@ -2800,8 +2809,10 @@ export class MultiplayerRoomManager {
       return;
     }
 
-    const targetCount = Math.min(3, available.length);
-    const pool = [...available];
+    // Only deal players who can go into this squad, as long as there are enough of them
+    const playable = available.filter((c) => canEnterSquad(sm.pitchSlots, c));
+    const pool = playable.length >= 3 ? playable : [...available];
+    const targetCount = Math.min(3, pool.length);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -3043,11 +3054,15 @@ export class MultiplayerRoomManager {
     if (match.mysteryHotPlayerOffer) {
       return 'Finish picking the Hot Player first.';
     }
+    if (match.powerFlip?.activeEvent) return 'Finish the active Power Flip event first.';
+    if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
     if (match.activeSeatIndex !== seatIndex) return 'Wait for your turn.';
     if (match.phase !== 'DRAW') return 'Finish swapping or throwing your drawn card first.';
     const offer = match.mysteryTurnOffer;
     if (!offer || offer.offerId !== offerId || offer.seatIndex !== seatIndex) {
-      return 'Mystery cards expired. Refreshing your turn.';
+      // An old set of cards: send the current set again, dealing one if it is missing
+      if (offer?.seatIndex !== seatIndex) this.dealMysteryTurnOffer(room, match);
+      return null;
     }
     if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= offer.cards.length) {
       return 'Invalid Mystery card selection.';
@@ -4818,6 +4833,11 @@ export class MultiplayerRoomManager {
       return;
     }
 
+    if (this.isQuestMatch(room.match)) {
+      this.scheduleAbsentQuestManager(room, room.match);
+      return;
+    }
+
     const auc = room.match.auctionData;
     const lot = auc?.activeLot;
     if (auc && lot && (lot.phase === 'HIJACK_ANNOUNCE' || lot.phase === 'HIJACK_REVEAL') && lot.hijackReveal) {
@@ -4886,6 +4906,63 @@ export class MultiplayerRoomManager {
       this.scheduleBotIfNeeded(room);
       this.scheduleTurnTimerIfNeeded(room);
     }, delayMs);
+  }
+
+  private isQuestMatch(match: InternalRoom['match']): boolean {
+    return match?.kind === 'soccer' && resolveSoccerModeId(match.ruleIds[0]) === 'mode-mystery';
+  }
+
+  /** Deals the cards, or ends the swap, when a Quest turn has nothing to play. Returns whether it changed the match. */
+  private repairQuestTurn(room: InternalRoom, match: InternalSoccerMatch): boolean {
+    if (match.mysteryHotPlayerOffer) return false;
+    const sm = match.seatMatches[match.activeSeatIndex];
+    if (!sm) return false;
+    if (match.phase === 'SWAP_OR_THROW' && !sm.drawnCard) match.phase = 'DRAW';
+    if (match.phase !== 'DRAW' || match.mysteryTurnOffer?.seatIndex === match.activeSeatIndex) return false;
+    this.dealMysteryTurnOffer(room, match);
+    return true;
+  }
+
+  /** When Quest waits for someone who left while others still play, their turn is skipped after a while. */
+  private scheduleAbsentQuestManager(room: InternalRoom, match: InternalSoccerMatch) {
+    // A Power Flip or a Snatch ends by itself
+    if (match.powerFlip?.activeEvent || match.snatch?.pending) return;
+    const seatIndex = match.mysteryHotPlayerOffer?.seatIndex ?? match.activeSeatIndex;
+    const people = room.seats.filter((s) => !s.isBot);
+    const absent = people.find((s) => s.seatIndex === seatIndex && !s.connected);
+    if (!absent || !people.some((s) => s.connected)) return;
+    absent.disconnectedAt ??= Date.now();
+    const skipAt = Math.max(
+      absent.disconnectedAt + SQUAD_ABSENT_MANAGER_SEC * 1000,
+      Date.now() + SKIP_ABSENT_MANAGER_MS
+    );
+    room.turnTimer = setTimeout(() => {
+      room.turnTimer = null;
+      if (room.status !== 'PLAYING' || room.match !== match || absent.connected) return;
+      const offer = match.mysteryHotPlayerOffer;
+      if (offer?.seatIndex === seatIndex) {
+        this.handleMysteryPickHotPlayer(
+          room,
+          match,
+          seatIndex,
+          absent.displayName,
+          offer.offerId,
+          crypto.randomInt(offer.cards.length)
+        );
+      } else if (match.activeSeatIndex === seatIndex) {
+        const sm = match.seatMatches[seatIndex];
+        if (sm.drawnCard) match.discardPile.push(sm.drawnCard);
+        sm.drawnCard = null;
+        sm.pickedFromDiscardId = null;
+        match.logs.unshift(`${absent.displayName} is away. Turn skipped.`);
+        match.logs = match.logs.slice(0, 14);
+        this.advanceSoccerTurn(room, match);
+      }
+      if ((room as InternalRoom).status === 'PLAYING') this.schedulePersistRooms();
+      this.onRoomChanged(room.code);
+      this.scheduleBotIfNeeded(room);
+      this.scheduleTurnTimerIfNeeded(room);
+    }, Math.max(50, skipAt - Date.now()));
   }
 
   /** When the auction waits for someone who left while others still play, their squad locks after a while. */
@@ -6528,12 +6605,12 @@ export class MultiplayerRoomManager {
       match.questIncompleteResult = !anyCompleted;
       if (!anyCompleted) {
         match.winnerSeat = null;
-        match.finishReason = 'Incomplete Quest — Round limit reached';
+        match.finishReason = 'Incomplete Quest — No cards left';
         this.emitQuestEvent(
           match,
           'QUEST_CHAMPION',
           'QUEST INCOMPLETE',
-          'Round limit reached with no fully qualified manager.'
+          'The Mystery Deck is empty and nobody finished the Quest.'
         );
       } else {
         bestSeat = ranked[0].seat.seatIndex;
@@ -7636,6 +7713,7 @@ export class MultiplayerRoomManager {
       }
       // A claimed card has to go into the squad
       if (!hasPlaceForPlayer(sm.pitchSlots, top)) return OVERSEAS_LIMIT_MESSAGE;
+      if (!canEnterSquad(sm.pitchSlots, top)) return `${top.name} has no free place in your squad.`;
       match.discardPile.pop();
       match.mysteryTurnOffer = null;
       sm.drawnCard = top;
@@ -7713,7 +7791,7 @@ export class MultiplayerRoomManager {
 
     if (msg.type === 'SOCCER_THROW_DRAWN') {
       if (match.phase !== 'SWAP_OR_THROW' || !sm.drawnCard) return 'No drawn card to throw.';
-      if (sm.pickedFromDiscardId === sm.drawnCard.variantId && hasPlaceForPlayer(sm.pitchSlots, sm.drawnCard)) {
+      if (sm.pickedFromDiscardId === sm.drawnCard.variantId && canEnterSquad(sm.pitchSlots, sm.drawnCard)) {
         return 'Cannot throw back the exact card you just claimed from Discard.';
       }
       this.recordSoccerTelemetry(room, match, seatIndex, 'THROW_CARD', {
@@ -9260,6 +9338,11 @@ export class MultiplayerRoomManager {
       return;
     }
 
+    if (room.match.kind === 'soccer' && this.isQuestMatch(room.match) && this.repairQuestTurn(room, room.match)) {
+      this.onRoomChanged(room.code);
+      if ((room as InternalRoom).status !== 'PLAYING') return;
+    }
+
     const activeSeat = room.seats.find((s) => s.seatIndex === room.match!.activeSeatIndex);
     if (!activeSeat || !activeSeat.isBot) return;
 
@@ -9285,6 +9368,9 @@ export class MultiplayerRoomManager {
     const modeDef = getSoccerModeDef(match.ruleIds, match.league);
     const frm = resolveFormation(sm.formationId);
     const powerState = this.ensureSeatPowerState(sm);
+
+    // Someone is still choosing in a Power Flip or a Snatch: the bot plays after that
+    if (modeDef.id === 'mode-mystery' && (match.powerFlip?.activeEvent || match.snatch?.pending)) return;
 
     if (modeDef.id === 'mode-auction' && match.auctionData) {
       const auc = match.auctionData;
@@ -10670,6 +10756,7 @@ export class MultiplayerRoomManager {
                   usedBySeats: [...sn.usedBySeats],
                   buttonState,
                   canActivate,
+                  choosingSeatIndex: sn.pending?.seatIndex ?? null,
                   myPending: pending
                     ? pending.phase === 'PICK_TARGET'
                       ? {

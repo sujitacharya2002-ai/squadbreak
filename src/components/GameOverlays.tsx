@@ -876,7 +876,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   const resolvedFinishLabel = noQualifiedWinner
     ? questSummary
       ? `Incomplete Quest · ${questSummary.roundsPlayed} rounds`
-      : 'Incomplete Quest — Round limit reached'
+      : 'Incomplete Quest — No cards left'
     : victoryType === 'KO_100' && modeId === 'mode-balance'
     ? '85-Point Knockout'
     : victoryType

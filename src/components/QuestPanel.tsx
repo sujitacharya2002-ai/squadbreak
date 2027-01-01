@@ -62,7 +62,7 @@ export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
         <strong className="sb-quest-name">{goal.name}</strong>
         {goal.id !== 'HOT_POT' && (
           <Meter
-            label={goal.primaryLabel}
+            label={goal.id === 'BALANCED' ? '' : goal.primaryLabel}
             value={goal.primaryProgressText.replace(/ PTS$/, '')}
             ratio={goal.objectiveRatio}
             done={goal.primaryMet}

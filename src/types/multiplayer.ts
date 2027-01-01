@@ -400,6 +400,8 @@ export interface SnatchMatchSnapshotState {
   usedBySeats: number[];
   buttonState: SnatchButtonState;
   canActivate: boolean;
+  /** Who is choosing in a Snatch now. Everybody else waits for them. */
+  choosingSeatIndex?: number | null;
   myPending: SnatchPendingSnapshot | null;
   myLastResult: SnatchResultSnapshot | null;
   latestResult: SnatchResultSnapshot | null;

@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CricketGround } from './CricketPitch';
 import { FormationRevealStage } from './FormationRevealStage';
-import { fitsOverseasLimit, hasPlaceForPlayer } from '../data/cricketMatch';
+import { fitsOverseasLimit, canEnterSquad, hasPlaceForPlayer } from '../data/cricketMatch';
 import { MatchSport, useIsCricket, usePositionLabel, useTeamWord } from './MatchSport';
 import { isDevUiEnabled } from '../config/testingConfig';
 import { getSeriesRematchLabel } from '../utils/series';
@@ -264,7 +264,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [pendingNbaLegend, setPendingNbaLegend] = useState<NbaPlayerCard | null>(null);
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
-  const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
@@ -279,7 +278,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     blockedByShield?: boolean;
   } | null>(null);
   const lastSeenIncomingSnatchRef = useRef<string | null>(null);
-  const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
   const prevMysteryRevealedRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
   const prevMysteryQualifiedRef = useRef<{ matchKey: string; qualified: boolean } | null>(null);
   const mysteryRevealOpenRef = useRef(false);
@@ -299,29 +297,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' ? Boolean(room.match.myHotPlayerRevealed) : false;
   const soccerSpecialCardObj =
     room.match?.kind === 'soccer' ? room.match.specialCard : null;
-
-  useEffect(() => {
-    if (room.status !== 'PLAYING' || room.match?.kind !== 'soccer') {
-      prevRevealedKeyRef.current = null;
-      setHotPlayerRevealModalCard(null);
-      return;
-    }
-    const key = `${room.code}-${room.matchNumber}`;
-    const prev = prevRevealedKeyRef.current;
-    if (prev && prev.matchKey === key && !prev.revealed && soccerHotRevealed && soccerSpecialCardObj) {
-      playCardPlace(settings.soundEnabled);
-      setHotPlayerRevealModalCard(soccerSpecialCardObj);
-    }
-    prevRevealedKeyRef.current = { matchKey: key, revealed: soccerHotRevealed };
-  }, [
-    room.status,
-    room.code,
-    room.matchNumber,
-    room.match?.kind,
-    soccerHotRevealed,
-    soccerSpecialCardObj,
-    settings.soundEnabled,
-  ]);
 
   // Reset Mystery Mode Snatch UI when switching matches or when a match finishes
   const latestSnatchResult =
@@ -465,7 +440,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery' &&
     Boolean(room.match.powerFlip?.activeEvent);
 
-  const soccerAbilityBusy = Boolean(soccerHotPlayerOffer) || soccerPowerFlipActive;
+  const soccerAbilityBusy =
+    Boolean(soccerHotPlayerOffer) ||
+    soccerPowerFlipActive ||
+    (room.match?.kind === 'soccer' && room.match.snatch?.choosingSeatIndex != null);
 
   const soccerDeckCounts = room.match?.kind === 'soccer' ? room.match.deckCounts : null;
 
@@ -738,9 +716,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (hotPlayerRevealModalCard) {
-        setHotPlayerRevealModalCard(null);
-      } else if (preMatchStage === 'SPECIAL' || showMatchIntro) {
+      if (preMatchStage === 'SPECIAL' || showMatchIntro) {
         setPreMatchStage('NONE');
         setShowMatchIntro(false);
         setHasEnteredArena(true);
@@ -1209,7 +1185,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       );
     };
 
-    const discardFits = !sm.topDiscard || hasPlaceForPlayer(sm.myPitchSlots, sm.topDiscard);
+    const discardFits = !sm.topDiscard || canEnterSquad(sm.myPitchSlots, sm.topDiscard);
     const canPickDiscard = isMyDraw && !soccerAbilityBusy && Boolean(sm.topDiscard) && discardFits && !isEnded;
     const displayedTotalPoints =
       displayedSummary?.liveScore ?? displayedScore.totalMatchPoints;
@@ -1428,7 +1404,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     const showcase = (() => {
       const drawn = isMySwap ? sm.myDrawnCard : null;
       const card = drawn ?? sm.topDiscard ?? null;
-      const drawnFits = !drawn || hasPlaceForPlayer(sm.myPitchSlots, drawn);
+      const drawnFits = !drawn || canEnterSquad(sm.myPitchSlots, drawn);
       const mustSwap = Boolean(drawn) && drawnFits && sm.pickedFromDiscardId === drawn?.variantId;
       return {
         card,
@@ -1579,7 +1555,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     const isMyHotPlayerPick = Boolean(hotPlayerOffer && sm.myIsHotPlayerChooser && hotPlayerOffer.cards.length > 0);
     const powerFlipEvent = isMysteryMode && !isEnded ? sm.powerFlip?.activeEvent ?? null : null;
     const isPowerFlipActive = Boolean(powerFlipEvent);
-    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive;
+    const snatchChooser = isMysteryMode && !isEnded ? sm.snatch?.choosingSeatIndex ?? null : null;
+    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive || snatchChooser !== null;
     const totalMysteryDeckCount = POSITIONS.reduce(
       (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
       0
@@ -1612,7 +1589,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           hotPlayerOffer
             ? `${hotPlayerOffer.chooserName} picking Hot Player`
             : isPowerFlipActive
-            ? 'Finish Power Flip first'
+            ? powerFlipEvent?.myCard
+              ? 'Finish Power Flip first'
+              : 'Rival is using Power Flip'
+            : snatchChooser !== null
+            ? `${room.seats.find((s) => s.seatIndex === snatchChooser)?.displayName ?? 'Rival'} is choosing a Snatch`
             : `Wait · ${activeSeat?.displayName ?? 'Rival'}'s turn`
         }
         onPickCard={(offerId, slotIndex) => {
@@ -2057,7 +2038,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       canTrigger={sm.powerFlip.canTrigger}
                       hasEligiblePower={sm.powerFlip.eligiblePowerIds.length > 0}
                       hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      busy={isMysteryAbilityBusy || Boolean(sm.snatch?.myPending)}
+                      busy={isMysteryAbilityBusy}
                       onOpenOverlay={() => {
                         playCardPlace(settings.soundEnabled);
                         onDismissError();
@@ -2069,7 +2050,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     <HotTradeButton
                       hotTrade={sm.myHotTrade}
                       hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
-                      busy={isMysteryAbilityBusy || Boolean(sm.snatch?.myPending)}
+                      busy={isMysteryAbilityBusy}
                       onOpenOverlay={() => {
                         playCardPlace(settings.soundEnabled);
                         onDismissError();
@@ -2548,7 +2529,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           />
         )}
 
-        {/* The Hot Player: before the match when already known, on demand, and at the moment of the reveal */}
+        {/* The Hot Player: before the match when already known, and on demand */}
         {(preMatchStage === 'SPECIAL' || showMatchIntro) && sm.specialCard && isHotRevealed && (
           <HotPlayerModal
             card={sm.specialCard}
@@ -2568,20 +2549,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               setShowMatchIntro(false);
               setHasEnteredArena(true);
             }}
-          />
-        )}
-        {hotPlayerRevealModalCard && !isMyHotPlayerPick && (
-          <HotPlayerModal
-            card={hotPlayerRevealModalCard}
-            teammates={myLiveScore.metrics.specialTeammatesCount}
-            title="Hot Player revealed"
-            note={
-              isMysteryMode
-                ? `Collect ${myHotTmTarget} Hot Teammates and finish ${questState?.myObjective.name ?? 'the Quest'} to win.`
-                : 'Collect 3 Hot Teammates to qualify.'
-            }
-            isReveal
-            onClose={() => setHotPlayerRevealModalCard(null)}
           />
         )}
 
