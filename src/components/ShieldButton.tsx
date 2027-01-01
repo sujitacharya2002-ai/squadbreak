@@ -27,8 +27,8 @@ export const ShieldButton: React.FC<ShieldButtonProps> = ({
     ? {
         className: 'is-off is-locked',
         icon: <Lock aria-hidden="true" />,
-        status: 'HOT PLAYER',
-        title: 'Shield: reveal your Hot Player to unlock',
+        status: 'LOCKED',
+        title: 'Shield: unlocks after collecting 5 Gold+ players',
       }
     : shield.active
     ? {
@@ -50,7 +50,7 @@ export const ShieldButton: React.FC<ShieldButtonProps> = ({
         icon: <Shield strokeWidth={2.6} aria-hidden="true" />,
         status: 'READY',
         title: hotRushActive
-          ? 'Finish the active Hot Rush before activating Shield'
+          ? 'Finish the active action before activating Shield'
           : 'Shield one of your Hot Teammates against an opponent Snatch (once per match)',
       }
     : {

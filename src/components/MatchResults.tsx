@@ -28,6 +28,15 @@ export type MatchResultRow = Pick<
   | 'hotTeammatesCount'
   | 'remainingCoins'
   | 'isAuction'
+  | 'isMysteryman'
+  | 'mysteryQualified'
+  | 'mysteryObjectiveName'
+  | 'mysteryObjectiveCompleted'
+  | 'mysteryObjectiveProgress'
+  | 'questSnatches'
+  | 'questHotTrades'
+  | 'questFlipcards'
+  | 'protectedHotCount'
 >;
 
 const signed = (points: number) =>
@@ -51,6 +60,12 @@ const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: bool
         // The bonus for 4 or 5 of them, or the penalty for fewer than 3
         ['Hot teammates', signed(teammates + outcome), teammates + outcome < 0],
         ['Power cards', signed(row.powerBonusPts), false],
+      ]
+    : row.isMysteryman
+    ? [
+        ['Card points', String(row.basePoints), false],
+        ['Power cards', signed(row.powerBonusPts), false],
+        ...(outcome > 0 ? [['Final Whistle', signed(outcome), false] as [string, string, boolean]] : []),
       ]
     : [
         ['Squad', String(row.basePoints), false],
@@ -136,6 +151,7 @@ export interface MatchResultsProps {
   rows: MatchResultRow[];
   mySeatIndex: number;
   winnerSeatIndex?: number;
+  noQualifiedWinner?: boolean;
   youWon: boolean;
   isPracticeMode: boolean;
   /** Draw each squad as GK, DEF, MID and ATT lines (Mystery Mode) */
@@ -151,6 +167,12 @@ export interface MatchResultsProps {
   inspectLabel?: string;
   series?: RoomSeriesState | null;
   seriesSeats?: ReadonlyArray<Pick<RoomSeatInfo, 'seatIndex' | 'displayName' | 'isBot' | 'playerId'>>;
+  questSummary?: {
+    objectiveName: string;
+    hotPlayerName: string | null;
+    roundsPlayed: number;
+    incomplete: boolean;
+  } | null;
 }
 
 /** The two pages after a match: the result, and Inspect Pitch with one manager's squad and points. */
@@ -158,6 +180,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   rows,
   mySeatIndex,
   winnerSeatIndex,
+  noQualifiedWinner = false,
   youWon,
   isPracticeMode,
   fourLines,
@@ -171,6 +194,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   inspectLabel = 'Inspect pitch',
   series,
   seriesSeats,
+  questSummary,
 }) => {
   const [inspectedSeat, setInspectedSeat] = useState<number | null>(null);
   const portalTarget = useGameCanvasPortalTarget();
@@ -230,12 +254,44 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
           </button>
         ))}
       </nav>
-      <div className="sb-ft-side">
+      <div className={`sb-ft-side ${inspected.isMysteryman ? 'sb-ft-side--with-obj' : ''}`}>
         <PointsPanel
           row={inspected}
           isMe={inspected.seatIndex === mySeatIndex}
           isWinner={inspected.seatIndex === winnerSeatIndex}
         />
+        {inspected.isMysteryman && (
+          <div
+            className={`sb-ft-objective-bar ${
+              inspected.mysteryQualified
+                ? 'sb-ft-objective-bar--met'
+                : 'sb-ft-objective-bar--missed'
+            }`}
+            aria-label={`Objective: ${inspected.mysteryObjectiveName ?? 'Demand'}, ${
+              inspected.mysteryObjectiveCompleted ? 'completed' : 'incomplete'
+            }${inspected.mysteryObjectiveProgress ? `, ${inspected.mysteryObjectiveProgress}` : ''}`}
+          >
+            <span className="sb-ft-objective-bar__name">
+              {inspected.mysteryObjectiveName ?? 'Demand'}{' '}
+              {inspected.mysteryObjectiveCompleted ? '✓' : '✗'}
+            </span>
+            <span className="sb-ft-objective-bar__meta">
+              {inspected.mysteryObjectiveProgress ? `${inspected.mysteryObjectiveProgress} · ` : ''}
+              {inspected.hotTeammatesCount ?? 0} TM
+              {typeof inspected.protectedHotCount === 'number' && inspected.protectedHotCount > 0
+                ? ` · ${inspected.protectedHotCount} Shielded`
+                : ''}
+            </span>
+            {(typeof inspected.questSnatches === 'number' ||
+              typeof inspected.questHotTrades === 'number' ||
+              typeof inspected.questFlipcards === 'number') && (
+              <span className="sb-ft-objective-bar__meta opacity-80 tabular-nums">
+                {inspected.questSnatches ?? 0} Snatch · {inspected.questHotTrades ?? 0} Trade ·{' '}
+                {inspected.questFlipcards ?? 0} Flip
+              </span>
+            )}
+          </div>
+        )}
         {rematchButton}
         <button type="button" className="sb-ft-btn sb-ft-btn--gold" onClick={() => setInspectedSeat(null)}>
           <Trophy aria-hidden="true" />
@@ -256,14 +312,28 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
               : 'Series over'
             : isPracticeMode
             ? 'Full time'
+            : noQualifiedWinner
+            ? questSummary
+              ? 'Incomplete Quest'
+              : 'No Winner'
             : youWon
             ? rows.filter((r) => (r.rank ?? 0) === 1).length > 1
               ? 'Tie for 1st!'
+              : questSummary
+              ? 'Quest Champion!'
               : 'Victory!'
             : 'Defeat'}
         </h1>
         <p>
-          {seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
+          {questSummary
+            ? `${questSummary.objectiveName} · ${
+                questSummary.hotPlayerName ? `Hot Player: ${questSummary.hotPlayerName}` : 'Hot Player hidden'
+              } · ${questSummary.roundsPlayed} rounds${
+                !noQualifiedWinner && !youWon && winner ? ` · ${plainName(winner)} won` : ''
+              }`
+            : noQualifiedWinner
+            ? 'Incomplete Quest — Round limit reached'
+            : seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
         </p>
       </header>
       <PointsPanel row={you} isMe isWinner={youWon} />

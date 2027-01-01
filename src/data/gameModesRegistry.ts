@@ -574,14 +574,14 @@ export const MYSTERY_POWER_CARDS: PowerCardId[] = [
 export const MYSTERY_MODE_DEF: GameModeDefinition = {
   id: 'mode-mystery',
   level: 1,
-  title: 'Mystery Mode',
+  title: 'Quest Mode',
   category: 'Foundation',
   difficultyRating: '8.5/10',
   difficultyNumeric: 8.5,
-  shortSummary: `${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold+ (Reveal Hot Player) · ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ PTS · ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Teammates · ${MODE_SCORING_RULES.MYSTERY.koThreshold} KO`,
+  shortSummary: 'Common Quest Objective · 5 Gold+ Unlock Hot Player · Mandatory Hot Teammates & Final Whistle (+10 PTS)',
   winningConditionSummary:
-    `Collect ${MODE_SCORING_RULES.MYSTERY.goldPlusToReveal}+ Gold (5P), Elite (7P), or Legendary (10P) footballers to reveal the hidden Hot Player (turn immediately ends), then reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget}+ Squad PTS (excluding victory bonus) and ${TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle}+ Hot Player teammates in a legal XI, or hit ${MODE_SCORING_RULES.MYSTERY.koThreshold}+ Squad PTS for an instant KO.`,
-  ko100Summary: `${MODE_SCORING_RULES.MYSTERY.koThreshold}+ squad points (excluding victory bonus) in a legal XI (+${MODE_SCORING_RULES.MYSTERY.callerBonus} PTS KO bonus, -${MODE_SCORING_RULES.MYSTERY.defeatPenalty} PTS to rivals)`,
+    'All managers share one Quest objective (Balanced, DreamTeam, HighRate, GoldMine, or HotPot). Collect 5 Gold or higher players first to choose the common Hot Player from 3 mystery cards, then satisfy both the Quest objective and required Hot Teammates to press Final Whistle (+10 PTS).',
+  ko100Summary: 'No fixed round cap — meet the Quest objective and required Hot Teammates, then press Final Whistle (+10 PTS).',
   objectives: [
     {
       id: 'mys-gold-plus',

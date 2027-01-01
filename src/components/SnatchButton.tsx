@@ -19,15 +19,15 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
     LOCKED: {
       className: 'is-off is-locked',
       icon: <Lock aria-hidden="true" />,
-      status: 'HOT PLAYER',
-      title: 'Snatch: reveal your Hot Player to unlock',
+      status: 'LOCKED',
+      title: 'Snatch: unlocks after collecting 5 Gold+ players',
     },
     PROGRESS: {
       className: 'is-live',
       icon: <Crosshair strokeWidth={2.8} aria-hidden="true" />,
       status: 'READY',
       title: hotRushActive
-        ? 'Finish the active Hot Rush before using Snatch'
+        ? 'Finish the active action before using Snatch'
         : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
     },
     READY: {
@@ -35,7 +35,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       icon: <Crosshair strokeWidth={2.8} aria-hidden="true" />,
       status: 'READY',
       title: hotRushActive
-        ? 'Finish the active Hot Rush before using Snatch'
+        ? 'Finish the active action before using Snatch'
         : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
     },
     USED: {

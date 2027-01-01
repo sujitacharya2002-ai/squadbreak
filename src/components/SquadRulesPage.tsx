@@ -47,23 +47,22 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
   ];
 }
 
-const MYSTERY = MODE_SCORING_RULES.MYSTERY;
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Draw a card', text: `Swap it into your ${squadWord}, or throw it on the discard pile.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Pick a Mystery Card', text: `Each turn, choose 1 of 3 clued Mystery cards. Swap it into your ${squadWord} or throw it away.` },
   {
     icon: <Zap color="#38BDF8" />,
-    title: 'Reveal the Hot Player',
-    text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards. This unlocks Hot Rush, Snatch, Shield and Power Flip (convert a power card into a Hot teammate).`,
+    title: 'Unlock the Hot Player',
+    text: 'Collect 5 Gold or higher players first to choose the Hot Player for everyone. Unlocks Snatch, Shield, HotTrade and Flipcard.',
   },
   {
     icon: <Star color="#C9A2FF" />,
-    title: `Collect ${TEAMMATES} teammates`,
-    text: teammateText,
+    title: 'Shared Quest Objective',
+    text: `Every manager races to finish the same Quest plus required Hot Teammates. ${teammateText}`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
-    title: 'Blow the final whistle',
-    text: `Your ${TEAMMATES} teammates show your final objective. Finish it with all ${TEAMMATES} still in your squad, then end the match for ${MYSTERY.callerBonus} bonus points.`,
+    title: 'Final Whistle',
+    text: 'Once you meet all requirements, press Final Whistle to end the match and earn +10 bonus points.',
   },
 ];
 
@@ -87,7 +86,7 @@ const triviaSteps = (teammateText: string, squadWord: string, hasClock: boolean)
   },
 ];
 
-const MODE_NAMES = { auction: 'Auction Mode', mystery: 'Mystery Mode', trivia: 'Trivia Mode' } as const;
+const MODE_NAMES = { auction: 'Auction Mode', mystery: 'Quest Mode', trivia: 'Trivia Mode' } as const;
 
 const CARD_VALUES = [
   { img: 'card-bronze', label: 'Bronze card', points: CARD_TIER_RULES.BRONZE.points, color: '#F0A06A' },

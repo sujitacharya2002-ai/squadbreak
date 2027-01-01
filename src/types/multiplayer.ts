@@ -18,6 +18,8 @@ import type {
 } from './nba2k.ts';
 import type { SquadClientMessage, SquadMatch } from './squad.ts';
 import type { MysteryFinalObjectiveStatus } from '../config/mysteryObjectives.ts';
+import type { MysterymanObjectiveSnapshot } from '../config/mysterymanObjectives.ts';
+import type { QuestObjectiveId, QuestObjectiveSnapshot } from '../config/questObjectives.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
@@ -101,6 +103,28 @@ export interface MultiplayerSeatSummary {
   squadLocked?: boolean;
   /** Auction: place at the end, shared by equal managers */
   rank?: number;
+  /** Mystery Mode: permanent incoming Snatch protection after unlocking Mysteryman objective */
+  snatchProtected?: boolean;
+  /** Mystery Mode: live victory qualification flag (both 3+ Hot Teammates and Mysteryman objective met) */
+  mysteryQualified?: boolean;
+  /** Mystery Mode: revealed ONLY after match concludes (never exposed during live play) */
+  mysteryObjectiveName?: string;
+  mysteryObjectiveCompleted?: boolean;
+  mysteryObjectiveProgress?: string;
+  mysteryQualifiedSince?: number | null;
+  /** Quest Mode public progress & match stats */
+  exactGoldCount?: number;
+  protectedHotCount?: number;
+  snatchAvailable?: boolean;
+  questObjectiveMet?: boolean;
+  questCompleted?: boolean;
+  questProgressText?: string;
+  questCompletedSince?: number | null;
+  questSnatches?: number;
+  questHotTrades?: number;
+  questFlipcards?: number;
+  questObjectiveRatio?: number;
+  questChemistryRatio?: number;
 }
 
 export interface AuctionMarketListing {
@@ -381,6 +405,30 @@ export interface SnatchMatchSnapshotState {
   latestResult: SnatchResultSnapshot | null;
 }
 
+export type MysteryClueKind = 'POSITION' | 'CLUB' | 'NATION' | 'CONTINENT' | 'TIER';
+
+/** Strictly ONE straightforward clue for a face-down Mystery card. Never includes exact name, athleteId, initials, or Hot Teammate hints. */
+export interface MysteryCardClueSnapshot {
+  slotIndex: number;
+  clueKind: MysteryClueKind;
+  clueLabel: string;
+  clueValue: string;
+}
+
+export interface MysteryTurnOfferSnapshot {
+  offerId: string;
+  turnNumber: number;
+  cards: MysteryCardClueSnapshot[];
+}
+
+export interface MysteryHotPlayerOfferSnapshot {
+  offerId: string;
+  chooserSeatIndex: number;
+  chooserName: string;
+  /** Populated ONLY for the chooser seat; always empty array for opponents. */
+  cards: MysteryCardClueSnapshot[];
+}
+
 /** The question in play, shown to every manager. Never holds the hint or the answer. */
 export interface TriviaLiveQuestion {
   category: string;
@@ -577,9 +625,81 @@ export interface SoccerMatchSnapshot {
   powerFlip?: PowerFlipMatchSnapshotState | null;
   snatch?: SnatchMatchSnapshotState | null;
   myShield?: MysteryShieldSnapshot | null;
+  myHotTrade?: {
+    used: boolean;
+    canTrigger: boolean;
+    eligibleLegendSlots: Array<{
+      slotKey: string;
+      athleteId: string;
+      name: string;
+      position: Position;
+      hasMatchingTeammate: boolean;
+    }>;
+    lastResult?: {
+      sacrificedName: string;
+      receivedName: string;
+      position: Position;
+      timestamp: number;
+    } | null;
+  } | null;
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
+  myMysteryman?: MysterymanObjectiveSnapshot | null;
+  mysteryNoQualifiedWinner?: boolean;
+  quest?: QuestMatchSnapshotState | null;
+  mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
+  mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
+  myIsHotPlayerChooser?: boolean;
+  myCanOpenHotPlayerPick?: boolean;
   triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
+}
+
+export type QuestEventKind =
+  | 'QUEST_REVEALED'
+  | 'HOT_PLAYER_UNLOCKED'
+  | 'HOT_PLAYER_REVEALED'
+  | 'HOT_TEAMMATE_FOUND'
+  | 'SNATCH'
+  | 'PLAYER_SHIELDED'
+  | 'LEGEND_SACRIFICED'
+  | 'POWER_CARD_SACRIFICED'
+  | 'QUEST_COMPLETED'
+  | 'FINAL_RESPONSE_ROUND'
+  | 'QUEST_INTERRUPTED'
+  | 'QUEST_CHAMPION';
+
+export interface QuestEventNotification {
+  id: string;
+  kind: QuestEventKind;
+  title: string;
+  message: string;
+  timestamp: number;
+}
+
+export interface QuestMatchSnapshotState {
+  objectiveId: QuestObjectiveId;
+  myObjective: QuestObjectiveSnapshot;
+  phase: 'PRE_REVEAL' | 'POST_REVEAL' | 'FINAL_RESPONSE';
+  roundNumber: number;
+  maxRounds: number;
+  hotPlayerUnlocked: boolean;
+  hotPlayerChooserSeat: number | null;
+  hotPlayerChooserName: string | null;
+  finalResponseTriggeredBySeat: number | null;
+  finalResponseTriggeredByName: string | null;
+  finalResponsePendingSeats: number[];
+  incompleteQuest: boolean;
+  latestEvent: QuestEventNotification | null;
+  /** End-of-match counters per seat for Quest results screen */
+  seatStats?: Record<
+    number,
+    {
+      snatches: number;
+      hotTrades: number;
+      flipcards: number;
+      protectedCount: number;
+    }
+  >;
 }
 
 export interface NbaMatchSnapshot {
@@ -704,10 +824,15 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
   | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
+  // Mystery Mode 3-card clue deck & first-to-5 Hot Player picker actions
+  | { type: 'MYSTERY_PICK_TURN_CARD'; offerId: string; slotIndex: number }
+  | { type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' }
+  | { type: 'MYSTERY_PICK_HOT_PLAYER'; offerId: string; slotIndex: number }
   // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)
   | { type: 'MYSTERY_POWER_FLIP_TRIGGER'; powerId: PowerCardId }
   | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'MYSTERY_POWER_FLIP_REJECT'; eventId: string }
+  | { type: 'MYSTERY_HOT_TRADE'; legendSlotKey: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }

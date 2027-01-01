@@ -25,8 +25,8 @@ export const PowerFlipButton: React.FC<PowerFlipButtonProps> = ({
     ? {
         className: 'is-off is-locked',
         icon: <Lock aria-hidden="true" />,
-        status: 'HOT PLAYER',
-        title: 'Power Flip: reveal your Hot Player to unlock',
+        status: 'LOCKED',
+        title: 'Power Flip: unlocks after collecting 5 Gold+ players',
       }
     : used
     ? {

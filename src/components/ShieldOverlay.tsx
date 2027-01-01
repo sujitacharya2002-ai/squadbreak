@@ -47,12 +47,12 @@ export const ShieldOverlay: React.FC<ShieldOverlayProps> = ({
   }, [onClose]);
 
   return (
-    <AbilityStage image={image} tone="blue" title="SHIELD A TEAMMATE">
+    <AbilityStage image={image} tone="blue" title="SHIELD 1 PLAYER">
       <CornerPill side="right" label="Close" onClick={onClose}>
         <X aria-hidden="true" />
       </CornerPill>
 
-      <div role="radiogroup" aria-label="Hot Teammates to Shield">
+      <div role="radiogroup" aria-label="Hot Teammates to Shield (protects 1 player against Snatch)">
         {candidates.map((cand, i) => {
           const isSelected = activeCandidate?.slotKey === cand.slotKey;
           return (

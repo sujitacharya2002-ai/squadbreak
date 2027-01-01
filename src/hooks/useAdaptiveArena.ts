@@ -45,12 +45,12 @@ export const CRICKET_CARD_SCALE = 1.1;
 export const getRowCounts = (rows: FormationVisualRow[]): number[] =>
   rows[0]?.zoneColor ? [1, 4, 2, 4] : rows.map((row) => row.indices.length);
 
-/** Mystery Mode always shows GK, DEF, MID and ATT as four lines, however the formation splits its midfield. */
-export const usesFourLines = (modeId?: string | null): boolean => modeId === 'mode-mystery';
+/** Soccer arenas arrange GK, DEF, MID, and ATT as four horizontal position rows instead of splitting midfield into sub-rows. */
+export const usesFourLines = (_modeId?: string | null): boolean => true;
 
 export function getFormationVisualRows(
   formation: FormationSpec,
-  fourLines = false
+  fourLines = true
 ): FormationVisualRow[] {
   if (isCricketFormation(formation)) return getCricketRows(formation);
 

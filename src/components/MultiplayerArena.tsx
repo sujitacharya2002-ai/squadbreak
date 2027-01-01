@@ -100,8 +100,7 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
-import { HotRushButton } from './HotRushButton';
-import { HotRushOverlay } from './HotRushOverlay';
+import { HotPlayerMysteryPickerModal, MysteryDeckPicker } from './MysteryDeckPicker';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -120,9 +119,12 @@ import { NbaPowerCardState, NbaPowerTradingCard } from './NbaPowerTradingCard';
 import { ArenaIconButton, ArenaMeter, ArenaPanel, FormationRows, SquadTag } from './ArenaPanels';
 import { HotTeammateFireworks } from './HotTeammateFireworks';
 import { SquadRulesPage } from './SquadRulesPage';
-import { getMysteryStep } from '../config/mysteryObjectives';
-import { MODE_SCORING_RULES } from '../config/rulesConfig';
-import { MysteryObjectives } from './MysteryObjectives';
+import {
+  QuestEventToast,
+  QuestObjectivePanel,
+  QuestRevealedOverlay,
+} from './QuestPanel';
+import { HotTradeButton, HotTradeModal } from './HotTradeModal';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
@@ -175,6 +177,27 @@ async function copyShareUrl(code: string): Promise<boolean> {
     return ok;
   } catch {
     return false;
+  }
+}
+
+const INTRO_DONE_PREFIX = 'sb_intro_done_';
+const QUEST_SEEN_PREFIX = 'sb_quest_seen_';
+
+function hasSessionFlag(key: string): boolean {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSessionFlag(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(key, '1');
+    }
+  } catch {
+    // Ignore restricted sessionStorage
   }
 }
 
@@ -242,10 +265,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
   const [hotPlayerRevealModalCard, setHotPlayerRevealModalCard] = useState<PlayerCard | null>(null);
-  const [revealedInHotRush, setRevealedInHotRush] = useState(false);
   const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
   const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
+  const [showHotTradeModal, setShowHotTradeModal] = useState(false);
+  const [showQuestReveal, setShowQuestReveal] = useState(false);
+  const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
@@ -255,6 +280,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   } | null>(null);
   const lastSeenIncomingSnatchRef = useRef<string | null>(null);
   const prevRevealedKeyRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
+  const prevMysteryRevealedRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
+  const prevMysteryQualifiedRef = useRef<{ matchKey: string; qualified: boolean } | null>(null);
+  const mysteryRevealOpenRef = useRef(false);
+  const pendingMysteryApprovesRef = useRef(false);
 
   const soccerPitchStageRef = useRef<HTMLDivElement | null>(null);
   const hotCardStageRef = useRef<HTMLDivElement | null>(null);
@@ -264,9 +293,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const isEnded = room.status === 'ENDED';
 
   // Auto-open Formation Deck reveal at the start of every Soccer match (Hot Player remains hidden in Mystery Mode)
-  const soccerLeagueKey = room.match?.kind === 'soccer' ? room.match.league : '';
   const soccerModeKey = room.match?.kind === 'soccer' ? room.match.ruleIds.join(',') : '';
-  const soccerFormationKey = room.match?.kind === 'soccer' ? room.match.myFormationId : '';
+  const soccerTurnNumber = room.match?.kind === 'soccer' ? room.match.turnNumber : 0;
   const soccerHotRevealed =
     room.match?.kind === 'soccer' ? Boolean(room.match.myHotPlayerRevealed) : false;
   const soccerSpecialCardObj =
@@ -283,7 +311,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     if (prev && prev.matchKey === key && !prev.revealed && soccerHotRevealed && soccerSpecialCardObj) {
       playCardPlace(settings.soundEnabled);
       setHotPlayerRevealModalCard(soccerSpecialCardObj);
-      setRevealedInHotRush(soccerHotRushActive);
     }
     prevRevealedKeyRef.current = { matchKey: key, revealed: soccerHotRevealed };
   }, [
@@ -301,21 +328,66 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' ? room.match.snatch?.latestResult ?? null : null;
   const soccerMySeatIdx = room.match?.kind === 'soccer' ? room.match.mySeatIndex : -1;
 
+  const soccerMysteryRevealed =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
+      ? Boolean(room.match.myMysteryman?.revealed)
+      : false;
+  const soccerMysteryQualified =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
+      ? room.match.myMysteryman?.status === 'VICTORY_QUALIFIED'
+      : false;
+  const soccerHotTradeUsed =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
+      ? Boolean(room.match.myHotTrade?.used)
+      : false;
+  const matchIntroKey = `${room.code}-${room.matchNumber}`;
+  const isQuestMatch =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery' && Boolean(room.match.quest);
+  const questMatchKey = isQuestMatch ? matchIntroKey : null;
+
   useEffect(() => {
     setShowSnatchOverlay(false);
     setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
+    setShowHotTradeModal(false);
+    const alreadySeenQuest = Boolean(
+      questMatchKey &&
+        (hasSessionFlag(`${QUEST_SEEN_PREFIX}${questMatchKey}`) ||
+          soccerTurnNumber > 1 ||
+          soccerHotRevealed)
+    );
+    setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING' && !alreadySeenQuest));
+    setHotPlayerPickerHidden(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
-  }, [room.code, room.matchNumber]);
+    prevMysteryRevealedRef.current = null;
+    prevMysteryQualifiedRef.current = null;
+    mysteryRevealOpenRef.current = false;
+    pendingMysteryApprovesRef.current = false;
+    // Only reset per-match UI when the room/match identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.code, room.matchNumber, questMatchKey]);
 
   useEffect(() => {
     if (room.status !== 'PLAYING') {
       setShowSnatchOverlay(false);
       setShowShieldOverlay(false);
       setShowPowerFlipPicker(false);
+      setShowHotTradeModal(false);
+      setShowQuestReveal(false);
+      setHotPlayerPickerHidden(false);
+      prevMysteryRevealedRef.current = null;
+      prevMysteryQualifiedRef.current = null;
+      mysteryRevealOpenRef.current = false;
+      pendingMysteryApprovesRef.current = false;
     }
   }, [room.status]);
+
+  useEffect(() => {
+    if (soccerHotTradeUsed) {
+      setShowHotTradeModal(false);
+    }
+  }, [soccerHotTradeUsed]);
 
   // A Snatch that still needs my choice opens by itself, for example after a page refresh
   const pendingSnatchId =
@@ -365,11 +437,27 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.activeSeatIndex === room.match.mySeatIndex &&
     room.match.phase === 'DRAW';
 
-  const soccerHotRushActive =
+  const soccerIsMysteryMode =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery';
+
+  const soccerHotPlayerOffer =
     room.status === 'PLAYING' &&
     room.match?.kind === 'soccer' &&
-    room.match.modeId === 'mode-mystery' &&
-    Boolean(room.match.hotRush?.activeEvent);
+    room.match.modeId === 'mode-mystery'
+      ? room.match.mysteryHotPlayerOffer ?? null
+      : null;
+
+  const soccerHotPlayerOfferId = soccerHotPlayerOffer?.offerId ?? null;
+  useEffect(() => {
+    setHotPlayerPickerHidden(false);
+  }, [soccerHotPlayerOfferId]);
+
+  const soccerMysteryTurnOffer =
+    room.status === 'PLAYING' &&
+    room.match?.kind === 'soccer' &&
+    room.match.modeId === 'mode-mystery'
+      ? room.match.mysteryTurnOffer ?? null
+      : null;
 
   const soccerPowerFlipActive =
     room.status === 'PLAYING' &&
@@ -377,12 +465,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery' &&
     Boolean(room.match.powerFlip?.activeEvent);
 
-  const soccerAbilityBusy = soccerHotRushActive || soccerPowerFlipActive;
+  const soccerAbilityBusy = Boolean(soccerHotPlayerOffer) || soccerPowerFlipActive;
 
   const soccerDeckCounts = room.match?.kind === 'soccer' ? room.match.deckCounts : null;
 
   useEffect(() => {
-    if (!soccerIsMyDraw || soccerAbilityBusy || !soccerDeckCounts) return;
+    if (!soccerIsMyDraw || soccerAbilityBusy) return;
     if (showMenuModal || showRulebook || selectingPowerId || showMatchIntro || showPowerFlipPicker) {
       return;
     }
@@ -395,6 +483,20 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       ) {
         return;
       }
+      if (soccerIsMysteryMode) {
+        if (!soccerMysteryTurnOffer) return;
+        const idx = ['1', '2', '3'].indexOf(e.key);
+        if (idx === -1 || idx >= soccerMysteryTurnOffer.cards.length) return;
+        e.preventDefault();
+        playCardDraw(settings.soundEnabled);
+        sendWs({
+          type: 'MYSTERY_PICK_TURN_CARD',
+          offerId: soccerMysteryTurnOffer.offerId,
+          slotIndex: idx,
+        });
+        return;
+      }
+      if (!soccerDeckCounts) return;
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx === -1) return;
       const pos = POSITIONS[idx];
@@ -408,6 +510,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   }, [
     soccerIsMyDraw,
     soccerAbilityBusy,
+    soccerIsMysteryMode,
+    soccerMysteryTurnOffer,
     soccerDeckCounts,
     showMenuModal,
     showRulebook,
@@ -484,24 +588,38 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       room.match?.kind === 'soccer' &&
       (room.match.modeId === 'mode-auction' || room.match.ruleIds[0] === 'mode-auction');
     if (room.status === 'PLAYING' && room.match?.kind === 'soccer' && !isAuction) {
-      const introKey = `${room.code}-${room.matchNumber}-${soccerLeagueKey}-${soccerModeKey}-${soccerFormationKey}`;
+      const introKey = `${room.code}-${room.matchNumber}`;
       if (shownIntroKeyRef.current !== introKey) {
         shownIntroKeyRef.current = introKey;
         if (formationTimerRef.current !== null) {
           window.clearTimeout(formationTimerRef.current);
           formationTimerRef.current = null;
         }
-        setHasEnteredArena(false);
-        setFormationRevealed(false);
-        setIsDrawingFormation(false);
-        setPreMatchStage('FORMATION');
-        setShowMatchIntro(false);
+        const isQuest = room.match.modeId === 'mode-mystery';
+        const alreadyEntered =
+          hasSessionFlag(`${INTRO_DONE_PREFIX}${introKey}`) ||
+          (isQuest && (room.match.turnNumber > 1 || Boolean(room.match.myHotPlayerRevealed)));
+        if (alreadyEntered) {
+          setHasEnteredArena(true);
+          setFormationRevealed(true);
+          setIsDrawingFormation(false);
+          setPreMatchStage('NONE');
+          setShowMatchIntro(false);
+        } else {
+          setHasEnteredArena(false);
+          setFormationRevealed(false);
+          setIsDrawingFormation(false);
+          setPreMatchStage('FORMATION');
+          setShowMatchIntro(false);
+        }
       }
     } else if (room.status !== 'PLAYING' || isAuction) {
       setPreMatchStage('NONE');
       setShowMatchIntro(false);
     }
-  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey]);
+    // Depend only on match identity/status so mid-match snapshot updates never re-trigger Draw Formation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.code, room.matchNumber, room.status, room.match?.kind]);
 
   const handleDrawMultiplayerFormation = () => {
     if (isDrawingFormation || formationRevealed) return;
@@ -1092,7 +1210,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     };
 
     const discardFits = !sm.topDiscard || hasPlaceForPlayer(sm.myPitchSlots, sm.topDiscard);
-    const canPickDiscard = isMyDraw && !soccerHotRushActive && Boolean(sm.topDiscard) && discardFits && !isEnded;
+    const canPickDiscard = isMyDraw && !soccerAbilityBusy && Boolean(sm.topDiscard) && discardFits && !isEnded;
     const displayedTotalPoints =
       displayedSummary?.liveScore ?? displayedScore.totalMatchPoints;
 
@@ -1118,10 +1236,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
       const progressBadge = isEnded
         ? `${s.liveScore}P`
-        : isMe
-        ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+${
-            s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0}/3 TM` : ' · ?'
+        : isMysteryMode
+        ? `${s.liveScore}P · ${s.questProgressText ?? `${s.exactGoldCount ?? 0}/5 G+`}${
+            s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0} TM` : ''
+          }${s.protectedHotCount ? ` · ${s.protectedHotCount}P` : ''}${
+            s.snatchAvailable ? ' · S' : ''
           }`
+        : isMe
+        ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+`
         : `${s.goldOrHigherCount ?? 0}/5 G+`;
 
       return {
@@ -1139,17 +1261,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       };
     });
 
-    const mysteryObj = sm.myMysteryObjective ?? null;
-    const mysteryStep = getMysteryStep({
-      hotPlayerRevealed: Boolean(sm.myHotPlayerRevealed),
-      goldPlusCount: myLiveScore.metrics.goldOrHigherCount,
-      hotTeammateCount: myLiveScore.metrics.specialTeammatesCount,
-      finalObjective: mysteryObj,
-    });
+    const questState = sm.quest ?? null;
+    const myExactGold = questState?.myObjective.exactGoldCount ?? 0;
+    const myHotTmTarget = questState?.myObjective.hotTeammatesRequired ?? 3;
 
-    const objectivePanel = isMysteryMode ? (
-      <MysteryObjectives step={mysteryStep} finalObjective={mysteryObj} />
-    ) : (
+    const objectivePanel =
+      isMysteryMode && questState ? (
+        <QuestObjectivePanel
+          quest={questState}
+          squadPoints={myLiveScore.totalMatchPoints}
+          hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
+          onInspectDetails={() => setShowQuestReveal(true)}
+        />
+      ) : (
       <ArenaPanel
         title="OBJECTIVES"
         meta={`${displayedObjectivesCompleted}/${displayedObjectivesTotal}`}
@@ -1195,6 +1319,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       </ArenaPanel>
     );
 
+    const myHotPickPending = Boolean(
+      isMysteryMode &&
+        !isEnded &&
+        sm.mysteryHotPlayerOffer &&
+        sm.myIsHotPlayerChooser &&
+        sm.mysteryHotPlayerOffer.cards.length > 0
+    );
+    const myCanPickHotNow = Boolean(isMysteryMode && !isEnded && sm.myCanOpenHotPlayerPick);
     const hotPlayerPanel = (
       <ArenaPanel
         title="HOT PLAYER"
@@ -1210,10 +1342,28 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               <DeckCardBack
                 variant="HIDDEN"
                 subtitle="HOT PLAYER"
-                footerText={`${displayedScore.metrics.goldOrHigherCount}/5 GOLD+`}
+                footerText={
+                  myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
+                    ? 'PICK NOW'
+                    : `${myExactGold}/5 GOLD+`
+                }
                 stackDepth={false}
-                glow={displayedScore.metrics.goldOrHigherCount === 4}
-                onClick={() => setShowRulebook(true)}
+                glow={
+                  myCanPickHotNow ||
+                  (myHotPickPending && hotPlayerPickerHidden) ||
+                  myExactGold === 4
+                }
+                onClick={() => {
+                  if (myHotPickPending && hotPlayerPickerHidden) {
+                    setHotPlayerPickerHidden(false);
+                  } else if (myCanPickHotNow) {
+                    playCardPlace(settings.soundEnabled);
+                    onDismissError();
+                    sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
+                  } else {
+                    setShowRulebook(true);
+                  }
+                }}
               />
             ) : (
               <div className="aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70" />
@@ -1232,7 +1382,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             HOT TEAMMATES
           </>
         }
-        meta={teammatesLocked ? <Lock aria-label="Locked" className="w-[1em] h-[1em]" /> : `${teammateCount}/3`}
+        meta={
+          teammatesLocked ? (
+            <Lock aria-label="Locked" className="w-[1em] h-[1em]" />
+          ) : (
+            `${teammateCount}/${myHotTmTarget}`
+          )
+        }
         className="h-full"
         bodyClassName="px-[clamp(7px,calc(0.65*var(--vw)),10px)] py-[clamp(4px,calc(0.5*var(--vh)),6px)] flex flex-col text-[clamp(12px,calc(1.02*var(--vw)),17px)]"
       >
@@ -1253,7 +1409,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           <div className="flex-1 min-h-0 flex items-center justify-center text-center px-1 text-[#9FB6E3] leading-snug">
             {teammatesLocked
               ? 'Need 5 Gold+ cards'
-              : `Need 3 ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
+              : `Need ${myHotTmTarget} ${getHotTeammateGroupLabel(effectiveSpecialCard) || `Hot ${teamWord[0].toUpperCase()}${teamWord.slice(1)}`} teammates`}
           </div>
         )}
       </ArenaPanel>
@@ -1356,6 +1512,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           </div>
         )}
 
+        {/* Final Response Round Banner in Quest Mode */}
+        {isMysteryMode && !isEnded && questState?.phase === 'FINAL_RESPONSE' && (
+          <div className="sb-quest-final-banner" role="status" aria-live="polite">
+            <span>
+              Final Response Round — {questState.finalResponseTriggeredByName ?? 'A manager'} completed the Quest!
+            </span>
+            <span className="tabular-nums shrink-0">
+              {questState.finalResponsePendingSeats.length} turn
+              {questState.finalResponsePendingSeats.length === 1 ? '' : 's'} left
+            </span>
+          </div>
+        )}
+
         {/* Prompt to swap in the card just drawn */}
         {swapPromptCard && (
           <div className="sb-auction-won-banner relative z-30 shrink-0 min-h-[42px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between gap-3 border-b border-amber-500/60 shadow-[0_6px_20px_rgba(250,204,21,0.35)]">
@@ -1407,11 +1576,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       }
     };
 
-    const hotRushEvent = isMysteryMode && !isEnded ? sm.hotRush?.activeEvent ?? null : null;
+    const hotPlayerOffer = isMysteryMode && !isEnded ? sm.mysteryHotPlayerOffer ?? null : null;
+    const isMyHotPlayerPick = Boolean(hotPlayerOffer && sm.myIsHotPlayerChooser && hotPlayerOffer.cards.length > 0);
     const powerFlipEvent = isMysteryMode && !isEnded ? sm.powerFlip?.activeEvent ?? null : null;
-    const isHotRushActive = Boolean(hotRushEvent);
     const isPowerFlipActive = Boolean(powerFlipEvent);
-    const isMysteryAbilityBusy = isHotRushActive || isPowerFlipActive;
+    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive;
     const totalMysteryDeckCount = POSITIONS.reduce(
       (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
       0
@@ -1426,7 +1595,34 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       sendWs({ type: 'SOCCER_DRAW', position: pos });
     };
 
-    const inlineFourPositionDecks = (
+    const inlineFourPositionDecks = isMysteryMode ? (
+      <MysteryDeckPicker
+        offer={sm.mysteryTurnOffer}
+        canPick={isMysteryPickAllowed}
+        isMySwap={isMySwap}
+        totalRemaining={totalMysteryDeckCount}
+        hotPlayerPickReady={isMyHotPlayerPick && hotPlayerPickerHidden}
+        onReopenHotPlayerPicker={() => setHotPlayerPickerHidden(false)}
+        canOpenHotPlayerPick={Boolean(!isEnded && sm.myCanOpenHotPlayerPick)}
+        onOpenHotPlayerPick={() => {
+          playCardPlace(settings.soundEnabled);
+          onDismissError();
+          sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
+        }}
+        waitingText={
+          hotPlayerOffer
+            ? `${hotPlayerOffer.chooserName} picking Hot Player`
+            : isPowerFlipActive
+            ? 'Finish Power Flip first'
+            : `Wait · ${activeSeat?.displayName ?? 'Rival'}'s turn`
+        }
+        onPickCard={(offerId, slotIndex) => {
+          playCardDraw(settings.soundEnabled);
+          onDismissError();
+          sendWs({ type: 'MYSTERY_PICK_TURN_CARD', offerId, slotIndex });
+        }}
+      />
+    ) : (
       <div className="sb-mystery-deck-row" role="group" aria-label="Position Decks">
         {POSITIONS.map((pos, idx) => {
           const count = Math.max(0, sm.deckCounts[pos] ?? 0);
@@ -1456,8 +1652,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     ? `Draw ${posLabel} card (${count} left · Key ${idx + 1})`
                     : count === 0
                     ? `${posLabel} deck is empty`
-                    : isHotRushActive
-                    ? 'Complete Hot Rush first'
                     : isPowerFlipActive
                     ? 'Complete Power Flip first'
                     : isMySwap
@@ -1564,6 +1758,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               ruleBreakActive: scored.ruleBreakEligible,
               koEligible: scored.ko100Eligible,
               xpEligible: Boolean(s.xpEligible),
+              rank: s.rank,
+              hotTeammatesCount: s.teammatesCount,
+              isMysteryman: isMysteryMode,
+              mysteryQualified: s.questCompleted ?? s.mysteryQualified,
+              mysteryObjectiveName: questState?.myObjective.name ?? s.mysteryObjectiveName,
+              mysteryObjectiveCompleted: s.questObjectiveMet ?? s.mysteryObjectiveCompleted,
+              mysteryObjectiveProgress: s.questProgressText ?? s.mysteryObjectiveProgress,
+              questSnatches: s.questSnatches,
+              questHotTrades: s.questHotTrades,
+              questFlipcards: s.questFlipcards,
+              protectedHotCount: s.protectedHotCount,
               netScore: authorNetScore,
               legendCount: seatCards.filter((c) => isLegendCard(c)).length,
               goldenCount: seatCards.filter(
@@ -1572,6 +1777,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             };
           })
           .sort((a, b) => {
+            if (isMysteryMode) {
+              if (typeof a.rank === 'number' && typeof b.rank === 'number' && a.rank !== b.rank) {
+                return a.rank - b.rank;
+              }
+              if (a.mysteryQualified !== b.mysteryQualified) {
+                return a.mysteryQualified ? -1 : 1;
+              }
+              if (b.netScore !== a.netScore) return b.netScore - a.netScore;
+              return (b.hotTeammatesCount ?? 0) - (a.hotTeammatesCount ?? 0);
+            }
             if (a.seatIndex === sm.winnerSeat) return -1;
             if (b.seatIndex === sm.winnerSeat) return 1;
             return b.netScore - a.netScore;
@@ -1620,8 +1835,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
               <div className="sb-auction-topbar-info flex items-center justify-center gap-2 min-w-0 max-w-[calc(46*var(--vw))]">
                 <span className="inline-flex items-center gap-1.5 px-[clamp(8px,calc(0.9*var(--vw)),14px)] py-[clamp(2px,calc(0.38*var(--vh)),5px)] rounded-full border border-[#3B82F6]/55 bg-[#041132]/90 text-sky-200 font-mono text-[clamp(12px,calc(1.02*var(--vw)),17px)] font-extrabold tracking-wide whitespace-nowrap truncate shadow-sm uppercase">
-                  {hotRushEvent
-                    ? `HOT RUSH · ${hotRushEvent.myCard ? 'YOU' : hotRushEvent.triggeredByName}`
+                  {hotPlayerOffer
+                    ? `PICKING HOT PLAYER · ${isMyHotPlayerPick ? 'YOU' : hotPlayerOffer.chooserName}`
                     : powerFlipEvent
                     ? `POWER FLIP · ${powerFlipEvent.myCard ? 'YOU' : powerFlipEvent.triggeredByName}`
                     : turnLabel}
@@ -1804,26 +2019,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               </div>
             </section>
 
-            {/* Right: pick deck, open discard or drawn card, final whistle */}
+            {/* Right: mystery deck with clues (or position deck), open discard or drawn card, final whistle */}
             <aside
               className={`sb-auction-right sb-dock-stage ${
-                isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip)
+                isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip || sm.myHotTrade)
                   ? 'sb-auction-right--rush'
                   : ''
               }`}
             >
-              {isMysteryMode && !isEnded && (sm.hotRush || sm.snatch || sm.myShield || sm.powerFlip) && (
+              {isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip || sm.myHotTrade) && (
                 <div className="sb-mystery-ability-row">
-                  {sm.hotRush && (
-                    <HotRushButton
-                      hotRush={sm.hotRush}
-                      hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      onTrigger={() => {
-                        playCardPlace(settings.soundEnabled);
-                        sendWs({ type: 'HOT_RUSH_TRIGGER' });
-                      }}
-                    />
-                  )}
                   {sm.snatch && (
                     <SnatchButton
                       snatch={sm.snatch}
@@ -1861,22 +2066,38 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       }}
                     />
                   )}
+                  {sm.myHotTrade && (
+                    <HotTradeButton
+                      hotTrade={sm.myHotTrade}
+                      hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
+                      busy={isMysteryAbilityBusy || Boolean(sm.snatch?.myPending)}
+                      onOpenOverlay={() => {
+                        playCardPlace(settings.soundEnabled);
+                        onDismissError();
+                        setShowHotTradeModal(true);
+                      }}
+                    />
+                  )}
                 </div>
               )}
 
               <ArenaPanel
-                title="PLAYER'S DECK"
+                title={isMysteryMode ? 'MYSTERY DECK' : "PLAYER'S DECK"}
                 meta={
                   isEnded
                     ? 'ENDED'
-                    : isHotRushActive
-                    ? 'HOT RUSH'
+                    : hotPlayerOffer
+                    ? isMyHotPlayerPick
+                      ? 'PICK HOT PLAYER'
+                      : `WAIT · ${hotPlayerOffer.chooserName}`
                     : isPowerFlipActive
                     ? 'POWER FLIP'
                     : isMySwap
                     ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
-                    ? 'PICK A DECK'
+                    ? isMysteryMode
+                      ? 'PICK 1 OF 3'
+                      : 'PICK A DECK'
                     : `WAIT · ${activeSeat?.displayName ?? 'RIVAL'}`
                 }
                 className="h-full"
@@ -1970,6 +2191,54 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       <span>Results</span>
                     </button>
                   </div>
+                ) : isMysteryMode && questState ? (
+                  (() => {
+                    const questWhistleReady =
+                      Boolean(questState.myObjective.completed) && !isMysteryAbilityBusy;
+                    const progressLabel =
+                      questState.myObjective.id === 'HOT_POT'
+                        ? `${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`
+                        : `${questState.myObjective.primaryProgressText} · ${questState.myObjective.hotTeammatesCount}/${questState.myObjective.hotTeammatesRequired} TM`;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!questWhistleReady}
+                        onClick={() => {
+                          if (!questWhistleReady) return;
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          sendWs({ type: 'SOCCER_CALL_GAME_UP' });
+                        }}
+                        title={
+                          questWhistleReady
+                            ? 'Press Final Whistle to end the match (+10 PTS)'
+                            : `Meet all ${questState.myObjective.name} requirements and Hot Teammates to call Final Whistle (+10 PTS)`
+                        }
+                        className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
+                          questWhistleReady
+                            ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.5)]'
+                            : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
+                          <WhistleIcon
+                            className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
+                            tone={questWhistleReady ? 'dark' : 'white'}
+                          />
+                          <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
+                            FINAL WHISTLE
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono text-[clamp(10px,calc(0.82*var(--vw)),12.5px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+                            questWhistleReady ? 'text-[#3A2304]/85' : 'text-[#FFD9DF]'
+                          }`}
+                        >
+                          {questWhistleReady ? 'CALL NOW · +10P' : progressLabel}
+                        </span>
+                      </button>
+                    );
+                  })()
                 ) : (
                   <button
                     type="button"
@@ -1978,8 +2247,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     title={
                       finalWhistleUnlocked
                         ? 'Call the final whistle now (+20 PTS)'
-                        : isMysteryMode
-                        ? `${mysteryStep.title} first`
                         : `Complete all ${activeModeDef.title} objectives`
                     }
                     className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
@@ -2005,9 +2272,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       }`}
                     >
                       {finalWhistleUnlocked
-                        ? `CALL NOW · +${isBalancedMode || isMysteryMode ? 20 : 15}P`
-                        : isMysteryMode
-                        ? mysteryStep.shortLabel
+                        ? `CALL NOW · +${isBalancedMode ? 20 : 15}P`
                         : `${myObjectivesCompleted}/${myObjectivesTotal} OBJECTIVES`}
                     </span>
                   </button>
@@ -2016,17 +2281,22 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             </aside>
           </div>
 
-          {isMysteryMode && !isEnded && hotRushEvent && (
-            <HotRushOverlay
-              event={hotRushEvent}
-              myPitchSlots={sm.myPitchSlots}
-              onAssignSlot={(eventId, slotKey) => {
+          {isMysteryMode &&
+            !isEnded &&
+            isMyHotPlayerPick &&
+            hotPlayerOffer &&
+            preMatchStage === 'NONE' &&
+            !showMatchIntro &&
+            !showQuestReveal &&
+            hasEnteredArena &&
+            !hotPlayerPickerHidden && (
+            <HotPlayerMysteryPickerModal
+              offer={hotPlayerOffer}
+              onViewSquad={() => setHotPlayerPickerHidden(true)}
+              onPickHotPlayer={(offerId, slotIndex) => {
                 playCardPlace(settings.soundEnabled);
-                sendWs({ type: 'HOT_RUSH_ASSIGN_SLOT', eventId, slotKey });
-              }}
-              onRejectCard={(eventId) => {
-                playCardDiscard(settings.soundEnabled);
-                sendWs({ type: 'HOT_RUSH_REJECT_CARD', eventId });
+                onDismissError();
+                sendWs({ type: 'MYSTERY_PICK_HOT_PLAYER', offerId, slotIndex });
               }}
             />
           )}
@@ -2138,6 +2408,40 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               />
             )}
 
+          {isMysteryMode && !isEnded && showHotTradeModal && sm.myHotTrade && (
+            <HotTradeModal
+              hotTrade={sm.myHotTrade}
+              serverError={serverError}
+              onTradeLegend={(legendSlotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_HOT_TRADE', legendSlotKey });
+              }}
+              onClose={() => setShowHotTradeModal(false)}
+            />
+          )}
+
+          {isMysteryMode &&
+            !isEnded &&
+            showQuestReveal &&
+            questState &&
+            preMatchStage === 'NONE' &&
+            hasEnteredArena && (
+              <QuestRevealedOverlay
+                quest={questState}
+                onDismiss={() => {
+                  if (questMatchKey) {
+                    setSessionFlag(`${QUEST_SEEN_PREFIX}${questMatchKey}`);
+                  }
+                  setShowQuestReveal(false);
+                }}
+              />
+            )}
+
+          {isMysteryMode && !isEnded && questState?.latestEvent && (
+            <QuestEventToast event={questState.latestEvent} />
+          )}
+
           {isMysteryMode && !isEnded && incomingSnatchNotice && (
             <div className="sb-snatch-incoming-toast" role="status" aria-live="polite">
               <div className="min-w-0">
@@ -2236,6 +2540,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               if (sm.specialCard && isHotRevealed) {
                 setPreMatchStage('SPECIAL');
               } else {
+                setSessionFlag(`${INTRO_DONE_PREFIX}${matchIntroKey}`);
                 setPreMatchStage('NONE');
                 setShowMatchIntro(false);
                 setHasEnteredArena(true);
@@ -2259,18 +2564,24 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                   }
             }
             onClose={() => {
+              setSessionFlag(`${INTRO_DONE_PREFIX}${matchIntroKey}`);
               setPreMatchStage('NONE');
               setShowMatchIntro(false);
               setHasEnteredArena(true);
             }}
           />
         )}
-        {hotPlayerRevealModalCard && !isHotRushActive && (
+        {hotPlayerRevealModalCard && !isMyHotPlayerPick && (
           <HotPlayerModal
             card={hotPlayerRevealModalCard}
             teammates={myLiveScore.metrics.specialTeammatesCount}
             title="Hot Player revealed"
-            note={`${revealedInHotRush ? '' : 'Your turn is over. '}Now reach ${MODE_SCORING_RULES.MYSTERY.winningPointsTarget} points.`}
+            note={
+              isMysteryMode
+                ? `Collect ${myHotTmTarget} Hot Teammates and finish ${questState?.myObjective.name ?? 'the Quest'} to win.`
+                : 'Collect 3 Hot Teammates to qualify.'
+            }
+            isReveal
             onClose={() => setHotPlayerRevealModalCard(null)}
           />
         )}
@@ -2285,10 +2596,21 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             rankingsTable={soccerRankingsTable}
             mySeatIndex={sm.mySeatIndex}
             winnerSeatIndex={sm.winnerSeat}
+            noQualifiedWinner={isMysteryMode && Boolean(sm.mysteryNoQualifiedWinner)}
             primaryActionLabel={primaryRematchLabel}
             secondaryActionLabel={room.isHost ? 'Back to Lobby' : 'Leave Room'}
             series={room.series}
             seriesSeats={room.seats}
+            questSummary={
+              isMysteryMode && questState
+                ? {
+                    objectiveName: questState.myObjective.name,
+                    hotPlayerName: sm.specialCard?.name ?? null,
+                    roundsPlayed: questState.roundNumber,
+                    incomplete: questState.incompleteQuest,
+                  }
+                : null
+            }
             onRegame={() => sendWs({ type: 'REMATCH' })}
             onNextMatch={() =>
               room.isHost ? sendWs({ type: 'RETURN_TO_LOBBY' }) : onLeaveRoom()
