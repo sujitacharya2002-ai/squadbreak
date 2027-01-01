@@ -180,6 +180,27 @@ async function copyShareUrl(code: string): Promise<boolean> {
   }
 }
 
+const INTRO_DONE_PREFIX = 'sb_intro_done_';
+const QUEST_SEEN_PREFIX = 'sb_quest_seen_';
+
+function hasSessionFlag(key: string): boolean {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSessionFlag(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(key, '1');
+    }
+  } catch {
+    // Ignore restricted sessionStorage
+  }
+}
+
 /** The live match, for every sport and mode. */
 export const MultiplayerArena: React.FC<MultiplayerArenaProps> = (props) => {
   const { match } = props.room;
@@ -272,9 +293,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const isEnded = room.status === 'ENDED';
 
   // Auto-open Formation Deck reveal at the start of every Soccer match (Hot Player remains hidden in Mystery Mode)
-  const soccerLeagueKey = room.match?.kind === 'soccer' ? room.match.league : '';
   const soccerModeKey = room.match?.kind === 'soccer' ? room.match.ruleIds.join(',') : '';
-  const soccerFormationKey = room.match?.kind === 'soccer' ? room.match.myFormationId : '';
+  const soccerTurnNumber = room.match?.kind === 'soccer' ? room.match.turnNumber : 0;
   const soccerHotRevealed =
     room.match?.kind === 'soccer' ? Boolean(room.match.myHotPlayerRevealed) : false;
   const soccerSpecialCardObj =
@@ -320,17 +340,23 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
       ? Boolean(room.match.myHotTrade?.used)
       : false;
-  const questMatchKey =
-    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery' && room.match.quest
-      ? `${room.code}-${room.matchNumber}`
-      : null;
+  const matchIntroKey = `${room.code}-${room.matchNumber}`;
+  const isQuestMatch =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery' && Boolean(room.match.quest);
+  const questMatchKey = isQuestMatch ? matchIntroKey : null;
 
   useEffect(() => {
     setShowSnatchOverlay(false);
     setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
     setShowHotTradeModal(false);
-    setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING'));
+    const alreadySeenQuest = Boolean(
+      questMatchKey &&
+        (hasSessionFlag(`${QUEST_SEEN_PREFIX}${questMatchKey}`) ||
+          soccerTurnNumber > 1 ||
+          soccerHotRevealed)
+    );
+    setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING' && !alreadySeenQuest));
     setHotPlayerPickerHidden(false);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
@@ -338,6 +364,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     prevMysteryQualifiedRef.current = null;
     mysteryRevealOpenRef.current = false;
     pendingMysteryApprovesRef.current = false;
+    // Only reset per-match UI when the room/match identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.code, room.matchNumber, questMatchKey]);
 
   useEffect(() => {
@@ -560,24 +588,38 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       room.match?.kind === 'soccer' &&
       (room.match.modeId === 'mode-auction' || room.match.ruleIds[0] === 'mode-auction');
     if (room.status === 'PLAYING' && room.match?.kind === 'soccer' && !isAuction) {
-      const introKey = `${room.code}-${room.matchNumber}-${soccerLeagueKey}-${soccerModeKey}-${soccerFormationKey}`;
+      const introKey = `${room.code}-${room.matchNumber}`;
       if (shownIntroKeyRef.current !== introKey) {
         shownIntroKeyRef.current = introKey;
         if (formationTimerRef.current !== null) {
           window.clearTimeout(formationTimerRef.current);
           formationTimerRef.current = null;
         }
-        setHasEnteredArena(false);
-        setFormationRevealed(false);
-        setIsDrawingFormation(false);
-        setPreMatchStage('FORMATION');
-        setShowMatchIntro(false);
+        const isQuest = room.match.modeId === 'mode-mystery';
+        const alreadyEntered =
+          hasSessionFlag(`${INTRO_DONE_PREFIX}${introKey}`) ||
+          (isQuest && (room.match.turnNumber > 1 || Boolean(room.match.myHotPlayerRevealed)));
+        if (alreadyEntered) {
+          setHasEnteredArena(true);
+          setFormationRevealed(true);
+          setIsDrawingFormation(false);
+          setPreMatchStage('NONE');
+          setShowMatchIntro(false);
+        } else {
+          setHasEnteredArena(false);
+          setFormationRevealed(false);
+          setIsDrawingFormation(false);
+          setPreMatchStage('FORMATION');
+          setShowMatchIntro(false);
+        }
       }
     } else if (room.status !== 'PLAYING' || isAuction) {
       setPreMatchStage('NONE');
       setShowMatchIntro(false);
     }
-  }, [room.code, room.matchNumber, room.status, room.match?.kind, soccerLeagueKey, soccerModeKey, soccerFormationKey]);
+    // Depend only on match identity/status so mid-match snapshot updates never re-trigger Draw Formation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.code, room.matchNumber, room.status, room.match?.kind]);
 
   const handleDrawMultiplayerFormation = () => {
     if (isDrawingFormation || formationRevealed) return;
@@ -2245,6 +2287,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             hotPlayerOffer &&
             preMatchStage === 'NONE' &&
             !showMatchIntro &&
+            !showQuestReveal &&
             hasEnteredArena &&
             !hotPlayerPickerHidden && (
             <HotPlayerMysteryPickerModal
@@ -2386,7 +2429,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             hasEnteredArena && (
               <QuestRevealedOverlay
                 quest={questState}
-                onDismiss={() => setShowQuestReveal(false)}
+                onDismiss={() => {
+                  if (questMatchKey) {
+                    setSessionFlag(`${QUEST_SEEN_PREFIX}${questMatchKey}`);
+                  }
+                  setShowQuestReveal(false);
+                }}
               />
             )}
 
@@ -2492,6 +2540,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               if (sm.specialCard && isHotRevealed) {
                 setPreMatchStage('SPECIAL');
               } else {
+                setSessionFlag(`${INTRO_DONE_PREFIX}${matchIntroKey}`);
                 setPreMatchStage('NONE');
                 setShowMatchIntro(false);
                 setHasEnteredArena(true);
@@ -2515,6 +2564,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                   }
             }
             onClose={() => {
+              setSessionFlag(`${INTRO_DONE_PREFIX}${matchIntroKey}`);
               setPreMatchStage('NONE');
               setShowMatchIntro(false);
               setHasEnteredArena(true);
