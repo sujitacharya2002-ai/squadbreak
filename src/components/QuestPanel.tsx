@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  CheckCircle2,
   Compass,
   Crown,
   Flame,
@@ -15,109 +14,86 @@ import type {
   QuestEventNotification,
   QuestMatchSnapshotState,
 } from '../types/multiplayer';
+import {
+  QUEST_EXACT_GOLD_TO_REVEAL,
+  QUEST_FINAL_WHISTLE_BONUS,
+  type QuestObjectiveId,
+} from '../config/questObjectives';
+import { ArenaPanel } from './ArenaPanels';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import { Button } from './ui';
 
 interface QuestObjectivePanelProps {
   quest: QuestMatchSnapshotState;
-  squadPoints: number;
   hotPlayerRevealed: boolean;
   onInspectDetails?: () => void;
 }
 
-/** Compact live Quest objective tracker shown inside the Quest Mode arena. */
+const Meter: React.FC<{ label: string; value: string; ratio: number; done: boolean }> = ({
+  label,
+  value,
+  ratio,
+  done,
+}) => (
+  <div className={`sb-quest-meter ${done ? 'is-done' : ''}`}>
+    <span>{label}</span>
+    <strong className="tabular-nums">{value}</strong>
+    <i aria-hidden="true">
+      <b style={{ transform: `scaleX(${Math.min(1, ratio)})` }} />
+    </i>
+  </div>
+);
+
+/** The quest every manager is racing to finish. Until the Hot Player is known, it shows the Gold cards needed first. */
 export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
   quest,
-  squadPoints,
   hotPlayerRevealed,
   onInspectDetails,
 }) => {
-  const { myObjective, phase, roundNumber, maxRounds } = quest;
-  const isHotPot = myObjective.id === 'HOT_POT';
-  const primaryPct = Math.min(100, Math.round(myObjective.objectiveRatio * 100));
-  const tmPct = Math.min(100, Math.round(myObjective.chemistryRatio * 100));
-  const isComplete = myObjective.completed;
-  const isFinal = phase === 'FINAL_RESPONSE';
-
+  const { myObjective: goal, roundNumber } = quest;
   return (
     <button
       type="button"
       onClick={onInspectDetails}
-      className={`sb-quest-panel ${isComplete ? 'is-complete' : ''} ${isFinal ? 'is-final' : ''}`}
-      aria-label={`Quest Objective: ${myObjective.name}. ${myObjective.primaryProgressText}. Hot Teammates ${myObjective.hotTeammatesCount} of ${myObjective.hotTeammatesRequired}.`}
+      className="sb-quest-panel"
+      aria-label={`Quest: ${goal.name}. ${goal.primaryProgressText}. Hot Teammates ${goal.hotTeammatesCount} of ${goal.hotTeammatesRequired}. See the details`}
     >
-      <div className="sb-quest-panel__head">
-        <span className="sb-quest-panel__brand">
-          <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-          QUEST
-        </span>
-        <span className="sb-quest-panel__round tabular-nums">
-          R{roundNumber}
-        </span>
-      </div>
-
-      <div className="sb-quest-panel__title-row">
-        <strong className="sb-quest-panel__name">{myObjective.name}</strong>
-        {isComplete && (
-          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-label="Quest complete" />
+      <ArenaPanel title="Quest" meta={goal.completed ? 'Done' : `Round ${roundNumber}`} bodyClassName="sb-quest-body">
+        <strong className="sb-quest-name">{goal.name}</strong>
+        {goal.id !== 'HOT_POT' && (
+          <Meter
+            label={goal.primaryLabel}
+            value={goal.primaryProgressText.replace(/ PTS$/, '')}
+            ratio={goal.objectiveRatio}
+            done={goal.primaryMet}
+          />
         )}
-      </div>
-
-      {isHotPot ? (
-        <div className="sb-quest-meter">
-          <div className="sb-quest-meter__label">
-            <span>Hot Teammates</span>
-            <strong className="tabular-nums">
-              {myObjective.hotTeammatesCount}/{myObjective.hotTeammatesRequired}
-            </strong>
-          </div>
-          <div className="sb-quest-meter__track">
-            <span
-              className={`sb-quest-meter__fill ${myObjective.teammatesMet ? 'is-done' : 'is-hot'}`}
-              style={{ transform: `scaleX(${tmPct / 100})` }}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="sb-quest-panel__meters">
-          <div className="sb-quest-meter">
-            <div className="sb-quest-meter__label">
-              <span>{myObjective.primaryLabel}</span>
-              <strong className="tabular-nums">{myObjective.primaryProgressText}</strong>
-            </div>
-            <div className="sb-quest-meter__track">
-              <span
-                className={`sb-quest-meter__fill ${myObjective.primaryMet ? 'is-done' : 'is-gold'}`}
-                style={{ transform: `scaleX(${primaryPct / 100})` }}
-              />
-            </div>
-          </div>
-
-          <div className="sb-quest-meter">
-            <div className="sb-quest-meter__label">
-              <span>Hot TM</span>
-              <strong className="tabular-nums">
-                {myObjective.hotTeammatesCount}/{myObjective.hotTeammatesRequired}
-              </strong>
-            </div>
-            <div className="sb-quest-meter__track">
-              <span
-                className={`sb-quest-meter__fill ${myObjective.teammatesMet ? 'is-done' : 'is-hot'}`}
-                style={{ transform: `scaleX(${tmPct / 100})` }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="sb-quest-panel__foot tabular-nums">
-        <span>{squadPoints} pts</span>
-        <span>
-          {hotPlayerRevealed ? 'Hot Player Live' : `${myObjective.exactGoldCount}/5 Gold+`}
-        </span>
-      </div>
+        {hotPlayerRevealed ? (
+          <Meter
+            label="Teammates"
+            value={`${goal.hotTeammatesCount}/${goal.hotTeammatesRequired}`}
+            ratio={goal.chemistryRatio}
+            done={goal.teammatesMet}
+          />
+        ) : (
+          <Meter
+            label="Gold or higher"
+            value={`${Math.min(QUEST_EXACT_GOLD_TO_REVEAL, goal.exactGoldCount)}/${QUEST_EXACT_GOLD_TO_REVEAL}`}
+            ratio={goal.exactGoldCount / QUEST_EXACT_GOLD_TO_REVEAL}
+            done={goal.exactGoldCount >= QUEST_EXACT_GOLD_TO_REVEAL}
+          />
+        )}
+      </ArenaPanel>
     </button>
   );
+};
+
+const MISSIONS: Record<QuestObjectiveId, string | null> = {
+  BALANCED: 'Hold 4 Silver, 5 Gold and 2 Elite players. A Legend can fill in for any of them.',
+  DREAM_TEAM: 'Hold 3 Legends.',
+  HIGH_RATE: 'Reach 85 squad points. Power card bonuses count.',
+  GOLD_MINE: 'Hold 8 Gold or Legend players. Elite players do not count.',
+  HOT_POT: null,
 };
 
 interface QuestRevealedOverlayProps {
@@ -125,63 +101,47 @@ interface QuestRevealedOverlayProps {
   onDismiss: () => void;
 }
 
-/** Dramatic match-start reveal of the shared Quest objective assigned to every manager. */
+/** The shared quest, shown to every manager when the match starts and again from the quest panel. */
 export const QuestRevealedOverlay: React.FC<QuestRevealedOverlayProps> = ({ quest, onDismiss }) => {
   const portalTarget = useGameCanvasPortalTarget();
   const { myObjective } = quest;
-  const isHotPot = myObjective.id === 'HOT_POT';
+  const mission = MISSIONS[myObjective.id];
+  const steps = [
+    {
+      icon: <Crown aria-hidden="true" />,
+      title: 'Find the Hot Player',
+      text: `The first manager with ${QUEST_EXACT_GOLD_TO_REVEAL} Gold or higher players picks the Hot Player for everyone.`,
+    },
+    {
+      icon: <Flame aria-hidden="true" />,
+      title: `Get ${myObjective.hotTeammatesRequired} Hot Teammates`,
+      text: 'They share a team with the Hot Player.',
+    },
+    ...(mission ? [{ icon: <Target aria-hidden="true" />, title: 'Finish the mission', text: mission }] : []),
+  ];
 
   const content = (
-    <div
-      className="sb-quest-reveal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sb-quest-reveal-title"
-    >
-      <div className="sb-quest-reveal__backdrop" onClick={onDismiss} aria-hidden="true" />
-      <div className="sb-quest-reveal__card">
-        <span className="sb-quest-reveal__eyebrow">
-          <Compass className="w-4 h-4" aria-hidden="true" />
-          QUEST REVEALED
-        </span>
-
-        <h1 id="sb-quest-reveal-title" className="sb-quest-reveal__title">
-          {myObjective.name}
-        </h1>
-        <p className="sb-quest-reveal__tagline">{myObjective.tagline}</p>
-
-        <div className="sb-quest-reveal__rules">
-          <div className="sb-quest-reveal__row">
-            <Target className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-            <div>
-              <strong>{isHotPot ? 'Chemistry Only' : 'Primary Mission'}</strong>
-              <span>{myObjective.requirement}</span>
-            </div>
-          </div>
-
-          <div className="sb-quest-reveal__row">
-            <Flame className="w-4 h-4 text-orange-300 shrink-0" aria-hidden="true" />
-            <div>
-              <strong>Hot Teammates Required</strong>
-              <span>
-                {isHotPot
-                  ? 'Collect 4 Hot Teammates (replaces the standard 3).'
-                  : `Maintain at least ${myObjective.hotTeammatesRequired} Hot Teammates.`}
-              </span>
-            </div>
-          </div>
-
-          <div className="sb-quest-reveal__row">
-            <Sparkles className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
-            <div>
-              <strong>Hot Player Unlock</strong>
-              <span>First manager to hold 5 Gold or higher players picks the Hot Player for everyone.</span>
-            </div>
-          </div>
-        </div>
-
-        <Button variant="gold" size="lg" onClick={onDismiss} className="w-full sm:w-auto px-8">
-          Start Quest
+    <div className="sb-quest-reveal" role="dialog" aria-modal="true" aria-labelledby="sb-quest-reveal-title">
+      <div className="sb-quest-reveal-backdrop" onClick={onDismiss} aria-hidden="true" />
+      <div className="sb-quest-box">
+        <header>
+          <small>Same quest for everyone</small>
+          <h1 id="sb-quest-reveal-title">{myObjective.name}</h1>
+        </header>
+        <ol>
+          {steps.map((step) => (
+            <li key={step.title}>
+              {step.icon}
+              <div>
+                <strong>{step.title}</strong>
+                <span>{step.text}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p>Then blow the Final Whistle for +{QUEST_FINAL_WHISTLE_BONUS} points.</p>
+        <Button variant="gold" size="lg" onClick={onDismiss} className="px-10">
+          {quest.roundNumber <= 1 ? 'Start Quest' : 'Back to match'}
         </Button>
       </div>
     </div>

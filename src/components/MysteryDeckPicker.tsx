@@ -8,11 +8,12 @@ import type {
 import { CountryFlag } from './CountryFlag';
 import { Button, Modal } from './ui';
 import { useIsCricket } from './MatchSport';
+import { getIplTeamCode } from '../data/cricketConfig';
 import { getPositionLabel } from '../data/cricketMatch';
 import type { Position } from '../data/gddData';
 
 function renderClueVisual(clue: MysteryCardClueSnapshot, large = false) {
-  const iconCls = large ? 'w-7 h-7' : 'w-4 h-4';
+  const iconCls = large ? 'w-10 h-10' : 'w-full h-full';
   if (clue.clueKind === 'NATION') {
     return (
       <div className="flex items-center justify-center">
@@ -24,7 +25,7 @@ function renderClueVisual(clue: MysteryCardClueSnapshot, large = false) {
     return <Globe2 className={`${iconCls} text-cyan-300`} strokeWidth={2.1} />;
   }
   if (clue.clueKind === 'CLUB') {
-    return <Shield className={`${iconCls} text-sky-300`} strokeWidth={2.1} />;
+    return <Shield className={`${iconCls} text-sky-200`} strokeWidth={2.1} />;
   }
   if (clue.clueKind === 'TIER') {
     return <Sparkles className={`${iconCls} text-amber-300`} strokeWidth={2.1} />;
@@ -51,10 +52,11 @@ function getTierBadgeTone(value: string): string {
 }
 
 /** Cricket players go by their role: BOWL, not ATK. */
-function clueText(clue: MysteryCardClueSnapshot, cricket: boolean): string {
-  return cricket && clue.clueKind === 'POSITION'
-    ? getPositionLabel(clue.clueValue as Position, true)
-    : clue.clueValue;
+function clueText(clue: MysteryCardClueSnapshot, cricket: boolean, short = false): string {
+  if (!cricket) return clue.clueValue;
+  if (clue.clueKind === 'POSITION') return getPositionLabel(clue.clueValue as Position, true);
+  if (clue.clueKind === 'CLUB' && short) return getIplTeamCode(clue.clueValue);
+  return clue.clueValue;
 }
 
 function getClueValueTone(clue: MysteryCardClueSnapshot): string {
@@ -64,21 +66,20 @@ function getClueValueTone(clue: MysteryCardClueSnapshot): string {
   return 'text-amber-50';
 }
 
-/** Subtle geometric compass/keyhole crest watermark for sealed Mystery cards. */
-const MysteryCrestWatermark: React.FC<{ large?: boolean }> = ({ large = false }) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 80 80"
-    className={`sb-mystery-crest ${large ? 'sb-mystery-crest--lg' : ''}`}
-    fill="none"
-  >
-    <circle cx="40" cy="40" r="34" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
-    <circle cx="40" cy="40" r="24" stroke="currentColor" strokeWidth="0.9" />
-    <path d="M40 8 L45 35 L72 40 L45 45 L40 72 L35 45 L8 40 L35 35 Z" stroke="currentColor" strokeWidth="0.85" />
-    <circle cx="40" cy="37" r="4.5" stroke="currentColor" strokeWidth="1.2" />
-    <path d="M38 41 L36.5 50 L43.5 50 L42 41" stroke="currentColor" strokeWidth="1.1" />
-  </svg>
-);
+/** Front of a sealed card: the picture, what kind of clue it is, and the clue itself. */
+const ClueFace: React.FC<{ clue: MysteryCardClueSnapshot; large?: boolean }> = ({ clue, large = false }) => {
+  const cricket = useIsCricket();
+  const text = clueText(clue, cricket, !large);
+  return (
+    <>
+      <span className="sb-mystery-card__icon">{renderClueVisual(clue, large)}</span>
+      <small>{clue.clueLabel}</small>
+      <strong className={getClueValueTone(clue)} data-long={/\S{11}/.test(text) ? 'most' : /\S{9}/.test(text)}>
+        {text}
+      </strong>
+    </>
+  );
+};
 
 interface MysteryDeckPickerProps {
   offer: MysteryTurnOfferSnapshot | null | undefined;
@@ -129,7 +130,7 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
         className="w-full shrink-0 flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-gradient-to-b from-[#ffe066] via-[#facc15] to-[#eab308] text-[#1f1200] font-display font-black uppercase tracking-wide text-[clamp(10px,calc(0.82*var(--vw)),12px)] py-1.5 px-2.5 shadow-[0_0_16px_rgba(250,204,21,0.45)] hover:brightness-105 cursor-pointer transition-all"
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>5 Gold+! Pick Hot Player</span>
+        <span>Pick the Hot Player</span>
       </button>
     ) : null;
 
@@ -141,8 +142,8 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
           <HelpCircle className="w-4 h-4 text-amber-300/85 shrink-0" />
           <span>{isMySwap ? 'Place or throw card' : waitingText}</span>
         </div>
-        <span className="font-mono text-[clamp(10px,calc(0.75*var(--vw)),12px)] text-indigo-200/75 tabular-nums">
-          {totalRemaining} sealed in deck
+        <span className="text-[clamp(11px,calc(0.9*var(--vw)),13px)] text-sky-200/80 tabular-nums">
+          {totalRemaining} cards left
         </span>
       </div>
     );
@@ -159,7 +160,6 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
         {offer.cards.map((clue) => {
           const disabled = !canPick;
           const ariaLabel = `Sealed Mystery card ${clue.slotIndex + 1}, ${clue.clueLabel}: ${clueText(clue, cricket)}`;
-          const valueTone = getClueValueTone(clue);
 
           return (
             <button
@@ -168,29 +168,9 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
               disabled={disabled}
               aria-label={ariaLabel}
               onClick={() => canPick && onPickCard(offer.offerId, clue.slotIndex)}
-              className={`sb-mystery-card group ${canPick ? 'is-pickable' : 'is-locked'}`}
+              className={`sb-mystery-card ${canPick ? 'is-pickable' : 'is-locked'}`}
             >
-              <span className="sb-mystery-card__shimmer" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--tl" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--tr" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--bl" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--br" aria-hidden="true" />
-              <MysteryCrestWatermark />
-
-              <span className="sb-mystery-card__index">
-                <i className="sb-mystery-card__dot" aria-hidden="true" />
-                {String(clue.slotIndex + 1).padStart(2, '0')}
-              </span>
-
-              <div className="sb-mystery-card__core">
-                <div className="sb-mystery-card__seal">{renderClueVisual(clue, false)}</div>
-                <span className="sb-mystery-card__clue-label">{clue.clueLabel}</span>
-                <span className={`sb-mystery-card__clue-value ${valueTone}`}>{clueText(clue, cricket)}</span>
-              </div>
-
-              <span className={`sb-mystery-card__cta ${canPick ? 'is-live' : ''}`}>
-                {canPick ? 'UNSEAL' : isMySwap ? 'SWAP' : 'SEALED'}
-              </span>
+              <ClueFace clue={clue} />
             </button>
           );
         })}
@@ -215,7 +195,7 @@ export const HotPlayerMysteryPickerModal: React.FC<HotPlayerMysteryPickerModalPr
   return (
     <Modal
       ariaLabel="Choose the Hot Player from the Mystery Deck"
-      size="lg"
+      size="md"
       zLayer="overlay"
       title="Pick the Hot Player"
       closeOnBackdrop={false}
@@ -230,21 +210,19 @@ export const HotPlayerMysteryPickerModal: React.FC<HotPlayerMysteryPickerModalPr
           View Squad
         </Button>
       }
-      panelClassName="max-w-3xl border border-amber-400/45 bg-[#0A0E24]"
-      bodyClassName="p-4 sm:p-5 space-y-4"
+      panelClassName="sb-hot-pick"
+      bodyClassName="p-4 sm:p-5"
     >
-      <p className="text-sm text-indigo-100/90 leading-snug">
-        You reached <strong className="text-amber-300">5 Gold or higher players</strong> first! Unseal{' '}
-        <strong className="text-amber-300">1 of 3 mystery cards</strong> to reveal the Hot Player for every manager.
+      <p className="sb-hot-pick-text">
+        You got 5 Gold or higher players first. Pick 1 card, and that player is the Hot Player for everyone.
       </p>
 
       <div
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4"
+        className="sb-hot-pick-cards"
         role="group"
         aria-label="Hot Player mystery deck options"
       >
         {offer.cards.map((clue) => {
-          const valueTone = getClueValueTone(clue);
 
           return (
             <button
@@ -252,33 +230,10 @@ export const HotPlayerMysteryPickerModal: React.FC<HotPlayerMysteryPickerModalPr
               type="button"
               onClick={() => onPickHotPlayer(offer.offerId, clue.slotIndex)}
               aria-label={`Choose Hot Player mystery card ${clue.slotIndex + 1}, ${clue.clueLabel}: ${clueText(clue, cricket)}`}
-              className="sb-mystery-card sb-mystery-card--modal is-pickable group"
+              className="sb-mystery-card sb-mystery-card--modal is-pickable"
             >
-              <span className="sb-mystery-card__shimmer" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--tl" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--tr" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--bl" aria-hidden="true" />
-              <span className="sb-mystery-card__corner sb-mystery-card__corner--br" aria-hidden="true" />
-              <MysteryCrestWatermark large />
-
-              <span className="sb-mystery-card__index">
-                <i className="sb-mystery-card__dot" aria-hidden="true" />
-                DOSSIER {String(clue.slotIndex + 1).padStart(2, '0')}
-              </span>
-
-              <div className="sb-mystery-card__core py-4">
-                <div className="sb-mystery-card__seal sb-mystery-card__seal--lg">
-                  {renderClueVisual(clue, true)}
-                </div>
-                <span className="sb-mystery-card__clue-label">{clue.clueLabel}</span>
-                <span className={`font-display text-xl font-black leading-tight ${valueTone}`}>
-                  {clueText(clue, cricket)}
-                </span>
-              </div>
-
-              <div className="w-full rounded-lg bg-gradient-to-b from-[#ffe066] to-[#eab308] text-[#1a1100] font-display font-black uppercase tracking-wider text-xs py-2.5 text-center group-hover:brightness-110 transition-all z-10">
-                Unseal Hot Player
-              </div>
+              <ClueFace clue={clue} large />
+              <span className="sb-mystery-card__pick">Pick</span>
             </button>
           );
         })}

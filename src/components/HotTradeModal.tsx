@@ -92,9 +92,9 @@ export const HotTradeModal: React.FC<HotTradeModalProps> = ({
       ariaLabel="HotTrade — Sacrifice a Legend for a Hot Teammate"
       size="md"
       zLayer="overlay"
-      title="HotTrade"
+      title="Hot Trade"
       onClose={onClose}
-      panelClassName="max-w-lg border border-amber-400/45 bg-[#081533]"
+      panelClassName="max-w-lg "
       bodyClassName="p-4 sm:p-5 space-y-4"
       footer={
         <div className="flex items-center justify-end gap-2">
@@ -115,10 +115,10 @@ export const HotTradeModal: React.FC<HotTradeModalProps> = ({
     >
       <div className="space-y-1">
         <p className="font-display font-bold text-base text-amber-300 leading-snug">
-          Sacrifice greatness for chemistry?
+          Swap a Legend for a Hot Teammate
         </p>
         <p className="text-sm text-sky-100/90 leading-snug">
-          Your Legend will be exchanged for a mystery Hot Teammate of any card tier.
+          You get a surprise teammate of the Hot Player. It can be any card rank. Once per match.
         </p>
       </div>
 

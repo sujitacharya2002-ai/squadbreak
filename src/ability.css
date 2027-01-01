@@ -351,12 +351,6 @@ html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px
 }
 .abl-bar--hottrade.is-live > svg { color: #451a03; }
 .abl-bar--hottrade.is-live small { color: #3a1a00; }
-.abl-bar--hottrade.is-off {
-  border-color: rgba(251, 191, 36, 0.35);
-  background: #172044;
-  color: #d6c89d;
-}
-.abl-bar--hottrade.is-off > svg { color: #fbbf24; opacity: 0.85; }
 
 /* Four buttons share the 2x2 grid: Snatch, Shield, Power Flip, HotTrade */
 .sb-mystery-ability-row .abl-bar {

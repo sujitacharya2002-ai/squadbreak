@@ -372,6 +372,10 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
                         {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
                       </small>
                     )}
+                    {/* A quest ranks managers by this first, then by points */}
+                    {questSummary && row.mysteryObjectiveProgress && (
+                      <small>{row.mysteryQualified ? 'Quest done' : row.mysteryObjectiveProgress}</small>
+                    )}
                   </span>
                   {standing && (
                     <small className="text-[#FFD23F]">

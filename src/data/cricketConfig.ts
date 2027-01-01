@@ -156,7 +156,7 @@ const IPL_TEAM_CODES: Readonly<Record<string, string>> = {
 /** The line under the name on a card: the country, then the club's short code in the IPL. */
 export function getCricketTeamLabel(player: Pick<CricketCatalogPlayer, 'league' | 'country' | 'iplTeam'>): string {
   if (player.league !== 'IPL' || !player.iplTeam) return player.country;
-  return `${player.country} | ${IPL_TEAM_CODES[player.iplTeam] ?? player.iplTeam}`;
+  return `${player.country} | ${getIplTeamCode(player.iplTeam)}`;
 }
 
 /**
@@ -372,3 +372,6 @@ export function buildCricketCatalogXI(league: CricketLeagueId, counts: Record<Cr
   );
   return (['WK', 'BAT', 'ALL', 'BOWL'] as const).flatMap((role) => active.filter((p) => p.role === role).slice(0, counts[role]));
 }
+
+/** CSK for Chennai Super Kings. */
+export const getIplTeamCode = (team: string): string => IPL_TEAM_CODES[team] ?? team;

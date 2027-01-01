@@ -1269,7 +1269,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       isMysteryMode && questState ? (
         <QuestObjectivePanel
           quest={questState}
-          squadPoints={myLiveScore.totalMatchPoints}
           hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
           onInspectDetails={() => setShowQuestReveal(true)}
         />
