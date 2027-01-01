@@ -670,8 +670,7 @@ function resolveSquadShieldBlock(
   targetSeatIndex: number,
   wanted: SquadPlayer
 ): null {
-  const rival = match.seatStates[targetSeatIndex];
-  rival.shieldedPlayerId = null;
+  // Shield lasts until the shielded player leaves the squad
   match.pendingSnatch = null;
   const [initiatorName, targetName] = [nameOf(seats, initiatorSeatIndex), nameOf(seats, targetSeatIndex)];
   match.latestSnatchResult = {

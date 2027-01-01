@@ -4,6 +4,7 @@ import { mock } from 'node:test';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import { canEnterSquad } from '../data/cricketMatch.ts';
 import type { PlayerCard, Position } from '../data/gddData.ts';
+import { isLegendCard } from '../data/playerMetadata.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import type { ClientWsMessage, SoccerMatchSnapshot } from '../types/multiplayer.ts';
 
@@ -155,7 +156,170 @@ function testAbsentManager() {
   assert.notEqual(JSON.stringify([live().mysteryHotPlayerOffer, live().activeSeatIndex]), before);
 }
 
+/** Quest Mode: one Snatch per match (miss or blocked consumes it) and one-player Shield (lost if given away). */
+function testSnatchAndShieldRules() {
+  const { send, live, view } = startRoom(LEAGUES[0], 2, 2);
+  const match = live() as LiveMatch & {
+    specialCard: PlayerCard | null;
+    mysteryHotPlayerOffer: { seatIndex: number; cards?: PlayerCard[] } | null;
+    seatMatches: Record<
+      number,
+      {
+        hotPlayerRevealed: boolean;
+        shieldUsed?: boolean;
+        shieldedAthleteId?: string | null;
+        pitchSlots: Record<string, PlayerCard | null>;
+        drawnCard: PlayerCard | null;
+      }
+    >;
+    snatch?: {
+      usedBySeats: number[];
+      snatchedAthleteIds: string[];
+      lastResultBySeat: Record<number, { success: boolean; blockedByShield?: boolean }>;
+    };
+  };
+
+  // Unlock Hot Player if pending, otherwise assign a real non-Legend card from the deck as Hot Player
+  if (match.mysteryHotPlayerOffer) {
+    const chooser = match.mysteryHotPlayerOffer.seatIndex;
+    assert.equal(
+      send(chooser, {
+        type: 'MYSTERY_PICK_HOT_PLAYER',
+        offerId: view(chooser).mysteryHotPlayerOffer!.offerId,
+        slotIndex: 0,
+      }),
+      null
+    );
+  }
+  const allDeckCards: PlayerCard[] = [
+    ...match.decks.GK,
+    ...match.decks.DEF,
+    ...match.decks.MID,
+    ...match.decks.ATK,
+  ];
+  if (!match.specialCard) {
+    match.specialCard = allDeckCards.find((c) => !isLegendCard(c) && c.club) ?? allDeckCards[0];
+  }
+  const special = match.specialCard!;
+  assert.ok(special, 'Hot Player should be set');
+  const sm0 = match.seatMatches[0];
+  const sm1 = match.seatMatches[1];
+  sm0.hotPlayerRevealed = true;
+  sm1.hotPlayerRevealed = true;
+
+  // Build deterministic non-Legend cards from a real base template
+  const baseCard = { ...special };
+  const makeCard = (
+    id: string,
+    pos: Position,
+    club: string,
+    rarity: 'SILVER' | 'GOLD'
+  ): PlayerCard => ({
+    ...baseCard,
+    athleteId: id,
+    variantId: id,
+    name: `Test ${id}`,
+    position: pos,
+    club,
+    tier: rarity === 'GOLD' ? 'GOLD' : 'SILVER',
+    points: rarity === 'GOLD' ? 5 : 3,
+    rating: rarity === 'GOLD' ? 84 : 78,
+    baseScore: rarity === 'GOLD' ? 5 : 3,
+  } as PlayerCard);
+
+  const tmClub = special.club;
+  const otherClub = 'ZZ_OTHER_CLUB_FC';
+
+  // Put zero Hot Teammates on seat 1 so seat 0's Snatch MUST miss
+  for (const key of Object.keys(sm1.pitchSlots)) {
+    const pos = key.split('-')[0] as Position;
+    sm1.pitchSlots[key] = makeCard(`s1-miss-${key}`, pos, otherClub, 'SILVER');
+  }
+  for (const key of Object.keys(sm0.pitchSlots)) {
+    const pos = key.split('-')[0] as Position;
+    sm0.pitchSlots[key] = makeCard(`s0-miss-${key}`, pos, otherClub, 'GOLD');
+  }
+
+  // 1) Snatch miss consumes the single Snatch ("u miss u miss")
+  assert.equal(send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }), null);
+  assert.equal(view(0).snatch?.myUsed, true, 'Missed Snatch must be consumed');
+  assert.equal(view(0).snatch?.buttonState, 'USED');
+  assert.equal(view(0).snatch?.myLastResult?.success, false);
+  assert.equal(view(0).snatch?.myLastResult?.blockedByShield, false);
+  assert.ok(
+    send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }),
+    'Second Snatch attempt after a miss must be rejected'
+  );
+
+  // 2) Shield protects 1 player, blocks Snatch, consumes attacker's Snatch, and STAYS active
+  const tmKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('MID-'))!;
+  sm0.pitchSlots[tmKey] = makeCard('s0-tm-shielded', 'MID', tmClub, 'SILVER');
+  sm1.pitchSlots[tmKey] = makeCard('s1-attacker-mid', 'MID', otherClub, 'GOLD');
+
+  assert.equal(send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: tmKey }), null);
+  assert.equal(view(0).myShield?.used, true);
+  assert.equal(view(0).myShield?.active, true);
+  assert.equal(view(0).myShield?.shieldedSlotKey, tmKey);
+
+  // Seat 1 attempts Snatch on seat 0 whose only Hot Teammate is shielded
+  assert.equal(send(1, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 0 }), null);
+  assert.equal(view(1).snatch?.myUsed, true, 'Blocked Snatch must be consumed');
+  assert.equal(view(1).snatch?.myLastResult?.success, false);
+  assert.equal(view(1).snatch?.myLastResult?.blockedByShield, true);
+  assert.ok(
+    send(1, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 0 }),
+    'Second Snatch attempt after shield block must be rejected'
+  );
+  assert.equal(view(0).myShield?.active, true, 'Shield stays active after blocking a Snatch');
+
+  // Cannot place a second Shield on another Hot Teammate
+  const secondTmKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('DEF-'))!;
+  sm0.pitchSlots[secondTmKey] = makeCard('s0-tm-second', 'DEF', tmClub, 'SILVER');
+  assert.ok(
+    send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: secondTmKey }),
+    'Cannot shield a second player in the same match'
+  );
+
+  // 3) Giving away the shielded player via SOCCER_SWAP_SLOT permanently removes the Shield
+  match.activeSeatIndex = 0;
+  match.phase = 'SWAP_OR_THROW';
+  sm0.drawnCard = makeCard('s0-replacement-mid', 'MID', otherClub, 'GOLD');
+  assert.equal(send(0, { type: 'SOCCER_SWAP_SLOT', slotKey: tmKey }), null);
+  assert.equal(view(0).myShield?.active, false, 'Shield must disappear once the shielded player leaves');
+  assert.equal(view(0).myShield?.used, true, 'Shield remains permanently used after being lost');
+  assert.equal(view(0).myShield?.canActivate, false, 'Cannot re-shield after losing the shielded player');
+  assert.ok(
+    send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: secondTmKey }),
+    'Still cannot place another Shield after losing the first'
+  );
+
+  // 4) Giving away your own shielded player via MYSTERY_SNATCH_CONFIRM also permanently removes the Shield
+  if (match.snatch) {
+    match.snatch.usedBySeats = [];
+    match.snatch.snatchedAthleteIds = [];
+  }
+  sm0.shieldUsed = false;
+  sm0.shieldedAthleteId = null;
+  const atkKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('ATK-'))!;
+  sm0.pitchSlots[atkKey] = makeCard('s0-my-shielded-atk', 'ATK', tmClub, 'GOLD');
+  sm1.pitchSlots[atkKey] = makeCard('s1-rival-tm-atk', 'ATK', tmClub, 'SILVER');
+  assert.equal(send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: atkKey }), null);
+  assert.equal(view(0).myShield?.active, true);
+  assert.equal(send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }), null);
+  const pending = view(0).snatch?.myPending;
+  assert.ok(pending && pending.phase === 'CHOOSE_SWAP', 'Snatch should enter CHOOSE_SWAP');
+  assert.equal(
+    send(0, { type: 'MYSTERY_SNATCH_CONFIRM', attemptId: pending!.attemptId, slotKey: atkKey }),
+    null
+  );
+  assert.equal(view(0).myShield?.active, false, 'Giving away shielded player in Snatch must remove Shield');
+  assert.equal(view(0).myShield?.used, true, 'Shield remains permanently used after Snatch giveaway');
+
+  console.log('  Snatch & Shield Quest rules passed');
+}
+
 for (const league of LEAGUES) testMysteryDeck(league);
+testSnatchAndShieldRules();
 testAbsentManager();
 const only = process.argv[2];
 for (const league of LEAGUES) {

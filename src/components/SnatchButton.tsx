@@ -28,7 +28,7 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       status: 'READY',
       title: hotRushActive
         ? 'Finish the active action before using Snatch'
-        : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
+        : 'Use Snatch: 1 attempt per match — if you miss, it is used',
     },
     READY: {
       className: 'is-live',
@@ -36,13 +36,13 @@ export const SnatchButton: React.FC<SnatchButtonProps> = ({ snatch, hotRushActiv
       status: 'READY',
       title: hotRushActive
         ? 'Finish the active action before using Snatch'
-        : 'Use Snatch: take a Hot Player teammate from another manager (once per match)',
+        : 'Use Snatch: 1 attempt per match — if you miss, it is used',
     },
     USED: {
       className: 'is-off',
       icon: <Check aria-hidden="true" />,
       status: 'USED',
-      title: 'Snatch already used this match',
+      title: 'Snatch already used this match (1 attempt only)',
     },
   }[buttonState];
 

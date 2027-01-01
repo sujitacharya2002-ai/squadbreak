@@ -95,6 +95,15 @@ export const ShieldOverlay: React.FC<ShieldOverlayProps> = ({
         </p>
       )}
 
+      {candidates.length > 0 && !serverError && (
+        <p
+          className="sbp-b abl-label"
+          style={onBoards((b, laptop) => [b.margin, laptop ? 592 : 321, b.width - 2 * b.margin, 24, laptop ? 18 : 12])}
+        >
+          1 player per match. If you give this player away, your Shield is gone.
+        </p>
+      )}
+
       {serverError && (
         <p
           role="alert"

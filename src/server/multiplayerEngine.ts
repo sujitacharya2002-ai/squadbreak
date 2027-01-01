@@ -889,6 +889,15 @@ export class MultiplayerRoomManager {
                   : {},
               latestResult: prevSnatch?.latestResult ?? null,
             };
+            // Ensure any persisted Shield is cleared if its player is no longer in the XI
+            for (const sm of Object.values(room.match.seatMatches)) {
+              if (
+                sm?.shieldedAthleteId &&
+                !Object.values(sm.pitchSlots).some((c) => c?.athleteId === sm.shieldedAthleteId)
+              ) {
+                sm.shieldedAthleteId = null;
+              }
+            }
             if (
               room.match.phase === 'DRAW' &&
               !room.match.mysteryHotPlayerOffer &&
@@ -3102,19 +3111,22 @@ export class MultiplayerRoomManager {
   private recordMysteryReplacement(
     sm: InternalSoccerSeatMatch,
     outgoingCard: PlayerCard | null | undefined
-  ) {
-    if (!outgoingCard) return;
+  ): boolean {
+    if (!outgoingCard) return false;
+    let clearedShield = false;
     if (sm.shieldedAthleteId && sm.shieldedAthleteId === outgoingCard.athleteId) {
       sm.shieldedAthleteId = null;
+      clearedShield = true;
     }
     const startingSet = new Set(sm.startingAthleteIds ?? []);
-    if (!startingSet.has(outgoingCard.athleteId)) return;
+    if (!startingSet.has(outgoingCard.athleteId)) return clearedShield;
     if (!sm.replacedStartingAthleteIds) {
       sm.replacedStartingAthleteIds = [];
     }
     if (!sm.replacedStartingAthleteIds.includes(outgoingCard.athleteId)) {
       sm.replacedStartingAthleteIds.push(outgoingCard.athleteId);
     }
+    return clearedShield;
   }
 
   private buildMysterymanFeasibilityPool(
@@ -3457,7 +3469,7 @@ export class MultiplayerRoomManager {
       (c) => c.athleteId !== received.athleteId
     );
     // Permanently sacrifice the Legend player (never returned to open discard)
-    this.recordMysteryReplacement(sm, legendCard);
+    const hotTradeClearedShield = this.recordMysteryReplacement(sm, legendCard);
     sm.pitchSlots[legendSlotKey] = received;
     sm.questHotTrades = (sm.questHotTrades ?? 0) + 1;
     match.hotTradeUsedBySeats.push(seatIndex);
@@ -3468,6 +3480,9 @@ export class MultiplayerRoomManager {
       position: legendCard.position,
       timestamp: Date.now(),
     };
+    if (hotTradeClearedShield) {
+      match.logs.unshift(`🛡️ ${actorName} gave away ${legendCard.name} — their Shield is gone.`);
+    }
     match.logs.unshift(
       `${actorName} sacrificed Legend ${legendCard.name} via HotTrade for Hot Teammate ${received.name}!`
     );
@@ -4198,7 +4213,7 @@ export class MultiplayerRoomManager {
       if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, card)) {
         return OVERSEAS_LIMIT_MESSAGE;
       }
-      this.recordMysteryReplacement(sm, displaced);
+      const flipClearedShield = this.recordMysteryReplacement(sm, displaced);
       sm.pitchSlots[msg.slotKey] = card;
       if (displaced) {
         match.discardPile.push(displaced);
@@ -4213,6 +4228,9 @@ export class MultiplayerRoomManager {
         displacedId: displaced?.athleteId ?? null,
       });
       sm.questFlipcards = (sm.questFlipcards ?? 0) + 1;
+      if (flipClearedShield && displaced) {
+        match.logs.unshift(`🛡️ ${actorName} gave away ${displaced.name} — their Shield is gone.`);
+      }
       match.logs.unshift(
         `🔄 ${actorName} sacrificed a power card via Flipcard for Hot Teammate ${card.name} (${card.position})!`
       );
@@ -4291,13 +4309,13 @@ export class MultiplayerRoomManager {
     }
     sm.shieldUsed = true;
     sm.shieldedAthleteId = card.athleteId;
-    match.logs.unshift(`🛡️ ${actorName} permanently shielded ${card.name}.`);
+    match.logs.unshift(`🛡️ ${actorName} shielded ${card.name} (lost if traded or swapped away).`);
     match.logs = match.logs.slice(0, 14);
     this.emitQuestEvent(
       match,
       'PLAYER_SHIELDED',
       'PLAYER SHIELDED',
-      `${actorName} permanently shielded a Hot Teammate against Snatch.`
+      `${actorName} shielded a Hot Teammate against Snatch.`
     );
     return null;
   }
@@ -4403,7 +4421,11 @@ export class MultiplayerRoomManager {
 
     const attemptId = `snatch-${room.matchNumber}-${seatIndex}-${crypto.randomBytes(3).toString('hex')}`;
     const now = Date.now();
-    // Exclude both previously snatched cards AND Shielded players so Snatch only targets unprotected Hot Teammates!
+    // Quest Mode: strictly one Snatch per match ("u miss u miss") — consume immediately once a valid opponent is targeted
+    snatch.usedBySeats.push(seatIndex);
+
+    // Exclude both previously snatched cards AND Shielded players so Snatch only takes unprotected Hot Teammates
+    const snatchedOnlyIds = new Set(snatch.snatchedAthleteIds);
     const protectedIds = new Set(snatch.snatchedAthleteIds);
     if (targetSm.shieldedAthleteId) {
       protectedIds.add(targetSm.shieldedAthleteId);
@@ -4417,12 +4439,61 @@ export class MultiplayerRoomManager {
     });
 
     if (eligibleCandidates.length === 0) {
-      // Failed transaction does NOT consume Snatch!
-      return `${targetSeat.displayName} has no unprotected Hot Teammates compatible with your squad.`;
-    }
+      // If the only compatible Hot Teammate on the target is Shielded, resolve as blocked (Shield stays on that player; Snatch is consumed)
+      const shieldedCandidate = targetSm.shieldedAthleteId
+        ? findEligibleSnatchCandidates({
+            initiatorPitchSlots: initiatorSm.pitchSlots,
+            targetPitchSlots: targetSm.pitchSlots,
+            specialCard: match.specialCard,
+            snatchedAthleteIds: snatchedOnlyIds,
+          }).find((c) => c.targetCard.athleteId === targetSm.shieldedAthleteId) ?? null
+        : null;
+      if (shieldedCandidate) {
+        return this.resolveShieldBlock(
+          room,
+          match,
+          snatch,
+          attemptId,
+          seatIndex,
+          actorName,
+          targetSeatIndex,
+          targetSeat.displayName,
+          targetSm,
+          shieldedCandidate.targetCard
+        );
+      }
 
-    // Consume Snatch only after verifying eligible unprotected targets exist
-    snatch.usedBySeats.push(seatIndex);
+      // Miss: Snatch is already consumed — no retries
+      const missResult: SnatchResultSnapshot = {
+        attemptId,
+        initiatorSeatIndex: seatIndex,
+        initiatorName: actorName,
+        targetSeatIndex,
+        targetName: targetSeat.displayName,
+        success: false,
+        blockedByShield: false,
+        timestamp: now,
+        snatchedCard: null,
+        givenCard: null,
+      };
+      snatch.lastResultBySeat[seatIndex] = missResult;
+      snatch.latestResult = missResult;
+
+      this.recordSoccerTelemetry(room, match, seatIndex, 'SNATCH_FAILED', {
+        attemptId,
+        targetSeatIndex,
+        blockedByShield: false,
+      });
+      match.logs.unshift(`✖️ ${actorName}'s Snatch on ${targetSeat.displayName} missed!`);
+      match.logs = match.logs.slice(0, 14);
+      this.emitQuestEvent(
+        match,
+        'SNATCH',
+        'SNATCH MISSED',
+        `${actorName}'s Snatch on ${targetSeat.displayName} missed — no retries.`
+      );
+      return null;
+    }
 
     // Multiple eligible Hot Teammates: let the snatcher choose which player to target (shield remains hidden!)
     if (eligibleCandidates.length >= 2) {
@@ -4676,8 +4747,14 @@ export class MultiplayerRoomManager {
     this.clearSnatchTimer(room);
 
     // Track replacements for Fresh Blood objective and clear shield if outgoing card held it
-    this.recordMysteryReplacement(initiatorSm, givenCard);
-    this.recordMysteryReplacement(targetSm, targetCard);
+    const initiatorClearedShield = this.recordMysteryReplacement(initiatorSm, givenCard);
+    const targetClearedShield = this.recordMysteryReplacement(targetSm, targetCard);
+    if (initiatorClearedShield) {
+      match.logs.unshift(`🛡️ ${actorName} gave away ${givenCard.name} — their Shield is gone.`);
+    }
+    if (targetClearedShield) {
+      match.logs.unshift(`🛡️ ${targetSeat.displayName} lost ${targetCard.name} — their Shield is gone.`);
+    }
 
     // Exchange both players at once. Formations stay as they are and power cards are not consumed.
     initiatorSm.pitchSlots = swap.nextInitiatorPitchSlots;
@@ -6947,7 +7024,13 @@ export class MultiplayerRoomManager {
       if (!tradeRes.ok) return tradeRes.error ?? 'Trade Power Card could not be executed.';
 
       if (modeDef.id === 'mode-mystery') {
-        this.recordMysteryReplacement(sm, tradeRes.displacedCard);
+        const tradeClearedShield = this.recordMysteryReplacement(sm, tradeRes.displacedCard);
+        if (tradeClearedShield && tradeRes.displacedCard) {
+          match.logs.unshift(
+            `🛡️ ${actorName} traded away ${tradeRes.displacedCard.name} — their Shield is gone.`
+          );
+          match.logs = match.logs.slice(0, 14);
+        }
       }
       sm.pitchSlots = tradeRes.nextPitchSlots;
       sm.powerState = tradeRes.nextPowerState;
@@ -7759,7 +7842,10 @@ export class MultiplayerRoomManager {
       const displaced = sm.pitchSlots[msg.slotKey];
       if (!fitsOverseasLimit(Object.values(sm.pitchSlots), displaced, incoming)) return OVERSEAS_LIMIT_MESSAGE;
       if (modeDef.id === 'mode-mystery') {
-        this.recordMysteryReplacement(sm, displaced);
+        const swapClearedShield = this.recordMysteryReplacement(sm, displaced);
+        if (swapClearedShield && displaced) {
+          match.logs.unshift(`🛡️ ${actorName} swapped out ${displaced.name} — their Shield is gone.`);
+        }
       }
       sm.pitchSlots[msg.slotKey] = incoming;
       if (displaced) match.discardPile.push(displaced);

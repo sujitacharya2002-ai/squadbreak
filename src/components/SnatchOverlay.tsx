@@ -387,7 +387,7 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
               className="sbp-b abl-label"
               style={onBoards((b, laptop) => [b.margin, laptop ? 592 : 321, b.width - 2 * b.margin, 28, laptop ? 22 : 13])}
             >
-              {firstWord(result.targetName)}&apos;s Shield blocked your Snatch — both Shield and Snatch are consumed.
+              {firstWord(result.targetName)}&apos;s Shield protected that player — your Snatch is used.
             </p>
           </>
         ) : (
@@ -402,6 +402,12 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
                 return centred(size, b.width / 2, laptop ? 380 : 206, size);
               })}
             />
+            <p
+              className="sbp-b abl-label"
+              style={onBoards((b, laptop) => [b.margin, laptop ? 592 : 321, b.width - 2 * b.margin, 28, laptop ? 22 : 13])}
+            >
+              Your one Snatch is used — no retries this match.
+            </p>
           </>
         )}
         <AbilityActions>

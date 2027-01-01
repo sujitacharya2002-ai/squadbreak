@@ -41,8 +41,8 @@ export const ShieldButton: React.FC<ShieldButtonProps> = ({
     ? {
         className: 'is-off',
         icon: <Check aria-hidden="true" />,
-        status: 'USED',
-        title: 'Shield already used this match',
+        status: 'LOST',
+        title: 'Shield lost — your shielded player left your squad',
       }
     : shield.canActivate
     ? {
