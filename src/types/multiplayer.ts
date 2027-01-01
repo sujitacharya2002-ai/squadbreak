@@ -18,6 +18,7 @@ import type {
 } from './nba2k.ts';
 import type { SquadClientMessage, SquadMatch } from './squad.ts';
 import type { MysteryFinalObjectiveStatus } from '../config/mysteryObjectives.ts';
+import type { MysterymanObjectiveSnapshot } from '../config/mysterymanObjectives.ts';
 
 export type RoomSport = 'soccer' | 'nba' | 'cricket' | 'nfl';
 
@@ -101,6 +102,15 @@ export interface MultiplayerSeatSummary {
   squadLocked?: boolean;
   /** Auction: place at the end, shared by equal managers */
   rank?: number;
+  /** Mystery Mode: permanent incoming Snatch protection after unlocking Mysteryman objective */
+  snatchProtected?: boolean;
+  /** Mystery Mode: live victory qualification flag (both 3+ Hot Teammates and Mysteryman objective met) */
+  mysteryQualified?: boolean;
+  /** Mystery Mode: revealed ONLY after match concludes (never exposed during live play) */
+  mysteryObjectiveName?: string;
+  mysteryObjectiveCompleted?: boolean;
+  mysteryObjectiveProgress?: string;
+  mysteryQualifiedSince?: number | null;
 }
 
 export interface AuctionMarketListing {
@@ -601,7 +611,26 @@ export interface SoccerMatchSnapshot {
   powerFlip?: PowerFlipMatchSnapshotState | null;
   snatch?: SnatchMatchSnapshotState | null;
   myShield?: MysteryShieldSnapshot | null;
+  myHotTrade?: {
+    used: boolean;
+    canTrigger: boolean;
+    eligibleLegendSlots: Array<{
+      slotKey: string;
+      athleteId: string;
+      name: string;
+      position: Position;
+      hasMatchingTeammate: boolean;
+    }>;
+    lastResult?: {
+      sacrificedName: string;
+      receivedName: string;
+      position: Position;
+      timestamp: number;
+    } | null;
+  } | null;
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
+  myMysteryman?: MysterymanObjectiveSnapshot | null;
+  mysteryNoQualifiedWinner?: boolean;
   mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
   mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
   myIsHotPlayerChooser?: boolean;
@@ -738,6 +767,7 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_POWER_FLIP_TRIGGER'; powerId: PowerCardId }
   | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'MYSTERY_POWER_FLIP_REJECT'; eventId: string }
+  | { type: 'MYSTERY_HOT_TRADE'; legendSlotKey: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }

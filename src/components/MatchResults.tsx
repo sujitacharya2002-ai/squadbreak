@@ -28,6 +28,10 @@ export type MatchResultRow = Pick<
   | 'hotTeammatesCount'
   | 'remainingCoins'
   | 'isAuction'
+  | 'isMysteryman'
+  | 'mysteryQualified'
+  | 'mysteryObjectiveName'
+  | 'mysteryObjectiveCompleted'
 >;
 
 const signed = (points: number) =>
@@ -136,6 +140,7 @@ export interface MatchResultsProps {
   rows: MatchResultRow[];
   mySeatIndex: number;
   winnerSeatIndex?: number;
+  noQualifiedWinner?: boolean;
   youWon: boolean;
   isPracticeMode: boolean;
   /** Draw each squad as GK, DEF, MID and ATT lines (Mystery Mode) */
@@ -158,6 +163,7 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
   rows,
   mySeatIndex,
   winnerSeatIndex,
+  noQualifiedWinner = false,
   youWon,
   isPracticeMode,
   fourLines,
@@ -256,6 +262,8 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
               : 'Series over'
             : isPracticeMode
             ? 'Full time'
+            : noQualifiedWinner
+            ? 'No Winner'
             : youWon
             ? rows.filter((r) => (r.rank ?? 0) === 1).length > 1
               ? 'Tie for 1st!'
@@ -263,7 +271,9 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
             : 'Defeat'}
         </h1>
         <p>
-          {seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
+          {noQualifiedWinner
+            ? "No manager fulfilled Mysteryman's demands"
+            : seriesSubtitle ?? (!youWon && !isPracticeMode && winner ? `${plainName(winner)} won` : finishLabel)}
         </p>
       </header>
       <PointsPanel row={you} isMe isWinner={youWon} />
@@ -301,12 +311,27 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
                       {row.hotTeammatesCount ?? 0} TM · {row.remainingCoins ?? 0}C
                     </small>
                   )}
+                  {row.isMysteryman && (
+                    <small
+                      className={`tabular-nums whitespace-nowrap ${
+                        row.mysteryQualified ? 'text-emerald-300' : 'text-sky-200/75'
+                      }`}
+                    >
+                      {row.hotTeammatesCount ?? 0} TM · {row.mysteryObjectiveName ?? 'Demand'}{' '}
+                      {row.mysteryObjectiveCompleted ? '✓' : '✗'} ·{' '}
+                      {row.mysteryQualified
+                        ? displayRank === 1 && !noQualifiedWinner
+                          ? 'Winner'
+                          : 'Qualified'
+                        : 'Unqualified'}
+                    </small>
+                  )}
                   {standing && (
                     <small className="text-[#FFD23F]">
                       {standing.wins}/{series!.winsNeeded}W
                     </small>
                   )}
-                  {!row.isAuction && isEliminated(row) && <small>OUT</small>}
+                  {!row.isAuction && !row.isMysteryman && isEliminated(row) && <small>OUT</small>}
                   <strong>{row.netScore}</strong>
                   <Eye aria-hidden="true" />
                 </button>

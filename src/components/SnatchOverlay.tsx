@@ -29,7 +29,9 @@ import { usePositionLabel } from './MatchSport';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 
 interface SnatchOverlayProps {
-  opponents: ReadonlyArray<Pick<MultiplayerSeatSummary, 'seatIndex' | 'displayName'>>;
+  opponents: ReadonlyArray<
+    Pick<MultiplayerSeatSummary, 'seatIndex' | 'displayName' | 'snatchProtected'>
+  >;
   myPitchSlots: Record<string, PlayerCard | null>;
   specialCard: PlayerCard | null;
   pending: SnatchPendingSnapshot | null;
@@ -127,7 +129,9 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
 }) => {
   const positionLabel = usePositionLabel();
   const firstResultId = useRef(myLastResult?.attemptId ?? null);
-  const [targetSeat, setTargetSeat] = useState<number | null>(opponents[0]?.seatIndex ?? null);
+  const [targetSeat, setTargetSeat] = useState<number | null>(
+    opponents.find((o) => !o.snatchProtected)?.seatIndex ?? opponents[0]?.seatIndex ?? null
+  );
   const [attempted, setAttempted] = useState(false);
   const [searching, setSearching] = useState(false);
   const [pickedTargetSlotKey, setPickedTargetSlotKey] = useState('');
@@ -408,16 +412,18 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
       </CornerPill>
       <div role="radiogroup" aria-label="Managers">
         {opponents.map((opponent, i) => {
-          const aimed = opponent.seatIndex === targetSeat;
+          const isProtected = Boolean(opponent.snatchProtected);
+          const aimed = !isProtected && opponent.seatIndex === targetSeat;
           return (
             <button
               key={opponent.seatIndex}
               type="button"
               role="radio"
               aria-checked={aimed}
-              aria-label={opponent.displayName}
-              className="sbp-b abl-manager"
-              onClick={() => setTargetSeat(opponent.seatIndex)}
+              disabled={isProtected}
+              aria-label={isProtected ? `${opponent.displayName} (Snatch protected)` : opponent.displayName}
+              className={`sbp-b abl-manager ${isProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
+              onClick={() => !isProtected && setTargetSeat(opponent.seatIndex)}
               style={
                 {
                   ...onBoards((b, laptop) =>
@@ -429,10 +435,12 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
             >
               <span className="abl-manager-face">
                 {aimed && <Claws />}
-                <span className="abl-avatar">{initials(opponent.displayName)}</span>
+                <span className="abl-avatar">
+                  {isProtected ? <Shield className="w-6 h-6 text-emerald-300" aria-hidden="true" /> : initials(opponent.displayName)}
+                </span>
                 {aimed && <Crosshairs className="abl-manager-aim" strokeWidth={1.8} />}
                 <span className="abl-ribbon">
-                  <span>{opponent.displayName}</span>
+                  <span>{isProtected ? `${opponent.displayName} · Protected` : opponent.displayName}</span>
                 </span>
               </span>
             </button>
@@ -452,9 +460,9 @@ export const SnatchOverlay: React.FC<SnatchOverlayProps> = ({
         <button
           type="button"
           className="abl-btn abl-btn--red abl-btn--wide"
-          disabled={!target}
+          disabled={!target || Boolean(target.snatchProtected)}
           onClick={() => {
-            if (!target) return;
+            if (!target || target.snatchProtected) return;
             setAttempted(true);
             setSearching(true);
             onAttemptSnatch(target.seatIndex);

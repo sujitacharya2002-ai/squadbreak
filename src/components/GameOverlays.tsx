@@ -87,6 +87,10 @@ export interface MatchRankingRow {
   hotTeammatesCount?: number;
   remainingCoins?: number;
   isAuction?: boolean;
+  isMysteryman?: boolean;
+  mysteryQualified?: boolean;
+  mysteryObjectiveName?: string;
+  mysteryObjectiveCompleted?: boolean;
   netScore: number;
   legendCount: number;
   goldenCount: number;
@@ -811,6 +815,7 @@ interface VictoryResultsOverlayProps {
   mySeatIndex?: number;
   /** Winner decided by the Multiplayer server */
   winnerSeatIndex?: number | null;
+  noQualifiedWinner?: boolean;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
   series?: RoomSeriesState | null;
@@ -836,6 +841,7 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   onNextMatch,
   mySeatIndex = 0,
   winnerSeatIndex,
+  noQualifiedWinner = false,
   primaryActionLabel = 'Rematch',
   secondaryActionLabel = 'New Match',
   series,
@@ -845,27 +851,31 @@ export const VictoryResultsOverlay: React.FC<VictoryResultsOverlayProps> = ({
   const [showLevelUpModal, setShowLevelUpModal] = useState<boolean>(() =>
     Boolean(spRewardSummary && (spRewardSummary.didLevelUp || spRewardSummary.didCompleteMastery))
   );
-  const winnerRow =
-    typeof winnerSeatIndex === 'number'
-      ? rankingsTable.find((r) => r.seatIndex === winnerSeatIndex) ?? rankingsTable[0]
-      : rankingsTable[0];
+  const winnerRow = noQualifiedWinner
+    ? undefined
+    : typeof winnerSeatIndex === 'number'
+    ? rankingsTable.find((r) => r.seatIndex === winnerSeatIndex) ?? rankingsTable[0]
+    : rankingsTable[0];
   const youWon =
-    typeof winnerSeatIndex === 'number'
+    !noQualifiedWinner &&
+    (typeof winnerSeatIndex === 'number'
       ? winnerSeatIndex === mySeatIndex
-      : winnerRow?.seatIndex === mySeatIndex && Boolean(winnerRow?.xpEligible);
-  const resolvedFinishLabel =
-    victoryType === 'KO_100' && modeId === 'mode-balance'
-      ? '85-Point Knockout'
-      : victoryType
-      ? VICTORY_TYPE_LABELS[victoryType]
-      : finishLabel ?? (endedByGameUp ? 'Final Whistle' : 'Empty-Deck Finish');
+      : winnerRow?.seatIndex === mySeatIndex && Boolean(winnerRow?.xpEligible));
+  const resolvedFinishLabel = noQualifiedWinner
+    ? "No manager fulfilled Mysteryman's demands"
+    : victoryType === 'KO_100' && modeId === 'mode-balance'
+    ? '85-Point Knockout'
+    : victoryType
+    ? VICTORY_TYPE_LABELS[victoryType]
+    : finishLabel ?? (endedByGameUp ? 'Final Whistle' : 'Empty-Deck Finish');
 
   return (
     <>
       <MatchResults
         rows={rankingsTable}
         mySeatIndex={mySeatIndex}
-        winnerSeatIndex={winnerRow?.seatIndex}
+        winnerSeatIndex={noQualifiedWinner ? undefined : winnerRow?.seatIndex}
+        noQualifiedWinner={noQualifiedWinner}
         youWon={youWon}
         isPracticeMode={isPracticeMode}
         fourLines={usesFourLines(modeId)}
