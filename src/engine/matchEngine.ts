@@ -252,15 +252,21 @@ export function scoreSinglePlayerSquad(params: {
       totalMatchPoints = rawMatchTotal;
     }
   } else if (isMysteryMode) {
-    // Quest Mode: XI card points + active power card bonuses + 10 bonus points for calling Final Whistle.
+    // Quest Mode: XI card points + active power card bonuses + 10 bonus points for Final Whistle,
+    // minus 20 points if ending with fewer than 3 Hot Teammates.
     callerBonusPoints =
       isShowdownEnded && isCaller && finishType === 'FINAL_WHISTLE'
         ? QUEST_FINAL_WHISTLE_BONUS
         : 0;
+    const missingTmPenalty =
+      isShowdownEnded &&
+      metrics.specialTeammatesCount < TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle
+        ? MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty
+        : 0;
     defeatPenaltyPoints = 0;
-    incompleteObjectivesPenaltyPoints = 0;
-    modePenaltyPoints = 0;
-    totalMatchPoints = rawMatchTotal + callerBonusPoints;
+    incompleteObjectivesPenaltyPoints = missingTmPenalty;
+    modePenaltyPoints = missingTmPenalty;
+    totalMatchPoints = rawMatchTotal + callerBonusPoints - missingTmPenalty;
   } else if (isBalancedMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED

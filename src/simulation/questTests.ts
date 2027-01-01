@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import { canEnterSquad } from '../data/cricketMatch.ts';
-import type { PlayerCard, Position } from '../data/gddData.ts';
+import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
+import { resolveFormation, type PlayerCard, type Position } from '../data/gddData.ts';
 import { isLegendCard } from '../data/playerMetadata.ts';
+import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
+import { createInitialMatchPowerState } from '../engine/powerCardEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
 import type { ClientWsMessage, SoccerMatchSnapshot } from '../types/multiplayer.ts';
 
@@ -315,7 +318,54 @@ function testSnatchAndShieldRules() {
   assert.equal(view(0).myShield?.active, false, 'Giving away shielded player in Snatch must remove Shield');
   assert.equal(view(0).myShield?.used, true, 'Shield remains permanently used after Snatch giveaway');
 
-  console.log('  Snatch & Shield Quest rules passed');
+  // 5) Ending Quest Mode without 3 Hot Teammates deducts 20 points
+  const modeDef = getMultiplayerSoccerModeDef(MODE, 'Premier League');
+  const frm = resolveFormation('4-3-3');
+  const emptyPowerState = createInitialMatchPowerState();
+  const slotsZeroTm = Object.fromEntries(
+    Object.keys(sm0.pitchSlots).map((k) => {
+      const pos = k.split('-')[0] as Position;
+      return [k, makeCard(`pen0-${k}`, pos, otherClub, 'GOLD')];
+    })
+  );
+  const scoreWithout3 = scoreSinglePlayerSquad({
+    pitchSlots: slotsZeroTm,
+    formation: frm,
+    mode: modeDef,
+    league: 'Premier League',
+    specialCard: special,
+    powerState: emptyPowerState as never,
+    finishType: 'FINAL_WHISTLE',
+    isCaller: false,
+    hotPlayerUnlocked: true,
+    mysteryFinalObjectivePassed: false,
+  });
+  assert.equal(scoreWithout3.modePenaltyPoints, 20, 'Fewer than 3 Hot Teammates must cost 20 points');
+  assert.equal(
+    scoreWithout3.totalMatchPoints,
+    scoreWithout3.baseSquadPoints + scoreWithout3.directBonusPoints - 20
+  );
+
+  const slotsThreeTm = { ...slotsZeroTm };
+  for (const key of Object.keys(slotsThreeTm).slice(0, 3)) {
+    const pos = key.split('-')[0] as Position;
+    slotsThreeTm[key] = makeCard(`pen3-${key}`, pos, tmClub, 'GOLD');
+  }
+  const scoreWith3 = scoreSinglePlayerSquad({
+    pitchSlots: slotsThreeTm,
+    formation: frm,
+    mode: modeDef,
+    league: 'Premier League',
+    specialCard: special,
+    powerState: emptyPowerState as never,
+    finishType: 'FINAL_WHISTLE',
+    isCaller: false,
+    hotPlayerUnlocked: true,
+    mysteryFinalObjectivePassed: false,
+  });
+  assert.equal(scoreWith3.modePenaltyPoints, 0, '3+ Hot Teammates must incur no missing-teammate penalty');
+
+  console.log('  Snatch, Shield & -20 missing teammates Quest rules passed');
 }
 
 for (const league of LEAGUES) testMysteryDeck(league);

@@ -107,7 +107,7 @@ export const MODE_SCORING_RULES = {
     winningPointsTarget: 85,
     callerBonus: 20,
     defeatPenalty: 0,
-    missingTeammatesPenalty: 10,
+    missingTeammatesPenalty: 20,
     unrevealedHotPlayerPenalty: 20,
     incompleteObjectivesPenalty: 0,
     totalMissPenalty: 20,

@@ -174,7 +174,7 @@ export function getMysteryStep(params: {
 
 /**
  * Mystery Mode end-of-match penalties:
- * -20 if Hot Player was never revealed; otherwise -10 if fewer than 3 Hot Teammates.
+ * -20 if Hot Player was never revealed; otherwise -20 if fewer than 3 Hot Teammates.
  */
 export function computeMysteryPenalty(params: {
   hotPlayerRevealed: boolean;
@@ -189,7 +189,7 @@ export function computeMysteryPenalty(params: {
 } {
   const req = params.requiredTeammates ?? 3;
   const unrevealed = params.unrevealedPenalty ?? 20;
-  const missingTm = params.missingTeammatesPenalty ?? 10;
+  const missingTm = params.missingTeammatesPenalty ?? 20;
   if (!params.hotPlayerRevealed) {
     return { penaltyPoints: unrevealed, unrevealedPenaltyPoints: unrevealed, missingTeammatesPenaltyPoints: 0 };
   }

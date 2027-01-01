@@ -57,7 +57,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Star color="#C9A2FF" />,
     title: 'Shared Quest Objective',
-    text: `Every manager races to finish the same Quest plus required Hot Teammates. ${teammateText}`,
+    text: `Every manager races to finish the same Quest plus required Hot Teammates. ${teammateText} Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty} points.`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,

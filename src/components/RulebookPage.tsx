@@ -294,6 +294,15 @@ function scoreRows(mode: RulebookMode) {
       label: mode === 'mystery' ? 'Whistle or knockout' : 'Final whistle',
       color: GREEN,
     },
+    ...(mode === 'mystery'
+      ? [
+          {
+            value: `-${MYSTERY.missingTeammatesPenalty}`,
+            label: `Fewer than ${TEAMMATES} teammates`,
+            color: RED,
+          },
+        ]
+      : []),
     ...(scoring.defeatPenalty > 0
       ? [{ value: `-${scoring.defeatPenalty}`, label: 'Every beaten rival', color: RED }]
       : []),
