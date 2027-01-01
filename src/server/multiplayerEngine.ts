@@ -2837,8 +2837,10 @@ export class MultiplayerRoomManager {
     sm.hotPlayerRevealed = true;
     sm.hotPlayerRevealedTurn = match.turnNumber;
     sm.hotPlayerRevealedAt = Date.now();
-    sm.drawnCard = null;
-    sm.pickedFromDiscardId = null;
+    if (offer.advanceTurnAfterPick) {
+      sm.drawnCard = null;
+      sm.pickedFromDiscardId = null;
+    }
 
     const frm = resolveFormation(sm.formationId);
     const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, picked);
@@ -6379,6 +6381,26 @@ export class MultiplayerRoomManager {
     }
 
     // Mystery Mode 3-card clue deck & first-to-5 Hot Player Mystery Deck pick
+    if (msg.type === 'MYSTERY_OPEN_HOT_PLAYER_PICK') {
+      if (modeDef.id !== 'mode-mystery') {
+        return 'Hot Player Mystery Pick is only available in Mystery Mode.';
+      }
+      if (match.specialCard) {
+        return 'The Hot Player has already been chosen for this match.';
+      }
+      if (match.mysteryHotPlayerOffer) {
+        return null;
+      }
+      if (sm.hotPlayerRevealed) {
+        return 'Your Hot Player is already revealed.';
+      }
+      const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, null);
+      if (metrics.goldOrHigherCount < 5) {
+        return `Collect at least 5 Gold+ players first (${metrics.goldOrHigherCount}/5).`;
+      }
+      const opened = this.offerMysteryHotPlayerPick(room, match, seatIndex, actorName, false);
+      return opened ? null : 'No eligible Hot Player Mystery Deck candidates remain.';
+    }
     if (msg.type === 'MYSTERY_PICK_HOT_PLAYER') {
       return this.handleMysteryPickHotPlayer(
         room,
@@ -9973,6 +9995,14 @@ export class MultiplayerRoomManager {
             : null,
         myIsHotPlayerChooser: Boolean(
           isMystery && m.mysteryHotPlayerOffer?.seatIndex === resolvedSeatIndex
+        ),
+        myCanOpenHotPlayerPick: Boolean(
+          isMystery &&
+            !isEnded &&
+            !m.specialCard &&
+            !m.mysteryHotPlayerOffer &&
+            !mySm.hotPlayerRevealed &&
+            myScoreRes.metrics.goldOrHigherCount >= 5
         ),
         matchStartedAt: m.matchStartedAt || Date.now(),
         turnStartedAt: m.turnStartedAt || Date.now(),

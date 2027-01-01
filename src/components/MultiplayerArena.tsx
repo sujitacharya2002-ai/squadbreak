@@ -1275,6 +1275,14 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       </ArenaPanel>
     );
 
+    const myHotPickPending = Boolean(
+      isMysteryMode &&
+        !isEnded &&
+        sm.mysteryHotPlayerOffer &&
+        sm.myIsHotPlayerChooser &&
+        sm.mysteryHotPlayerOffer.cards.length > 0
+    );
+    const myCanPickHotNow = Boolean(isMysteryMode && !isEnded && sm.myCanOpenHotPlayerPick);
     const hotPlayerPanel = (
       <ArenaPanel
         title="HOT PLAYER"
@@ -1290,10 +1298,28 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               <DeckCardBack
                 variant="HIDDEN"
                 subtitle="HOT PLAYER"
-                footerText={`${displayedScore.metrics.goldOrHigherCount}/5 GOLD+`}
+                footerText={
+                  myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
+                    ? 'PICK NOW'
+                    : `${displayedScore.metrics.goldOrHigherCount}/5 GOLD+`
+                }
                 stackDepth={false}
-                glow={displayedScore.metrics.goldOrHigherCount === 4}
-                onClick={() => setShowRulebook(true)}
+                glow={
+                  myCanPickHotNow ||
+                  (myHotPickPending && hotPlayerPickerHidden) ||
+                  displayedScore.metrics.goldOrHigherCount === 4
+                }
+                onClick={() => {
+                  if (myHotPickPending && hotPlayerPickerHidden) {
+                    setHotPlayerPickerHidden(false);
+                  } else if (myCanPickHotNow) {
+                    playCardPlace(settings.soundEnabled);
+                    onDismissError();
+                    sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
+                  } else {
+                    setShowRulebook(true);
+                  }
+                }}
               />
             ) : (
               <div className="aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70" />
@@ -1514,6 +1540,12 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         totalRemaining={totalMysteryDeckCount}
         hotPlayerPickReady={isMyHotPlayerPick && hotPlayerPickerHidden}
         onReopenHotPlayerPicker={() => setHotPlayerPickerHidden(false)}
+        canOpenHotPlayerPick={Boolean(!isEnded && sm.myCanOpenHotPlayerPick)}
+        onOpenHotPlayerPick={() => {
+          playCardPlace(settings.soundEnabled);
+          onDismissError();
+          sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
+        }}
         waitingText={
           hotPlayerOffer
             ? `${hotPlayerOffer.chooserName} picking Hot Player`

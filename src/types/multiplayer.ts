@@ -634,6 +634,7 @@ export interface SoccerMatchSnapshot {
   mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
   mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
   myIsHotPlayerChooser?: boolean;
+  myCanOpenHotPlayerPick?: boolean;
   triviaState?: TriviaMatchSnapshotState | null;
   logs: string[];
 }
@@ -762,6 +763,7 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
   // Mystery Mode 3-card clue deck & first-to-5 Hot Player picker actions
   | { type: 'MYSTERY_PICK_TURN_CARD'; offerId: string; slotIndex: number }
+  | { type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' }
   | { type: 'MYSTERY_PICK_HOT_PLAYER'; offerId: string; slotIndex: number }
   // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)
   | { type: 'MYSTERY_POWER_FLIP_TRIGGER'; powerId: PowerCardId }

@@ -42,6 +42,8 @@ interface MysteryDeckPickerProps {
   totalRemaining: number;
   hotPlayerPickReady?: boolean;
   onReopenHotPlayerPicker?: () => void;
+  canOpenHotPlayerPick?: boolean;
+  onOpenHotPlayerPick?: () => void;
   onPickCard: (offerId: string, slotIndex: number) => void;
 }
 
@@ -54,6 +56,8 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
   totalRemaining,
   hotPlayerPickReady = false,
   onReopenHotPlayerPicker,
+  canOpenHotPlayerPick = false,
+  onOpenHotPlayerPick,
   onPickCard,
 }) => {
   if (hotPlayerPickReady && onReopenHotPlayerPicker) {
@@ -69,9 +73,22 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
     );
   }
 
+  const pickBanner =
+    canOpenHotPlayerPick && onOpenHotPlayerPick ? (
+      <button
+        type="button"
+        onClick={onOpenHotPlayerPick}
+        className="w-full shrink-0 flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-gradient-to-b from-[#ffe066] via-[#facc15] to-[#eab308] text-[#1f1200] font-display font-black uppercase tracking-wide text-[clamp(10px,calc(0.82*var(--vw)),12px)] py-1.5 px-2.5 shadow-[0_0_16px_rgba(250,204,21,0.45)] hover:brightness-105 cursor-pointer transition-all"
+      >
+        <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>5 Gold+! Pick Hot Player</span>
+      </button>
+    ) : null;
+
   if (!offer || offer.cards.length === 0) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 rounded-lg border border-blue-500/35 bg-[#061334]/75 px-3 py-2 text-center">
+      <div className="w-full h-full flex flex-col items-center justify-center gap-2 rounded-lg border border-blue-500/35 bg-[#061334]/75 px-3 py-2 text-center">
+        {pickBanner}
         <div className="inline-flex items-center gap-1.5 text-sky-200/90 font-display font-bold text-[clamp(11px,calc(0.95*var(--vw)),14px)] uppercase tracking-wide">
           <HelpCircle className="w-4 h-4 text-sky-400 shrink-0" />
           <span>{isMySwap ? 'Place or throw card' : waitingText}</span>
@@ -84,11 +101,13 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
   }
 
   return (
-    <div
-      className="w-full h-full grid grid-cols-3 gap-[clamp(4px,calc(0.45*var(--vw)),8px)] items-stretch min-h-0"
-      role="group"
-      aria-label="Choose one of three mystery cards"
-    >
+    <div className="w-full h-full flex flex-col gap-1.5 min-h-0">
+      {pickBanner}
+      <div
+        className="w-full flex-1 min-h-0 grid grid-cols-3 gap-[clamp(4px,calc(0.45*var(--vw)),8px)] items-stretch"
+        role="group"
+        aria-label="Choose one of three mystery cards"
+      >
       {offer.cards.map((clue) => {
         const disabled = !canPick;
         const ariaLabel = `Mystery card ${clue.slotIndex + 1}, ${clue.clueLabel}: ${clue.clueValue}`;
@@ -134,6 +153,7 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
           </button>
         );
       })}
+      </div>
     </div>
   );
 };

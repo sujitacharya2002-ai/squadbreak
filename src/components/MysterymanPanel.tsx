@@ -24,7 +24,7 @@ const MysterymanAvatar: React.FC<{ size?: 'sm' | 'lg' }> = ({ size = 'sm' }) => 
       {!failed ? (
         <img
           src={MYSTERYMAN_AVATAR_SRC}
-          alt="Mysteryman club owner"
+          alt="Mysteryman"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           className="w-full h-full object-cover object-top"
@@ -137,7 +137,7 @@ export const MysterymanPanel: React.FC<{
             <MysterymanAvatar size="lg" />
             <div className="min-w-0">
               <div className="text-xs font-mono text-amber-300 uppercase tracking-wider">
-                Club Owner · Private Demand
+                Private Demand
               </div>
               <div className="font-display text-lg font-black text-white leading-tight">
                 {isLocked ? 'Objective Locked' : mysteryman.name}

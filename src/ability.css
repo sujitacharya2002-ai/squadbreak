@@ -337,7 +337,28 @@ html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px
 .abl-bar--flip.is-progress > svg { color: #6ee7b7; }
 .abl-bar--flip.is-live { border-color: #a7f3d0; background: linear-gradient(180deg, #10b981, #047857); color: #fff; box-shadow: 0 0 18px rgba(16, 185, 129, 0.45); }
 
-/* Four buttons share the 2x2 grid: Hot Rush, Snatch, Shield, Power Flip */
+/* HotTrade button — sacrifice 1 Legend for a guaranteed Hot Teammate */
+.abl-bar--hottrade { padding: 0 0.45em; font-size: 13px; gap: 0.25em; }
+.abl-bar--hottrade > span { text-align: center; }
+.abl-bar--hottrade small { font-size: 0.68em; letter-spacing: 0.02em; }
+.abl-bar--hottrade.is-progress { border-color: #fbbf24; background: linear-gradient(180deg, #78350f, #451a03); color: #fef3c7; }
+.abl-bar--hottrade.is-progress > svg { color: #fde68a; }
+.abl-bar--hottrade.is-live {
+  border-color: #fff6b3;
+  background: linear-gradient(180deg, #ffd647, #f59e0b);
+  color: #1f1200;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.6);
+}
+.abl-bar--hottrade.is-live > svg { color: #451a03; }
+.abl-bar--hottrade.is-live small { color: #3a1a00; }
+.abl-bar--hottrade.is-off {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: #172044;
+  color: #d6c89d;
+}
+.abl-bar--hottrade.is-off > svg { color: #fbbf24; opacity: 0.85; }
+
+/* Four buttons share the 2x2 grid: Snatch, Shield, Power Flip, HotTrade */
 .sb-mystery-ability-row .abl-bar {
   display: grid;
   grid-template-columns: auto auto;
@@ -361,8 +382,8 @@ html[data-screen='phone'] .sb-mystery-ability-row .abl-bar small { display: none
 .abl-card-pick { background: transparent; border: 0; padding: 0; cursor: pointer; transition: transform 140ms ease, filter 140ms ease; }
 .abl-card-pick:hover:not(:disabled) { transform: scale(1.04); }
 .abl-card-pick.is-selected { filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.78)); transform: scale(1.05); }
-html[data-screen='phone'] :is(.abl-bar--shield, .abl-bar--flip) { font-size: 10.5px; }
-html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip) { padding: 0 0.35em; }
+html[data-screen='phone'] :is(.abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade) { font-size: 10.5px; }
+html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade) { padding: 0 0.35em; }
 
 /* Double-height bar at the top of the Auction Mode column */
 .abl-bar--roulette { padding: 0 0.6em; font-size: 20.5px; letter-spacing: 0.02em; }

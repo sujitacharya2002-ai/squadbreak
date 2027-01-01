@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeftRight, Repeat2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Lock, Repeat2 } from 'lucide-react';
 import type { SoccerMatchSnapshot } from '../types/multiplayer';
 import { Button, Modal } from './ui';
 
@@ -19,36 +19,53 @@ export const HotTradeButton: React.FC<HotTradeButtonProps> = ({
   const locked = !hotPlayerRevealed;
   const used = hotTrade.used;
   const disabled = used || busy || !hotTrade.canTrigger;
-  const subLabel = used ? 'USED' : locked ? 'LOCKED' : hotTrade.canTrigger ? 'READY' : 'NO LEGEND';
-  const title = used
-    ? 'HotTrade already used this match'
+  const view = used
+    ? {
+        className: 'is-off',
+        icon: <Check aria-hidden="true" />,
+        status: 'USED',
+        title: 'HotTrade already used this match',
+      }
     : locked
-    ? 'HotTrade: unlocks after revealing the Hot Player'
+    ? {
+        className: 'is-off is-locked',
+        icon: <Lock aria-hidden="true" />,
+        status: 'LOCKED',
+        title: 'HotTrade: unlocks after collecting 5 Gold+ players',
+      }
+    : busy
+    ? {
+        className: 'is-progress',
+        icon: <Repeat2 strokeWidth={2.6} aria-hidden="true" />,
+        status: 'WAIT',
+        title: 'Finish the active action before using HotTrade',
+      }
     : hotTrade.canTrigger
-    ? 'HotTrade: sacrifice 1 Legend for a guaranteed Hot Teammate'
-    : 'HotTrade: need a Legend player with a matching Hot Teammate available';
+    ? {
+        className: 'is-live',
+        icon: <Repeat2 strokeWidth={2.8} aria-hidden="true" />,
+        status: 'READY',
+        title: 'HotTrade: sacrifice 1 Legend for a guaranteed Hot Teammate (once per match)',
+      }
+    : {
+        className: 'is-off is-locked',
+        icon: <Repeat2 aria-hidden="true" />,
+        status: 'NO LEGEND',
+        title: 'HotTrade: need a Legend player with a matching Hot Teammate available',
+      };
 
   return (
     <button
       type="button"
+      className={`abl-bar abl-bar--hottrade ${view.className}`}
       disabled={disabled}
-      title={title}
       onClick={onOpenOverlay}
-      className={`sb-rush-btn w-full h-full flex flex-col items-center justify-center rounded-lg border px-1.5 py-1 transition-all duration-150 ${
-        used
-          ? 'opacity-45 cursor-not-allowed border-slate-500/40 bg-slate-900/60 text-slate-300'
-          : !disabled
-          ? 'cursor-pointer border-amber-400/75 bg-gradient-to-b from-[#3A280A] to-[#1A1305] text-amber-100 hover:border-amber-300 hover:brightness-110'
-          : 'opacity-60 cursor-not-allowed border-blue-400/35 bg-[#081940]/75 text-sky-200/80'
-      }`}
+      title={view.title}
+      aria-label={view.title}
     >
-      <span className="inline-flex items-center gap-1 font-display font-black uppercase tracking-wide text-[clamp(9px,calc(0.75*var(--vw)),12px)] leading-none whitespace-nowrap">
-        <Repeat2 className="w-3 h-3 shrink-0 text-amber-300" aria-hidden="true" />
-        <span>HotTrade</span>
-      </span>
-      <small className="font-mono text-[clamp(8px,calc(0.58*var(--vw)),9.5px)] font-bold uppercase tracking-wider text-amber-200/80 leading-none mt-0.5">
-        {subLabel}
-      </small>
+      {view.icon}
+      <span>HOT TRADE</span>
+      <small>{view.status}</small>
     </button>
   );
 };
