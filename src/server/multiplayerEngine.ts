@@ -6266,10 +6266,7 @@ export class MultiplayerRoomManager {
         league: match.league,
         specialCard: match.specialCard,
         powerState,
-        isCaller:
-          modeDef.id === 'mode-auction' || modeDef.id === 'mode-mystery'
-            ? false
-            : callerSeat === s.seatIndex,
+        isCaller: modeDef.id === 'mode-auction' ? false : callerSeat === s.seatIndex,
         finishType,
         hotPlayerUnlocked: sm.hotPlayerRevealed,
         mysteryFinalObjectivePassed: manSnap?.qualified,
@@ -7506,7 +7503,32 @@ export class MultiplayerRoomManager {
         return 'Match has already ended.';
       }
       if (modeDef.id === 'mode-mystery') {
-        return 'Mystery Mode runs until Full Time or Empty Deck. Keep maximizing your squad points while fulfilling Mysteryman’s demand.';
+        if (match.mysteryHotPlayerOffer) {
+          return 'Finish picking the Hot Player before calling Final Whistle.';
+        }
+        if (match.powerFlip?.activeEvent) {
+          return 'Finish the active Power Flip before calling Final Whistle.';
+        }
+        if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
+        const manSnap = this.evaluateSeatMysterymanObjective(room, match, modeDef, sm, frm, powerState);
+        const metrics = evaluateSquadMetrics(sm.pitchSlots, frm, match.specialCard);
+        if (!manSnap?.revealed) {
+          return 'Reveal your Hot Player and collect 3 Hot Teammates to unlock Mysteryman’s demand.';
+        }
+        if (!metrics.isLegalXI) {
+          return 'Fill all 11 squad positions before calling Final Whistle.';
+        }
+        if (!manSnap.qualified) {
+          return `Maintain 3+ Hot Teammates and complete ${manSnap.name} to call Final Whistle (+20 PTS).`;
+        }
+        this.recordSoccerTelemetry(room, match, seatIndex, 'CALL_FINAL_WHISTLE', {
+          victoryType: 'FINAL_WHISTLE',
+          totalMatchPoints: manSnap.squadPoints + 20,
+        });
+        match.logs.unshift(`${actorName} called Final Whistle (+20 PTS)!`);
+        match.logs = match.logs.slice(0, 14);
+        this.finishSoccerMatch(room, match, 'ENDED_GAME_UP', seatIndex, 'Final Whistle');
+        return null;
       }
       const tradePool = this.buildSoccerUnavailablePool(room, match, seatIndex, true);
       const myMysteryObj = this.evaluateSeatMysteryObjective(match, modeDef, sm, frm, powerState, room);
@@ -9772,7 +9794,7 @@ export class MultiplayerRoomManager {
             league: m.league,
             specialCard: m.specialCard,
             powerState: pState,
-            isCaller: modeDef.id === 'mode-mystery' ? false : m.callerSeat === s.seatIndex,
+            isCaller: m.callerSeat === s.seatIndex,
             finishType,
             skipPowerEvals: false,
             hotPlayerUnlocked: sm.hotPlayerRevealed,
@@ -9913,7 +9935,7 @@ export class MultiplayerRoomManager {
         league: m.league,
         specialCard: canSeeHotPlayer ? m.specialCard : null,
         powerState: myPowerState,
-        isCaller: modeDef.id === 'mode-mystery' ? false : m.callerSeat === resolvedSeatIndex,
+        isCaller: m.callerSeat === resolvedSeatIndex,
         finishType,
         unavailablePool: myTradePool,
         hotPlayerUnlocked: mySm.hotPlayerRevealed,

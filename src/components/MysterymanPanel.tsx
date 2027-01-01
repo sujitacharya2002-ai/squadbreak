@@ -189,7 +189,7 @@ export const MysterymanPanel: React.FC<{
           )}
 
           <p className="text-[11px] text-sky-300/70 border-t border-white/10 pt-2.5 leading-snug">
-            Your Squad. His Demands. Keep at least 3 Hot Teammates and complete this objective to qualify for victory, then maximize your squad points until Full Time.
+            Your Squad. His Demands. Keep at least 3 Hot Teammates and complete this objective to unlock Final Whistle (+20 points) and win the match.
           </p>
         </Modal>
       )}

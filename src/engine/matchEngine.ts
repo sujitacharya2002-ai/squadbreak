@@ -221,13 +221,16 @@ export function scoreSinglePlayerSquad(params: {
     rawMatchTotal >= koThreshold &&
     objectiveEval.koObjectivesPassed;
 
-  // Final Whistle: disabled in Auction and Mysteryman Mode (Mystery runs to Full Time / Empty Deck)
-  const canCallFinalWhistle =
-    isAuctionMode || isMysteryMode
-      ? false
-      : hasMysteryObjectiveGate
-      ? squadVictoryEligible
-      : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
+  // Final Whistle: disabled in Auction Mode; in Mystery Mode unlocks with 3+ Hot Teammates & fulfilled Mysteryman demand
+  const canCallFinalWhistle = isAuctionMode
+    ? false
+    : isMysteryMode
+    ? metrics.isLegalXI &&
+      metrics.specialTeammatesCount >= TEAMMATE_SYNERGY_RULES.requiredForFinalWhistle &&
+      Boolean(mysteryFinalObjectivePassed)
+    : hasMysteryObjectiveGate
+    ? squadVictoryEligible
+    : metrics.isLegalXI && (objectiveEval.allPassed || ruleBreakEligible);
 
   const isShowdownEnded = Boolean(finishType);
   let callerBonusPoints = 0;
@@ -250,13 +253,19 @@ export function scoreSinglePlayerSquad(params: {
       totalMatchPoints = rawMatchTotal;
     }
   } else if (isMysteryMode) {
-    // Mysteryman Mode: pure Total Squad Score (Active XI + active power card bonuses).
-    // No knockout, final whistle, objective completion, or penalty adjustments.
-    callerBonusPoints = 0;
+    // Mysteryman Mode: pure Total Squad Score (Active XI + active power card bonuses) + 20P Final Whistle caller bonus.
+    callerBonusPoints =
+      isShowdownEnded &&
+      isCaller &&
+      (finishType === 'FINAL_WHISTLE' ||
+        finishType === 'KO_100' ||
+        finishType === 'SQUAD_VICTORY')
+        ? MODE_SCORING_RULES.MYSTERY.callerBonus
+        : 0;
     defeatPenaltyPoints = 0;
     incompleteObjectivesPenaltyPoints = 0;
     modePenaltyPoints = 0;
-    totalMatchPoints = rawMatchTotal;
+    totalMatchPoints = rawMatchTotal + callerBonusPoints;
   } else if (isBalancedMode || isTriviaMode) {
     const manualRules = isBalancedMode
       ? MODE_SCORING_RULES.BALANCED

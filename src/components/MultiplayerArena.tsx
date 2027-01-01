@@ -2124,24 +2124,53 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     </button>
                   </div>
                 ) : isMysteryMode && myMysteryman ? (
-                  <div
-                    className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),14px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] overflow-hidden border ${
-                      myMysteryman.status === 'VICTORY_QUALIFIED'
-                        ? 'bg-gradient-to-b from-emerald-800/90 to-emerald-950/95 border-emerald-400/70 text-emerald-100'
-                        : myMysteryman.status === 'QUALIFICATION_LOST'
-                        ? 'bg-gradient-to-b from-rose-900/90 to-rose-950/95 border-rose-400/70 text-rose-100'
-                        : 'bg-gradient-to-b from-[#0C2150] to-[#071536] border-[#3B82F6]/55 text-sky-100'
-                    }`}
-                  >
-                    <span className="text-[clamp(10px,calc(0.95*var(--vw)),14px)] font-black uppercase tracking-[0.06em] leading-none truncate max-w-full">
-                      {myMysteryman.status === 'VICTORY_QUALIFIED'
-                        ? 'QUALIFIED · KEEP BUILDING'
-                        : `MYSTERYMAN · ${myMysteryman.statusLabel}`}
-                    </span>
-                    <span className="font-mono text-[clamp(9px,calc(0.75*var(--vw)),11px)] font-bold uppercase tabular-nums leading-none text-amber-200/90 truncate max-w-full">
-                      {`FULL TIME · ${myMysteryman.hotTeammatesCount}/${myMysteryman.hotTeammatesTarget} TM · ${myMysteryman.squadPoints}P`}
-                    </span>
-                  </div>
+                  (() => {
+                    const mysteryWhistleReady =
+                      myMysteryman.status === 'VICTORY_QUALIFIED' && !isMysteryAbilityBusy;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!mysteryWhistleReady}
+                        onClick={() => {
+                          if (!mysteryWhistleReady) return;
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          sendWs({ type: 'SOCCER_CALL_GAME_UP' });
+                        }}
+                        title={
+                          mysteryWhistleReady
+                            ? 'Call Final Whistle to complete the match (+20 PTS)'
+                            : `Have 3+ Hot Teammates and complete Mysteryman's demand to call Final Whistle (+20 PTS)`
+                        }
+                        className={`w-full h-full px-[clamp(6px,calc(0.8*var(--vw)),16px)] rounded-xl font-display flex flex-col items-center justify-center gap-[clamp(1px,calc(0.3*var(--vh)),4px)] transition-all overflow-hidden ${
+                          mysteryWhistleReady
+                            ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] hover:brightness-105 text-[#3A2304] cursor-pointer shadow-[0_0_28px_rgba(250,204,21,0.5)]'
+                            : myMysteryman.status === 'QUALIFICATION_LOST'
+                            ? 'bg-gradient-to-b from-rose-900/90 to-rose-950/95 border border-rose-400/70 text-rose-100 cursor-not-allowed'
+                            : 'bg-gradient-to-b from-[#A50D26] to-[#7A0A1D] border border-[#FB7185]/50 text-white cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-[clamp(5px,calc(0.55*var(--vw)),8px)]">
+                          <WhistleIcon
+                            className="w-[clamp(16px,calc(1.9*var(--vw)),26px)] h-[clamp(12px,calc(1.45*var(--vw)),19px)] shrink-0"
+                            tone={mysteryWhistleReady ? 'dark' : 'white'}
+                          />
+                          <span className="text-[clamp(11px,calc(1.15*var(--vw)),19px)] font-black uppercase tracking-[0.08em] leading-none whitespace-nowrap">
+                            FINAL WHISTLE
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono text-[clamp(10px,calc(0.85*var(--vw)),13px)] font-extrabold uppercase tabular-nums leading-none truncate max-w-full ${
+                            mysteryWhistleReady ? 'text-[#3A2304]/85' : 'text-[#FFD9DF]'
+                          }`}
+                        >
+                          {mysteryWhistleReady
+                            ? 'CALL NOW · +20P'
+                            : `${myMysteryman.hotTeammatesCount}/${myMysteryman.hotTeammatesTarget} TM · ${myMysteryman.statusLabel}`}
+                        </span>
+                      </button>
+                    );
+                  })()
                 ) : (
                   <button
                     type="button"
