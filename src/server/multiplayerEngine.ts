@@ -3849,14 +3849,16 @@ export class MultiplayerRoomManager {
       (c) => c.athleteId !== picked.athleteId && c.name.trim().toLowerCase() !== pickedNorm
     );
 
-    // In Quest Mode, reveal the chosen Hot Player to EVERY manager immediately!
+    // Only unlock/reveal the Hot Player for managers who currently hold 5+ Gold or higher cards.
     const revealAt = Date.now();
     for (const s of room.seats) {
       const seatSm = match.seatMatches[s.seatIndex];
       if (!seatSm) continue;
-      seatSm.hotPlayerRevealed = true;
-      seatSm.hotPlayerRevealedTurn = match.turnNumber;
-      seatSm.hotPlayerRevealedAt = revealAt;
+      if (countExactGoldCards(seatSm.pitchSlots) >= QUEST_EXACT_GOLD_TO_REVEAL) {
+        seatSm.hotPlayerRevealed = true;
+        seatSm.hotPlayerRevealedTurn = match.turnNumber;
+        seatSm.hotPlayerRevealedAt = revealAt;
+      }
       this.evaluateSeatQuestObjective(
         match,
         modeDef,
@@ -3879,14 +3881,14 @@ export class MultiplayerRoomManager {
       pickedByFirst: true,
     });
     match.logs.unshift(
-      `${actorName} revealed the common Hot Player: ${picked.name}! Snatch, Shield, HotTrade & Flipcard are now active.`
+      `${actorName} locked in the common Hot Player! Collect ${QUEST_EXACT_GOLD_TO_REVEAL} Gold+ cards to unlock and see it.`
     );
     match.logs = match.logs.slice(0, 14);
     this.emitQuestEvent(
       match,
       'HOT_PLAYER_REVEALED',
-      'HOT PLAYER REVEALED',
-      `${actorName} revealed ${picked.name}! Abilities unlocked for all managers.`
+      'HOT PLAYER LOCKED IN',
+      `${actorName} chose the Hot Player. Collect ${QUEST_EXACT_GOLD_TO_REVEAL} Gold+ cards to reveal it.`
     );
 
     // Check if any manager is already Quest-complete after revealing existing Hot Teammates
@@ -4307,8 +4309,12 @@ export class MultiplayerRoomManager {
 
     const sm = match.seatMatches[seatIndex];
     if (!sm) return 'Invalid manager seat.';
-    if (!sm.hotPlayerRevealed || !match.specialCard) {
-      return 'Reveal the Hot Player before using HotTrade.';
+    if (
+      !sm.hotPlayerRevealed ||
+      !match.specialCard ||
+      countExactGoldCards(sm.pitchSlots) < QUEST_EXACT_GOLD_TO_REVEAL
+    ) {
+      return 'Collect at least 5 Gold or higher cards to unlock the Hot Player before using HotTrade.';
     }
     if (!match.hotTradeUsedBySeats) match.hotTradeUsedBySeats = [];
     if (match.hotTradeUsedBySeats.includes(seatIndex)) {
@@ -11158,7 +11164,11 @@ export class MultiplayerRoomManager {
       const isEnded = room.status === 'ENDED';
       const finishType = isEnded ? mapSoccerPhaseToVictoryType(m.phase) : null;
       const isMystery = modeDef.id === 'mode-mystery';
-      const canSeeHotPlayer = !isMystery || Boolean(mySm.hotPlayerRevealed) || isEnded;
+      const myExactGold = countExactGoldCards(mySm.pitchSlots);
+      const canSeeHotPlayer =
+        !isMystery ||
+        isEnded ||
+        (Boolean(mySm.hotPlayerRevealed) && myExactGold >= QUEST_EXACT_GOLD_TO_REVEAL);
 
       const seatScoreMap = new Map<number, SinglePlayerSquadScore>();
       const seatSummaries: MultiplayerSeatSummary[] = room.seats
@@ -11231,7 +11241,7 @@ export class MultiplayerRoomManager {
             hotPlayerRevealed: Boolean(sm.hotPlayerRevealed),
             hotPlayerRevealedTurn: sm.hotPlayerRevealedTurn ?? null,
             teammatesCount:
-              sm.hotPlayerRevealed || isEnded
+              (canSeeHotPlayer && sm.hotPlayerRevealed) || isEnded
                 ? sc.metrics.specialTeammatesCount
                 : 0,
             coins: modeDef.id === 'mode-auction' ? sm.coins ?? 0 : undefined,
@@ -11413,9 +11423,9 @@ export class MultiplayerRoomManager {
         phase: m.phase,
         finishReason: m.finishReason,
         specialCard: canSeeHotPlayer ? m.specialCard : null,
-        myHotPlayerRevealed: Boolean(mySm.hotPlayerRevealed),
-        myHotPlayerRevealedTurn: mySm.hotPlayerRevealedTurn ?? null,
-        myHotPlayerRevealedAt: mySm.hotPlayerRevealedAt ?? null,
+        myHotPlayerRevealed: isMystery ? canSeeHotPlayer : Boolean(mySm.hotPlayerRevealed),
+        myHotPlayerRevealedTurn: canSeeHotPlayer ? mySm.hotPlayerRevealedTurn ?? null : null,
+        myHotPlayerRevealedAt: canSeeHotPlayer ? mySm.hotPlayerRevealedAt ?? null : null,
         myShield,
         myHotTrade,
         myMysteryObjective: myMysteryObj,
@@ -11696,7 +11706,7 @@ export class MultiplayerRoomManager {
                   ).length > 0;
                 const canTrigger =
                   !isEnded &&
-                  Boolean(mySm.hotPlayerRevealed) &&
+                  canSeeHotPlayer &&
                   !pf.activeEvent &&
                   !m.mysteryHotPlayerOffer &&
                   !m.snatch?.pending &&
@@ -11747,7 +11757,7 @@ export class MultiplayerRoomManager {
                 );
                 const buttonState: SnatchButtonState = myUsed
                   ? 'USED'
-                  : !mySm.hotPlayerRevealed
+                  : !canSeeHotPlayer
                   ? 'LOCKED'
                   : activeBonusPowerCount < SNATCH_REQUIRED_BONUS_POWERS
                   ? 'PROGRESS'

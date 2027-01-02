@@ -375,102 +375,121 @@
 }
 
 .drf-clue-card {
-  --card-bg-a: #1e3b76;
-  --card-bg-b: #0f2046;
-  --card-border: rgba(114, 160, 240, 0.5);
-  --card-accent: #93c5fd;
-  --card-glow: rgba(96, 165, 250, 0.35);
+  --card-bg-a: #1c365e;
+  --card-bg-mid: #112444;
+  --card-bg-b: #0c1d3a;
+  --card-border: #6f9bd8;
+  --card-accent: #7aa3db;
+  --card-q: #7aa3db;
+  --card-glow: rgba(111, 155, 216, 0.42);
 
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: space-between;
   min-width: 0;
   min-height: 0;
-  padding: clamp(6px, calc(0.85 * var(--vh)), 10px) clamp(6px, calc(0.75 * var(--vw)), 10px) clamp(8px, calc(1 * var(--vh)), 12px);
+  padding: clamp(9px, calc(1.35 * var(--vh)), 16px) clamp(8px, calc(0.95 * var(--vw)), 14px) clamp(8px, calc(1.15 * var(--vh)), 14px);
   overflow: hidden;
   border: 1.5px solid var(--card-border);
-  border-radius: 12px;
-  background: linear-gradient(155deg, var(--card-bg-a), var(--card-bg-b));
+  border-radius: 13px;
+  background: linear-gradient(155deg, var(--card-bg-a) 0%, var(--card-bg-mid) 54%, var(--card-bg-b) 100%);
   color: #f8fafc;
   text-align: center;
   cursor: default;
   transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms, opacity 160ms, filter 160ms, box-shadow 160ms;
 }
-/* Inner trading-card foil bezel */
-.drf-clue-card::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 8px;
-  pointer-events: none;
-}
 
-/* Distinct themed card palettes per clue kind */
-.drf-clue-card[data-kind='CLUB'] {
-  --card-bg-a: #1d428a;
-  --card-bg-b: #0c1f4a;
-  --card-border: rgba(96, 165, 250, 0.55);
-  --card-accent: #7dd3fc;
-  --card-glow: rgba(56, 189, 248, 0.4);
-}
-.drf-clue-card[data-kind='NATION'] {
-  --card-bg-a: #3b2d68;
-  --card-bg-b: #16183f;
-  --card-border: rgba(165, 180, 252, 0.5);
-  --card-accent: #c7d2fe;
-  --card-glow: rgba(129, 140, 248, 0.42);
-}
-.drf-clue-card[data-kind='POSITION'] {
-  --card-bg-a: #145a59;
-  --card-bg-b: #092732;
-  --card-border: rgba(94, 234, 212, 0.48);
-  --card-accent: #5eead4;
-  --card-glow: rgba(45, 212, 191, 0.42);
-}
-.drf-clue-card[data-kind='CONTINENT'] {
-  --card-bg-a: #154e75;
-  --card-bg-b: #0a203c;
-  --card-border: rgba(103, 232, 249, 0.48);
-  --card-accent: #67e8f9;
-  --card-glow: rgba(34, 211, 238, 0.38);
-}
+/* Tier cards use rich metallic gradients matching the GOLD reference card */
 .drf-clue-card[data-kind='TIER'] {
-  --card-bg-a: #6a4d11;
-  --card-bg-b: #241908;
-  --card-border: rgba(250, 204, 21, 0.55);
-  --card-accent: #fde047;
-  --card-glow: rgba(250, 204, 21, 0.42);
+  --card-bg-a: #a47e28;
+  --card-bg-mid: #755818;
+  --card-bg-b: #4e390e;
+  --card-border: #f3c95b;
+  --card-accent: #f0d47e;
+  --card-q: #f6cf63;
+  --card-glow: rgba(243, 201, 91, 0.5);
 }
 .drf-clue-card[data-kind='TIER'][data-tier='LEGEND'] {
-  --card-bg-a: #7a2139;
-  --card-bg-b: #291119;
-  --card-border: rgba(251, 146, 60, 0.65);
-  --card-accent: #fdba74;
-  --card-glow: rgba(251, 113, 133, 0.45);
+  --card-bg-a: #982b47;
+  --card-bg-mid: #681c30;
+  --card-bg-b: #3a111d;
+  --card-border: #fdba74;
+  --card-accent: #fed7aa;
+  --card-q: #fdba74;
+  --card-glow: rgba(251, 146, 60, 0.48);
 }
 .drf-clue-card[data-kind='TIER'][data-tier='ELITE'] {
-  --card-bg-a: #532688;
-  --card-bg-b: #1c103b;
-  --card-border: rgba(196, 181, 253, 0.6);
+  --card-bg-a: #5e2c99;
+  --card-bg-mid: #3d1c6e;
+  --card-bg-b: #221145;
+  --card-border: #c4b5fd;
   --card-accent: #ddd6fe;
-  --card-glow: rgba(167, 139, 250, 0.45);
+  --card-q: #d8b4fe;
+  --card-glow: rgba(196, 181, 253, 0.48);
 }
 .drf-clue-card[data-kind='TIER'][data-tier='SILVER'] {
-  --card-bg-a: #475569;
-  --card-bg-b: #1b2434;
-  --card-border: rgba(203, 213, 225, 0.5);
+  --card-bg-a: #586980;
+  --card-bg-mid: #3b485c;
+  --card-bg-b: #232f42;
+  --card-border: #cbd5e1;
   --card-accent: #e2e8f0;
-  --card-glow: rgba(203, 213, 225, 0.35);
+  --card-q: #e2e8f0;
+  --card-glow: rgba(203, 213, 225, 0.36);
 }
 .drf-clue-card[data-kind='TIER'][data-tier='BRONZE'] {
-  --card-bg-a: #6f3b18;
-  --card-bg-b: #27150a;
-  --card-border: rgba(251, 146, 60, 0.5);
+  --card-bg-a: #864920;
+  --card-bg-mid: #5c3114;
+  --card-bg-b: #351b0b;
+  --card-border: #f0ab72;
   --card-accent: #fed7aa;
-  --card-glow: rgba(234, 88, 12, 0.38);
+  --card-q: #f5b982;
+  --card-glow: rgba(240, 171, 114, 0.4);
 }
+
+/* Faint diagonal translucent stripes matching both reference images */
+.drf-card-stripes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.drf-card-stripes::before,
+.drf-card-stripes::after {
+  content: '';
+  position: absolute;
+  width: 72%;
+  height: 11%;
+  background: rgba(255, 255, 255, 0.048);
+  transform: rotate(-45deg);
+}
+.drf-card-stripes::before {
+  top: 9%;
+  left: -24%;
+}
+.drf-card-stripes::after {
+  right: -24%;
+  bottom: 9%;
+}
+
+/* Four crisp chamfered L-shaped corner brackets */
+.drf-card-brackets {
+  position: absolute;
+  inset: clamp(4px, calc(0.65 * var(--vh)), 7px);
+  color: var(--card-border);
+  opacity: 0.92;
+  pointer-events: none;
+}
+.drf-card-brackets svg {
+  position: absolute;
+  width: clamp(16px, calc(2 * var(--vw)), 28px);
+  height: clamp(16px, calc(2 * var(--vw)), 28px);
+}
+.drf-card-brackets .is-tl { top: 0; left: 0; }
+.drf-card-brackets .is-tr { top: 0; right: 0; }
+.drf-card-brackets .is-bl { bottom: 0; left: 0; }
+.drf-card-brackets .is-br { bottom: 0; right: 0; }
 
 /* Gloss sheen overlay */
 .drf-card-sheen {
@@ -490,9 +509,9 @@
 
 .drf-clue-card.is-pickable { cursor: pointer; }
 .drf-clue-card.is-pickable:hover {
-  transform: translateY(-4px) scale(1.015);
+  transform: translateY(-4px) scale(1.018);
   border-color: #ffd23f;
-  box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8), 0 0 18px -4px var(--card-glow);
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.85), 0 0 20px -4px var(--card-glow);
 }
 .drf-clue-card.is-pickable:hover .drf-card-sheen {
   transform: translateX(35%);
@@ -506,66 +525,71 @@
 }
 
 .drf-clue-card.is-hot-clue {
-  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.55), 0 0 16px -6px rgba(45, 212, 191, 0.6);
-  border-color: rgba(45, 212, 191, 0.85);
+  border-color: #2dd4bf;
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.45), 0 0 18px -6px rgba(45, 212, 191, 0.65);
+}
+.drf-clue-card.is-hot-clue .drf-card-brackets {
+  color: #5eead4;
 }
 .drf-clue-card.is-squad-match {
   border-color: #ffd23f;
-  box-shadow: 0 0 16px -4px rgba(255, 210, 63, 0.55);
+  box-shadow: 0 0 18px -4px rgba(255, 210, 63, 0.6);
 }
 .drf-clue-card.is-dimmed {
-  opacity: 0.28;
-  filter: saturate(0.45);
+  opacity: 0.25;
+  filter: saturate(0.4);
 }
 .drf-clue-card.is-sending {
   transform: scale(0.96);
   border-color: #ffd23f;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .drf-clue-card.is-claimed {
-  --card-bg-a: #111f3f;
-  --card-bg-b: #0b152c;
-  --card-border: rgba(88, 116, 174, 0.22);
+  --card-bg-a: #121f3b;
+  --card-bg-mid: #0e1931;
+  --card-bg-b: #091225;
+  --card-border: rgba(111, 155, 216, 0.25);
+  --card-accent: #5f759e;
   color: #6b7fa8;
 }
-.drf-clue-card.is-claimed::after { border-color: rgba(148, 163, 184, 0.08); }
+.drf-clue-card.is-claimed .drf-card-stripes::before,
+.drf-clue-card.is-claimed .drf-card-stripes::after {
+  opacity: 0.45;
+}
 .drf-clue-card.is-mine {
-  --card-bg-a: #5b21b6;
-  --card-bg-b: #2e1065;
+  --card-bg-a: #5e2c99;
+  --card-bg-mid: #401a73;
+  --card-bg-b: #240e47;
   --card-border: #c4b5fd;
+  --card-accent: #ddd6fe;
   color: #f5f3ff;
-  box-shadow: 0 0 16px -6px rgba(167, 139, 250, 0.65);
+  box-shadow: 0 0 18px -6px rgba(167, 139, 250, 0.68);
 }
 
-.drf-card-top {
+.drf-hot-badge {
+  position: absolute;
+  top: clamp(7px, calc(1 * var(--vh)), 11px);
+  right: clamp(9px, calc(0.9 * var(--vw)), 13px);
+  z-index: 2;
+  color: #5eead4;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.drf-card-kicker {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 0 2px;
-}
-.drf-card-index {
-  color: rgba(255, 255, 255, 0.45);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-.drf-hot-badge {
-  color: #5eead4;
-  font-size: 9.5px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-}
-.drf-card-mark {
-  display: inline-flex;
   color: var(--card-accent);
-  opacity: 0.82;
+  font-size: clamp(8.5px, calc(0.78 * var(--vw)), 11.5px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.drf-card-mark svg,
-.drf-card-kind-icon { width: 12px; height: 12px; }
 
 .drf-card-body,
 .drf-card-state {
@@ -576,97 +600,113 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(5px, calc(0.9 * var(--vh)), 10px);
+  gap: clamp(4px, calc(0.85 * var(--vh)), 10px);
+  width: 100%;
   min-height: 0;
 }
+.drf-card-state {
+  justify-content: space-between;
+}
 
-.drf-card-emblem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: clamp(38px, calc(3.8 * var(--vw)), 54px);
-  height: clamp(38px, calc(3.8 * var(--vw)), 54px);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.34));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -8px rgba(0, 0, 0, 0.85);
-}
-.drf-card-emblem.is-mine {
-  border-color: rgba(255, 210, 63, 0.7);
-  background: radial-gradient(circle at 35% 30%, rgba(250, 204, 21, 0.28), rgba(46, 16, 101, 0.85));
-}
-.drf-card-emblem.is-claimed {
-  border-color: rgba(148, 163, 184, 0.2);
-  background: rgba(15, 23, 42, 0.55);
-}
-.drf-emblem-icon {
-  width: clamp(19px, calc(1.9 * var(--vw)), 26px);
-  height: clamp(19px, calc(1.9 * var(--vw)), 26px);
-  color: var(--card-accent);
-  stroke-width: 2.15;
-}
-.drf-mystery-pip {
-  position: absolute;
-  right: -3px;
-  bottom: -2px;
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border: 1.5px solid #0b1b3e;
-  border-radius: 50%;
-  background: #ffd23f;
-  color: #1f1200;
-  font-size: 10.5px;
+.drf-clue-q {
+  color: var(--card-q);
+  font-size: clamp(28px, calc(3.8 * var(--vw)), 60px);
   font-weight: 900;
-  line-height: 1;
+  line-height: 0.88;
 }
 
-.drf-card-copy {
+.drf-clue-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.drf-clue-flag > span {
+  width: clamp(34px, calc(4.2 * var(--vw)), 68px);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.drf-card-state-mark {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, calc(3 * var(--vw)), 44px);
+  height: clamp(30px, calc(3 * var(--vw)), 44px);
+  border-radius: 50%;
+}
+.drf-card-state-mark.is-mine {
+  border: 1.5px solid rgba(255, 210, 63, 0.72);
+  background: rgba(250, 204, 21, 0.14);
+}
+.drf-card-state-mark.is-claimed {
+  border: 1.5px solid rgba(111, 155, 216, 0.24);
+  background: rgba(15, 23, 42, 0.45);
+}
+.drf-clue-symbol {
+  width: clamp(16px, calc(1.6 * var(--vw)), 22px);
+  height: clamp(16px, calc(1.6 * var(--vw)), 22px);
+  stroke-width: 2.7;
+  color: #5f759e;
+}
+.drf-clue-symbol.is-mine { color: #ffd23f; }
+
+.drf-clue-label {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  max-width: 100%;
-  min-width: 0;
-}
-.drf-card-kicker {
-  color: var(--card-accent);
-  font-size: clamp(9px, calc(0.75 * var(--vw)), 10.5px);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.9;
-}
-.drf-clue-symbol {
-  width: clamp(19px, calc(1.9 * var(--vw)), 26px);
-  height: clamp(19px, calc(1.9 * var(--vw)), 26px);
-  stroke-width: 2.6;
-  color: #566b96;
-}
-.drf-clue-symbol.is-mine { color: #ffd23f; }
-.drf-clue-label {
   max-width: 100%;
   overflow: hidden;
   color: #fff;
-  font-size: clamp(11.5px, calc(1.08 * var(--vw)), 15.5px);
+  font-size: clamp(11.5px, calc(1.2 * var(--vw)), 19px);
   font-weight: 900;
-  line-height: 1.15;
+  line-height: 1.08;
+  letter-spacing: 0.015em;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-transform: uppercase;
+}
+.drf-clue-label.is-position {
+  font-size: clamp(11.5px, calc(1.28 * var(--vw)), 20px);
+  line-height: 1.1;
+}
+.drf-clue-label.is-club {
+  font-size: clamp(11.5px, calc(1.22 * var(--vw)), 19px);
+}
+.drf-clue-label.is-compact {
+  font-size: clamp(10.5px, calc(0.95 * var(--vw)), 14px);
+}
+.drf-clue-label.is-sending {
+  font-size: clamp(10px, calc(0.95 * var(--vw)), 13px);
+  color: #fde68a;
+  letter-spacing: 0.06em;
 }
 .drf-clue-label[data-long='true'] {
-  font-size: clamp(10.5px, calc(0.92 * var(--vw)), 13px);
+  font-size: clamp(10px, calc(1.02 * var(--vw)), 16px);
 }
+.drf-clue-label[data-long='most'] {
+  font-size: clamp(9px, calc(0.86 * var(--vw)), 13.5px);
+  letter-spacing: -0.015em;
+}
+
 .drf-card-by {
   max-width: 100%;
   overflow: hidden;
   color: #6b7fa8;
-  font-size: clamp(10px, calc(0.85 * var(--vw)), 12px);
-  font-weight: 700;
+  font-size: clamp(10px, calc(0.85 * var(--vw)), 12.5px);
+  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.drf-card-brand {
+  position: relative;
+  z-index: 1;
+  color: var(--card-accent);
+  font-size: clamp(8px, calc(0.72 * var(--vw)), 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  opacity: 0.92;
 }
 
 /* Bottom YOUR PICKS strip inside the right panel */
@@ -788,8 +828,9 @@ html[data-screen='portrait'] .drf-squad-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 html[data-screen='portrait'] .drf-squad-foot { font-size: 10px; }
-html[data-screen='portrait'] .drf-card-emblem { width: 32px; height: 32px; }
-html[data-screen='portrait'] .drf-mystery-pip { width: 14px; height: 14px; font-size: 9px; }
+html[data-screen='portrait'] .drf-clue-flag > span { width: 28px; border-radius: 3px; }
+html[data-screen='portrait'] .drf-clue-q { font-size: 26px; }
+html[data-screen='portrait'] .drf-card-brackets svg { width: 14px; height: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   .drf-clue-card,

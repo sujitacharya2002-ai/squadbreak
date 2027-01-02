@@ -4,14 +4,12 @@ import {
   ArrowLeftRight,
   Check,
   Eye,
-  Globe2,
   Hourglass,
   Shield,
   Sparkles,
   Timer,
   Trash2,
   Undo2,
-  User,
   X,
 } from 'lucide-react';
 import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
@@ -39,7 +37,7 @@ import '../draft.css';
 import { CountryFlag } from './CountryFlag';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import { useIsCricket, usePositionLabel } from './MatchSport';
-import { clueText } from './MysteryDeckPicker';
+import { ClueCornerBrackets, clueText, expandPositionClue } from './MysteryDeckPicker';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
 
@@ -242,13 +240,6 @@ function formatObjectiveShort(objective: QuestObjectiveSnapshot | null | undefin
   }
   const ratio = `${objective.primaryCurrent}/${objective.primaryTarget}`;
   return { header: ratio, footer: `${upperName} ${ratio}`, met: objective.primaryMet };
-}
-
-function renderClueKindIcon(kind: MysteryClueKind, className: string) {
-  if (kind === 'CLUB') return <Shield className={className} aria-hidden="true" />;
-  if (kind === 'NATION' || kind === 'CONTINENT') return <Globe2 className={className} aria-hidden="true" />;
-  if (kind === 'TIER') return <Sparkles className={className} aria-hidden="true" />;
-  return <User className={className} aria-hidden="true" />;
 }
 
 interface MysteryDraftPanelProps {
@@ -836,9 +827,15 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
                     (!isTaken && !matchesFilter) ||
                     (focusedLine !== null && !isTaken && !matchesFocusedLine && activeFilter === 'ALL');
                   const valueText = clueText(slot.clue, cricket, true);
+                  const displayText =
+                    slot.clue.clueKind === 'POSITION'
+                      ? expandPositionClue(slot.clue.clueValue, cricket)
+                      : valueText.toUpperCase();
+                  const posLines = displayText.split('\n');
+                  const longestWord = Math.max(...displayText.split(/\s+/).map((w) => w.length));
+                  const sizeAttr = longestWord >= 11 ? 'most' : longestWord >= 8 ? 'true' : undefined;
                   const tierAttr =
                     slot.clue.clueKind === 'TIER' ? slot.clue.clueValue.trim().toUpperCase() : undefined;
-                  const cardNum = String(slot.slotIndex + 1).padStart(2, '0');
 
                   return (
                     <button
@@ -864,56 +861,74 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
                         matchesFocusedLine && !isTaken ? 'is-squad-match' : ''
                       } ${isDimmed ? 'is-dimmed' : ''} ${isSending ? 'is-sending' : ''}`}
                     >
+                      <span className="drf-card-stripes" aria-hidden="true" />
                       <span className="drf-card-sheen" aria-hidden="true" />
-                      <div className="drf-card-top">
-                        <span className={isHotClue && !isTaken ? 'drf-hot-badge' : 'drf-card-index tabular-nums'}>
-                          {isHotClue && !isTaken ? '◆ HOT' : cardNum}
-                        </span>
-                        <span className="drf-card-mark">
-                          {isTaken ? (
-                            isMine ? <Check aria-hidden="true" /> : <X aria-hidden="true" />
-                          ) : (
-                            renderClueKindIcon(slot.clue.clueKind, 'drf-card-kind-icon')
-                          )}
-                        </span>
-                      </div>
+                      <ClueCornerBrackets className="drf-card-brackets" />
+
+                      {isHotClue && !isTaken && (
+                        <span className="drf-hot-badge">◆ HOT</span>
+                      )}
 
                       {isMine ? (
                         <div className="drf-card-state">
-                          <span className="drf-card-emblem is-mine">
+                          <span className="drf-card-kicker">YOURS</span>
+                          <span className="drf-card-state-mark is-mine">
                             <Check className="drf-clue-symbol is-mine" aria-hidden="true" />
                           </span>
-                          <span className="drf-card-kicker">YOURS</span>
-                          <strong className="drf-clue-label">{valueText}</strong>
+                          <strong className="drf-clue-label is-compact" data-long={sizeAttr}>
+                            {valueText.toUpperCase()}
+                          </strong>
+                          <span className="drf-card-brand" aria-hidden="true">squadBreak</span>
                         </div>
                       ) : isTaken ? (
                         <div className="drf-card-state">
-                          <span className="drf-card-emblem is-claimed">
+                          <span className="drf-card-kicker">CLAIMED</span>
+                          <span className="drf-card-state-mark is-claimed">
                             <X className="drf-clue-symbol" aria-hidden="true" />
                           </span>
-                          <span className="drf-card-kicker">CLAIMED</span>
                           <span className="drf-card-by">{slot.claimedByName ?? 'Rival'}</span>
+                          <span className="drf-card-brand" aria-hidden="true">squadBreak</span>
                         </div>
                       ) : (
-                        <div className="drf-card-body">
-                          <span className="drf-card-emblem">
-                            {slot.clue.clueKind === 'NATION' ? (
-                              <CountryFlag nationality={slot.clue.clueValue} size="md" />
+                        <>
+                          <span className="drf-card-kicker">WHO AM I?</span>
+                          <div className="drf-card-body">
+                            {isSending ? (
+                              <strong className="drf-clue-label is-sending">CLAIMING...</strong>
+                            ) : slot.clue.clueKind === 'TIER' ? (
+                              <>
+                                <span className="drf-clue-q" aria-hidden="true">?</span>
+                                <strong className="drf-clue-label" data-long={sizeAttr}>
+                                  {displayText}
+                                </strong>
+                              </>
+                            ) : slot.clue.clueKind === 'NATION' ? (
+                              <>
+                                <span className="drf-clue-flag">
+                                  <CountryFlag nationality={slot.clue.clueValue} size="md" />
+                                </span>
+                                <strong className="drf-clue-label" data-long={sizeAttr}>
+                                  {displayText}
+                                </strong>
+                              </>
+                            ) : slot.clue.clueKind === 'POSITION' ? (
+                              <strong
+                                className="drf-clue-label is-position"
+                                data-lines={posLines.length}
+                                data-long={sizeAttr}
+                              >
+                                {posLines.map((line, i) => (
+                                  <span key={i}>{line}</span>
+                                ))}
+                              </strong>
                             ) : (
-                              renderClueKindIcon(slot.clue.clueKind, 'drf-emblem-icon')
+                              <strong className="drf-clue-label is-club" data-long={sizeAttr}>
+                                {displayText}
+                              </strong>
                             )}
-                            <span className="drf-mystery-pip" aria-hidden="true">?</span>
-                          </span>
-                          <div className="drf-card-copy">
-                            <small className="drf-card-kicker">{slot.clue.clueLabel}</small>
-                            <strong
-                              className="drf-clue-label"
-                              data-long={/\S{10}/.test(valueText) ? 'true' : undefined}
-                            >
-                              {isSending ? 'Claiming...' : valueText}
-                            </strong>
                           </div>
-                        </div>
+                          <span className="drf-card-brand" aria-hidden="true">squadBreak</span>
+                        </>
                       )}
                     </button>
                   );

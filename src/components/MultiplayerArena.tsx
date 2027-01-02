@@ -1339,44 +1339,62 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         sm.mysteryHotPlayerOffer.cards.length > 0
     );
     const myCanPickHotNow = Boolean(isMysteryMode && !isEnded && sm.myCanOpenHotPlayerPick);
+    const hotCardLocked = Boolean(
+      isMysteryMode && !isHotRevealed && !myCanPickHotNow && !(myHotPickPending && hotPlayerPickerHidden)
+    );
     const hotPlayerPanel = (
       <ArenaPanel
         title="HOT PLAYER"
+        meta={hotCardLocked ? <Lock aria-label="Locked" className="w-[1em] h-[1em]" /> : undefined}
         tone="red"
         className="h-full"
         bodyClassName="p-[clamp(4px,calc(0.6*var(--vh)),8px)] bg-[radial-gradient(circle_at_50%_50%,rgba(251,146,60,0.22)_0%,rgba(220,38,38,0.08)_50%,transparent_78%)] overflow-hidden"
       >
         <div ref={hotCardStageRef} className="sb-auction-card-stage">
-          <div className="sb-auction-card-fit-hot hover:scale-[1.03] transition-transform duration-150">
+          <div className="sb-auction-card-fit-hot relative hover:scale-[1.03] transition-transform duration-150">
             {sm.specialCard && isHotRevealed ? (
               <SpecialHeroCard card={sm.specialCard} fireGlow onClick={() => setShowMatchIntro(true)} />
             ) : isMysteryMode ? (
-              <DeckCardBack
-                variant="HIDDEN"
-                subtitle="HOT PLAYER"
-                footerText={
-                  myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
-                    ? 'PICK NOW'
-                    : `${myExactGold}/5 GOLD+`
-                }
-                stackDepth={false}
-                glow={
-                  myCanPickHotNow ||
-                  (myHotPickPending && hotPlayerPickerHidden) ||
-                  myExactGold === 4
-                }
-                onClick={() => {
-                  if (myHotPickPending && hotPlayerPickerHidden) {
-                    setHotPlayerPickerHidden(false);
-                  } else if (myCanPickHotNow) {
-                    playCardPlace(settings.soundEnabled);
-                    onDismissError();
-                    sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
-                  } else {
-                    setShowRulebook(true);
+              <>
+                <DeckCardBack
+                  variant="HIDDEN"
+                  subtitle="HOT PLAYER"
+                  subCaption={hotCardLocked ? 'LOCKED' : undefined}
+                  edgeLabel={hotCardLocked ? 'LOCKED' : undefined}
+                  footerText={
+                    myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)
+                      ? 'PICK NOW'
+                      : `${myExactGold}/5 GOLD+`
                   }
-                }}
-              />
+                  stackDepth={false}
+                  dimmed={hotCardLocked}
+                  glow={myCanPickHotNow || (myHotPickPending && hotPlayerPickerHidden)}
+                  onClick={() => {
+                    if (myHotPickPending && hotPlayerPickerHidden) {
+                      setHotPlayerPickerHidden(false);
+                    } else if (myCanPickHotNow) {
+                      playCardPlace(settings.soundEnabled);
+                      onDismissError();
+                      sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
+                    } else {
+                      setShowRulebook(true);
+                    }
+                  }}
+                />
+                {hotCardLocked && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[inherit] bg-[#040b1d]/45"
+                  >
+                    <span className="flex h-[clamp(28px,calc(3.2*var(--vw)),42px)] w-[clamp(28px,calc(3.2*var(--vw)),42px)] items-center justify-center rounded-full border border-amber-300/65 bg-[#081533]/92 text-amber-300 shadow-[0_6px_16px_rgba(0,0,0,0.65)]">
+                      <Lock className="h-[52%] w-[52%]" strokeWidth={2.4} />
+                    </span>
+                    <span className="rounded bg-[#081533]/92 px-1.5 py-0.5 font-display text-[clamp(8px,calc(0.68*var(--vw)),10px)] font-black tracking-[0.08em] text-amber-200 border border-amber-300/35">
+                      LOCKED
+                    </span>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="aspect-[5/7] rounded-lg border border-dashed border-sky-400/35 bg-[#061436]/70" />
             )}

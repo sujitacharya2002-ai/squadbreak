@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, Globe2, Shield, Sparkles, User } from 'lucide-react';
+import { Eye, Sparkles } from 'lucide-react';
 import type {
   MysteryCardClueSnapshot,
   MysteryHotPlayerOfferSnapshot,
@@ -12,44 +12,58 @@ import { getIplTeamCode } from '../data/cricketConfig';
 import { getPositionLabel } from '../data/cricketMatch';
 import type { Position } from '../data/gddData';
 
-function renderClueVisual(clue: MysteryCardClueSnapshot, large = false) {
-  const iconCls = large ? 'w-10 h-10' : 'w-full h-full';
-  if (clue.clueKind === 'NATION') {
-    return (
-      <div className="flex items-center justify-center">
-        <CountryFlag nationality={clue.clueValue} size={large ? 'md' : 'sm'} />
-      </div>
-    );
-  }
-  if (clue.clueKind === 'CONTINENT') {
-    return <Globe2 className={`${iconCls} text-cyan-300`} strokeWidth={2.1} />;
-  }
-  if (clue.clueKind === 'CLUB') {
-    return <Shield className={`${iconCls} text-sky-200`} strokeWidth={2.1} />;
-  }
-  if (clue.clueKind === 'TIER') {
-    return <Sparkles className={`${iconCls} text-amber-300`} strokeWidth={2.1} />;
-  }
-  return <User className={`${iconCls} text-emerald-300`} strokeWidth={2.1} />;
+const SOCCER_POSITION_FULL: Record<string, string> = {
+  GK: 'GOALKEEPER',
+  DEF: 'DEFENDER',
+  CB: 'CENTRE\nBACK',
+  LB: 'LEFT\nBACK',
+  RB: 'RIGHT\nBACK',
+  LWB: 'LEFT\nWING BACK',
+  RWB: 'RIGHT\nWING BACK',
+  MID: 'MIDFIELDER',
+  CDM: 'DEFENSIVE\nMIDFIELDER',
+  CM: 'CENTRAL\nMIDFIELDER',
+  CAM: 'ATTACKING\nMIDFIELDER',
+  LM: 'LEFT\nMIDFIELDER',
+  RM: 'RIGHT\nMIDFIELDER',
+  ATK: 'ATTACKER',
+  ST: 'STRIKER',
+  CF: 'CENTRE\nFORWARD',
+  LW: 'LEFT\nWINGER',
+  RW: 'RIGHT\nWINGER',
+};
+
+const CRICKET_POSITION_FULL: Record<string, string> = {
+  GK: 'WICKET\nKEEPER',
+  DEF: 'BATTER',
+  MID: 'ALL\nROUNDER',
+  ATK: 'BOWLER',
+};
+
+/** Full uppercase position label for mystery clue cards (e.g. CB -> CENTRE BACK, CM -> CENTRAL MIDFIELDER). */
+export function expandPositionClue(value: string, cricket: boolean): string {
+  const upper = value.trim().toUpperCase();
+  if (cricket) return CRICKET_POSITION_FULL[upper] ?? upper;
+  return SOCCER_POSITION_FULL[upper] ?? upper;
 }
 
-function getPositionBadgeTone(value: string): string {
-  if (value === 'GK') return 'text-amber-300';
-  if (value === 'DEF') return 'text-sky-300';
-  if (value === 'MID') return 'text-emerald-300';
-  if (value === 'ATK') return 'text-rose-300';
-  return 'text-white';
-}
-
-function getTierBadgeTone(value: string): string {
-  const upper = value.toUpperCase();
-  if (upper === 'LEGEND') return 'text-rose-200';
-  if (upper === 'ELITE') return 'text-violet-200';
-  if (upper === 'GOLD') return 'text-amber-300';
-  if (upper === 'SILVER') return 'text-slate-200';
-  if (upper === 'BRONZE') return 'text-orange-300';
-  return 'text-white';
-}
+/** Four crisp chamfered L-shaped corner brackets matching the WHO AM I? card design. */
+export const ClueCornerBrackets: React.FC<{ className?: string }> = ({ className = 'sb-clue-brackets' }) => (
+  <span className={className} aria-hidden="true">
+    <svg viewBox="0 0 28 28" className="is-tl" fill="none">
+      <path d="M2 26V10L10 2H26" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
+    </svg>
+    <svg viewBox="0 0 28 28" className="is-tr" fill="none">
+      <path d="M2 2H18L26 10V26" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
+    </svg>
+    <svg viewBox="0 0 28 28" className="is-bl" fill="none">
+      <path d="M2 2V18L10 26H26" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
+    </svg>
+    <svg viewBox="0 0 28 28" className="is-br" fill="none">
+      <path d="M2 26H18L26 18V2" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
+    </svg>
+  </span>
+);
 
 /** Cricket players go by their role: BOWL, not ATK. */
 export function clueText(clue: MysteryCardClueSnapshot, cricket: boolean, short = false): string {
@@ -59,24 +73,58 @@ export function clueText(clue: MysteryCardClueSnapshot, cricket: boolean, short 
   return clue.clueValue;
 }
 
-function getClueValueTone(clue: MysteryCardClueSnapshot): string {
-  if (clue.clueKind === 'POSITION') return getPositionBadgeTone(clue.clueValue);
-  if (clue.clueKind === 'TIER') return getTierBadgeTone(clue.clueValue);
-  if (clue.clueKind === 'CONTINENT') return 'text-cyan-100';
-  return 'text-amber-50';
+/** Returns data attributes used to color the WHO AM I? card per clue kind & tier. */
+export function getClueCardAttrs(clue: MysteryCardClueSnapshot): {
+  'data-kind': MysteryCardClueSnapshot['clueKind'];
+  'data-tier'?: string;
+} {
+  return {
+    'data-kind': clue.clueKind,
+    'data-tier': clue.clueKind === 'TIER' ? clue.clueValue.trim().toUpperCase() : undefined,
+  };
 }
 
-/** Front of a sealed card: the picture, what kind of clue it is, and the clue itself. */
+/** Front of a sealed WHO AM I? card matching the chamfered navy/gold collectible card style. */
 export const ClueFace: React.FC<{ clue: MysteryCardClueSnapshot; large?: boolean }> = ({ clue, large = false }) => {
   const cricket = useIsCricket();
-  const text = clueText(clue, cricket, !large);
+  const rawText = clueText(clue, cricket, !large);
+  const displayText =
+    clue.clueKind === 'POSITION'
+      ? expandPositionClue(clue.clueValue, cricket)
+      : rawText.toUpperCase();
+  const lines = displayText.split('\n');
+  const longestWord = Math.max(...displayText.split(/\s+/).map((w) => w.length));
+  const lengthFlag = longestWord >= 11 ? 'most' : longestWord >= 8 ? 'true' : undefined;
+
   return (
     <>
-      <span className="sb-mystery-card__icon">{renderClueVisual(clue, large)}</span>
-      <small>{clue.clueLabel}</small>
-      <strong className={getClueValueTone(clue)} data-long={/\S{11}/.test(text) ? 'most' : /\S{9}/.test(text)}>
-        {text}
-      </strong>
+      <span className="sb-clue-stripes" aria-hidden="true" />
+      <ClueCornerBrackets className="sb-clue-brackets" />
+      <span className="sb-clue-kicker">WHO AM I?</span>
+      <span className="sb-clue-center">
+        {clue.clueKind === 'TIER' ? (
+          <>
+            <span className="sb-clue-q" aria-hidden="true">?</span>
+            <strong data-long={lengthFlag}>{displayText}</strong>
+          </>
+        ) : clue.clueKind === 'NATION' ? (
+          <>
+            <span className="sb-clue-flag">
+              <CountryFlag nationality={clue.clueValue} size={large ? 'md' : 'sm'} />
+            </span>
+            <strong data-long={lengthFlag}>{displayText}</strong>
+          </>
+        ) : clue.clueKind === 'POSITION' ? (
+          <strong className="is-position" data-lines={lines.length} data-long={lengthFlag}>
+            {lines.map((line, i) => (
+              <span key={i}>{line}</span>
+            ))}
+          </strong>
+        ) : (
+          <strong className="is-club" data-long={lengthFlag}>{displayText}</strong>
+        )}
+      </span>
+      <span className="sb-clue-brand" aria-hidden="true">squadBreak</span>
     </>
   );
 };
@@ -178,6 +226,7 @@ export const MysteryDeckPicker: React.FC<MysteryDeckPickerProps> = ({
               key={`${offer.offerId}-${clue.slotIndex}`}
               type="button"
               disabled={disabled}
+              {...getClueCardAttrs(clue)}
               aria-label={ariaLabel}
               onClick={() => canPick && onPickCard(offer.offerId, clue.slotIndex)}
               className={`sb-mystery-card ${canPick ? 'is-pickable' : 'is-locked'}`}
@@ -240,6 +289,7 @@ export const HotPlayerMysteryPickerModal: React.FC<HotPlayerMysteryPickerModalPr
             <button
               key={`${offer.offerId}-hp-${clue.slotIndex}`}
               type="button"
+              {...getClueCardAttrs(clue)}
               onClick={() => onPickHotPlayer(offer.offerId, clue.slotIndex)}
               aria-label={`Choose Hot Player mystery card ${clue.slotIndex + 1}, ${clue.clueLabel}: ${clueText(clue, cricket)}`}
               className="sb-mystery-card sb-mystery-card--modal is-pickable"
