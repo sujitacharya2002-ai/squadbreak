@@ -5,7 +5,6 @@ import {
   Check,
   Eye,
   Hourglass,
-  Shield,
   Sparkles,
   Timer,
   Trash2,
@@ -30,7 +29,6 @@ import type {
   MysteryClueKind,
   MysteryCardClueSnapshot,
   MysteryDraftSnapshot,
-  MysteryShieldSnapshot,
   RoomSeatInfo,
 } from '../types/multiplayer';
 import '../draft.css';
@@ -387,7 +385,6 @@ interface MysteryDraftPageProps {
   seats: RoomSeatInfo[];
   mySeatIndex: number;
   myPitchSlots: Record<string, PlayerCard | null>;
-  myShield: MysteryShieldSnapshot | null;
   specialCard: PlayerCard | null;
   league?: string;
   squadPoints?: number;
@@ -409,7 +406,6 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
   seats,
   mySeatIndex,
   myPitchSlots,
-  myShield,
   specialCard,
   league,
   squadPoints,
@@ -683,7 +679,6 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
                   );
                 }
                 const isHot = hotPlayerRevealed && isSpecialPlayerTeammate(card, specialCard);
-                const isShielded = Boolean(myShield?.active && myShield.shieldedSlotKey === slotKey);
                 const rarity = getCardRarityKey(card);
                 const posText = cricket
                   ? positionLabel(card.position)
@@ -701,7 +696,6 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
                       <span className="drf-pos">{posText}</span>
                       <span className="drf-name">{splitCardDisplayName(card.name).mainLine}</span>
                       <span className="drf-row-marks">
-                        {isShielded && <Shield className="drf-shield-mark" aria-label="Shielded" />}
                         {isHot && <i className="drf-hot-mark" aria-label="Hot Teammate" />}
                       </span>
                       <span className="drf-rarity" data-tier={rarity} aria-label={rarity}>
@@ -1045,7 +1039,6 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
               </div>
               {places.map(([slotKey, current]) => {
                 const gain = points(selected) - (current ? points(current) : 0);
-                const losesShield = Boolean(myShield?.active && myShield.shieldedSlotKey === slotKey);
                 return (
                   <button
                     key={slotKey}
@@ -1068,7 +1061,6 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
                       <span className="drf-empty">{positionLabel(selected.position)}</span>
                     )}
                     <span className={`drf-note ${gain > 0 ? 'is-up' : gain < 0 ? 'is-down' : ''}`}>
-                      {losesShield && <Shield aria-label="You lose your Shield" />}
                       {gain > 0 ? `+${gain}` : gain} pts
                     </span>
                   </button>

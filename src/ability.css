@@ -352,6 +352,38 @@ html[data-screen='phone'] :is(.abl-bar, .abl-bar.is-locked) { border-radius: 8px
 .abl-bar--hottrade.is-live > svg { color: #451a03; }
 .abl-bar--hottrade.is-live small { color: #3a1a00; }
 
+/* Elite Exchange button — unlock with 3+ Elite players, swap 1 for a random Bronze-Elite Hot Teammate */
+.abl-bar--eliteexch { padding: 0 0.45em; font-size: 13px; gap: 0.25em; }
+.abl-bar--eliteexch > span { text-align: center; }
+.abl-bar--eliteexch small { font-size: 0.68em; letter-spacing: 0.02em; }
+.abl-bar--eliteexch.is-progress { border-color: #c084fc; background: linear-gradient(180deg, #4c1d95, #2e1065); color: #f5f3ff; }
+.abl-bar--eliteexch.is-progress > svg { color: #e9d5ff; }
+.abl-bar--eliteexch.is-live {
+  border-color: #f5d0fe;
+  background: linear-gradient(180deg, #c026d3, #7e22ce);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(192, 38, 211, 0.55);
+}
+.abl-bar--eliteexch.is-live > svg { color: #fae8ff; }
+.abl-bar--eliteexch.is-live small { color: #f5d0fe; }
+
+/* Three remaining Quest abilities: Power Flip | HotTrade on top, full-width Elite Exchange below */
+.sb-mystery-ability-row--quest3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.sb-mystery-ability-row--quest3 > .abl-bar--eliteexch {
+  grid-column: 1 / -1;
+}
+
+/* Five buttons share the Quest grid cleanly: 2x2 + full-width Elite Exchange bar */
+.sb-mystery-ability-row--five {
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.sb-mystery-ability-row--five > .abl-bar--eliteexch {
+  grid-column: 1 / -1;
+}
+
 /* Four buttons share the 2x2 grid: Snatch, Shield, Power Flip, HotTrade */
 .sb-mystery-ability-row .abl-bar {
   display: grid;
@@ -376,8 +408,8 @@ html[data-screen='phone'] .sb-mystery-ability-row .abl-bar small { display: none
 .abl-card-pick { background: transparent; border: 0; padding: 0; cursor: pointer; transition: transform 140ms ease, filter 140ms ease; }
 .abl-card-pick:hover:not(:disabled) { transform: scale(1.04); }
 .abl-card-pick.is-selected { filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.78)); transform: scale(1.05); }
-html[data-screen='phone'] :is(.abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade) { font-size: 10.5px; }
-html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade) { padding: 0 0.35em; }
+html[data-screen='phone'] :is(.abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade, .abl-bar--eliteexch) { font-size: 10.5px; }
+html[data-screen='phone'] :is(.abl-bar--snatch, .abl-bar--shield, .abl-bar--flip, .abl-bar--hottrade, .abl-bar--eliteexch) { padding: 0 0.35em; }
 
 /* Double-height bar at the top of the Auction Mode column */
 .abl-bar--roulette { padding: 0 0.6em; font-size: 20.5px; letter-spacing: 0.02em; }

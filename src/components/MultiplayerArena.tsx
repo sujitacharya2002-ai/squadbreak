@@ -103,10 +103,6 @@ import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { HotPlayerMysteryPickerModal } from './MysteryDeckPicker';
 import { MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
-import { SnatchButton } from './SnatchButton';
-import { SnatchOverlay } from './SnatchOverlay';
-import { ShieldButton } from './ShieldButton';
-import { ShieldOverlay } from './ShieldOverlay';
 import { PowerFlipButton } from './PowerFlipButton';
 import { PowerFlipOverlay } from './PowerFlipOverlay';
 import {
@@ -127,6 +123,7 @@ import {
   QuestRevealedOverlay,
 } from './QuestPanel';
 import { HotTradeButton, HotTradeModal } from './HotTradeModal';
+import { EliteExchangeButton, EliteExchangeModal } from './EliteExchangeModal';
 import { HotPlayerModal } from './HotPlayerModal';
 import { RoomMenuModal } from './RoomMenuModal';
 import { RulebookPage } from './RulebookPage';
@@ -266,22 +263,13 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [pendingNbaLegend, setPendingNbaLegend] = useState<NbaPlayerCard | null>(null);
   const [showNbaFeaturedModal, setShowNbaFeaturedModal] = useState<boolean>(false);
   const [nbaRearrangePos, setNbaRearrangePos] = useState<NbaPosition | null>(null);
-  const [showSnatchOverlay, setShowSnatchOverlay] = useState(false);
-  const [showShieldOverlay, setShowShieldOverlay] = useState(false);
   const [showPowerFlipPicker, setShowPowerFlipPicker] = useState(false);
   const [showHotTradeModal, setShowHotTradeModal] = useState(false);
+  const [showEliteExchangeModal, setShowEliteExchangeModal] = useState(false);
   const [showQuestReveal, setShowQuestReveal] = useState(false);
   const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [hiddenDraftKey, setHiddenDraftKey] = useState<string | null>(null);
   const [selectedDraftCardId, setSelectedDraftCardId] = useState<string | null>(null);
-  const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
-    attemptId: string;
-    initiatorName: string;
-    snatchedName: string;
-    givenName: string;
-    blockedByShield?: boolean;
-  } | null>(null);
-  const lastSeenIncomingSnatchRef = useRef<string | null>(null);
   const prevMysteryRevealedRef = useRef<{ matchKey: string; revealed: boolean } | null>(null);
   const prevMysteryQualifiedRef = useRef<{ matchKey: string; qualified: boolean } | null>(null);
   const mysteryRevealOpenRef = useRef(false);
@@ -302,9 +290,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const soccerSpecialCardObj =
     room.match?.kind === 'soccer' ? room.match.specialCard : null;
 
-  // Reset Mystery Mode Snatch UI when switching matches or when a match finishes
-  const latestSnatchResult =
-    room.match?.kind === 'soccer' ? room.match.snatch?.latestResult ?? null : null;
   const soccerMySeatIdx = room.match?.kind === 'soccer' ? room.match.mySeatIndex : -1;
 
   const soccerMysteryRevealed =
@@ -319,16 +304,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
       ? Boolean(room.match.myHotTrade?.used)
       : false;
+  const soccerEliteExchangeUsed =
+    room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery'
+      ? Boolean(room.match.myEliteExchange?.used)
+      : false;
   const matchIntroKey = `${room.code}-${room.matchNumber}`;
   const isQuestMatch =
     room.match?.kind === 'soccer' && room.match.modeId === 'mode-mystery' && Boolean(room.match.quest);
   const questMatchKey = isQuestMatch ? matchIntroKey : null;
 
   useEffect(() => {
-    setShowSnatchOverlay(false);
-    setShowShieldOverlay(false);
     setShowPowerFlipPicker(false);
     setShowHotTradeModal(false);
+    setShowEliteExchangeModal(false);
     const alreadySeenQuest = Boolean(
       questMatchKey &&
         (hasSessionFlag(`${QUEST_SEEN_PREFIX}${questMatchKey}`) ||
@@ -339,8 +327,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     setHotPlayerPickerHidden(false);
     setHiddenDraftKey(null);
     setSelectedDraftCardId(null);
-    setIncomingSnatchNotice(null);
-    lastSeenIncomingSnatchRef.current = null;
     prevMysteryRevealedRef.current = null;
     prevMysteryQualifiedRef.current = null;
     mysteryRevealOpenRef.current = false;
@@ -351,10 +337,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
   useEffect(() => {
     if (room.status !== 'PLAYING') {
-      setShowSnatchOverlay(false);
-      setShowShieldOverlay(false);
       setShowPowerFlipPicker(false);
       setShowHotTradeModal(false);
+      setShowEliteExchangeModal(false);
       setShowQuestReveal(false);
       setHotPlayerPickerHidden(false);
       setHiddenDraftKey(null);
@@ -372,47 +357,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     }
   }, [soccerHotTradeUsed]);
 
-  // A Snatch that still needs my choice opens by itself, for example after a page refresh
-  const pendingSnatchId =
-    room.match?.kind === 'soccer' ? room.match.snatch?.myPending?.attemptId ?? null : null;
   useEffect(() => {
-    if (pendingSnatchId) setShowSnatchOverlay(true);
-  }, [pendingSnatchId]);
+    if (soccerEliteExchangeUsed) {
+      setShowEliteExchangeModal(false);
+    }
+  }, [soccerEliteExchangeUsed]);
 
   const pendingPowerFlipId =
     room.match?.kind === 'soccer' ? room.match.powerFlip?.activeEvent?.eventId ?? null : null;
   useEffect(() => {
     if (pendingPowerFlipId) setShowPowerFlipPicker(false);
   }, [pendingPowerFlipId]);
-
-  // Notify targeted manager when an opponent snatches or is blocked by their Shield
-  useEffect(() => {
-    if (
-      room.status !== 'PLAYING' ||
-      !latestSnatchResult ||
-      (!latestSnatchResult.success && !latestSnatchResult.blockedByShield) ||
-      latestSnatchResult.targetSeatIndex !== soccerMySeatIdx ||
-      latestSnatchResult.initiatorSeatIndex === soccerMySeatIdx ||
-      lastSeenIncomingSnatchRef.current === latestSnatchResult.attemptId
-    ) {
-      return;
-    }
-    lastSeenIncomingSnatchRef.current = latestSnatchResult.attemptId;
-    playCardDiscard(settings.soundEnabled);
-    setIncomingSnatchNotice({
-      attemptId: latestSnatchResult.attemptId,
-      initiatorName: latestSnatchResult.initiatorName,
-      snatchedName: latestSnatchResult.snatchedCard?.name ?? 'a Hot teammate',
-      givenName: latestSnatchResult.givenCard?.name ?? 'a replacement player',
-      blockedByShield: Boolean(latestSnatchResult.blockedByShield),
-    });
-    const timer = window.setTimeout(() => {
-      setIncomingSnatchNotice((cur) =>
-        cur?.attemptId === latestSnatchResult.attemptId ? null : cur
-      );
-    }, 7000);
-    return () => window.clearTimeout(timer);
-  }, [room.status, latestSnatchResult, soccerMySeatIdx, settings.soundEnabled]);
 
   const soccerIsMyDraw =
     room.status === 'PLAYING' &&
@@ -441,10 +396,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     room.match.modeId === 'mode-mystery' &&
     Boolean(room.match.powerFlip?.activeEvent);
 
-  const soccerAbilityBusy =
-    Boolean(soccerHotPlayerOffer) ||
-    soccerPowerFlipActive ||
-    (room.match?.kind === 'soccer' && room.match.snatch?.choosingSeatIndex != null);
+  const soccerAbilityBusy = Boolean(soccerHotPlayerOffer) || soccerPowerFlipActive;
 
   const soccerDeckCounts = room.match?.kind === 'soccer' ? room.match.deckCounts : null;
 
@@ -1151,18 +1103,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             flexShrink: 0,
           }}
         >
-          {isMysteryMode &&
-            !inspectingOther &&
-            sm.myShield?.active &&
-            sm.myShield.shieldedSlotKey === slotKey && (
-              <span
-                aria-label="Shielded against Snatch"
-                title="Protected by your Shield"
-                className="pointer-events-none absolute -top-1.5 -right-1.5 z-40 w-6 h-6 rounded-full bg-cyan-400 text-slate-950 border-2 border-white shadow-[0_0_12px_rgba(34,211,238,0.85)] flex items-center justify-center"
-              >
-                <Shield className="w-3.5 h-3.5" strokeWidth={2.6} />
-              </span>
-            )}
           <PlayerTradingCard
             card={card}
             pointsOverride={basePts}
@@ -1252,8 +1192,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         : isMysteryMode
         ? `${s.liveScore}P · ${s.questProgressText ?? `${s.exactGoldCount ?? 0}/5 G+`}${
             s.hotPlayerRevealed ? ` · ${s.teammatesCount ?? 0} TM` : ''
-          }${s.protectedHotCount ? ` · ${s.protectedHotCount}P` : ''}${
-            s.snatchAvailable ? ' · S' : ''
           }`
         : isMe
         ? `${s.liveScore}P · ${s.goldOrHigherCount ?? 0}/5 G+`
@@ -1656,8 +1594,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     const isMyHotPlayerPick = Boolean(hotPlayerOffer && sm.myIsHotPlayerChooser && hotPlayerOffer.cards.length > 0);
     const powerFlipEvent = isMysteryMode && !isEnded ? sm.powerFlip?.activeEvent ?? null : null;
     const isPowerFlipActive = Boolean(powerFlipEvent);
-    const snatchChooser = isMysteryMode && !isEnded ? sm.snatch?.choosingSeatIndex ?? null : null;
-    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive || snatchChooser !== null;
+    const isMysteryAbilityBusy = Boolean(hotPlayerOffer) || isPowerFlipActive;
     const totalMysteryDeckCount = POSITIONS.reduce(
       (sum, pos) => sum + Math.max(0, sm.deckCounts[pos] ?? 0),
       0
@@ -1836,10 +1773,8 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               mysteryObjectiveName: questState?.myObjective.name ?? s.mysteryObjectiveName,
               mysteryObjectiveCompleted: s.questObjectiveMet ?? s.mysteryObjectiveCompleted,
               mysteryObjectiveProgress: s.questProgressText ?? s.mysteryObjectiveProgress,
-              questSnatches: s.questSnatches,
               questHotTrades: s.questHotTrades,
               questFlipcards: s.questFlipcards,
-              protectedHotCount: s.protectedHotCount,
               netScore: authorNetScore,
               legendCount: seatCards.filter((c) => isLegendCard(c)).length,
               goldenCount: seatCards.filter(
@@ -2093,64 +2028,57 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             {/* Right: mystery deck with clues (or position deck), open discard or drawn card, final whistle */}
             <aside
               className={`sb-auction-right sb-dock-stage ${
-                isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip || sm.myHotTrade)
+                isMysteryMode &&
+                !isEnded &&
+                (sm.powerFlip || sm.myHotTrade || sm.myEliteExchange)
                   ? 'sb-auction-right--rush'
                   : ''
               }`}
             >
-              {isMysteryMode && !isEnded && (sm.snatch || sm.myShield || sm.powerFlip || sm.myHotTrade) && (
-                <div className="sb-mystery-ability-row">
-                  {sm.snatch && (
-                    <SnatchButton
-                      snatch={sm.snatch}
-                      hotRushActive={isMysteryAbilityBusy}
-                      onOpenOverlay={() => {
-                        playCardPlace(settings.soundEnabled);
-                        onDismissError();
-                        setShowSnatchOverlay(true);
-                      }}
-                    />
-                  )}
-                  {sm.myShield && (
-                    <ShieldButton
-                      shield={sm.myShield}
-                      hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      hotRushActive={isMysteryAbilityBusy}
-                      onOpenOverlay={() => {
-                        playCardPlace(settings.soundEnabled);
-                        onDismissError();
-                        setShowShieldOverlay(true);
-                      }}
-                    />
-                  )}
-                  {sm.powerFlip && (
-                    <PowerFlipButton
-                      used={sm.powerFlip.myUsed}
-                      canTrigger={sm.powerFlip.canTrigger}
-                      hasEligiblePower={sm.powerFlip.eligiblePowerIds.length > 0}
-                      hotPlayerRevealed={sm.myHotPlayerRevealed}
-                      busy={isMysteryAbilityBusy}
-                      onOpenOverlay={() => {
-                        playCardPlace(settings.soundEnabled);
-                        onDismissError();
-                        setShowPowerFlipPicker(true);
-                      }}
-                    />
-                  )}
-                  {sm.myHotTrade && (
-                    <HotTradeButton
-                      hotTrade={sm.myHotTrade}
-                      hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
-                      busy={isMysteryAbilityBusy}
-                      onOpenOverlay={() => {
-                        playCardPlace(settings.soundEnabled);
-                        onDismissError();
-                        setShowHotTradeModal(true);
-                      }}
-                    />
-                  )}
-                </div>
-              )}
+              {isMysteryMode &&
+                !isEnded &&
+                (sm.powerFlip || sm.myHotTrade || sm.myEliteExchange) && (
+                  <div className="sb-mystery-ability-row sb-mystery-ability-row--quest3">
+                    {sm.powerFlip && (
+                      <PowerFlipButton
+                        used={sm.powerFlip.myUsed}
+                        canTrigger={sm.powerFlip.canTrigger}
+                        hasEligiblePower={sm.powerFlip.eligiblePowerIds.length > 0}
+                        hotPlayerRevealed={sm.myHotPlayerRevealed}
+                        busy={isMysteryAbilityBusy}
+                        onOpenOverlay={() => {
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          setShowPowerFlipPicker(true);
+                        }}
+                      />
+                    )}
+                    {sm.myHotTrade && (
+                      <HotTradeButton
+                        hotTrade={sm.myHotTrade}
+                        hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
+                        busy={isMysteryAbilityBusy}
+                        onOpenOverlay={() => {
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          setShowHotTradeModal(true);
+                        }}
+                      />
+                    )}
+                    {sm.myEliteExchange && (
+                      <EliteExchangeButton
+                        eliteExchange={sm.myEliteExchange}
+                        hotPlayerRevealed={Boolean(sm.myHotPlayerRevealed)}
+                        busy={isMysteryAbilityBusy}
+                        onOpenOverlay={() => {
+                          playCardPlace(settings.soundEnabled);
+                          onDismissError();
+                          setShowEliteExchangeModal(true);
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
 
               <ArenaPanel
                 title={isMysteryMode ? 'MYSTERY DRAFT' : "PLAYER'S DECK"}
@@ -2499,10 +2427,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             !isMyHotPlayerPick &&
             !hotPlayerOffer &&
             !isPowerFlipActive &&
-            !showSnatchOverlay &&
-            !showShieldOverlay &&
             !showPowerFlipPicker &&
-            !showHotTradeModal && (
+            !showHotTradeModal &&
+            !showEliteExchangeModal && (
             <MysteryDraftPage
               goal={
                 !isHotRevealed
@@ -2516,7 +2443,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               seats={room.seats}
               mySeatIndex={sm.mySeatIndex}
               myPitchSlots={sm.myPitchSlots}
-              myShield={sm.myShield ?? null}
               specialCard={effectiveSpecialCard ?? null}
               league={sm.league}
               squadPoints={myLiveScore.totalMatchPoints}
@@ -2539,58 +2465,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 onDismissError();
                 sendWs({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId, athleteId });
               }}
-            />
-          )}
-
-          {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (
-            <SnatchOverlay
-              opponents={sm.seatSummaries.filter((s) => s.seatIndex !== sm.mySeatIndex)}
-              myPitchSlots={sm.myPitchSlots}
-              specialCard={effectiveSpecialCard ?? null}
-              pending={sm.snatch.myPending}
-              myLastResult={sm.snatch.myLastResult}
-              serverError={serverError}
-              onAttemptSnatch={(targetSeatIndex) => {
-                playCardPlace(settings.soundEnabled);
-                onDismissError();
-                sendWs({ type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex });
-              }}
-              onPickTarget={(attemptId, targetSlotKey) => {
-                playCardPlace(settings.soundEnabled);
-                onDismissError();
-                sendWs({ type: 'MYSTERY_SNATCH_PICK_TARGET', attemptId, targetSlotKey });
-              }}
-              onConfirmSwap={(attemptId, slotKey) => {
-                playCardPlace(settings.soundEnabled);
-                onDismissError();
-                sendWs({ type: 'MYSTERY_SNATCH_CONFIRM', attemptId, slotKey });
-              }}
-              onClose={() => setShowSnatchOverlay(false)}
-            />
-          )}
-
-          {isMysteryMode && !isEnded && showShieldOverlay && sm.myShield && (
-            <ShieldOverlay
-              candidates={Object.entries(sm.myPitchSlots)
-                .filter(
-                  (entry): entry is [string, PlayerCard] =>
-                    Boolean(entry[1]) &&
-                    !isLegendCard(entry[1]!) &&
-                    isSpecialPlayerTeammate(entry[1]!, effectiveSpecialCard)
-                )
-                .map(([slotKey, card]) => ({
-                  slotKey,
-                  card,
-                  label: `${positionLabel(card.position)}`,
-                }))}
-              serverError={serverError}
-              onConfirmShield={(slotKey) => {
-                playCardPlace(settings.soundEnabled);
-                onDismissError();
-                sendWs({ type: 'MYSTERY_SHIELD_SET', slotKey });
-                setShowShieldOverlay(false);
-              }}
-              onClose={() => setShowShieldOverlay(false)}
             />
           )}
 
@@ -2662,6 +2536,19 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             />
           )}
 
+          {isMysteryMode && !isEnded && showEliteExchangeModal && sm.myEliteExchange && (
+            <EliteExchangeModal
+              eliteExchange={sm.myEliteExchange}
+              serverError={serverError}
+              onExchangeElite={(eliteSlotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_ELITE_EXCHANGE', eliteSlotKey });
+              }}
+              onClose={() => setShowEliteExchangeModal(false)}
+            />
+          )}
+
           {isMysteryMode &&
             !isEnded &&
             showQuestReveal &&
@@ -2681,35 +2568,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
           {isMysteryMode && !isEnded && questState?.latestEvent && (
             <QuestEventToast event={questState.latestEvent} />
-          )}
-
-          {isMysteryMode && !isEnded && incomingSnatchNotice && (
-            <div className="sb-snatch-incoming-toast" role="status" aria-live="polite">
-              <div className="min-w-0">
-                {incomingSnatchNotice.blockedByShield ? (
-                  <>
-                    <strong className="text-cyan-300">Shield Blocked!</strong>{' '}
-                    <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
-                    tried to snatch <strong>{incomingSnatchNotice.snatchedName}</strong> — your
-                    Shield protected them!
-                  </>
-                ) : (
-                  <>
-                    <strong className="text-[#FDE047]">{incomingSnatchNotice.initiatorName}</strong>{' '}
-                    snatched <strong>{incomingSnatchNotice.snatchedName}</strong> from your XI — you
-                    received <strong>{incomingSnatchNotice.givenName}</strong>.
-                  </>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIncomingSnatchNotice(null)}
-                className="sb-snatch-incoming-close"
-                aria-label="Dismiss Snatch notification"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
           )}
 
         {/* CANONICAL SPEC POWER ACTIVATION & WIDESCREEN LEGEND TRADE MODAL (Trade cards only) */}

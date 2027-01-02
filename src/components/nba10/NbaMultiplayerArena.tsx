@@ -45,7 +45,7 @@ const NBA: SquadSport = {
     CLUBSIDE: { theme: SPEC_POWER_THEMES.SAVANNAH, art: `${ART}/power_nba_clubside.jpg` },
     GOLDEN_HOOPS: { theme: SPEC_POWER_THEMES.LEGEND_TRADE, art: `${ART}/power_nba_golden_hoops.jpg` },
     // The same card as in soccer and cricket
-    ELITEMAN: { theme: SPEC_POWER_THEMES.ELITE_SQUAD, art: `${ART}/power_elite_squad_1797570217875.jpg` },
+    ELITEMAN: { theme: SPEC_POWER_THEMES.ELITEMAN, art: `${ART}/power_elite_squad_1797570217875.jpg` },
     BACKCOURT_KINGS: { theme: SPEC_POWER_THEMES.RISING_SUN, art: `${ART}/power_nba_backcourt_kings.jpg` },
     FRONTCOURT_FORCE: { theme: SPEC_POWER_THEMES.CHEMISTRY, art: `${ART}/power_nba_frontcourt_force.jpg` },
   },

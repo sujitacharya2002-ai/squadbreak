@@ -45,7 +45,7 @@ const NFL: SquadSport = {
     CLUBSIDE: { theme: SPEC_POWER_THEMES.SAVANNAH, art: `${ART}/power_nfl_clubside.jpg` },
     GOLDEN_GRIDIRON: { theme: SPEC_POWER_THEMES.LEGEND_TRADE, art: `${ART}/power_nfl_golden_gridiron.jpg` },
     // The same card as in soccer, cricket and the NBA
-    ELITEMAN: { theme: SPEC_POWER_THEMES.ELITE_SQUAD, art: `${ART}/power_elite_squad_1797570217875.jpg` },
+    ELITEMAN: { theme: SPEC_POWER_THEMES.ELITEMAN, art: `${ART}/power_elite_squad_1797570217875.jpg` },
     TOUCHDOWN_DUO: { theme: SPEC_POWER_THEMES.RISING_SUN, art: `${ART}/power_nfl_touchdown_duo.jpg` },
     IRON_DEFENSE: { theme: SPEC_POWER_THEMES.CHEMISTRY, art: `${ART}/power_nfl_iron_defense.jpg` },
     FRANCHISE_TOUR: { theme: SPEC_POWER_THEMES.EURO_GLORY, art: `${ART}/power_nfl_franchise_tour.jpg` },

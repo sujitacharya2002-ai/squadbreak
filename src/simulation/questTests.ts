@@ -4,9 +4,9 @@ import { mock } from 'node:test';
 import { DRAFT_TIMES } from '../config/draftConfig.ts';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import { fitsOverseasLimit } from '../data/cricketMatch.ts';
-import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
+import { getMultiplayerSoccerModeDef, MYSTERY_POWER_CARDS } from '../data/gameModesRegistry.ts';
 import { resolveFormation, type PlayerCard, type Position } from '../data/gddData.ts';
-import { isLegendCard, isSpecialPlayerTeammate } from '../data/playerMetadata.ts';
+import { getCardRarityKey, isLegendCard, isSpecialPlayerTeammate } from '../data/playerMetadata.ts';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
 import { createInitialMatchPowerState } from '../engine/powerCardEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
@@ -83,11 +83,7 @@ function act(m: SoccerMatchSnapshot, seat: number, send: (message: ClientWsMessa
     if (flip.myCard && flip.status === 'DEALT') send({ type: 'MYSTERY_POWER_FLIP_REJECT', eventId: flip.eventId });
     return;
   }
-  // A Snatch left open ends by itself
-  if (m.snatch?.choosingSeatIndex != null) return;
   if (m.myHotPlayerRevealed && chance(0.15)) {
-    const rivals = m.seatSummaries.filter((s) => s.seatIndex !== seat);
-    send({ type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: pick(rivals).seatIndex });
     const powers = m.powerFlip?.eligiblePowerIds ?? [];
     if (powers.length > 0) send({ type: 'MYSTERY_POWER_FLIP_TRIGGER', powerId: pick(powers) });
     return;
@@ -375,82 +371,34 @@ function testSnatchAndShieldRules() {
     sm0.pitchSlots[key] = makeCard(`s0-miss-${key}`, pos, otherClub, 'GOLD');
   }
 
-  // 1) Snatch miss consumes the single Snatch ("u miss u miss")
-  assert.equal(send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }), null);
-  assert.equal(view(0).snatch?.myUsed, true, 'Missed Snatch must be consumed');
-  assert.equal(view(0).snatch?.buttonState, 'USED');
-  assert.equal(view(0).snatch?.myLastResult?.success, false);
-  assert.equal(view(0).snatch?.myLastResult?.blockedByShield, false);
+  // 1) Snatch and Shield are removed from Quest Mode
+  assert.equal(view(0).snatch, null, 'Snatch snapshot must be null in Quest Mode');
+  assert.equal(view(0).myShield, null, 'Shield snapshot must be null in Quest Mode');
+  const tmKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('MID-'))!;
+  sm0.pitchSlots[tmKey] = makeCard('s0-tm-check', 'MID', tmClub, 'SILVER');
   assert.ok(
     send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }),
-    'Second Snatch attempt after a miss must be rejected'
+    'Snatch must be rejected in Quest Mode'
   );
-
-  // 2) Shield protects 1 player, blocks Snatch, consumes attacker's Snatch, and STAYS active
-  const tmKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('MID-'))!;
-  sm0.pitchSlots[tmKey] = makeCard('s0-tm-shielded', 'MID', tmClub, 'SILVER');
-  sm1.pitchSlots[tmKey] = makeCard('s1-attacker-mid', 'MID', otherClub, 'GOLD');
-
-  assert.equal(send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: tmKey }), null);
-  assert.equal(view(0).myShield?.used, true);
-  assert.equal(view(0).myShield?.active, true);
-  assert.equal(view(0).myShield?.shieldedSlotKey, tmKey);
-
-  // Seat 1 attempts Snatch on seat 0 whose only Hot Teammate is shielded
-  assert.equal(send(1, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 0 }), null);
-  assert.equal(view(1).snatch?.myUsed, true, 'Blocked Snatch must be consumed');
-  assert.equal(view(1).snatch?.myLastResult?.success, false);
-  assert.equal(view(1).snatch?.myLastResult?.blockedByShield, true);
   assert.ok(
-    send(1, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 0 }),
-    'Second Snatch attempt after shield block must be rejected'
+    send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: tmKey }),
+    'Shield must be rejected in Quest Mode'
   );
-  assert.equal(view(0).myShield?.active, true, 'Shield stays active after blocking a Snatch');
 
-  // Cannot place a second Shield on another Hot Teammate
-  const secondTmKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('DEF-'))!;
-  sm0.pitchSlots[secondTmKey] = makeCard('s0-tm-second', 'DEF', tmClub, 'SILVER');
+  // 2) Single Quest objective: 85+ points & 3+ Hot Teammates (HIGH_RATE)
+  assert.equal(view(0).quest?.myObjective.id, 'HIGH_RATE', 'Quest Mode must use HIGH_RATE objective');
+
+  // 3) GoldRush replaced EliteSquad: +5 pts for 8+ Gold or above cards
   assert.ok(
-    send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: secondTmKey }),
-    'Cannot shield a second player in the same match'
+    MYSTERY_POWER_CARDS.includes('GOLD_RUSH'),
+    'MYSTERY_POWER_CARDS must include GOLD_RUSH'
   );
-
-  // 3) Giving away the shielded player via SOCCER_SWAP_SLOT permanently removes the Shield
-  match.activeSeatIndex = 0;
-  match.phase = 'SWAP_OR_THROW';
-  sm0.drawnCard = makeCard('s0-replacement-mid', 'MID', otherClub, 'GOLD');
-  assert.equal(send(0, { type: 'SOCCER_SWAP_SLOT', slotKey: tmKey }), null);
-  assert.equal(view(0).myShield?.active, false, 'Shield must disappear once the shielded player leaves');
-  assert.equal(view(0).myShield?.used, true, 'Shield remains permanently used after being lost');
-  assert.equal(view(0).myShield?.canActivate, false, 'Cannot re-shield after losing the shielded player');
   assert.ok(
-    send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: secondTmKey }),
-    'Still cannot place another Shield after losing the first'
+    !(MYSTERY_POWER_CARDS as readonly string[]).includes('ELITE_SQUAD'),
+    'MYSTERY_POWER_CARDS must not include ELITE_SQUAD'
   );
 
-  // 4) Giving away your own shielded player via MYSTERY_SNATCH_CONFIRM also permanently removes the Shield
-  if (match.snatch) {
-    match.snatch.usedBySeats = [];
-    match.snatch.snatchedAthleteIds = [];
-  }
-  sm0.shieldUsed = false;
-  sm0.shieldedAthleteId = null;
-  const atkKey = Object.keys(sm0.pitchSlots).find((k) => k.startsWith('ATK-'))!;
-  sm0.pitchSlots[atkKey] = makeCard('s0-my-shielded-atk', 'ATK', tmClub, 'GOLD');
-  sm1.pitchSlots[atkKey] = makeCard('s1-rival-tm-atk', 'ATK', tmClub, 'SILVER');
-  assert.equal(send(0, { type: 'MYSTERY_SHIELD_SET', slotKey: atkKey }), null);
-  assert.equal(view(0).myShield?.active, true);
-  assert.equal(send(0, { type: 'MYSTERY_SNATCH_ATTEMPT', targetSeatIndex: 1 }), null);
-  const pending = view(0).snatch?.myPending;
-  assert.ok(pending && pending.phase === 'CHOOSE_SWAP', 'Snatch should enter CHOOSE_SWAP');
-  assert.equal(
-    send(0, { type: 'MYSTERY_SNATCH_CONFIRM', attemptId: pending!.attemptId, slotKey: atkKey }),
-    null
-  );
-  assert.equal(view(0).myShield?.active, false, 'Giving away shielded player in Snatch must remove Shield');
-  assert.equal(view(0).myShield?.used, true, 'Shield remains permanently used after Snatch giveaway');
-
-  // 5) Ending Quest Mode without 3 Hot Teammates deducts 20 points
+  // 4) Ending Quest Mode without 3 Hot Teammates deducts 20 points
   const modeDef = getMultiplayerSoccerModeDef(MODE, 'Premier League');
   const frm = resolveFormation('4-3-3');
   const emptyPowerState = createInitialMatchPowerState();
@@ -544,7 +492,60 @@ function testSnatchAndShieldRules() {
     scoreWith5.baseSquadPoints + scoreWith5.directBonusPoints + 20
   );
 
-  console.log('  Snatch, Shield, -20 penalty & +10/+20 Hot Teammates Quest rules passed');
+  // 5) GoldRush awards +5 points with 8+ Gold+ cards
+  const scoreWith8Gold = scoreSinglePlayerSquad({
+    pitchSlots: slotsZeroTm,
+    formation: frm,
+    mode: modeDef,
+    league: 'Premier League',
+    specialCard: special,
+    powerState: emptyPowerState as never,
+    finishType: 'FINAL_WHISTLE',
+    isCaller: false,
+    hotPlayerUnlocked: true,
+    mysteryFinalObjectivePassed: false,
+  });
+  assert.equal(
+    scoreWith8Gold.powerEvals.GOLD_RUSH?.status,
+    'ACTIVE',
+    'GoldRush must be ACTIVE with 8+ Gold+ cards'
+  );
+  assert.equal(
+    scoreWith8Gold.powerEvals.GOLD_RUSH?.effectiveBonusPoints,
+    5,
+    'GoldRush must award +5 for 8+ Gold+ cards'
+  );
+
+  // 6) Elite Exchange unlocks with 3 Elites + 5+ Gold+, swaps 1 non-Hot Elite for a random Bronze-Elite Hot teammate, once per match
+  const eliteKeys = Object.keys(sm0.pitchSlots).slice(0, 3);
+  const goldKeys = Object.keys(sm0.pitchSlots).slice(3, 5);
+  const allKeys = Object.keys(sm0.pitchSlots);
+  for (const k of allKeys) {
+    const pos = k.split('-')[0] as Position;
+    if (eliteKeys.includes(k)) {
+      sm0.pitchSlots[k] = {
+        ...makeCard(`s0-elite-${k}`, pos, otherClub, 'GOLD'),
+        tier: 'GOLDEN',
+        points: 7,
+        rating: 88,
+        baseScore: 7,
+      } as PlayerCard;
+    } else if (goldKeys.includes(k)) {
+      sm0.pitchSlots[k] = makeCard(`s0-gold-${k}`, pos, otherClub, 'GOLD');
+    } else {
+      sm0.pitchSlots[k] = makeCard(`s0-silver-${k}`, pos, otherClub, 'SILVER');
+    }
+  }
+  const exchKey = eliteKeys[0];
+  assert.equal(view(0).myEliteExchange?.canTrigger, true, 'Elite Exchange must unlock with 3 Elites and 5+ Gold+');
+  assert.equal(send(0, { type: 'MYSTERY_ELITE_EXCHANGE', eliteSlotKey: exchKey }), null);
+  const received = view(0).myPitchSlots[exchKey]!;
+  assert.ok(received && !isLegendCard(received) && isSpecialPlayerTeammate(received, special), 'Received player must be a non-Legend Hot teammate');
+  assert.ok(['BRONZE', 'SILVER', 'GOLD', 'ELITE'].includes(getCardRarityKey(received)), 'Received player rarity must be Bronze-Elite');
+  assert.equal(view(0).myEliteExchange?.used, true, 'Elite Exchange must be marked used after one use');
+  assert.ok(send(0, { type: 'MYSTERY_ELITE_EXCHANGE', eliteSlotKey: eliteKeys[1] }), 'Second Elite Exchange must be rejected');
+
+  console.log('  Quest rules (no Snatch/Shield, GoldRush, HIGH_RATE, Elite Exchange, -20/+10/+20) passed');
 }
 
 /** Ensure at least one eligible Hot teammate appears within any 3 consecutive common pools after reveal. */

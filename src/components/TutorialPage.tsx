@@ -22,7 +22,7 @@ import { Stage, place } from './ui';
 const BACKGROUND = '/assets/squadbreak/stadium-night.jpg';
 
 const MODES: Record<TutorialMode, { name: string; text: string; photo: string }> = {
-  mystery: { name: 'Mystery Mode', text: 'Draw cards, find the Hot Player, use Snatch', photo: modeMysteryPhoto },
+  mystery: { name: 'Mystery Mode', text: 'Draw cards, find the Hot Player, build 3 teammates', photo: modeMysteryPhoto },
   auction: { name: 'Auction Mode', text: 'Bid for players, use Transfer Roulette', photo: modeAuctionPhoto },
 };
 const CALLER_BONUS = { mystery: MODE_SCORING_RULES.MYSTERY.callerBonus, auction: 0 };

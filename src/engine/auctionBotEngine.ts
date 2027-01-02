@@ -454,8 +454,8 @@ function evaluateAuctionCandidateSquad(params: {
     value += 120;
   }
   if (
-    score.metrics.eliteCount >= 2 &&
-    !(powerState.usageCounts.ELITE_SQUAD > 0)
+    score.metrics.goldOrHigherCount >= 8 &&
+    !(powerState.usageCounts.GOLD_RUSH > 0)
   ) {
     value += 65;
   }

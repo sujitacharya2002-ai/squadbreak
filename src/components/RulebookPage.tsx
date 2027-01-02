@@ -207,17 +207,17 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <CircleHelp color={PURPLE} />,
         title: 'Reveal the Hot Player',
-        text: `Collect ${MYSTERY.goldPlusToReveal} Gold or higher cards first to choose the Hot Player and unlock Snatch, Shield, HotTrade and Power Flip.`,
+        text: `Collect ${MYSTERY.goldPlusToReveal} Gold or higher cards first to choose the Hot Player and unlock HotTrade, Elite Exchange and Power Flip.`,
       },
       {
         icon: <Star color={PURPLE} />,
-        title: `Collect ${TEAMMATES} teammates`,
-        text: `They must play for the same ${m.teamWord} as the Hot Player.${teammateSuffix}`,
+        title: `85+ points & ${TEAMMATES} teammates`,
+        text: `One shared Quest objective: reach 85+ total points and at least ${TEAMMATES} Hot Teammates (same ${m.teamWord} as the Hot Player).${teammateSuffix}`,
       },
       {
         icon: <WhistleIcon color={GREEN} />,
         title: 'Blow the final whistle',
-        text: `Meet the shared Quest objective and ${TEAMMATES} teammates, then call Final Whistle for +10 bonus points.`,
+        text: `Meet 85+ points and ${TEAMMATES} teammates, then call Final Whistle for +10 bonus points.`,
       },
       {
         icon: <Trophy color={YELLOW} />,
@@ -313,7 +313,7 @@ function scoreRows(mode: RulebookMode) {
 export const POWER_NEEDS: Partial<Record<PowerCardId, { count: number; who: string; limit?: string }>> = {
   LEGEND_TRADE: { count: 3, who: 'same club', limit: 'Once per club' },
   COUNTRYMEN: { count: 3, who: 'same country', limit: 'Once per country' },
-  ELITE_SQUAD: { count: 2, who: 'rated Elite' },
+  GOLD_RUSH: { count: 8, who: 'Gold or higher' },
   RISING_SUN: { count: 2, who: 'from Asia' },
   SAVANNAH: { count: 4, who: 'from Africa' },
   VIKINGS: { count: 3, who: 'from the Nordics' },

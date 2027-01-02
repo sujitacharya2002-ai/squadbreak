@@ -298,67 +298,10 @@ function createMystery(): { start: PracticeState; steps: TutorialStep[] } {
     },
     {
       title: 'A few turns later',
-      text: 'You kept swapping. You have the points, but only 2 Hot Teammates.',
+      text: 'You kept swapping and found your 3rd Hot Teammate.',
       target: '.sb-auction-left > :nth-child(-n + 2)',
+      onNext: (s) => ({ slots: put(s.slots, 'MID-0', foden) }),
     },
-    {
-      title: 'Use Snatch',
-      text: 'It takes a Hot Teammate from a rival. 2 lit bonus power cards unlock it, once a match.',
-      target: '.abl-bar--snatch',
-      tap: true,
-    },
-    {
-      title: 'Choose a rival',
-      text: 'You cannot see who has a Hot Teammate, so guess. Tap Maya.',
-      target: '.abl-manager[aria-label="Maya"]',
-      also: OVERLAY,
-      tap: true,
-    },
-    {
-      title: 'Go for it',
-      text: 'If the rival has none, you miss and Snatch is used up.',
-      target: '.abl-btn--red',
-      also: OVERLAY,
-      move: {
-        type: 'MYSTERY_SNATCH_ATTEMPT',
-        change: () => ({
-          snatchPending: {
-            attemptId,
-            targetSeatIndex: mayaSeat,
-            targetName: NAMES[mayaSeat],
-            snatchedCard: foden,
-            slotKeys: ['MID-0', 'MID-2'],
-            msLeft: 60_000,
-          },
-        }),
-      },
-    },
-    {
-      title: 'Who leaves?',
-      text: 'You give back a player from the same position, of equal or higher rank.',
-      target: '.abl-btn--red.abl-btn--wide:not(:has(.lucide-crosshair))',
-      also: OVERLAY,
-      move: {
-        type: 'MYSTERY_SNATCH_CONFIRM',
-        change: (s) => ({
-          slots: put(s.slots, 'MID-0', foden),
-          snatchUsed: true,
-          snatchPending: null,
-          snatchResult: {
-            attemptId,
-            initiatorSeatIndex: ME,
-            initiatorName: NAMES[ME],
-            targetSeatIndex: mayaSeat,
-            targetName: NAMES[mayaSeat],
-            success: true,
-            timestamp: Date.now(),
-            snatchedCard: foden,
-            givenCard: s.slots['MID-0'],
-          },
-        }),
-      },
-    },
-    { title: 'Snatched!', text: 'That is your 3rd Hot Teammate. Tap CONTINUE.', target: '.abl-btn--gold', also: OVERLAY, tap: true },
     {
       title: 'Blow the whistle',
       text: 'You have the points and 3 Hot Teammates. The match ends only when you call it, and the winner gets +20.',
@@ -732,20 +675,7 @@ export function toRoomSnapshot(s: PracticeState): MultiplayerRoomSnapshot {
           activeEvent: s.rush,
         }
       : null,
-    snatch: mystery
-      ? {
-          requiredBonusPowers: BONUS_POWERS_FOR_SNATCH,
-          activeBonusPowerCount: bonusIds.length,
-          activeBonusPowerIds: bonusIds,
-          myUsed: s.snatchUsed,
-          usedBySeats: s.snatchUsed ? [ME] : [],
-          buttonState: s.snatchUsed ? 'USED' : !s.hotRevealed ? 'LOCKED' : snatchReady ? 'READY' : 'PROGRESS',
-          canActivate: snatchReady && s.activeSeat === ME && !s.snatchPending,
-          myPending: s.snatchPending,
-          myLastResult: s.snatchResult,
-          latestResult: s.snatchResult,
-        }
-      : null,
+    snatch: null,
     auctionState: mystery
       ? null
       : {

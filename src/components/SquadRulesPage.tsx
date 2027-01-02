@@ -52,17 +52,17 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',
-    text: 'Collect 5 Gold or higher players first to choose the Hot Player for everyone. Unlocks Snatch, Shield, HotTrade and Flipcard.',
+    text: 'Collect 5 Gold or higher players first to choose the Hot Player for everyone. Unlocks HotTrade, Elite Exchange (3+ Elites -> swap 1 for a random Bronze–Elite Hot teammate) and Flipcard.',
   },
   {
     icon: <Star color="#C9A2FF" />,
-    title: 'Shared Quest Objective',
-    text: `Finish the Quest plus required Hot Teammates. ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold}+ add ${BONUS.tier2BonusPoints}. Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty}.`,
+    title: 'One Quest Objective',
+    text: `Reach 85+ points and at least 3 Hot Teammates. ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold}+ add ${BONUS.tier2BonusPoints}. Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty}.`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
     title: 'Final Whistle',
-    text: 'Once you meet all requirements, press Final Whistle to end the match and earn +10 bonus points.',
+    text: 'Once you reach 85+ points and 3+ Hot Teammates, press Final Whistle to end the match and earn +10 bonus points.',
   },
 ];
 

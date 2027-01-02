@@ -405,11 +405,12 @@ export function evaluateUniversalSquadState(params: {
       }
     }
 
-    // EliteSquad setup (1 non-Legend Elite)
+    // GoldRush setup (6-7 Gold+ cards)
     if (
-      allowedPowers.has('ELITE_SQUAD') &&
-      (powerState.usageCounts.ELITE_SQUAD ?? 0) < 1 &&
-      m.eliteCount === 1
+      allowedPowers.has('GOLD_RUSH') &&
+      (powerState.usageCounts.GOLD_RUSH ?? 0) < 1 &&
+      m.goldOrHigherCount >= 6 &&
+      m.goldOrHigherCount < 8
     ) {
       value += 14;
     }
@@ -498,9 +499,9 @@ export function evaluateUniversalSquadState(params: {
         value += Math.min(10, remainingBonusCap) * 3.0 * weights.bonusPowerTimingWeight;
       }
       if (
-        allowedPowers.has('ELITE_SQUAD') &&
-        (powerState.usageCounts.ELITE_SQUAD ?? 0) < 1 &&
-        m.eliteCount >= 2
+        allowedPowers.has('GOLD_RUSH') &&
+        (powerState.usageCounts.GOLD_RUSH ?? 0) < 1 &&
+        m.goldOrHigherCount >= 8
       ) {
         value += Math.min(5, remainingBonusCap) * 3.2 * weights.bonusPowerTimingWeight;
       }
@@ -985,7 +986,13 @@ function swapCouldTriggerPower(
     const nk = normalizeNationalityKey(candidateCard.nationality);
     if (nk && (m.nationalityGroups.get(nk)?.entries.length ?? 0) >= 2) return true;
   }
-  if (allowed.includes('ELITE_SQUAD') && getCardRarityKey(candidateCard) === 'ELITE' && m.eliteCount >= 1) {
+  if (
+    allowed.includes('GOLD_RUSH') &&
+    (getCardRarityKey(candidateCard) === 'GOLD' ||
+      getCardRarityKey(candidateCard) === 'ELITE' ||
+      getCardRarityKey(candidateCard) === 'LEGEND') &&
+    m.goldOrHigherCount >= 6
+  ) {
     return true;
   }
   if (allowed.includes('GOLDMAN') && getCardRarityKey(candidateCard) === 'GOLD' && m.goldCount >= 4) {

@@ -33,10 +33,8 @@ export type MatchResultRow = Pick<
   | 'mysteryObjectiveName'
   | 'mysteryObjectiveCompleted'
   | 'mysteryObjectiveProgress'
-  | 'questSnatches'
   | 'questHotTrades'
   | 'questFlipcards'
-  | 'protectedHotCount'
 >;
 
 const signed = (points: number) =>
@@ -280,16 +278,11 @@ export const MatchResults: React.FC<MatchResultsProps> = ({
             <span className="sb-ft-objective-bar__meta">
               {inspected.mysteryObjectiveProgress ? `${inspected.mysteryObjectiveProgress} · ` : ''}
               {inspected.hotTeammatesCount ?? 0} TM
-              {typeof inspected.protectedHotCount === 'number' && inspected.protectedHotCount > 0
-                ? ` · ${inspected.protectedHotCount} Shielded`
-                : ''}
             </span>
-            {(typeof inspected.questSnatches === 'number' ||
-              typeof inspected.questHotTrades === 'number' ||
+            {(typeof inspected.questHotTrades === 'number' ||
               typeof inspected.questFlipcards === 'number') && (
               <span className="sb-ft-objective-bar__meta opacity-80 tabular-nums">
-                {inspected.questSnatches ?? 0} Snatch · {inspected.questHotTrades ?? 0} Trade ·{' '}
-                {inspected.questFlipcards ?? 0} Flip
+                {inspected.questHotTrades ?? 0} Trade · {inspected.questFlipcards ?? 0} Flip
               </span>
             )}
           </div>

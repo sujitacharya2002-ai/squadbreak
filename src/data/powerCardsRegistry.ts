@@ -6,7 +6,7 @@ export type PowerCardId =
   | 'GOLDMAN'
   | 'CHEMISTRY'
   | 'COUNTRYMEN'
-  | 'ELITE_SQUAD'
+  | 'GOLD_RUSH'
   | 'TEN_PLUS'
   | 'EURO_GLORY'
   | 'AMERICAN_CAPTAIN'
@@ -117,22 +117,22 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
     gradientClass: 'from-sky-500/20 to-blue-700/10 border-sky-400/50',
   },
   {
-    id: 'ELITE_SQUAD',
+    id: 'GOLD_RUSH',
     order: 5,
-    title: 'EliteSquad',
-    shortLabel: 'EliteSquad',
+    title: 'GoldRush',
+    shortLabel: 'GoldRush',
     category: 'BONUS',
     firstAvailableLevel: 5,
     unlockSourceModeId: 'mode-eliteman',
     unlockDescription: 'Unlocked by mastering Eliteman Mode (7 wins + 5 Countrymen trades)',
-    activationCondition: '2+ Elite cards (7 PTS tier; Legends excluded)',
+    activationCondition: '8+ Gold or higher cards (Gold, Elite, or Legend)',
     effectDescription:
-      'Adds +5 Points to your match score when fielding 2+ Elite players (Legends excluded). Usable once per match.',
+      'Adds +5 Points to your match score when fielding 8+ Gold or higher players (Gold, Elite, or Legend). Usable once per match.',
     baseBonusPoints: 5,
     maxUsesPerMatch: 1,
     badgeCode: '+5 PTS',
-    accentColor: '#A855F7',
-    gradientClass: 'from-purple-500/20 to-fuchsia-700/10 border-purple-400/50',
+    accentColor: '#F59E0B',
+    gradientClass: 'from-amber-500/20 to-yellow-700/10 border-amber-400/50',
   },
   {
     id: 'TEN_PLUS',
@@ -142,7 +142,7 @@ export const POWER_CARDS_REGISTRY: PowerCardDefinition[] = [
     category: 'BONUS',
     firstAvailableLevel: 6,
     unlockSourceModeId: 'mode-wonderkids',
-    unlockDescription: 'Unlocked by mastering Wonderkids Mode (10 wins + 5 EliteSquad uses)',
+    unlockDescription: 'Unlocked by mastering Wonderkids Mode (10 wins + 5 GoldRush uses)',
     activationCondition: '3+ under-23 players (age < 23)',
     effectDescription: 'Adds +10 Points to your match score. Usable once per match.',
     baseBonusPoints: 10,

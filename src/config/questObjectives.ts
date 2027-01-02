@@ -312,46 +312,13 @@ export function evaluateQuestObjective(params: {
   };
 }
 
-/** Validates achievability against the selected league's pool before picking a Quest objective. */
-export function selectFeasibleQuestObjective(params: {
+/** Single Quest objective: 85+ squad points and at least 3 Hot Teammates. */
+export function selectFeasibleQuestObjective(_params: {
   catalog: PlayerCard[];
   seatCount: number;
   rng?: () => number;
 }): QuestObjectiveId {
-  const { catalog, seatCount, rng = Math.random } = params;
-  let silverCount = 0;
-  let goldCount = 0;
-  let eliteCount = 0;
-  let legendCount = 0;
-  const clubCounts = new Map<string, number>();
-
-  for (const c of catalog) {
-    const r = getCardRarityKey(c);
-    if (r === 'LEGEND') legendCount += 1;
-    else if (r === 'ELITE') eliteCount += 1;
-    else if (r === 'GOLD') goldCount += 1;
-    else if (r === 'SILVER') silverCount += 1;
-    const clubKey = (c.club || '').trim().toLowerCase();
-    if (clubKey && !isLegendCard(c)) {
-      clubCounts.set(clubKey, (clubCounts.get(clubKey) ?? 0) + 1);
-    }
-  }
-
-  let maxClubMates = 0;
-  for (const cnt of clubCounts.values()) {
-    if (cnt > maxClubMates) maxClubMates = cnt;
-  }
-
-  const candidates: QuestObjectiveId[] = [];
-  if (silverCount >= 4 && goldCount >= 5 && eliteCount >= 2) candidates.push('BALANCED');
-  if (legendCount >= 3 * Math.min(2, seatCount)) candidates.push('DREAM_TEAM');
-  if (eliteCount + goldCount + legendCount >= 11 && maxClubMates >= 3) candidates.push('HIGH_RATE');
-  if (goldCount + legendCount >= 8 * Math.min(2, seatCount)) candidates.push('GOLD_MINE');
-  if (maxClubMates >= 4) candidates.push('HOT_POT');
-
-  const pool = candidates.length > 0 ? candidates : (['BALANCED', 'HIGH_RATE', 'GOLD_MINE'] as QuestObjectiveId[]);
-  const idx = Math.floor(rng() * pool.length) % pool.length;
-  return pool[idx];
+  return 'HIGH_RATE';
 }
 
 export interface QuestRankingInput {

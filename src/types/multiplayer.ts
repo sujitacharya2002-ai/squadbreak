@@ -684,6 +684,25 @@ export interface SoccerMatchSnapshot {
       timestamp: number;
     } | null;
   } | null;
+  myEliteExchange?: {
+    used: boolean;
+    canTrigger: boolean;
+    eliteCount: number;
+    eligibleEliteSlots: Array<{
+      slotKey: string;
+      athleteId: string;
+      name: string;
+      position: Position;
+      hasMatchingTeammate: boolean;
+      isHotTeammate: boolean;
+    }>;
+    lastResult?: {
+      sacrificedName: string;
+      receivedName: string;
+      position: Position;
+      timestamp: number;
+    } | null;
+  } | null;
   myMysteryObjective?: MysteryFinalObjectiveStatus | null;
   myMysteryman?: MysterymanObjectiveSnapshot | null;
   mysteryNoQualifiedWinner?: boolean;
@@ -705,6 +724,7 @@ export type QuestEventKind =
   | 'SNATCH'
   | 'PLAYER_SHIELDED'
   | 'LEGEND_SACRIFICED'
+  | 'ELITE_EXCHANGED'
   | 'POWER_CARD_SACRIFICED'
   | 'QUEST_COMPLETED'
   | 'FINAL_RESPONSE_ROUND'
@@ -880,6 +900,7 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_POWER_FLIP_ASSIGN_SLOT'; eventId: string; slotKey: string }
   | { type: 'MYSTERY_POWER_FLIP_REJECT'; eventId: string }
   | { type: 'MYSTERY_HOT_TRADE'; legendSlotKey: string }
+  | { type: 'MYSTERY_ELITE_EXCHANGE'; eliteSlotKey: string }
   // Auction Mode match actions
   | { type: 'AUCTION_PICK_DECK'; position: Position }
   | { type: 'AUCTION_NOMINATE_PLAYER'; athleteId: string; openingBid?: number }

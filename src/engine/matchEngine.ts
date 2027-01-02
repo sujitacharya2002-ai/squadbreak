@@ -1386,7 +1386,7 @@ export function executeFairSinglePlayerBotTurn(input: FairBotTurnInput): FairBot
       'VIKINGS',
       'CHEMISTRY',
       'TEN_PLUS',
-      'ELITE_SQUAD',
+      'GOLD_RUSH',
     ] as PowerCardId[]
   )
     .map((id) => evalsAfterSwap[id])

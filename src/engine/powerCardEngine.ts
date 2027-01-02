@@ -425,9 +425,9 @@ export function evaluateAllPowerCards(
         }
         break;
       }
-      case 'ELITE_SQUAD': {
-        conditionMet = !limits.enforceConditions || metrics.eliteCount >= 2;
-        progressText = `${metrics.eliteCount}/2 Elite (7P)`;
+      case 'GOLD_RUSH': {
+        conditionMet = !limits.enforceConditions || metrics.goldOrHigherCount >= 8;
+        progressText = `${metrics.goldOrHigherCount}/8 Gold+`;
         break;
       }
       case 'TEN_PLUS': {
