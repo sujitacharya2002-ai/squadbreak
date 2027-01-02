@@ -214,7 +214,6 @@ import {
   pickTriviaQuestion,
   type ServerTriviaQuestion,
 } from './triviaQuestions.ts';
-import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig.ts';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import type { SquadMatch } from '../types/squad.ts';
 import {
@@ -1532,7 +1531,6 @@ export class MultiplayerRoomManager {
       }
       this.scheduleTurnTimerIfNeeded(room);
     }
-    this.scheduleDraftTimers(room);
   }
 
   public markDisconnected(code: string, seatIndex: number) {
@@ -3059,7 +3057,6 @@ export class MultiplayerRoomManager {
     match.mysteryTurnOffer = null;
     match.phase = 'DRAW';
     match.turnNumber = nextRound;
-    match.questRoundNumber = nextRound;
     match.mysteryDraft = {
       draftId: crypto.randomUUID(),
       roundNumber: nextRound,
@@ -3076,6 +3073,7 @@ export class MultiplayerRoomManager {
       `Mystery Draft #${nextRound}: ${chosen.length} clued cards! Look at the clues — pick up to ${DRAFT_PICKS_PER_PLAYER}.`
     );
     match.logs = match.logs.slice(0, 14);
+    this.scheduleDraftTimers(room);
     return true;
   }
 
@@ -3141,6 +3139,7 @@ export class MultiplayerRoomManager {
       `Draft #${draft.roundNumber} complete! Manage your squad, use abilities, then press Ready.`
     );
     match.logs = match.logs.slice(0, 14);
+    this.scheduleDraftTimers(room);
   }
 
   private handleMysteryDraftPickCard(
@@ -3469,11 +3468,6 @@ export class MultiplayerRoomManager {
       }, waitMs);
       return;
     }
-    if (draft.pausedMsLeft !== null) {
-      // A moment to find your place again
-      draft.phaseEndsAt = Date.now() + Math.max(3_000, draft.pausedMsLeft);
-      draft.pausedMsLeft = null;
-    }
 
     if (draft.phase === 'CLUES') {
       const waitMs = Math.max(0, (draft.phaseEndsAt ?? Date.now()) - Date.now());
@@ -3729,11 +3723,6 @@ export class MultiplayerRoomManager {
       blockedIds.add(c.athleteId);
       blockedNames.add(c.name.trim().toLowerCase());
     }
-    for (const c of this.getDraftTakenCards(match)) {
-      blockedIds.add(c.athleteId);
-      blockedNames.add(c.name.trim().toLowerCase());
-    }
-    for (const id of match.retiredDraftAthleteIds ?? []) blockedIds.add(id);
 
     const activeCatalog = getLeagueCatalog(match.league, false).filter((c) => !isLegendCard(c));
     const remainingDeckCards: PlayerCard[] = [];
@@ -4244,11 +4233,6 @@ export class MultiplayerRoomManager {
         blockedNames.add(sMatch.drawnCard.name.trim().toLowerCase());
       }
     }
-    for (const c of this.getDraftTakenCards(match)) {
-      blockedIds.add(c.athleteId);
-      blockedNames.add(c.name.trim().toLowerCase());
-    }
-    for (const id of match.retiredDraftAthleteIds ?? []) blockedIds.add(id);
     const fromDeck = match.decks[position].filter(
       (c) =>
         !isLegendCard(c) &&
@@ -7874,7 +7858,7 @@ export class MultiplayerRoomManager {
         ) {
           return 'Activate Power Cards on your turn before you pick a question.';
         }
-      } else if (modeDef.id !== 'mode-mystery' && match.activeSeatIndex !== seatIndex) {
+      } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Power Cards on your turn.';
       }
       const res = activateBonusPowerCard(
@@ -7932,7 +7916,7 @@ export class MultiplayerRoomManager {
         ) {
           return 'Activate Trade Power Cards on your turn before you pick a question.';
         }
-      } else if (modeDef.id !== 'mode-mystery' && match.activeSeatIndex !== seatIndex) {
+      } else if (match.activeSeatIndex !== seatIndex) {
         return 'Activate Trade Power Cards on your turn.';
       }
       const target = sm.pitchSlots[msg.slotKey];
@@ -10355,9 +10339,6 @@ export class MultiplayerRoomManager {
       }, 420);
       return;
     }
-
-    // Starts, pauses or goes on with the draft clock
-    if (this.isQuestMatch(room.match)) this.scheduleDraftTimers(room);
 
     if (room.match.kind === 'soccer' && room.match.mysteryHotPlayerOffer) {
       const pendingOffer = room.match.mysteryHotPlayerOffer;

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Brain, Gavel, Layers, Lock, Play, Star, Zap } from 'lucide-react';
-import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';

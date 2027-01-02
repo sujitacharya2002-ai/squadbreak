@@ -14,7 +14,6 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
