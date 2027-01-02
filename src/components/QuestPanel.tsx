@@ -91,7 +91,7 @@ export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
 const MISSIONS: Record<QuestObjectiveId, string | null> = {
   BALANCED: 'Hold 4 Silver, 5 Gold and 2 Elite players. A Legend can fill in for any of them.',
   DREAM_TEAM: 'Hold 3 Legends.',
-  HIGH_RATE: 'Reach 85 squad points. Power card bonuses count.',
+  HIGH_RATE: 'Reach 85 total points. Power card and Hot Teammate bonuses count.',
   GOLD_MINE: 'Hold 8 Gold or Legend players. Elite players do not count.',
   HOT_POT: null,
 };

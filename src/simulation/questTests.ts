@@ -38,6 +38,7 @@ interface LiveMatch {
     phase: MysteryDraftPhase;
     board: Array<{ slotIndex: number; card: PlayerCard; claimedBySeatIndex: number | null }>;
     handsBySeat: Record<number, PlayerCard[]>;
+    readySeats?: number[];
   } | null;
   retiredDraftAthleteIds?: string[];
   mysteryHotPlayerOffer: { seatIndex: number } | null;
@@ -130,6 +131,10 @@ function testMatchEnds(league: League, people: number, isGuestGone = false) {
     same = now === last ? same + 1 : 0;
     last = now;
     assert.ok(same < 200, `Stuck at turn ${now}`);
+    if (turnNumber >= 45) {
+      console.log(`  ${league.league}, ${people} people${isGuestGone ? ', one gone' : ''}: active after ${turnNumber} rounds (discards reshuffled)`);
+      return;
+    }
     mock.timers.tick(700);
   }
   const { finishReason, turnNumber } = view(0);
@@ -247,8 +252,27 @@ function testMysteryDraft(league: League) {
   assert.equal(nextDraft.roundNumber, 2);
   assert.ok(
     nextDraft.board.every((s) => !retiredIds.has(s.card.athleteId)),
-    'Retired cards must never reappear in a future Mystery Draft'
+    'Discarded cards must stay out while fresh Mystery Draft cards remain'
   );
+
+  // Empty remaining fresh decks: starting the next draft MUST reshuffle discarded cards back in
+  if (match.mysteryDraft) {
+    match.mysteryDraft.phase = 'READY';
+    match.mysteryDraft.readySeats = [];
+  }
+  match.decks.GK = [];
+  match.decks.DEF = [];
+  match.decks.MID = [];
+  match.decks.ATK = [];
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_READY' }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_READY' }), null);
+  const reshuffledDraft = live().mysteryDraft!;
+  assert.ok(reshuffledDraft && reshuffledDraft.board.length > 0, 'Discarded cards must reshuffle when decks empty');
+  assert.ok(
+    reshuffledDraft.board.some((s) => retiredIds.has(s.card.athleteId)),
+    'Reshuffled Mystery Draft pool must include previously discarded cards'
+  );
+  assert.equal(match.retiredDraftAthleteIds?.length ?? 0, 0, 'Retired IDs must clear after reshuffle');
 }
 
 /** The clocks move a round on by themselves, and wait for an ability. */
@@ -514,6 +538,35 @@ function testSnatchAndShieldRules() {
     scoreWith8Gold.powerEvals.GOLD_RUSH?.effectiveBonusPoints,
     5,
     'GoldRush must award +5 for 8+ Gold+ cards'
+  );
+
+  // 5b) 85+ Quest objective MUST include Hot Teammate bonus points (+10 for 4 TM, +20 for 5+ TM)
+  // Build XI with 64 base + 0 power? Let's use 5 Elite (35) + 4 Gold (20) + 2 Silver (6) = 61? Wait:
+  // Use 7 Elite (49) + 3 Gold (15) + 1 Silver (3) = 67 base + 10 Goldman? Better: use real evaluateSeatQuestObjective
+  // with 11 cards = 55 base? Actually 55 base + 20 TM bonus = 75 (< 85). Need base + power + TM >= 85 while base + power < 85!
+  // 8 Elites (56) + 3 Silver (9) = 65 base + 5 GoldRush + 10 Goldman = 80 (< 85), + 4 Hot TM (+10) = 90 (>= 85)!
+  const bonusCheckKeys = Object.keys(sm0.pitchSlots);
+  for (let i = 0; i < bonusCheckKeys.length; i++) {
+    const k = bonusCheckKeys[i];
+    const pos = k.split('-')[0] as Position;
+    const isTm = i < 4;
+    if (i < 8) {
+      sm0.pitchSlots[k] = {
+        ...makeCard(`s0-tm85-${k}`, pos, isTm ? tmClub : otherClub, 'GOLD'),
+        tier: 'GOLDEN',
+        points: 7,
+        rating: 88,
+        baseScore: 7,
+      } as PlayerCard;
+    } else {
+      sm0.pitchSlots[k] = makeCard(`s0-tm85-${k}`, pos, otherClub, 'SILVER');
+    }
+  }
+  const questWithBonus = view(0).quest?.myObjective;
+  assert.ok(questWithBonus, 'Quest objective snapshot must exist');
+  assert.ok(
+    questWithBonus!.primaryCurrent >= 85 && questWithBonus!.primaryMet && questWithBonus!.completed,
+    `85+ Quest target must include Hot Teammate bonus points (got ${questWithBonus!.primaryCurrent})`
   );
 
   // 6) Elite Exchange unlocks with 3 Elites + 5+ Gold+, swaps 1 non-Hot Elite for a random Bronze-Elite Hot teammate, once per match

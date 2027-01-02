@@ -48,7 +48,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
 }
 
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Each common pool has 3 cards per manager. Race to claim up to 3 clued cards, place or discard them, then press Ready for the next pool.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Each common pool has 3 cards per manager. Race to claim up to 3 clued cards, place or discard them, then press Ready. Discards reshuffle back in after all fresh cards run out.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',
@@ -57,7 +57,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Star color="#C9A2FF" />,
     title: 'One Quest Objective',
-    text: `Reach 85+ points and at least 3 Hot Teammates. ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold}+ add ${BONUS.tier2BonusPoints}. Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty}.`,
+    text: `Reach 85+ total points (including bonus points) and at least 3 Hot Teammates. ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold}+ add ${BONUS.tier2BonusPoints}. Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty}.`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,

@@ -651,6 +651,7 @@ interface InternalSoccerMatch {
   mysteryDraft?: InternalMysteryDraft | null;
   retiredDraftAthleteIds?: string[];
   retiredDraftAthleteNames?: string[];
+  retiredDraftCards?: PlayerCard[];
   retiredDraftLastCard?: PlayerCard | null;
   /** Consecutive revealed-Hot-Player common pools dealt without an eligible Hot teammate (0..2). */
   poolsSinceHotTeammate?: number;
@@ -901,6 +902,9 @@ export class MultiplayerRoomManager {
             }
             if (!Array.isArray(room.match.retiredDraftAthleteNames)) {
               room.match.retiredDraftAthleteNames = [];
+            }
+            if (!Array.isArray(room.match.retiredDraftCards)) {
+              room.match.retiredDraftCards = [];
             }
             if (typeof room.match.poolsSinceHotTeammate !== 'number') {
               room.match.poolsSinceHotTeammate = 0;
@@ -2596,7 +2600,10 @@ export class MultiplayerRoomManager {
       objectiveId: match.questObjectiveId,
       pitchSlots: sm.pitchSlots,
       hotTeammatesCount: scoreRes.metrics.specialTeammatesCount,
-      squadPoints: scoreRes.baseSquadPoints + scoreRes.directBonusPoints,
+      squadPoints:
+        scoreRes.baseSquadPoints +
+        scoreRes.directBonusPoints +
+        scoreRes.teammateBonusPoints,
     });
     if (snap.completed) {
       if (!sm.questCompletedSince) sm.questCompletedSince = Date.now();
@@ -2799,14 +2806,80 @@ export class MultiplayerRoomManager {
     if (!card) return;
     if (!match.retiredDraftAthleteIds) match.retiredDraftAthleteIds = [];
     if (!match.retiredDraftAthleteNames) match.retiredDraftAthleteNames = [];
+    if (!match.retiredDraftCards) match.retiredDraftCards = [];
+    const norm = card.name.trim().toLowerCase();
     if (!match.retiredDraftAthleteIds.includes(card.athleteId)) {
       match.retiredDraftAthleteIds.push(card.athleteId);
+      match.retiredDraftCards.push(card);
     }
-    const norm = card.name.trim().toLowerCase();
     if (!match.retiredDraftAthleteNames.includes(norm)) {
       match.retiredDraftAthleteNames.push(norm);
     }
     match.retiredDraftLastCard = card;
+  }
+
+  private reshuffleRetiredDraftCards(room: InternalRoom, match: InternalSoccerMatch): number {
+    const retiredCards = match.retiredDraftCards ?? [];
+    if (retiredCards.length === 0) return 0;
+
+    const blockedIds = new Set<string>();
+    const blockedNames = new Set<string>();
+    if (match.specialCard) {
+      blockedIds.add(match.specialCard.athleteId);
+      blockedNames.add(match.specialCard.name.trim().toLowerCase());
+    }
+    for (const s of room.seats) {
+      const sMatch = match.seatMatches[s.seatIndex];
+      if (!sMatch) continue;
+      for (const c of Object.values(sMatch.pitchSlots)) {
+        if (c) {
+          blockedIds.add(c.athleteId);
+          blockedNames.add(c.name.trim().toLowerCase());
+        }
+      }
+      if (sMatch.drawnCard) {
+        blockedIds.add(sMatch.drawnCard.athleteId);
+        blockedNames.add(sMatch.drawnCard.name.trim().toLowerCase());
+      }
+    }
+    for (const pos of POSITIONS) {
+      for (const c of match.decks[pos]) {
+        blockedIds.add(c.athleteId);
+        blockedNames.add(c.name.trim().toLowerCase());
+      }
+    }
+
+    const toRestore: PlayerCard[] = [];
+    for (const c of retiredCards) {
+      const norm = c.name.trim().toLowerCase();
+      if (blockedIds.has(c.athleteId) || blockedNames.has(norm)) continue;
+      blockedIds.add(c.athleteId);
+      blockedNames.add(norm);
+      toRestore.push(c);
+    }
+
+    match.retiredDraftAthleteIds = [];
+    match.retiredDraftAthleteNames = [];
+    match.retiredDraftCards = [];
+    match.retiredDraftLastCard = null;
+
+    for (let i = toRestore.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [toRestore[i], toRestore[j]] = [toRestore[j], toRestore[i]];
+    }
+    for (const c of toRestore) {
+      if (match.decks[c.position]) {
+        match.decks[c.position].push(c);
+      }
+    }
+
+    if (toRestore.length > 0) {
+      match.logs.unshift(
+        `All cards used — reshuffled ${toRestore.length} discarded players back into Mystery Draft!`
+      );
+      match.logs = match.logs.slice(0, 14);
+    }
+    return toRestore.length;
   }
 
   private getDraftRetiredSets(match: InternalSoccerMatch): { ids: Set<string>; names: Set<string> } {
@@ -2912,24 +2985,59 @@ export class MultiplayerRoomManager {
       }
     }
 
-    // All eligible players in the database (across all decks) may enter the common mystery pool.
-    const available: PlayerCard[] = [];
-    const seenIds = new Set<string>();
-    const seenNames = new Set<string>();
-    for (const pos of POSITIONS) {
-      for (const c of match.decks[pos]) {
-        const norm = c.name.trim().toLowerCase();
-        if (
-          blockedIds.has(c.athleteId) ||
-          blockedNames.has(norm) ||
-          seenIds.has(c.athleteId) ||
-          seenNames.has(norm)
-        ) {
-          continue;
+    const collectAvailable = (): PlayerCard[] => {
+      const retiredNow = this.getDraftRetiredSets(match);
+      const localBlockedIds = new Set<string>(retiredNow.ids);
+      const localBlockedNames = new Set<string>(retiredNow.names);
+      if (match.specialCard) {
+        localBlockedIds.add(match.specialCard.athleteId);
+        localBlockedNames.add(match.specialCard.name.trim().toLowerCase());
+      }
+      for (const s of room.seats) {
+        const sMatch = match.seatMatches[s.seatIndex];
+        if (!sMatch) continue;
+        for (const c of Object.values(sMatch.pitchSlots)) {
+          if (c) {
+            localBlockedIds.add(c.athleteId);
+            localBlockedNames.add(c.name.trim().toLowerCase());
+          }
         }
-        seenIds.add(c.athleteId);
-        seenNames.add(norm);
-        available.push(c);
+        if (sMatch.drawnCard) {
+          localBlockedIds.add(sMatch.drawnCard.athleteId);
+          localBlockedNames.add(sMatch.drawnCard.name.trim().toLowerCase());
+        }
+      }
+      const list: PlayerCard[] = [];
+      const seenIds = new Set<string>();
+      const seenNames = new Set<string>();
+      for (const pos of POSITIONS) {
+        for (const c of match.decks[pos]) {
+          const norm = c.name.trim().toLowerCase();
+          if (
+            localBlockedIds.has(c.athleteId) ||
+            localBlockedNames.has(norm) ||
+            seenIds.has(c.athleteId) ||
+            seenNames.has(norm)
+          ) {
+            continue;
+          }
+          seenIds.add(c.athleteId);
+          seenNames.add(norm);
+          list.push(c);
+        }
+      }
+      return list;
+    };
+
+    // Suppress unused warning for pre-computed sets if any
+    void blockedIds;
+    void blockedNames;
+
+    let available = collectAvailable();
+    if (available.length === 0) {
+      const reshuffled = this.reshuffleRetiredDraftCards(room, match);
+      if (reshuffled > 0) {
+        available = collectAvailable();
       }
     }
 
@@ -3182,10 +3290,10 @@ export class MultiplayerRoomManager {
     hand.splice(handIdx, 1);
     this.recordMysteryReplacement(sm, displaced);
     sm.pitchSlots[slotKey] = incoming;
-    // Discarded/replaced cards in Mystery Draft are permanently discarded for the game
+    // Discarded/replaced cards are held out until all fresh Mystery Draft cards run out, then reshuffled.
     this.retireDraftCard(match, displaced);
     match.logs.unshift(
-      `${actorName} added ${incoming.name} from Draft${displaced ? ` (${displaced.name} discarded for the game)` : ''}.`
+      `${actorName} added ${incoming.name} from Draft${displaced ? ` (${displaced.name} moved to discard)` : ''}.`
     );
     match.logs = match.logs.slice(0, 14);
 
@@ -3227,9 +3335,9 @@ export class MultiplayerRoomManager {
     const handIdx = hand.findIndex((c) => c.athleteId === athleteId);
     if (handIdx < 0) return 'That drafted card is no longer in your hand.';
     const [discarded] = hand.splice(handIdx, 1);
-    // Discarded cards are permanently removed for the rest of the match
+    // Discarded cards are held out until all fresh Mystery Draft cards run out, then reshuffled.
     this.retireDraftCard(match, discarded);
-    match.logs.unshift(`${actorName} discarded ${discarded.name} for the game.`);
+    match.logs.unshift(`${actorName} discarded ${discarded.name} to the discard pile.`);
     match.logs = match.logs.slice(0, 14);
     this.maybeCompleteDraftResolving(room, match);
     return null;
@@ -3450,7 +3558,7 @@ export class MultiplayerRoomManager {
           this.pauseDraftClock(cur);
           return;
         }
-        // Any cards left unresolved when the clock expires are permanently discarded.
+        // Any cards left unresolved when the clock expires move to the discard pile (reshuffled after decks empty).
         for (const s of room.seats) {
           const left = cur.handsBySeat[s.seatIndex] ?? [];
           while (left.length > 0) {

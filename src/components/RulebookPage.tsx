@@ -202,7 +202,7 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <ArrowLeftRight color={BLUE} />,
         title: 'Manage squad & press Ready',
-        text: `Add claimed cards to matching slots in your ${m.squadLabel} or discard them permanently, use your abilities, then press Ready for the next pool. At least one Hot teammate is guaranteed within any 3 consecutive pools.`,
+        text: `Add claimed cards to matching slots in your ${m.squadLabel} or discard them, use your abilities, then press Ready for the next pool. Discarded cards reshuffle back into Mystery Draft once all fresh cards run out. At least one Hot teammate is guaranteed within any 3 consecutive pools.`,
       },
       {
         icon: <CircleHelp color={PURPLE} />,
@@ -212,7 +212,7 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <Star color={PURPLE} />,
         title: `85+ points & ${TEAMMATES} teammates`,
-        text: `One shared Quest objective: reach 85+ total points and at least ${TEAMMATES} Hot Teammates (same ${m.teamWord} as the Hot Player).${teammateSuffix}`,
+        text: `One shared Quest objective: reach 85+ total points (including power card and Hot Teammate bonuses) and at least ${TEAMMATES} Hot Teammates (same ${m.teamWord} as the Hot Player).${teammateSuffix}`,
       },
       {
         icon: <WhistleIcon color={GREEN} />,

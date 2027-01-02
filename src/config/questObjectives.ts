@@ -59,8 +59,8 @@ export const QUEST_OBJECTIVES: readonly QuestObjectiveDef[] = [
     id: 'HIGH_RATE',
     name: 'HighRate',
     tagline: 'Push the squad rating to the top.',
-    requirement: 'At least 85 total squad points (XI + active power card bonuses) + 3 Hot Teammates.',
-    shortRequirement: '85+ Squad PTS + 3 TM',
+    requirement: 'At least 85 total points (XI + power card & Hot Teammate bonuses) + 3 Hot Teammates.',
+    shortRequirement: '85+ Total PTS + 3 TM',
     hotTeammatesRequired: QUEST_STANDARD_TEAMMATE_TARGET,
   },
   {
