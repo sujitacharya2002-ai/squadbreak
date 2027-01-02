@@ -979,9 +979,9 @@ html[data-screen='portrait'] .drf-rivals { order: 3; flex-basis: 100%; }
 .drf-main-btn svg { width: 16px; height: 16px; }
 
 /* The round panel in the arena: one step at a time */
-.sb-auction-right--quest { grid-template-rows: 80px minmax(0, 1fr) clamp(40px, calc(8 * var(--vh)), 76px); }
+html[data-screen] .sb-auction-right--quest { grid-template-rows: 80px minmax(0, 1fr) clamp(40px, calc(8 * var(--vh)), 76px); }
 html[data-screen] .sb-auction-right--quest-over { grid-template-rows: minmax(0, 1fr) clamp(40px, calc(8 * var(--vh)), 76px); }
-html[data-screen='phone'] .sb-auction-right--quest { grid-template-rows: 62px minmax(0, 1fr) 44px; }
+html[data-screen='phone'] .sb-auction-right.sb-auction-right--quest { grid-template-rows: 62px minmax(0, 1fr) 44px; }
 .qr { display: flex; flex-direction: column; font-family: var(--font-display); }
 .qr-clock { display: inline-flex; text-transform: none; align-items: center; gap: 4px; }
 .qr-clock svg { width: 1em; height: 1em; }
