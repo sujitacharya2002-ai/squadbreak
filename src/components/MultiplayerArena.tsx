@@ -2326,7 +2326,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                   ? `Quest: ${questState?.myObjective.name ?? ''} · First find 5 Gold or higher players`
                   : `Quest: ${questState?.myObjective.name ?? ''} · Hot Player ${sm.specialCard?.name ?? ''} (${getHotTeammateGroupLabel(effectiveSpecialCard)})`
               }
-              image={`/assets/squadbreak/${cricket ? 'cricket' : 'stadium'}-night.jpg`}
+              image={
+                cricket ? '/assets/squadbreak/cricket-night.jpg' : '/assets/squadbreak/stadium-night.jpg'
+              }
               draft={mysteryDraft}
               seats={room.seats}
               mySeatIndex={sm.mySeatIndex}
