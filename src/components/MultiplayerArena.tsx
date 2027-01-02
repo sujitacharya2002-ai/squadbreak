@@ -2508,6 +2508,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               myPitchSlots={sm.myPitchSlots}
               myShield={sm.myShield ?? null}
               specialCard={effectiveSpecialCard ?? null}
+              league={sm.league}
+              squadPoints={myLiveScore.totalMatchPoints}
+              questObjective={questState?.myObjective ?? null}
+              hotPlayerRevealed={isHotRevealed}
               serverError={serverError}
               onViewSquad={() => setHiddenDraftKey(draftPhaseKey)}
               onPickCard={(draftId, slotIndex) => {

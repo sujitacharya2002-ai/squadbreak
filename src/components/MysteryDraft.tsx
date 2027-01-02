@@ -1,16 +1,22 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeftRight, Check, Eye, Hourglass, Shield, Sparkles, Timer, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Eye, Hourglass, Shield, Sparkles, Timer, Trash2, Undo2, X } from 'lucide-react';
 import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
+import { QUEST_EXACT_GOLD_TO_REVEAL, type QuestObjectiveSnapshot } from '../config/questObjectives';
 import { canEnterSquad, fitsOverseasLimit } from '../data/cricketMatch';
 import type { PlayerCard } from '../data/gddData';
-import { getSinglePlayerCardBasePoints, isSpecialPlayerTeammate } from '../data/playerMetadata';
+import {
+  getCardRarityKey,
+  getSinglePlayerCardBasePoints,
+  isSpecialPlayerTeammate,
+  type CardRarityKey,
+} from '../data/playerMetadata';
 import type { MysteryDraftSnapshot, MysteryShieldSnapshot, RoomSeatInfo } from '../types/multiplayer';
 import '../draft.css';
 import { useGameCanvasPortalTarget } from './GameViewport';
 import { useIsCricket, usePositionLabel } from './MatchSport';
-import { ClueFace, clueText } from './MysteryDeckPicker';
-import { PlayerTradingCard } from './PlayerTradingCard';
+import { clueText } from './MysteryDeckPicker';
+import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
 import { Button, Modal } from './ui';
 
 /** Seconds until the phase ends, counted here between two messages from the server. */
@@ -57,7 +63,7 @@ function useCardFit(count: number, extraHeight: number, gap: number) {
   return { ref, fit };
 }
 
-/** One page of cards, all visible at once. */
+/** One page of cards, all visible at once (used for resolving hand/swaps). */
 const CardBoard: React.FC<{
   count: number;
   extraHeight?: number;
@@ -101,6 +107,52 @@ function waitingText(draft: MysteryDraftSnapshot, seats: RoomSeatInfo[]): string
     .map((s) => seats.find((seat) => seat.seatIndex === s.seatIndex)?.displayName ?? 'a rival');
   if (names.length === 0) return 'Starting now';
   return names.length > 2 ? `Waiting for ${names.length} managers` : `Waiting for ${names.join(' and ')}`;
+}
+
+const RARITY_LETTER: Record<CardRarityKey, string> = {
+  LEGEND: 'L',
+  ELITE: 'E',
+  GOLD: 'G',
+  SILVER: 'S',
+  BRONZE: 'B',
+};
+
+const SLOT_LINE_ORDER: Record<string, number> = {
+  ATK: 0,
+  MID: 1,
+  DEF: 2,
+  GK: 3,
+};
+
+function getPoolColumns(count: number, isPortrait: boolean): number {
+  if (isPortrait) return count <= 4 ? 2 : 3;
+  if (count <= 3) return Math.max(1, count);
+  if (count === 4) return 2;
+  if (count <= 6) return 3;
+  if (count <= 8) return 4;
+  if (count === 9) return 3;
+  if (count <= 12) return 4;
+  if (count <= 15) return 5;
+  return 6;
+}
+
+function formatObjectiveShort(objective: QuestObjectiveSnapshot | null | undefined): {
+  header: string;
+  footer: string;
+  met: boolean;
+} {
+  if (!objective) return { header: '', footer: '', met: false };
+  const upperName = objective.name.toUpperCase();
+  if (objective.id === 'HIGH_RATE') {
+    const ratio = `${objective.primaryCurrent}/${objective.primaryTarget}`;
+    return { header: `${ratio} PTS`, footer: `${upperName} ${ratio}`, met: objective.primaryMet };
+  }
+  if (objective.id === 'HOT_POT') {
+    const ratio = `${objective.hotTeammatesCount}/${objective.hotTeammatesRequired}`;
+    return { header: `${ratio} TM`, footer: `${upperName} ${ratio}`, met: objective.teammatesMet };
+  }
+  const ratio = `${objective.primaryCurrent}/${objective.primaryTarget}`;
+  return { header: ratio, footer: `${upperName} ${ratio}`, met: objective.primaryMet };
 }
 
 interface MysteryDraftPanelProps {
@@ -248,6 +300,10 @@ interface MysteryDraftPageProps {
   myPitchSlots: Record<string, PlayerCard | null>;
   myShield: MysteryShieldSnapshot | null;
   specialCard: PlayerCard | null;
+  league?: string;
+  squadPoints?: number;
+  questObjective?: QuestObjectiveSnapshot | null;
+  hotPlayerRevealed?: boolean;
   /** What to look for, in a few words. */
   goal: string;
   image: string;
@@ -258,7 +314,7 @@ interface MysteryDraftPageProps {
   onDiscardCard: (draftId: string, athleteId: string) => void;
 }
 
-/** The draft page: look at the clues, pick 3 players, then add each one to the squad or discard them. */
+/** The draft page: left YOUR SQUAD overview, right MYSTERY DRAFT clue grid + YOUR PICKS strip. */
 export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
   draft,
   seats,
@@ -266,6 +322,10 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
   myPitchSlots,
   myShield,
   specialCard,
+  league,
+  squadPoints,
+  questObjective,
+  hotPlayerRevealed = Boolean(specialCard),
   goal,
   image,
   serverError,
@@ -285,7 +345,8 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
   useEffect(() => setSentSlot(null), [draft.board, serverError]);
 
   const me = draft.seatProgress.find((s) => s.seatIndex === mySeatIndex);
-  const picksLeft = draft.maxPicks - (me?.pickedCount ?? 0);
+  const pickedCount = me?.pickedCount ?? 0;
+  const picksLeft = draft.maxPicks - pickedCount;
   const isResolving = draft.phase === 'RESOLVING';
   const canPick = draft.phase === 'PICKING' && picksLeft > 0;
   const selected = isResolving ? draft.myHand.find((c) => c.athleteId === selectedId) ?? null : null;
@@ -312,191 +373,372 @@ export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
       ? 'Who leaves?'
       : 'Add or discard';
   const hint = draft.isPaused
-    ? 'The clock waits for an ability'
+    ? 'Clock paused for an ability'
     : draft.phase === 'PICKING' && picksLeft === 0
     ? waitingText(draft, seats)
     : selected
     ? 'The player who leaves is out for the game'
     : isResolving
     ? 'Discarded players are out for the game'
+    : draft.phase === 'CLUES'
+    ? 'Study the clues before picking opens'
     : goal;
 
+  const isPortrait =
+    typeof document !== 'undefined' && document.documentElement.dataset.screen === 'portrait';
+  const poolColumns = getPoolColumns(draft.board.length, isPortrait);
   const myPicks = draft.board.filter((s) => s.claimedBySeatIndex === mySeatIndex);
+  const objectiveText = formatObjectiveShort(questObjective);
+  const totalPoints =
+    squadPoints ??
+    Object.values(myPitchSlots).reduce(
+      (sum, card) => sum + (card ? points(card) : 0),
+      0
+    );
+
+  // Order squad rows ATK -> MID -> DEF -> GK like the formation list.
+  const squadRows = Object.entries(myPitchSlots).sort(([keyA], [keyB]) => {
+    const lineA = keyA.split('-')[0];
+    const lineB = keyB.split('-')[0];
+    const orderDiff = (SLOT_LINE_ORDER[lineA] ?? 9) - (SLOT_LINE_ORDER[lineB] ?? 9);
+    if (orderDiff !== 0) return orderDiff;
+    return keyA.localeCompare(keyB);
+  });
+
+  const hotCount =
+    questObjective?.hotTeammatesCount ??
+    Object.values(myPitchSlots).filter((c) => c && isSpecialPlayerTeammate(c, specialCard)).length;
+  const hotTarget = questObjective?.hotTeammatesRequired ?? 3;
+  const hotMet = questObjective?.teammatesMet ?? hotCount >= hotTarget;
+  const exactGoldCount = questObjective?.exactGoldCount ?? 0;
 
   const content = (
     <div className="drf" role="dialog" aria-modal="true" aria-labelledby="drf-title">
       <img src={image} alt="" className="drf-backdrop" />
-      <header className="drf-head">
-        <div className="drf-round">
-          <small>Draft</small>
-          <b>{draft.roundNumber}</b>
+
+      <header className="drf-topbar">
+        <div className="drf-topbar-left">
+          <span>QUEST</span>
+          {league && (
+            <>
+              <span className="drf-sep" aria-hidden="true">/</span>
+              <span>{league.toUpperCase()}</span>
+            </>
+          )}
         </div>
-        <div className="drf-title">
-          <h1 id="drf-title">{title}</h1>
-          <p className={serverError ? 'is-error' : ''} role={serverError ? 'alert' : undefined}>
-            {serverError ?? hint}
-          </p>
+        <div className="drf-topbar-center">
+          <span>DRAFT {draft.roundNumber}</span>
+          {seconds !== null && (
+            <span
+              className={`drf-topbar-clock ${seconds <= 5 && !draft.isPaused ? 'is-ending' : ''}`}
+              role="timer"
+              aria-label={`${seconds} seconds left`}
+            >
+              {draft.isPaused ? <Hourglass aria-hidden="true" /> : <Timer aria-hidden="true" />}
+              <b>{seconds}s</b>
+            </span>
+          )}
         </div>
-        {seconds !== null && (
-          <div
-            className={`drf-clock ${seconds <= 5 && !draft.isPaused ? 'is-ending' : ''}`}
-            role="timer"
-            aria-label={`${seconds} seconds left`}
-          >
-            {draft.isPaused ? <Hourglass aria-hidden="true" /> : <Timer aria-hidden="true" />}
-            <b>{seconds}</b>
-          </div>
-        )}
+        <div className="drf-topbar-right tabular-nums">
+          {totalPoints} POINTS
+        </div>
       </header>
 
       {!isResolving ? (
-        <CardBoard count={draft.board.length} label="Mystery cards">
-          {draft.board.map((slot) => {
-            const isMine = slot.claimedBySeatIndex === mySeatIndex;
-            const isTaken = slot.claimedBySeatIndex !== null;
-            const isOpen = canPick && !isTaken && sentSlot === null;
-            return (
-              <button
-                key={`${draft.draftId}-${slot.slotIndex}`}
-                type="button"
-                disabled={!isOpen}
-                onClick={() => {
-                  setSentSlot(slot.slotIndex);
-                  onPickCard(draft.draftId, slot.slotIndex);
-                }}
-                aria-label={`${slot.clue.clueLabel}: ${clueText(slot.clue, cricket)}${
-                  isMine ? ', yours' : isTaken ? `, taken by ${slot.claimedByName}` : ''
-                }`}
-                className={`sb-mystery-card drf-card ${canPick && !isTaken ? 'is-pickable' : ''} ${
-                  isMine ? 'is-mine' : isTaken ? 'is-taken' : ''
-                }`}
-              >
-                <ClueFace clue={slot.clue} />
-                {isTaken && <span className="drf-tag">{isMine ? 'Yours' : slot.claimedByName}</span>}
-              </button>
-            );
-          })}
-        </CardBoard>
-      ) : selected ? (
-        <CardBoard key="places" count={places.length + 1} extraHeight={34} label={`Who leaves for ${selected.name}?`}>
-          <div className="drf-cell is-new">
-            <PlayerTradingCard
-              card={selected}
-              isTeammate={isSpecialPlayerTeammate(selected, specialCard)}
-              pointsOverride={points(selected)}
-              disableInspect
-            />
-            <span className="drf-note">New player</span>
-          </div>
-          {places.map(([slotKey, current]) => {
-            const gain = points(selected) - (current ? points(current) : 0);
-            const losesShield = Boolean(myShield?.active && myShield.shieldedSlotKey === slotKey);
-            return (
-              <button
-                key={slotKey}
-                type="button"
-                className="drf-cell drf-place"
-                aria-label={`Replace ${current?.name ?? 'the empty place'}, ${gain} points`}
-                onClick={() => {
-                  onPlaceCard(draft.draftId, selected.athleteId, slotKey);
-                  setSelectedId(null);
-                }}
-              >
-                {current ? (
-                  <PlayerTradingCard
-                    card={current}
-                    isTeammate={isSpecialPlayerTeammate(current, specialCard)}
-                    pointsOverride={points(current)}
-                    disableInspect
-                  />
-                ) : (
-                  <span className="drf-empty">{positionLabel(selected.position)}</span>
-                )}
-                <span className={`drf-note ${gain > 0 ? 'is-up' : gain < 0 ? 'is-down' : ''}`}>
-                  {losesShield && <Shield aria-label="You lose your Shield" />}
-                  {gain > 0 ? `+${gain}` : gain} pts
+        <div className="drf-layout">
+          <aside className="drf-squad-panel" aria-label="Your squad">
+            <div className="drf-panel-head">
+              <h2>YOUR SQUAD</h2>
+              {objectiveText.header && (
+                <span className={`drf-head-meta tabular-nums ${objectiveText.met ? 'is-done' : ''}`}>
+                  {objectiveText.header}
                 </span>
-              </button>
-            );
-          })}
-        </CardBoard>
-      ) : (
-        <CardBoard key="hand" count={draft.myHand.length} extraHeight={52} label="Your new players">
-          {draft.myHand.map((card) => {
-            const fits = canEnterSquad(myPitchSlots, card);
-            return (
-              <div key={card.athleteId} className="drf-cell">
-                <PlayerTradingCard
-                  card={card}
-                  isTeammate={isSpecialPlayerTeammate(card, specialCard)}
-                  pointsOverride={points(card)}
-                />
-                <div className="drf-actions">
-                  <button
-                    type="button"
-                    className="drf-add"
-                    disabled={!fits || draft.isPaused}
-                    onClick={() => setSelectedId(card.athleteId)}
-                  >
-                    <ArrowLeftRight aria-hidden="true" />
-                    {fits ? 'Add' : 'No place'}
-                  </button>
-                  <button
-                    type="button"
-                    className="drf-discard"
-                    disabled={draft.isPaused}
-                    aria-label={`Discard ${card.name}`}
-                    onClick={() => onDiscardCard(draft.draftId, card.athleteId)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    <span>Discard</span>
+              )}
+            </div>
+
+            <ul className="drf-squad-list">
+              {squadRows.map(([slotKey, card]) => {
+                const fallbackPos = positionLabel(slotKey.split('-')[0] as PlayerCard['position']);
+                if (!card) {
+                  return (
+                    <li key={slotKey} className="drf-squad-row is-empty">
+                      <span className="drf-pos">{fallbackPos}</span>
+                      <span className="drf-name">Empty</span>
+                    </li>
+                  );
+                }
+                const isHot = hotPlayerRevealed && isSpecialPlayerTeammate(card, specialCard);
+                const isShielded = Boolean(myShield?.active && myShield.shieldedSlotKey === slotKey);
+                const rarity = getCardRarityKey(card);
+                const posText = cricket
+                  ? positionLabel(card.position)
+                  : (card.fc27Position || card.position).toUpperCase();
+                return (
+                  <li key={slotKey} className={`drf-squad-row ${isHot ? 'is-hot' : ''}`}>
+                    <span className="drf-pos">{posText}</span>
+                    <span className="drf-name">{splitCardDisplayName(card.name).mainLine}</span>
+                    <span className="drf-row-marks">
+                      {isShielded && <Shield className="drf-shield-mark" aria-label="Shielded" />}
+                      {isHot && <i className="drf-hot-mark" aria-label="Hot Teammate" />}
+                    </span>
+                    <span className="drf-rarity" data-tier={rarity} aria-label={rarity}>
+                      {RARITY_LETTER[rarity]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="drf-squad-foot">
+              <span className={`tabular-nums ${objectiveText.met ? 'is-done' : 'is-goal'}`}>
+                {objectiveText.footer || `${totalPoints} PTS`}
+                {objectiveText.met && <Check className="drf-inline-check" aria-hidden="true" />}
+              </span>
+              {hotPlayerRevealed ? (
+                <span className={`drf-foot-hot tabular-nums ${hotMet ? 'is-done' : ''}`}>
+                  HOT TEAMMATES {hotCount}/{hotTarget}
+                  {hotMet && <Check className="drf-inline-check" aria-hidden="true" />}
+                </span>
+              ) : (
+                <span
+                  className={`drf-foot-hot tabular-nums ${
+                    exactGoldCount >= QUEST_EXACT_GOLD_TO_REVEAL ? 'is-done' : ''
+                  }`}
+                >
+                  {Math.min(QUEST_EXACT_GOLD_TO_REVEAL, exactGoldCount)}/{QUEST_EXACT_GOLD_TO_REVEAL} GOLD+
+                </span>
+              )}
+            </div>
+          </aside>
+
+          <section className="drf-pool-panel" aria-labelledby="drf-title">
+            <div className="drf-panel-head">
+              <div className="drf-pool-title">
+                <h1 id="drf-title">MYSTERY DRAFT</h1>
+                <span className={`drf-pool-hint ${serverError ? 'is-error' : ''}`} role={serverError ? 'alert' : undefined}>
+                  {serverError ?? (draft.phase === 'CLUES' || draft.isPaused || picksLeft === 0 ? hint : '')}
+                </span>
+              </div>
+              <span className="drf-head-meta tabular-nums">
+                {pickedCount}/{draft.maxPicks} PICKS
+              </span>
+            </div>
+
+            <div className="drf-grid-wrap">
+              <div
+                role="group"
+                aria-label="Mystery cards"
+                className="drf-grid"
+                style={{ gridTemplateColumns: `repeat(${poolColumns}, minmax(0, 1fr))` }}
+              >
+                {draft.board.map((slot) => {
+                  const isMine = slot.claimedBySeatIndex === mySeatIndex;
+                  const isTaken = slot.claimedBySeatIndex !== null;
+                  const isOpen = canPick && !isTaken && sentSlot === null;
+                  const label = clueText(slot.clue, cricket, true);
+                  return (
+                    <button
+                      key={`${draft.draftId}-${slot.slotIndex}`}
+                      type="button"
+                      disabled={!isOpen}
+                      onClick={() => {
+                        setSentSlot(slot.slotIndex);
+                        onPickCard(draft.draftId, slot.slotIndex);
+                      }}
+                      aria-label={`${slot.clue.clueLabel}: ${clueText(slot.clue, cricket)}${
+                        isMine ? ', yours' : isTaken ? `, claimed by ${slot.claimedByName}` : ''
+                      }`}
+                      className={`drf-clue-card ${canPick && !isTaken ? 'is-pickable' : ''} ${
+                        isMine ? 'is-mine' : isTaken ? 'is-claimed' : ''
+                      }`}
+                    >
+                      {isMine ? (
+                        <>
+                          <Check className="drf-clue-symbol is-mine" aria-hidden="true" />
+                          <span className="drf-clue-label">YOURS</span>
+                        </>
+                      ) : isTaken ? (
+                        <>
+                          <X className="drf-clue-symbol" aria-hidden="true" />
+                          <span className="drf-clue-label">CLAIMED</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="drf-clue-q" aria-hidden="true">?</span>
+                          <span className="drf-clue-label">{label}</span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="drf-your-picks">
+              <div className="drf-your-picks-head">
+                <span className="drf-your-picks-label">YOUR PICKS</span>
+                <div className="drf-your-picks-meta">
+                  <ul className="drf-rivals" aria-label="Rival progress">
+                    {draft.seatProgress
+                      .filter((s) => s.seatIndex !== mySeatIndex)
+                      .map((s) => {
+                        const isDone = s.pickedCount >= s.maxPicks;
+                        const name = seats.find((seat) => seat.seatIndex === s.seatIndex)?.displayName;
+                        return (
+                          <li key={s.seatIndex} className={isDone ? 'is-done' : ''}>
+                            <span>{name}</span>
+                            {isDone ? <Check aria-label="done" /> : <b>{s.pickedCount}/{s.maxPicks}</b>}
+                          </li>
+                        );
+                      })}
+                  </ul>
+                  <button type="button" className="drf-foot-btn" onClick={onViewSquad}>
+                    <Eye aria-hidden="true" /> See squad
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </CardBoard>
-      )}
 
-      <footer className="drf-foot">
-        {isResolving ? (
-          selected ? (
-            <button type="button" className="drf-foot-btn" onClick={() => setSelectedId(null)}>
-              <Undo2 aria-hidden="true" /> Back
-            </button>
+              <ol className="drf-pick-slots" aria-label={`${pickedCount} of ${draft.maxPicks} picked`}>
+                {Array.from({ length: draft.maxPicks }, (_, i) => {
+                  const pickedCard = draft.myHand[i] ?? null;
+                  const fallbackSlot = myPicks[i] ?? null;
+                  const isFilled = Boolean(pickedCard || fallbackSlot);
+                  const posLabel = pickedCard
+                    ? cricket
+                      ? positionLabel(pickedCard.position)
+                      : (pickedCard.fc27Position || pickedCard.position).toUpperCase()
+                    : '';
+                  const slotText = pickedCard
+                    ? `${splitCardDisplayName(pickedCard.name).mainLine} · ${posLabel}`
+                    : fallbackSlot
+                    ? clueText(fallbackSlot.clue, cricket, true)
+                    : `Pick ${i + 1}`;
+                  return (
+                    <li key={i} className={`drf-pick-slot ${isFilled ? 'is-filled' : ''}`}>
+                      <span>{slotText}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="drf-resolve-head">
+            <h1 id="drf-title">{title}</h1>
+            <p className={serverError ? 'is-error' : ''} role={serverError ? 'alert' : undefined}>
+              {serverError ?? hint}
+            </p>
+          </div>
+          {selected ? (
+            <CardBoard key="places" count={places.length + 1} extraHeight={34} label={`Who leaves for ${selected.name}?`}>
+              <div className="drf-cell is-new">
+                <PlayerTradingCard
+                  card={selected}
+                  isTeammate={isSpecialPlayerTeammate(selected, specialCard)}
+                  pointsOverride={points(selected)}
+                  disableInspect
+                />
+                <span className="drf-note">New player</span>
+              </div>
+              {places.map(([slotKey, current]) => {
+                const gain = points(selected) - (current ? points(current) : 0);
+                const losesShield = Boolean(myShield?.active && myShield.shieldedSlotKey === slotKey);
+                return (
+                  <button
+                    key={slotKey}
+                    type="button"
+                    className="drf-cell drf-place"
+                    aria-label={`Replace ${current?.name ?? 'the empty place'}, ${gain} points`}
+                    onClick={() => {
+                      onPlaceCard(draft.draftId, selected.athleteId, slotKey);
+                      setSelectedId(null);
+                    }}
+                  >
+                    {current ? (
+                      <PlayerTradingCard
+                        card={current}
+                        isTeammate={isSpecialPlayerTeammate(current, specialCard)}
+                        pointsOverride={points(current)}
+                        disableInspect
+                      />
+                    ) : (
+                      <span className="drf-empty">{positionLabel(selected.position)}</span>
+                    )}
+                    <span className={`drf-note ${gain > 0 ? 'is-up' : gain < 0 ? 'is-down' : ''}`}>
+                      {losesShield && <Shield aria-label="You lose your Shield" />}
+                      {gain > 0 ? `+${gain}` : gain} pts
+                    </span>
+                  </button>
+                );
+              })}
+            </CardBoard>
           ) : (
-            <span />
-          )
-        ) : (
-          <ol className="drf-picks" aria-label={`${myPicks.length} of ${draft.maxPicks} picked`}>
-            {Array.from({ length: draft.maxPicks }, (_, i) => (
-              <li key={i} className={myPicks[i] ? 'is-full' : ''}>
-                {myPicks[i] ? clueText(myPicks[i].clue, cricket, true) : i + 1}
-              </li>
-            ))}
-          </ol>
-        )}
-        <ul className="drf-rivals">
-          {draft.seatProgress
-            .filter((s) => s.seatIndex !== mySeatIndex)
-            .map((s) => {
-              const isDone = isResolving ? s.handRemaining === 0 : s.pickedCount >= s.maxPicks;
-              return (
-                <li key={s.seatIndex} className={isDone ? 'is-done' : ''}>
-                  <span>{seats.find((seat) => seat.seatIndex === s.seatIndex)?.displayName}</span>
-                  {isDone ? (
-                    <Check aria-label="done" />
-                  ) : (
-                    <b>{isResolving ? s.handRemaining : `${s.pickedCount}/${s.maxPicks}`}</b>
-                  )}
-                </li>
-              );
-            })}
-        </ul>
-        <button type="button" className="drf-foot-btn" onClick={onViewSquad}>
-          <Eye aria-hidden="true" /> See squad
-        </button>
-      </footer>
+            <CardBoard key="hand" count={draft.myHand.length} extraHeight={52} label="Your new players">
+              {draft.myHand.map((card) => {
+                const fits = canEnterSquad(myPitchSlots, card);
+                return (
+                  <div key={card.athleteId} className="drf-cell">
+                    <PlayerTradingCard
+                      card={card}
+                      isTeammate={isSpecialPlayerTeammate(card, specialCard)}
+                      pointsOverride={points(card)}
+                    />
+                    <div className="drf-actions">
+                      <button
+                        type="button"
+                        className="drf-add"
+                        disabled={!fits || draft.isPaused}
+                        onClick={() => setSelectedId(card.athleteId)}
+                      >
+                        <ArrowLeftRight aria-hidden="true" />
+                        {fits ? 'Add' : 'No place'}
+                      </button>
+                      <button
+                        type="button"
+                        className="drf-discard"
+                        disabled={draft.isPaused}
+                        aria-label={`Discard ${card.name}`}
+                        onClick={() => onDiscardCard(draft.draftId, card.athleteId)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        <span>Discard</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardBoard>
+          )}
+
+          <footer className="drf-foot">
+            {selected ? (
+              <button type="button" className="drf-foot-btn" onClick={() => setSelectedId(null)}>
+                <Undo2 aria-hidden="true" /> Back
+              </button>
+            ) : (
+              <span />
+            )}
+            <ul className="drf-rivals">
+              {draft.seatProgress
+                .filter((s) => s.seatIndex !== mySeatIndex)
+                .map((s) => {
+                  const isDone = s.handRemaining === 0;
+                  return (
+                    <li key={s.seatIndex} className={isDone ? 'is-done' : ''}>
+                      <span>{seats.find((seat) => seat.seatIndex === s.seatIndex)?.displayName}</span>
+                      {isDone ? <Check aria-label="done" /> : <b>{s.handRemaining}</b>}
+                    </li>
+                  );
+                })}
+            </ul>
+            <button type="button" className="drf-foot-btn" onClick={onViewSquad}>
+              <Eye aria-hidden="true" /> See squad
+            </button>
+          </footer>
+        </>
+      )}
     </div>
   );
   return portalTarget ? createPortal(content, portalTarget) : content;
