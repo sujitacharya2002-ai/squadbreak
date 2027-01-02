@@ -74,7 +74,7 @@ export const QUEST_OBJECTIVES: readonly QuestObjectiveDef[] = [
   {
     id: 'HOT_POT',
     name: 'HotPot',
-    tagline: 'Pure club chemistry.',
+    tagline: 'Pure Hot Teammates.',
     requirement: 'At least 4 Hot Teammates (no tier or score requirement).',
     shortRequirement: '4+ Hot Teammates',
     hotTeammatesRequired: QUEST_HOT_POT_TARGET,

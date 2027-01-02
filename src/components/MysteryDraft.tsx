@@ -149,20 +149,28 @@ export const MysteryDraftPanel: React.FC<MysteryDraftPanelProps> = ({
   }
 
   const clock = seconds === null ? '' : ` · ${seconds}s`;
+  if (draft.phase === 'RESOLVING') {
+    const myTurn = draft.myHand.length > 0;
+    return (
+      <div className="drf-panel">
+        <strong>Draft {draft.roundNumber}{clock}</strong>
+        <p>
+          {myTurn
+            ? `Click a drafted card below to swap on your pitch (${draft.myHand.length} left).`
+            : `${waitingText(draft, seats)} · Use your abilities now`}
+        </p>
+      </div>
+    );
+  }
   if (draft.phase !== 'READY') {
-    const myTurn =
-      draft.phase === 'RESOLVING' ? draft.myHand.length > 0 : (me?.pickedCount ?? 0) < draft.maxPicks;
+    const myTurn = (me?.pickedCount ?? 0) < draft.maxPicks;
     return (
       <div className="drf-panel">
         <strong>Draft {draft.roundNumber}</strong>
         <p>{myTurn ? 'The draft is open' : `${waitingText(draft, seats)}${clock}`}</p>
-        {draft.phase === 'RESOLVING' && !myTurn ? (
-          <p>You can use your abilities now</p>
-        ) : (
-          <button type="button" className={`drf-main-btn ${myTurn ? 'is-live' : ''}`} onClick={onOpenDraft}>
-            Back to draft{clock}
-          </button>
-        )}
+        <button type="button" className={`drf-main-btn ${myTurn ? 'is-live' : ''}`} onClick={onOpenDraft}>
+          Back to draft{clock}
+        </button>
       </div>
     );
   }
