@@ -3057,6 +3057,7 @@ export class MultiplayerRoomManager {
     match.mysteryTurnOffer = null;
     match.phase = 'DRAW';
     match.turnNumber = nextRound;
+    match.questRoundNumber = nextRound;
     match.mysteryDraft = {
       draftId: crypto.randomUUID(),
       roundNumber: nextRound,

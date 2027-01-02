@@ -14,7 +14,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
+import { DRAFT_TIMES } from '../config/draftConfig';
 import { QUEST_EXACT_GOLD_TO_REVEAL, type QuestObjectiveSnapshot } from '../config/questObjectives';
 import { canEnterSquad, fitsOverseasLimit } from '../data/cricketMatch';
 import type { PlayerCard, Position } from '../data/gddData';
@@ -41,13 +41,14 @@ import { useGameCanvasPortalTarget } from './GameViewport';
 import { useIsCricket, usePositionLabel } from './MatchSport';
 import { clueText } from './MysteryDeckPicker';
 import { PlayerTradingCard, splitCardDisplayName } from './PlayerTradingCard';
-import { Button, Modal } from './ui';
 
 /** Seconds until the phase ends, counted here between two messages from the server. */
-function useClockLeft({ msLeft, isPaused }: MysteryDraftSnapshot): {
+function useClockLeft(draft: MysteryDraftSnapshot | null): {
   seconds: number | null;
   ms: number | null;
 } {
+  const msLeft = draft?.msLeft ?? null;
+  const isPaused = Boolean(draft?.isPaused);
   const [ms, setMs] = useState<number | null>(msLeft);
   useEffect(() => {
     if (msLeft === null) {
@@ -64,7 +65,7 @@ function useClockLeft({ msLeft, isPaused }: MysteryDraftSnapshot): {
   return { seconds: ms === null ? null : Math.ceil(ms / 1000), ms };
 }
 
-function useSecondsLeft(draft: MysteryDraftSnapshot): number | null {
+export function useSecondsLeft(draft: MysteryDraftSnapshot | null): number | null {
   return useClockLeft(draft).seconds;
 }
 
@@ -250,146 +251,6 @@ function renderClueKindIcon(kind: MysteryClueKind, className: string) {
   if (kind === 'TIER') return <Sparkles className={className} aria-hidden="true" />;
   return <User className={className} aria-hidden="true" />;
 }
-
-interface MysteryDraftPanelProps {
-  draft: MysteryDraftSnapshot;
-  seats: RoomSeatInfo[];
-  mySeatIndex: number;
-  busy: boolean;
-  canOpenHotPlayerPick: boolean;
-  onOpenHotPlayerPick: () => void;
-  hotPlayerPickReady: boolean;
-  onReopenHotPlayerPicker: () => void;
-  onOpenDraft: () => void;
-  onReady: () => void;
-}
-
-/** The draft in the side panel: get ready for the next one, or go back to the draft page. */
-export const MysteryDraftPanel: React.FC<MysteryDraftPanelProps> = ({
-  draft,
-  seats,
-  mySeatIndex,
-  busy,
-  canOpenHotPlayerPick,
-  onOpenHotPlayerPick,
-  hotPlayerPickReady,
-  onReopenHotPlayerPicker,
-  onOpenDraft,
-  onReady,
-}) => {
-  const seconds = useSecondsLeft(draft);
-  const me = draft.seatProgress.find((s) => s.seatIndex === mySeatIndex);
-
-  if (hotPlayerPickReady || canOpenHotPlayerPick) {
-    return (
-      <div className="drf-panel">
-        <Sparkles className="drf-panel-icon" aria-hidden="true" />
-        <p>You found 5 Gold players</p>
-        <button
-          type="button"
-          className="drf-main-btn is-live"
-          onClick={hotPlayerPickReady ? onReopenHotPlayerPicker : onOpenHotPlayerPick}
-        >
-          Pick the Hot Player
-        </button>
-      </div>
-    );
-  }
-
-  const clock = seconds === null ? '' : ` · ${seconds}s`;
-  if (draft.phase === 'RESOLVING') {
-    const myTurn = draft.myHand.length > 0;
-    return (
-      <div className="drf-panel">
-        <strong>Draft {draft.roundNumber}{clock}</strong>
-        <p>
-          {myTurn
-            ? `Click a drafted card below to swap on your pitch (${draft.myHand.length} left).`
-            : `${waitingText(draft, seats)} · Use your abilities now`}
-        </p>
-      </div>
-    );
-  }
-  if (draft.phase !== 'READY') {
-    const myTurn = (me?.pickedCount ?? 0) < draft.maxPicks;
-    return (
-      <div className="drf-panel">
-        <strong>Draft {draft.roundNumber}</strong>
-        <p>{myTurn ? 'The draft is open' : `${waitingText(draft, seats)}${clock}`}</p>
-        <button type="button" className={`drf-main-btn ${myTurn ? 'is-live' : ''}`} onClick={onOpenDraft}>
-          Back to draft{clock}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="drf-panel">
-      <strong>Draft {draft.roundNumber + 1}</strong>
-      <p>
-        {me?.isReady
-          ? `${waitingText(draft, seats)}${clock}`
-          : seconds !== null
-          ? `Rivals are ready. Starts in ${seconds}s`
-          : draft.roundNumber === 0
-          ? 'Check your squad, then press Ready to start'
-          : 'Use your abilities and power cards first'}
-      </p>
-      <button
-        type="button"
-        className={`drf-main-btn ${me?.isReady ? '' : 'is-live'}`}
-        disabled={busy || me?.isReady}
-        onClick={onReady}
-      >
-        {me?.isReady ? (
-          <>
-            <Check aria-hidden="true" /> Ready
-          </>
-        ) : (
-          'Ready to draft'
-        )}
-      </button>
-    </div>
-  );
-};
-
-/** Asked once, before the first draft. Later rounds use the button in the side panel. */
-export const DraftReadyPrompt: React.FC<{ onReady: () => void; onViewSquad: () => void }> = ({
-  onReady,
-  onViewSquad,
-}) => (
-  <Modal
-    ariaLabel="Ready to draft?"
-    size="sm"
-    zLayer="overlay"
-    title="Ready to draft?"
-    closeOnBackdrop={false}
-    onClose={onViewSquad}
-    panelClassName="drf-ask"
-    footer={
-      <div className="flex justify-end gap-3">
-        <Button variant="secondary" size="md" leftIcon={<Eye />} onClick={onViewSquad}>
-          See squad
-        </Button>
-        <Button variant="gold" size="md" onClick={onReady}>
-          Ready
-        </Button>
-      </div>
-    }
-  >
-    <ol className="drf-steps">
-      <li>
-        <b>{DRAFT_TIMES.clues}s</b> Look at the clues
-      </li>
-      <li>
-        <b>{DRAFT_TIMES.pick}s</b> Pick {DRAFT_PICKS_PER_PLAYER} players before your rivals do
-      </li>
-      <li>
-        <b>{DRAFT_TIMES.resolve}s</b> Add them to your squad or discard them
-      </li>
-    </ol>
-  </Modal>
-);
 
 interface MysteryDraftPageProps {
   draft: MysteryDraftSnapshot;
