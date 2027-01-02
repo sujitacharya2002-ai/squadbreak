@@ -49,7 +49,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
 }
 
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Look at the clues for ${DRAFT_TIMES.clues} seconds, then pick ${DRAFT_PICKS_PER_PLAYER} players in ${DRAFT_TIMES.pick} seconds. Add each to your ${squadWord} or discard them for the game.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Each common pool has 3 cards per manager. Race to claim up to 3 clued cards, place or discard them, then press Ready for the next pool.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',

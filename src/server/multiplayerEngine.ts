@@ -60,6 +60,7 @@ import {
   type MatchPowerState,
   type MatchUnavailablePool,
 } from '../engine/powerCardEngine.ts';
+import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig.ts';
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
@@ -644,9 +645,11 @@ interface InternalMysteryDraft {
   /** Private revealed cards drafted by each manager waiting to be placed or permanently discarded. */
   handsBySeat: Record<number, PlayerCard[]>;
   pickedCountBySeat: Record<number, number>;
+  /** Connected human seats that pressed Ready during READY phase. */
   readySeats: number[];
-  /** Epoch ms when this phase ends by itself. Null without a clock, and while it is paused. */
+  /** Epoch ms when the active phase ends automatically, or null when waiting without a clock. */
   phaseEndsAt: number | null;
+  /** Remaining ms saved while paused for an ability, Hot Player pick, or zero connected humans. */
   pausedMsLeft: number | null;
 }
 
@@ -683,6 +686,8 @@ interface InternalSoccerMatch {
   retiredDraftAthleteIds?: string[];
   retiredDraftAthleteNames?: string[];
   retiredDraftLastCard?: PlayerCard | null;
+  /** Consecutive revealed-Hot-Player common pools dealt without an eligible Hot teammate (0..2). */
+  poolsSinceHotTeammate?: number;
   mysteryHotPlayerOffer?: InternalMysteryHotPlayerOffer | null;
   mysteryHotPlayerChosenBySeat?: number | null;
   mysteryNoQualifiedWinner?: boolean;
@@ -942,11 +947,26 @@ export class MultiplayerRoomManager {
             if (!Array.isArray(room.match.retiredDraftAthleteNames)) {
               room.match.retiredDraftAthleteNames = [];
             }
+            if (typeof room.match.poolsSinceHotTeammate !== 'number') {
+              room.match.poolsSinceHotTeammate = 0;
+            }
             room.match.mysteryTurnOffer = null;
-            // Saved before the draft had its clocks
-            if (room.match.mysteryDraft && !Array.isArray(room.match.mysteryDraft.readySeats)) room.match.mysteryDraft = null;
-            if (!room.match.mysteryDraft && !room.match.mysteryHotPlayerOffer) {
-              this.openDraftLobby(room.match);
+            if (room.match.mysteryDraft) {
+              if (!Array.isArray(room.match.mysteryDraft.readySeats)) {
+                room.match.mysteryDraft.readySeats = [];
+              }
+              if (
+                room.match.mysteryDraft.phase !== 'READY' &&
+                room.match.mysteryDraft.phase !== 'CLUES' &&
+                room.match.mysteryDraft.phase !== 'PICKING' &&
+                room.match.mysteryDraft.phase !== 'RESOLVING'
+              ) {
+                room.match.mysteryDraft.phase = 'READY';
+                room.match.mysteryDraft.phaseEndsAt = null;
+                room.match.mysteryDraft.pausedMsLeft = null;
+              }
+            } else if (!room.match.mysteryHotPlayerOffer) {
+              this.initMysteryDraftReady(room, room.match, 0);
             }
           } else if (loadedModeId !== 'mode-mystery') {
             room.match.hotRush = undefined;
@@ -1503,6 +1523,13 @@ export class MultiplayerRoomManager {
     const { match } = room;
     const isAuction = match?.kind === 'soccer' && Boolean(match.auctionData);
     if (room.status === 'PLAYING' && (match?.kind === 'nba10' || match?.kind === 'nfl11' || isAuction || this.isQuestMatch(match))) {
+      if (this.isQuestMatch(match) && match?.kind === 'soccer') {
+        const draft = match.mysteryDraft;
+        if (draft?.phase === 'READY' && !match.mysteryHotPlayerOffer) {
+          this.maybeStartDraftFromReady(room, match);
+        }
+        this.scheduleDraftTimers(room);
+      }
       this.scheduleTurnTimerIfNeeded(room);
     }
     this.scheduleDraftTimers(room);
@@ -2450,9 +2477,10 @@ export class MultiplayerRoomManager {
             (s) => countExactGoldCards(room.match!.kind === 'soccer' ? room.match!.seatMatches[s.seatIndex].pitchSlots : {}) >= QUEST_EXACT_GOLD_TO_REVEAL
           );
           if (firstStarter) {
+            this.initMysteryDraftReady(room, room.match, 0);
             this.offerMysteryHotPlayerPick(room, room.match, firstStarter.seatIndex, firstStarter.displayName, false);
           } else {
-            this.openDraftLobby(room.match);
+            this.initMysteryDraftReady(room, room.match, 0);
           }
         }
       }
@@ -2848,64 +2876,74 @@ export class MultiplayerRoomManager {
     };
   }
 
-  /** Before the first draft: everybody looks at their squad until they are ready. */
-  private openDraftLobby(match: InternalSoccerMatch) {
+  private isDraftPaused(room: InternalRoom, match: InternalSoccerMatch): boolean {
+    if (match.mysteryHotPlayerOffer || match.powerFlip?.activeEvent || match.snatch?.pending) {
+      return true;
+    }
+    const hasConnectedHuman = room.seats.some((s) => !s.isBot && s.connected);
+    return !hasConnectedHuman;
+  }
+
+  private isDraftSeatReady(seat: InternalSeat, draft: InternalMysteryDraft): boolean {
+    if (seat.isBot || !seat.connected) return true;
+    return draft.readySeats.includes(seat.seatIndex);
+  }
+
+  private pauseDraftClock(draft: InternalMysteryDraft) {
+    if (draft.phaseEndsAt !== null) {
+      draft.pausedMsLeft = Math.max(0, draft.phaseEndsAt - Date.now());
+      draft.phaseEndsAt = null;
+    }
+  }
+
+  private resumeDraftClock(draft: InternalMysteryDraft) {
+    if (draft.phaseEndsAt === null && draft.pausedMsLeft !== null) {
+      draft.phaseEndsAt = Date.now() + draft.pausedMsLeft;
+      draft.pausedMsLeft = null;
+    }
+  }
+
+  private initMysteryDraftReady(
+    room: InternalRoom,
+    match: InternalSoccerMatch,
+    roundNumber: number
+  ) {
+    this.clearDraftTimers(room);
+    const handsBySeat: Record<number, PlayerCard[]> = {};
+    const pickedCountBySeat: Record<number, number> = {};
+    for (const s of room.seats) {
+      handsBySeat[s.seatIndex] = [];
+      pickedCountBySeat[s.seatIndex] = 0;
+    }
     match.mysteryTurnOffer = null;
     match.phase = 'DRAW';
     match.mysteryDraft = {
-      draftId: crypto.randomUUID(),
-      roundNumber: 0,
+      draftId: roundNumber === 0 ? crypto.randomUUID() : (match.mysteryDraft?.draftId ?? crypto.randomUUID()),
+      roundNumber,
       phase: 'READY',
       maxPicks: DRAFT_PICKS_PER_PLAYER,
       board: [],
-      handsBySeat: {},
-      pickedCountBySeat: {},
+      handsBySeat,
+      pickedCountBySeat,
       readySeats: [],
       phaseEndsAt: null,
       pausedMsLeft: null,
     };
   }
 
-  /** A draft waits for an ability, for the Hot Player pick, and for somebody to come back when nobody is there. */
-  private isDraftPaused(room: InternalRoom, match: InternalSoccerMatch): boolean {
-    return (
-      Boolean(match.mysteryHotPlayerOffer || match.powerFlip?.activeEvent || match.snatch?.pending) ||
-      !room.seats.some((s) => !s.isBot && s.connected)
-    );
-  }
-
-  private isReadyForDraft(draft: InternalMysteryDraft, seat: InternalSeat): boolean {
-    return seat.isBot || !seat.connected || draft.readySeats.includes(seat.seatIndex);
-  }
-
-  private setDraftPhase(draft: InternalMysteryDraft, phase: MysteryDraftPhase, seconds: number | null) {
-    draft.phase = phase;
-    draft.phaseEndsAt = seconds === null ? null : Date.now() + seconds * 1000;
-    draft.pausedMsLeft = null;
-  }
-
-  /** Players in somebody's draft hand. Nothing else may use them. */
-  private getDraftTakenCards(match: InternalSoccerMatch): PlayerCard[] {
-    return Object.values(match.mysteryDraft?.handsBySeat ?? {}).flat();
-  }
-
-  /** The clock of a draft phase ran out. */
-  private endDraftPhase(room: InternalRoom, match: InternalSoccerMatch) {
+  private maybeStartDraftFromReady(room: InternalRoom, match: InternalSoccerMatch): boolean {
     const draft = match.mysteryDraft;
-    if (!draft) return;
-    if (draft.phase === 'READY') {
-      this.startMysteryDraftRound(room, match);
-    } else if (draft.phase === 'CLUES') {
-      this.setDraftPhase(draft, 'PICKING', DRAFT_TIMES.pick);
-    } else if (draft.phase === 'PICKING') {
-      this.maybeCompleteDraftPicking(room, match, true);
-    } else {
-      // Cards nobody placed in time are out for the game
-      for (const hand of Object.values(draft.handsBySeat)) {
-        for (const card of hand.splice(0)) this.retireDraftCard(match, card);
-      }
-      this.maybeCompleteDraftResolving(room, match);
+    if (!draft || draft.phase !== 'READY') return false;
+    if (match.mysteryHotPlayerOffer || match.powerFlip?.activeEvent || match.snatch?.pending) {
+      return false;
     }
+    const connectedHumans = room.seats.filter((s) => !s.isBot && s.connected);
+    if (connectedHumans.length === 0) return false;
+    const allReady = room.seats.every((s) => this.isDraftSeatReady(s, draft));
+    if (allReady) {
+      return this.startMysteryDraftRound(room, match);
+    }
+    return false;
   }
 
   private startMysteryDraftRound(room: InternalRoom, match: InternalSoccerMatch): boolean {
@@ -2934,6 +2972,7 @@ export class MultiplayerRoomManager {
       }
     }
 
+    // All eligible players in the database (across all decks) may enter the common mystery pool.
     const available: PlayerCard[] = [];
     const seenIds = new Set<string>();
     const seenNames = new Set<string>();
@@ -2941,7 +2980,6 @@ export class MultiplayerRoomManager {
       for (const c of match.decks[pos]) {
         const norm = c.name.trim().toLowerCase();
         if (
-          isLegendCard(c) ||
           blockedIds.has(c.athleteId) ||
           blockedNames.has(norm) ||
           seenIds.has(c.athleteId) ||
@@ -2962,23 +3000,39 @@ export class MultiplayerRoomManager {
       return false;
     }
 
-    // Shuffle fairly and deal a board with more cards than picks (4 extra, minimum 12)
+    // Shuffle uniformly and generate ONE common pool of exactly 3 × participants cards.
     for (let i = available.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [available[i], available[j]] = [available[j], available[i]];
     }
-    const desiredCount = Math.max(room.seats.length * DRAFT_PICKS_PER_PLAYER + 4, 12);
-    // A squad has one goalkeeper, so a board holds two at most while other players are left
-    const extraKeepers = new Set(available.filter((c) => c.position === 'GK').slice(2));
-    const chosen = [...available.filter((c) => !extraKeepers.has(c)), ...extraKeepers].slice(0, desiredCount);
+    const poolSize = room.seats.length * DRAFT_PICKS_PER_PLAYER;
+    const chosen = available.slice(0, Math.min(poolSize, available.length));
 
-    // Remove dealt board cards from decks so they cannot be duplicated during the draft
+    // Guarantee at least 1 eligible Hot teammate appears within any 3 consecutive common pools
+    // once the Hot Player is revealed, with NO maximum cap on Hot teammates in any pool.
+    if (match.specialCard) {
+      const isHotMate = (c: PlayerCard) =>
+        !isLegendCard(c) && isSpecialPlayerTeammate(c, match.specialCard);
+      let hasHotMate = chosen.some(isHotMate);
+      if (!hasHotMate && (match.poolsSinceHotTeammate ?? 0) >= 2) {
+        const eligibleHotMates = available.slice(chosen.length).filter(isHotMate);
+        if (eligibleHotMates.length > 0 && chosen.length > 0) {
+          const guaranteedCard = eligibleHotMates[crypto.randomInt(eligibleHotMates.length)];
+          const replaceIdx = crypto.randomInt(chosen.length);
+          chosen[replaceIdx] = guaranteedCard;
+          hasHotMate = true;
+        }
+      }
+      match.poolsSinceHotTeammate = hasHotMate ? 0 : (match.poolsSinceHotTeammate ?? 0) + 1;
+    }
+
+    // Remove dealt board cards from decks so they cannot be duplicated during the draft.
     const chosenIds = new Set(chosen.map((c) => c.athleteId));
     for (const pos of POSITIONS) {
       match.decks[pos] = match.decks[pos].filter((c) => !chosenIds.has(c.athleteId));
     }
 
-    // Assign balanced single clues across the board (rotating kinds so every board feels varied)
+    // Assign balanced single clues across the board (identities stay strictly hidden until claimed).
     const board: InternalMysteryDraftSlot[] = chosen.map((card, idx) => {
       const kinds = this.getAvailableMysteryClueKinds(card, true);
       const preferredOrder: MysteryClueKind[] = ['CLUB', 'TIER', 'POSITION', 'NATION', 'CONTINENT'];
@@ -3019,34 +3073,58 @@ export class MultiplayerRoomManager {
       pausedMsLeft: null,
     };
     match.logs.unshift(
-      `Draft ${nextRound} started. Read the clues, then pick ${DRAFT_PICKS_PER_PLAYER} players.`
+      `Mystery Draft #${nextRound}: ${chosen.length} clued cards! Look at the clues — pick up to ${DRAFT_PICKS_PER_PLAYER}.`
     );
     match.logs = match.logs.slice(0, 14);
     return true;
   }
 
-  private maybeCompleteDraftPicking(room: InternalRoom, match: InternalSoccerMatch, isTimeUp = false) {
+  private enterDraftPicking(room: InternalRoom, match: InternalSoccerMatch) {
+    const draft = match.mysteryDraft;
+    if (!draft || draft.phase !== 'CLUES') return;
+    draft.phase = 'PICKING';
+    draft.phaseEndsAt = Date.now() + DRAFT_TIMES.pick * 1000;
+    draft.pausedMsLeft = null;
+    match.logs.unshift(
+      `Draft #${draft.roundNumber} is LIVE! Race to claim up to ${draft.maxPicks} cards.`
+    );
+    match.logs = match.logs.slice(0, 14);
+    this.scheduleDraftTimers(room);
+  }
+
+  private enterDraftResolving(room: InternalRoom, match: InternalSoccerMatch) {
     const draft = match.mysteryDraft;
     if (!draft || draft.phase !== 'PICKING') return;
+    // Return unclaimed cards back to decks so future common pools can draw them.
     const unclaimed = draft.board.filter((s) => s.claimedBySeatIndex === null);
-    const allDone = room.seats.every(
-      (s) => (draft.pickedCountBySeat[s.seatIndex] ?? 0) >= draft.maxPicks
-    );
-    if (!isTimeUp && !allDone && unclaimed.length > 0) return;
-
-    // Return unclaimed cards back to decks so future Draft rounds can use them
     for (const slot of unclaimed) {
       const deck = match.decks[slot.card.position];
       if (!deck.some((c) => c.athleteId === slot.card.athleteId)) {
         deck.push(slot.card);
       }
     }
-    this.setDraftPhase(draft, 'RESOLVING', DRAFT_TIMES.resolve);
+    draft.phase = 'RESOLVING';
+    draft.phaseEndsAt = Date.now() + DRAFT_TIMES.resolve * 1000;
+    draft.pausedMsLeft = null;
     match.logs.unshift(
-      `Draft ${draft.roundNumber} is over. Add your players to your squad or discard them.`
+      `Draft #${draft.roundNumber} locked! Add your claimed cards to your XI or discard them.`
     );
     match.logs = match.logs.slice(0, 14);
     this.maybeCompleteDraftResolving(room, match);
+    if (match.mysteryDraft?.phase === 'RESOLVING') {
+      this.scheduleDraftTimers(room);
+    }
+  }
+
+  private maybeCompleteDraftPicking(room: InternalRoom, match: InternalSoccerMatch) {
+    const draft = match.mysteryDraft;
+    if (!draft || draft.phase !== 'PICKING') return;
+    const unclaimed = draft.board.filter((s) => s.claimedBySeatIndex === null);
+    const allDone = room.seats.every(
+      (s) => (draft.pickedCountBySeat[s.seatIndex] ?? 0) >= draft.maxPicks
+    );
+    if (!allDone && unclaimed.length > 0) return;
+    this.enterDraftResolving(room, match);
   }
 
   private maybeCompleteDraftResolving(room: InternalRoom, match: InternalSoccerMatch) {
@@ -3055,10 +3133,13 @@ export class MultiplayerRoomManager {
     const anyLeft = room.seats.some((s) => (draft.handsBySeat[s.seatIndex]?.length ?? 0) > 0);
     if (anyLeft) return;
 
-    // Time to play, until everybody is ready for the next draft
+    draft.phase = 'READY';
     draft.readySeats = [];
-    this.setDraftPhase(draft, 'READY', null);
-    match.logs.unshift(`Draft ${draft.roundNumber} is done. Play your cards, then get ready for the next one.`);
+    draft.phaseEndsAt = null;
+    draft.pausedMsLeft = null;
+    match.logs.unshift(
+      `Draft #${draft.roundNumber} complete! Manage your squad, use abilities, then press Ready.`
+    );
     match.logs = match.logs.slice(0, 14);
   }
 
@@ -3222,7 +3303,8 @@ export class MultiplayerRoomManager {
   private handleMysteryDraftReady(
     room: InternalRoom,
     match: InternalSoccerMatch,
-    seatIndex: number
+    seatIndex: number,
+    actorName: string
   ): string | null {
     if (room.status !== 'PLAYING') return 'Match is not active.';
     if (resolveSoccerModeId(match.ruleIds[0]) !== 'mode-mystery') {
@@ -3232,10 +3314,21 @@ export class MultiplayerRoomManager {
     if (match.powerFlip?.activeEvent) return 'Finish the active Power Flip event first.';
     if (match.snatch?.pending) return SNATCH_BUSY_MESSAGE;
     const draft = match.mysteryDraft;
-    if (!draft || draft.phase !== 'READY') return 'Finish this draft round first.';
-    if (!draft.readySeats.includes(seatIndex)) draft.readySeats.push(seatIndex);
-    if (room.seats.every((s) => this.isReadyForDraft(draft, s))) this.startMysteryDraftRound(room, match);
-    else draft.phaseEndsAt ??= Date.now() + DRAFT_TIMES.othersReady * 1000;
+    if (!draft || draft.phase !== 'READY') {
+      return 'Finish the current Mystery Draft round first.';
+    }
+    if (!draft.readySeats.includes(seatIndex)) {
+      draft.readySeats.push(seatIndex);
+      match.logs.unshift(`${actorName} is ready for the next Mystery Draft.`);
+      match.logs = match.logs.slice(0, 14);
+    }
+    if (this.maybeStartDraftFromReady(room, match)) {
+      return null;
+    }
+    if (draft.phaseEndsAt === null && draft.pausedMsLeft === null) {
+      draft.phaseEndsAt = Date.now() + DRAFT_TIMES.othersReady * 1000;
+    }
+    this.scheduleDraftTimers(room);
     return null;
   }
 
@@ -3351,9 +3444,29 @@ export class MultiplayerRoomManager {
     if (!this.isQuestMatch(match)) return;
     const draft = match.mysteryDraft;
     if (!draft) return;
+
     if (this.isDraftPaused(room, match)) {
-      if (draft.phaseEndsAt !== null) draft.pausedMsLeft = Math.max(0, draft.phaseEndsAt - Date.now());
-      draft.phaseEndsAt = null;
+      this.pauseDraftClock(draft);
+      return;
+    }
+    this.resumeDraftClock(draft);
+
+    if (draft.phase === 'READY') {
+      if (draft.phaseEndsAt === null) return;
+      const waitMs = Math.max(0, draft.phaseEndsAt - Date.now());
+      room.draftRoundTimer = setTimeout(() => {
+        room.draftRoundTimer = null;
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        const cur = match.mysteryDraft;
+        if (!cur || cur.phase !== 'READY') return;
+        if (this.isDraftPaused(room, match)) {
+          this.pauseDraftClock(cur);
+          return;
+        }
+        this.startMysteryDraftRound(room, match);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+      }, waitMs);
       return;
     }
     if (draft.pausedMsLeft !== null) {
@@ -3362,25 +3475,66 @@ export class MultiplayerRoomManager {
       draft.pausedMsLeft = null;
     }
 
-    // The last one everybody waited for has left
-    const isEverybodyReady =
-      draft.phase === 'READY' &&
-      draft.readySeats.length > 0 &&
-      room.seats.every((s) => this.isReadyForDraft(draft, s));
-    if (draft.phaseEndsAt !== null || isEverybodyReady) {
-      const endsAt = isEverybodyReady ? Date.now() : draft.phaseEndsAt!;
+    if (draft.phase === 'CLUES') {
+      const waitMs = Math.max(0, (draft.phaseEndsAt ?? Date.now()) - Date.now());
       room.draftRoundTimer = setTimeout(() => {
         room.draftRoundTimer = null;
-        if (room.status !== 'PLAYING' || room.match !== match || match.mysteryDraft !== draft) return;
-        this.endDraftPhase(room, match);
-        if ((room as InternalRoom).status === 'PLAYING') this.schedulePersistRooms();
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        const cur = match.mysteryDraft;
+        if (!cur || cur.phase !== 'CLUES') return;
+        if (this.isDraftPaused(room, match)) {
+          this.pauseDraftClock(cur);
+          return;
+        }
+        this.enterDraftPicking(room, match);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
         this.onRoomChanged(room.code);
-        this.scheduleBotIfNeeded(room);
-        this.scheduleTurnTimerIfNeeded(room);
-      }, Math.max(0, endsAt - Date.now()));
+      }, waitMs);
+      return;
     }
 
-    // Bots only pick by clue, and only in the picking time
+    if (draft.phase === 'PICKING' && draft.phaseEndsAt !== null) {
+      const waitMs = Math.max(0, draft.phaseEndsAt - Date.now());
+      room.draftRoundTimer = setTimeout(() => {
+        room.draftRoundTimer = null;
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        const cur = match.mysteryDraft;
+        if (!cur || cur.phase !== 'PICKING') return;
+        if (this.isDraftPaused(room, match)) {
+          this.pauseDraftClock(cur);
+          return;
+        }
+        this.enterDraftResolving(room, match);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+      }, waitMs);
+    }
+
+    if (draft.phase === 'RESOLVING' && draft.phaseEndsAt !== null) {
+      const waitMs = Math.max(0, draft.phaseEndsAt - Date.now());
+      room.draftRoundTimer = setTimeout(() => {
+        room.draftRoundTimer = null;
+        if (room.status !== 'PLAYING' || room.match !== match) return;
+        const cur = match.mysteryDraft;
+        if (!cur || cur.phase !== 'RESOLVING') return;
+        if (this.isDraftPaused(room, match)) {
+          this.pauseDraftClock(cur);
+          return;
+        }
+        // Any cards left unresolved when the clock expires are permanently discarded.
+        for (const s of room.seats) {
+          const left = cur.handsBySeat[s.seatIndex] ?? [];
+          while (left.length > 0) {
+            const card = left.shift()!;
+            this.retireDraftCard(match, card);
+          }
+        }
+        this.maybeCompleteDraftResolving(room, match);
+        if (room.status === 'PLAYING') this.schedulePersistRooms();
+        this.onRoomChanged(room.code);
+      }, waitMs);
+    }
+
     if (draft.phase === 'PICKING') {
       const unclaimed = draft.board.filter((s) => s.claimedBySeatIndex === null);
       const waitingBots = room.seats.filter(
@@ -3519,13 +3673,19 @@ export class MultiplayerRoomManager {
       claimedBySeatIndex: slot.claimedBySeatIndex,
       claimedByName: slot.claimedBySeatIndex !== null ? seatName(slot.claimedBySeatIndex) : null,
     }));
+    const paused = this.isDraftPaused(room, match);
     const seatProgress: MysteryDraftSeatProgress[] = room.seats.map((s) => ({
       seatIndex: s.seatIndex,
       pickedCount: draft.pickedCountBySeat[s.seatIndex] ?? 0,
       maxPicks: draft.maxPicks,
       handRemaining: draft.handsBySeat[s.seatIndex]?.length ?? 0,
-      isReady: this.isReadyForDraft(draft, s),
+      isReady: this.isDraftSeatReady(s, draft),
     }));
+    const msLeft = paused
+      ? draft.pausedMsLeft
+      : draft.phaseEndsAt !== null
+      ? Math.max(0, draft.phaseEndsAt - Date.now())
+      : null;
     return {
       draftId: draft.draftId,
       roundNumber: draft.roundNumber,
@@ -3536,9 +3696,8 @@ export class MultiplayerRoomManager {
       retiredCount: match.retiredDraftAthleteIds?.length ?? 0,
       latestRetiredCard: match.retiredDraftLastCard ?? null,
       seatProgress,
-      msLeft:
-        draft.pausedMsLeft ?? (draft.phaseEndsAt === null ? null : Math.max(0, draft.phaseEndsAt - Date.now())),
-      isPaused: this.isDraftPaused(room, match),
+      msLeft,
+      isPaused: paused,
     };
   }
 
@@ -3749,12 +3908,15 @@ export class MultiplayerRoomManager {
       }
     }
 
+    // Reset consecutive-pool Hot teammate tracker whenever a new Hot Player is revealed.
+    match.poolsSinceHotTeammate = 0;
+
     if (match.mysteryDraft) {
       this.scheduleDraftTimers(room);
     } else if (offer.advanceTurnAfterPick) {
       this.advanceSoccerTurn(room, match);
     } else {
-      this.openDraftLobby(match);
+      this.initMysteryDraftReady(room, match, 0);
     }
     return null;
   }
@@ -5709,7 +5871,7 @@ export class MultiplayerRoomManager {
   private repairQuestTurn(room: InternalRoom, match: InternalSoccerMatch): boolean {
     if (match.mysteryHotPlayerOffer) return false;
     if (match.mysteryDraft) return false;
-    this.openDraftLobby(match);
+    this.initMysteryDraftReady(room, match, 0);
     return true;
   }
 
@@ -7607,21 +7769,7 @@ export class MultiplayerRoomManager {
       );
     }
     if (msg.type === 'MYSTERY_DRAFT_READY') {
-      return this.handleMysteryDraftReady(room, match, seatIndex);
-    }
-
-    // Everybody drafts at the same moment: abilities wait until the cards are picked
-    const draftPhase = modeDef.id === 'mode-mystery' ? match.mysteryDraft?.phase : undefined;
-    if (
-      (draftPhase === 'CLUES' || draftPhase === 'PICKING') &&
-      (msg.type === 'MYSTERY_POWER_FLIP_TRIGGER' ||
-        msg.type === 'MYSTERY_SNATCH_ATTEMPT' ||
-        msg.type === 'MYSTERY_HOT_TRADE' ||
-        msg.type === 'MYSTERY_SHIELD_SET' ||
-        msg.type === 'SOCCER_ACTIVATE_BONUS_POWER' ||
-        msg.type === 'SOCCER_EXECUTE_TRADE_POWER')
-    ) {
-      return 'Finish the draft first.';
+      return this.handleMysteryDraftReady(room, match, seatIndex, actorName);
     }
 
     // Mystery Mode Hot Rush removed (return clean error)
