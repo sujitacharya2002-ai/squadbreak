@@ -775,6 +775,23 @@
   font-weight: 900;
 }
 
+/* Phone: 3 rows of cards and all 11 players fit without cutting the clue */
+html[data-screen='phone'] .drf-card-top, html[data-screen='phone'] .drf-card-kicker, html[data-screen='phone'] .drf-pool-hint { display: none; }
+html[data-screen='phone'] .drf-clue-card { padding: 4px; }
+html[data-screen='phone'] .drf-card-body, html[data-screen='phone'] .drf-card-state { gap: 2px; }
+html[data-screen='phone'] .drf-card-emblem { width: 26px; height: 26px; flex-shrink: 0; }
+html[data-screen='phone'] .drf-emblem-icon, html[data-screen='phone'] .drf-clue-symbol { width: 15px; height: 15px; }
+html[data-screen='phone'] .drf-mystery-pip { display: none; }
+html[data-screen='phone'] .drf-clue-label[data-long='true'] { white-space: normal; line-height: 1; }
+html[data-screen='phone'] .drf-grid { gap: 5px; }
+html[data-screen='phone'] .drf-your-picks { gap: 4px; margin-top: 6px; }
+html[data-screen='phone'] .drf-foot-btn { height: 30px; }
+html[data-screen='phone'] .drf-pick-slot { height: 32px; }
+html[data-screen='phone'] .drf-squad-list { gap: 2px; }
+html[data-screen='phone'] .drf-squad-list li { min-height: 0; }
+html[data-screen='phone'] .drf-squad-row { min-height: 0; font-size: 11px; line-height: 1; }
+html[data-screen='phone'] .drf-rarity { height: 15px; line-height: 15px; padding-top: 0; padding-bottom: 0; }
+
 /* Portrait / narrow fallback */
 html[data-screen='portrait'] .drf-layout {
   grid-template-columns: minmax(0, 1fr);
