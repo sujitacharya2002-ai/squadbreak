@@ -6,7 +6,7 @@ import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
 import { fitsOverseasLimit } from '../data/cricketMatch.ts';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
 import { resolveFormation, type PlayerCard, type Position } from '../data/gddData.ts';
-import { isLegendCard } from '../data/playerMetadata.ts';
+import { isLegendCard, isSpecialPlayerTeammate } from '../data/playerMetadata.ts';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
 import { createInitialMatchPowerState } from '../engine/powerCardEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
@@ -140,7 +140,7 @@ function testMatchEnds(league: League, people: number, isGuestGone = false) {
   console.log(`  ${league.league}, ${people} people${isGuestGone ? ', one gone' : ''}: ${finishReason} ${turnNumber} rounds`);
 }
 
-/** Mystery Draft: reflex-pick 2 clued cards, lock rival picks, private reveals, permanent discards for game. */
+/** Mystery Draft: 3× common pool, reflex-pick up to 3 clued cards, lock rival picks, private reveals, permanent discards for game. */
 function testMysteryDraft(league: League) {
   const { send, live, view } = startRoom(league, 2, 2);
   const match = live();
@@ -173,8 +173,8 @@ function testMysteryDraft(league: League) {
   const d0 = view(0).mysteryDraft!;
   assert.equal(d0.msLeft, DRAFT_TIMES.pick * 1000);
   assert.equal(d0.phase, 'PICKING');
-  assert.ok(d0.board.length >= 12, 'Shared draft board must hold at least 12 clued cards');
-  assert.equal(d0.maxPicks, 2);
+  assert.ok(d0.board.length === 6, `Shared common pool must be 3 × 2 = 6 cards (got ${d0.board.length})`);
+  assert.equal(d0.maxPicks, 3);
   assert.equal(d0.myHand.length, 0, 'Cards stay hidden during PICKING');
 
   // Reflex claim: seat 0 grabs slot 0, rival cannot grab the same slot
@@ -182,20 +182,22 @@ function testMysteryDraft(league: League) {
   assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Double pick rejected');
   assert.ok(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Claimed slot locked for rival');
 
-  // Both managers grab 2 cards each
+  // Both managers grab 3 cards each
   assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 1 }), null);
-  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), 'Cannot pick a 3rd card');
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), null);
+  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 3 }), 'Cannot pick a 4th card');
 
-  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), null);
   assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 3 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 4 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 5 }), null);
 
-  // Transitions to RESOLVING with strictly private 2-card hands
+  // Transitions to RESOLVING with strictly private 3-card hands
   const r0 = view(0).mysteryDraft!;
   const r1 = view(1).mysteryDraft!;
   assert.equal(r0.phase, 'RESOLVING');
   assert.equal(r1.phase, 'RESOLVING');
-  assert.equal(r0.myHand.length, 2);
-  assert.equal(r1.myHand.length, 2);
+  assert.equal(r0.myHand.length, 3);
+  assert.equal(r1.myHand.length, 3);
   const r0Ids = new Set(r0.myHand.map((c) => c.athleteId));
   assert.ok(r1.myHand.every((c) => !r0Ids.has(c.athleteId)), 'Hands are disjoint and private');
 
@@ -545,7 +547,50 @@ function testSnatchAndShieldRules() {
   console.log('  Snatch, Shield, -20 penalty & +10/+20 Hot Teammates Quest rules passed');
 }
 
+/** Ensure at least one eligible Hot teammate appears within any 3 consecutive common pools after reveal. */
+function testHotTeammateGuarantee() {
+  const { send, live, view } = startRoom(LEAGUES[0], 2, 2);
+  const match = live() as LiveMatch & { specialCard: PlayerCard | null };
+  if (match.mysteryHotPlayerOffer) {
+    const chooser = match.mysteryHotPlayerOffer.seatIndex;
+    send(chooser, {
+      type: 'MYSTERY_PICK_HOT_PLAYER',
+      offerId: view(chooser).mysteryHotPlayerOffer!.offerId,
+      slotIndex: 0,
+    });
+  }
+  const allDeckCards = [...match.decks.GK, ...match.decks.DEF, ...match.decks.MID, ...match.decks.ATK];
+  if (!match.specialCard) {
+    match.specialCard = allDeckCards.find((c) => !isLegendCard(c) && c.club) ?? allDeckCards[0];
+  }
+  const special = match.specialCard!;
+  const hasMateHistory: boolean[] = [];
+
+  for (let round = 0; round < 9; round++) {
+    assert.equal(send(0, { type: 'MYSTERY_DRAFT_READY' }), null);
+    assert.equal(send(1, { type: 'MYSTERY_DRAFT_READY' }), null);
+    const board = live().mysteryDraft!.board;
+    assert.equal(board.length, 6, 'Pool size must stay 3 × participants');
+    hasMateHistory.push(board.some((s) => !isLegendCard(s.card) && isSpecialPlayerTeammate(s.card, special)));
+
+    // Complete round without keeping cards so Hot teammates remain verifiable across pools
+    mock.timers.tick(DRAFT_TIMES.clues * 1000);
+    mock.timers.tick(DRAFT_TIMES.pick * 1000);
+    // Unclaimed cards return to deck and phase returns immediately to READY
+    assert.equal(view(0).mysteryDraft?.phase, 'READY');
+  }
+
+  for (let i = 0; i <= hasMateHistory.length - 3; i++) {
+    assert.ok(
+      hasMateHistory[i] || hasMateHistory[i + 1] || hasMateHistory[i + 2],
+      `Expected at least 1 Hot teammate within consecutive pools ${i + 1}..${i + 3}, got ${JSON.stringify(hasMateHistory)}`
+    );
+  }
+  console.log('  3-pool Hot teammate guarantee passed');
+}
+
 for (const league of LEAGUES) testMysteryDraft(league);
+testHotTeammateGuarantee();
 testSnatchAndShieldRules();
 testAbsentManager();
 testDraftClocks();

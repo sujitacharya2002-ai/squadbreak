@@ -197,12 +197,12 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <Layers color={YELLOW} />,
         title: 'Mystery Draft',
-        text: 'Each round, race by reflex to grab 2 clued cards from the shared board before rivals claim them.',
+        text: 'Each round deals one common pool with 3 cards per manager. Race simultaneously to claim up to 3 clued cards — identities stay hidden until claimed.',
       },
       {
         icon: <ArrowLeftRight color={BLUE} />,
-        title: 'Use or discard forever',
-        text: `After picking 2, add each card to a matching slot in your ${m.squadLabel} or discard it permanently for the game. Replaced players are also discarded forever.`,
+        title: 'Manage squad & press Ready',
+        text: `Add claimed cards to matching slots in your ${m.squadLabel} or discard them permanently, use your abilities, then press Ready for the next pool. At least one Hot teammate is guaranteed within any 3 consecutive pools.`,
       },
       {
         icon: <CircleHelp color={PURPLE} />,

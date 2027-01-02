@@ -250,7 +250,7 @@ interface MysteryDraftPageProps {
   onDiscardCard: (draftId: string, athleteId: string) => void;
 }
 
-/** The draft page: look at the clues, pick 4 players, then add each one to the squad or discard them. */
+/** The draft page: look at the clues, pick 3 players, then add each one to the squad or discard them. */
 export const MysteryDraftPage: React.FC<MysteryDraftPageProps> = ({
   draft,
   seats,
