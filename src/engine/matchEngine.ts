@@ -172,7 +172,7 @@ export function scoreSinglePlayerSquad(params: {
   const ruleBreakEligible = isRuleBreakActiveForSquad(mode, metrics);
   const baseSquadPoints = metrics.baseSquadPoints;
   const teammateBonusPoints =
-    isBalancedMode || isAuctionMode || isTriviaMode
+    isBalancedMode || isAuctionMode || isTriviaMode || isMysteryMode
       ? metrics.teammateBonusPoints
       : 0;
   const limits = getEffectiveModeLimits(mode);
@@ -252,8 +252,8 @@ export function scoreSinglePlayerSquad(params: {
       totalMatchPoints = rawMatchTotal;
     }
   } else if (isMysteryMode) {
-    // Quest Mode: XI card points + active power card bonuses + 10 bonus points for Final Whistle,
-    // minus 20 points if ending with fewer than 3 Hot Teammates.
+    // Quest Mode: XI card points + Hot Teammate bonus (+10 for 4, +20 for 5+) + active power card bonuses
+    // + 10 bonus points for Final Whistle, minus 20 points if ending with fewer than 3 Hot Teammates.
     callerBonusPoints =
       isShowdownEnded && isCaller && finishType === 'FINAL_WHISTLE'
         ? QUEST_FINAL_WHISTLE_BONUS

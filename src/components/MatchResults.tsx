@@ -64,6 +64,7 @@ const PointsPanel: React.FC<{ row: MatchResultRow; isMe: boolean; isWinner: bool
     : row.isMysteryman
     ? [
         ['Card points', String(row.basePoints), false],
+        ['Hot teammates', signed(teammates), false],
         ['Power cards', signed(row.powerBonusPts), false],
         ...(outcome > 0 ? [['Final Whistle', signed(outcome), false] as [string, string, boolean]] : []),
         ...(outcome < 0 ? [['Missing 3 teammates', signed(outcome), true] as [string, string, boolean]] : []),

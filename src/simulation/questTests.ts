@@ -140,7 +140,7 @@ function testMatchEnds(league: League, people: number, isGuestGone = false) {
   console.log(`  ${league.league}, ${people} people${isGuestGone ? ', one gone' : ''}: ${finishReason} ${turnNumber} rounds`);
 }
 
-/** Mystery Draft: reflex-pick 4 clued cards, lock rival picks, private reveals, permanent discards for game. */
+/** Mystery Draft: reflex-pick 2 clued cards, lock rival picks, private reveals, permanent discards for game. */
 function testMysteryDraft(league: League) {
   const { send, live, view } = startRoom(league, 2, 2);
   const match = live();
@@ -174,7 +174,7 @@ function testMysteryDraft(league: League) {
   assert.equal(d0.msLeft, DRAFT_TIMES.pick * 1000);
   assert.equal(d0.phase, 'PICKING');
   assert.ok(d0.board.length >= 12, 'Shared draft board must hold at least 12 clued cards');
-  assert.equal(d0.maxPicks, 4);
+  assert.equal(d0.maxPicks, 2);
   assert.equal(d0.myHand.length, 0, 'Cards stay hidden during PICKING');
 
   // Reflex claim: seat 0 grabs slot 0, rival cannot grab the same slot
@@ -182,24 +182,20 @@ function testMysteryDraft(league: League) {
   assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Double pick rejected');
   assert.ok(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Claimed slot locked for rival');
 
-  // Both managers grab 4 cards each
+  // Both managers grab 2 cards each
   assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 1 }), null);
-  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), null);
-  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 3 }), null);
-  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 4 }), 'Cannot pick a 5th card');
+  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), 'Cannot pick a 3rd card');
 
-  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 4 }), null);
-  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 5 }), null);
-  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 6 }), null);
-  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 7 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 3 }), null);
 
-  // Transitions to RESOLVING with strictly private 4-card hands
+  // Transitions to RESOLVING with strictly private 2-card hands
   const r0 = view(0).mysteryDraft!;
   const r1 = view(1).mysteryDraft!;
   assert.equal(r0.phase, 'RESOLVING');
   assert.equal(r1.phase, 'RESOLVING');
-  assert.equal(r0.myHand.length, 4);
-  assert.equal(r1.myHand.length, 4);
+  assert.equal(r0.myHand.length, 2);
+  assert.equal(r1.myHand.length, 2);
   const r0Ids = new Set(r0.myHand.map((c) => c.athleteId));
   assert.ok(r1.myHand.every((c) => !r0Ids.has(c.athleteId)), 'Hands are disjoint and private');
 
@@ -498,8 +494,55 @@ function testSnatchAndShieldRules() {
     mysteryFinalObjectivePassed: false,
   });
   assert.equal(scoreWith3.modePenaltyPoints, 0, '3+ Hot Teammates must incur no missing-teammate penalty');
+  assert.equal(scoreWith3.teammateBonusPoints, 0, '3 Hot Teammates earn no bonus points');
 
-  console.log('  Snatch, Shield & -20 missing teammates Quest rules passed');
+  const slotsFourTm = { ...slotsZeroTm };
+  for (const key of Object.keys(slotsFourTm).slice(0, 4)) {
+    const pos = key.split('-')[0] as Position;
+    slotsFourTm[key] = makeCard(`pen4-${key}`, pos, tmClub, 'GOLD');
+  }
+  const scoreWith4 = scoreSinglePlayerSquad({
+    pitchSlots: slotsFourTm,
+    formation: frm,
+    mode: modeDef,
+    league: 'Premier League',
+    specialCard: special,
+    powerState: emptyPowerState as never,
+    finishType: 'FINAL_WHISTLE',
+    isCaller: false,
+    hotPlayerUnlocked: true,
+    mysteryFinalObjectivePassed: false,
+  });
+  assert.equal(scoreWith4.teammateBonusPoints, 10, '4 Hot Teammates must add +10 bonus points');
+  assert.equal(
+    scoreWith4.totalMatchPoints,
+    scoreWith4.baseSquadPoints + scoreWith4.directBonusPoints + 10
+  );
+
+  const slotsFiveTm = { ...slotsZeroTm };
+  for (const key of Object.keys(slotsFiveTm).slice(0, 5)) {
+    const pos = key.split('-')[0] as Position;
+    slotsFiveTm[key] = makeCard(`pen5-${key}`, pos, tmClub, 'GOLD');
+  }
+  const scoreWith5 = scoreSinglePlayerSquad({
+    pitchSlots: slotsFiveTm,
+    formation: frm,
+    mode: modeDef,
+    league: 'Premier League',
+    specialCard: special,
+    powerState: emptyPowerState as never,
+    finishType: 'FINAL_WHISTLE',
+    isCaller: false,
+    hotPlayerUnlocked: true,
+    mysteryFinalObjectivePassed: false,
+  });
+  assert.equal(scoreWith5.teammateBonusPoints, 20, '5+ Hot Teammates must add +20 bonus points');
+  assert.equal(
+    scoreWith5.totalMatchPoints,
+    scoreWith5.baseSquadPoints + scoreWith5.directBonusPoints + 20
+  );
+
+  console.log('  Snatch, Shield, -20 penalty & +10/+20 Hot Teammates Quest rules passed');
 }
 
 for (const league of LEAGUES) testMysteryDraft(league);

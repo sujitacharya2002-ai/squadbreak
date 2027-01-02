@@ -1,6 +1,5 @@
 import React from 'react';
 import { Brain, Gavel, Layers, Lock, Play, Star, Zap } from 'lucide-react';
-import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
@@ -49,7 +48,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
 }
 
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Look at the clues for ${DRAFT_TIMES.clues} seconds, then pick ${DRAFT_PICKS_PER_PLAYER} players in ${DRAFT_TIMES.pick} seconds. Add each to your ${squadWord} or discard them for the game.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Race by reflex to grab 2 clued cards. Then add each to your ${squadWord} or discard it permanently for the game.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',
@@ -58,7 +57,7 @@ const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
   {
     icon: <Star color="#C9A2FF" />,
     title: 'Shared Quest Objective',
-    text: `Every manager races to finish the same Quest plus required Hot Teammates. ${teammateText} Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty} points.`,
+    text: `Finish the Quest plus required Hot Teammates. ${BONUS.bonusThreshold} add ${BONUS.bonusPoints} points, ${BONUS.tier2BonusThreshold}+ add ${BONUS.tier2BonusPoints}. Fewer than 3 costs ${MODE_SCORING_RULES.MYSTERY.missingTeammatesPenalty}.`,
   },
   {
     icon: <WhistleIcon color="#2EE8B5" />,
