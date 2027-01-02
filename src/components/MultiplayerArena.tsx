@@ -23,6 +23,7 @@ import {
   Shield,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
   User,
   Users,
@@ -101,7 +102,7 @@ import {
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { HotPlayerMysteryPickerModal } from './MysteryDeckPicker';
-import { DraftReadyPrompt, MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
+import { MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -272,6 +273,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showQuestReveal, setShowQuestReveal] = useState(false);
   const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
   const [hiddenDraftKey, setHiddenDraftKey] = useState<string | null>(null);
+  const [selectedDraftCardId, setSelectedDraftCardId] = useState<string | null>(null);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
@@ -336,6 +338,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING' && !alreadySeenQuest));
     setHotPlayerPickerHidden(false);
     setHiddenDraftKey(null);
+    setSelectedDraftCardId(null);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
     prevMysteryRevealedRef.current = null;
@@ -355,6 +358,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowQuestReveal(false);
       setHotPlayerPickerHidden(false);
       setHiddenDraftKey(null);
+      setSelectedDraftCardId(null);
       prevMysteryRevealedRef.current = null;
       prevMysteryQualifiedRef.current = null;
       mysteryRevealOpenRef.current = false;
@@ -1071,10 +1075,20 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         })
       : [];
 
+    const mysteryDraft = isMysteryMode && !isEnded ? sm.mysteryDraft ?? null : null;
+    const draftPhaseKey = mysteryDraft ? `${mysteryDraft.draftId}-${mysteryDraft.phase}` : null;
+    const selectedDraftCard =
+      isMysteryMode &&
+      !isEnded &&
+      mysteryDraft?.phase === 'RESOLVING' &&
+      selectedDraftCardId
+        ? mysteryDraft.myHand.find((c) => c.athleteId === selectedDraftCardId) ?? null
+        : null;
+
     const renderSoccerCardSlot = (pos: Position, idx: number) => {
       const slotKey = `${pos}-${idx}`;
       const card = displayedSlots[slotKey] ?? null;
-      const canSwap =
+      const canSwapNormal =
         isMySwap &&
         !isMysteryAbilityBusy &&
         !inspectedRevealed &&
@@ -1083,6 +1097,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             sm.myDrawnCard.position === pos &&
             fitsOverseasLimit(Object.values(sm.myPitchSlots), card, sm.myDrawnCard)
         );
+      const canSwapDraft =
+        Boolean(mysteryDraft && selectedDraftCard) &&
+        !isMysteryAbilityBusy &&
+        !inspectedRevealed &&
+        !mysteryDraft!.isPaused &&
+        Boolean(
+          selectedDraftCard &&
+            selectedDraftCard.position === pos &&
+            fitsOverseasLimit(Object.values(sm.myPitchSlots), card, selectedDraftCard)
+        );
+      const canSwap = canSwapNormal || canSwapDraft;
       const isSpecialMatch = Boolean(
         card && effectiveSpecialCard && card.athleteId === effectiveSpecialCard.athleteId
       );
@@ -1117,7 +1142,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           className={`relative transition-transform duration-150 ${
             canSwap
               ? 'z-30 cursor-pointer scale-[1.06] ring-2 ring-amber-300 rounded-xl shadow-[0_0_22px_rgba(250,204,21,0.6)] hover:scale-[1.11]'
-              : isMySwap && !inspectingOther
+              : (isMySwap || Boolean(selectedDraftCard)) && !inspectingOther
               ? 'opacity-45'
               : 'hover:z-30 hover:scale-[1.07]'
           }`}
@@ -1157,16 +1182,38 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               canSwap
                 ? () => {
                     playCardPlace(settings.soundEnabled);
-                    sendWs({ type: 'SOCCER_SWAP_SLOT', slotKey });
+                    onDismissError();
+                    if (canSwapDraft && mysteryDraft && selectedDraftCard) {
+                      sendWs({
+                        type: 'MYSTERY_DRAFT_PLACE_CARD',
+                        draftId: mysteryDraft.draftId,
+                        athleteId: selectedDraftCard.athleteId,
+                        slotKey,
+                      });
+                      setSelectedDraftCardId(null);
+                    } else {
+                      sendWs({ type: 'SOCCER_SWAP_SLOT', slotKey });
+                    }
                   }
                 : undefined
             }
-            inspectActionLabel={canSwap ? 'Swap Into Slot' : undefined}
+            inspectActionLabel={canSwap ? (canSwapDraft ? 'Exchange Here' : 'Swap Into Slot') : undefined}
             onInspectAction={
               canSwap
                 ? () => {
                     playCardPlace(settings.soundEnabled);
-                    sendWs({ type: 'SOCCER_SWAP_SLOT', slotKey });
+                    onDismissError();
+                    if (canSwapDraft && mysteryDraft && selectedDraftCard) {
+                      sendWs({
+                        type: 'MYSTERY_DRAFT_PLACE_CARD',
+                        draftId: mysteryDraft.draftId,
+                        athleteId: selectedDraftCard.athleteId,
+                        slotKey,
+                      });
+                      setSelectedDraftCardId(null);
+                    } else {
+                      sendWs({ type: 'SOCCER_SWAP_SLOT', slotKey });
+                    }
                   }
                 : undefined
             }
@@ -1380,11 +1427,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       </ArenaPanel>
     );
 
-    const mysteryDraft = isMysteryMode && !isEnded ? sm.mysteryDraft ?? null : null;
-    const draftPhaseKey = mysteryDraft ? `${mysteryDraft.draftId}-${mysteryDraft.phase}` : null;
-    const isReadyForDraft = Boolean(
-      mysteryDraft?.seatProgress.find((s) => s.seatIndex === sm.mySeatIndex)?.isReady
-    );
     const handleDraftReady = () => {
       playCardDraw(settings.soundEnabled);
       onDismissError();
@@ -1465,7 +1507,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       };
     })();
 
-    const swapPromptCard = isMySwap && !inspectingOther ? sm.myDrawnCard : null;
+    const swapPromptCard =
+      (isMySwap && !inspectingOther ? sm.myDrawnCard : null) ??
+      (!inspectingOther ? selectedDraftCard : null);
 
     const pitchStageNode = (
       <div
@@ -1530,17 +1574,32 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-slate-950 shrink-0" />
               <span className="font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-black uppercase tracking-wide truncate">
-                {hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard)
+                {selectedDraftCard
+                  ? `TAP A GLOWING ${positionLabel(selectedDraftCard.position)} TO EXCHANGE ${selectedDraftCard.name}`
+                  : hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard)
                   ? `TAP A GLOWING ${positionLabel(swapPromptCard.position)} CARD TO SWAP`
                   : 'YOU HAVE 4 OVERSEAS PLAYERS'}
               </span>
             </div>
-            <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0">
-              {!hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard)
-                ? 'Throw this card'
-                : sm.pickedFromDiscardId === swapPromptCard.variantId
-                ? 'Must swap on pitch'
-                : 'Or throw card'}
+            <span className="font-mono text-xs font-extrabold uppercase whitespace-nowrap shrink-0 flex items-center gap-2">
+              {selectedDraftCard ? (
+                <>
+                  <span>Replaced player leaves forever</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDraftCardId(null)}
+                    className="rounded bg-slate-950 text-amber-300 px-2 py-0.5 cursor-pointer hover:brightness-110"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : !hasPlaceForPlayer(sm.myPitchSlots, swapPromptCard) ? (
+                'Throw this card'
+              ) : sm.pickedFromDiscardId === swapPromptCard.variantId ? (
+                'Must swap on pitch'
+              ) : (
+                'Or throw card'
+              )}
             </span>
           </div>
         )}
@@ -2106,57 +2165,168 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 </div>
               </ArenaPanel>
 
-              <ArenaPanel
-                title={showcase.title}
-                meta={showcase.meta}
-                tone="red"
-                className="sb-open-discard h-full"
-                bodyClassName="flex flex-col"
-              >
-                <div className="sb-auction-card-stage flex-1 min-h-0">
-                  <div className="sb-mystery-card-fit-drawn">
-                    {showcase.card ? (
-                      <PlayerTradingCard
-                        card={showcase.card}
-                        pointsOverride={getSinglePlayerCardBasePoints(
-                          showcase.card,
-                          showcase.isHot ? effectiveSpecialCard?.athleteId : undefined
-                        )}
-                        highlightDiscardPick={showcase.highlight}
-                        leagueBadge={
-                          hasDiverseMode
-                            ? showcase.card.tier === 'LEGEND'
-                              ? '10P'
-                              : normalizeDomesticLeague(showcase.card.domesticLeague)
-                            : undefined
-                        }
-                        isSpecialMatch={showcase.isHot}
-                        isTeammate={isSpecialPlayerTeammate(showcase.card, effectiveSpecialCard)}
-                        inspectActionLabel={showcase.action ? showcase.actionLabel : undefined}
-                        onInspectAction={showcase.action}
-                      />
-                    ) : (
-                      <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex items-center justify-center text-center px-2 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100">
-                        No card yet
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={!showcase.action}
-                  onClick={showcase.action}
-                  className={`sb-open-discard-action shrink-0 h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
-                    showcase.action && isMySwap
-                      ? 'bg-gradient-to-r from-[#DC2626] via-[#E11D38] to-[#BE123C] text-white shadow-[0_4px_14px_rgba(225,29,56,0.4)] hover:brightness-110 cursor-pointer'
-                      : showcase.action
-                      ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer'
-                      : 'border border-white/15 bg-white/10 text-white/45 cursor-not-allowed'
-                  }`}
+              {isMysteryMode ? (
+                <ArenaPanel
+                  title={
+                    mysteryDraft && mysteryDraft.myHand.length > 0
+                      ? 'DRAFTED PLAYERS'
+                      : 'DRAFT TRAY'
+                  }
+                  meta={
+                    mysteryDraft && mysteryDraft.myHand.length > 0
+                      ? selectedDraftCard
+                        ? `SWAP ${positionLabel(selectedDraftCard.position)}`
+                        : `${mysteryDraft.myHand.length} LEFT`
+                      : mysteryDraft && mysteryDraft.retiredCount > 0
+                      ? `${mysteryDraft.retiredCount} OUT`
+                      : 'READY'
+                  }
+                  tone="blue"
+                  className="sb-open-discard h-full"
+                  bodyClassName="flex flex-col p-[clamp(4px,calc(0.45*var(--vw)),7px)] overflow-hidden"
                 >
-                  {showcase.actionLabel}
-                </button>
-              </ArenaPanel>
+                  {mysteryDraft && mysteryDraft.myHand.length > 0 ? (
+                    <div
+                      className="drf-tray flex-1 min-h-0"
+                      data-count={Math.min(4, mysteryDraft.myHand.length)}
+                    >
+                      {mysteryDraft.myHand.map((card) => {
+                        const isSelected = selectedDraftCard?.athleteId === card.athleteId;
+                        const fits = canEnterSquad(sm.myPitchSlots, card);
+                        const disabledSwap = !fits || Boolean(mysteryDraft.isPaused) || isMysteryAbilityBusy;
+                        const toggleSelect = () => {
+                          if (disabledSwap) return;
+                          onDismissError();
+                          setInspectedSeatIndex(sm.mySeatIndex);
+                          setSelectedDraftCardId((cur) =>
+                            cur === card.athleteId ? null : card.athleteId
+                          );
+                        };
+                        return (
+                          <div
+                            key={card.athleteId}
+                            className={`drf-tray-item ${isSelected ? 'is-selected' : ''}`}
+                          >
+                            <button
+                              type="button"
+                              className="drf-tray-card"
+                              disabled={disabledSwap}
+                              onClick={toggleSelect}
+                              aria-label={`${isSelected ? 'Cancel swap for' : 'Select'} ${card.name} to exchange on pitch`}
+                            >
+                              <PlayerTradingCard
+                                card={card}
+                                pointsOverride={getSinglePlayerCardBasePoints(
+                                  card,
+                                  effectiveSpecialCard?.athleteId
+                                )}
+                                isTeammate={isSpecialPlayerTeammate(card, effectiveSpecialCard)}
+                                disableInspect
+                              />
+                            </button>
+                            <div className="drf-tray-btns">
+                              <button
+                                type="button"
+                                className={`drf-tray-swap ${isSelected ? 'is-selected' : ''}`}
+                                disabled={disabledSwap}
+                                onClick={toggleSelect}
+                              >
+                                {isSelected ? 'Tap pitch' : fits ? 'Swap' : 'Full'}
+                              </button>
+                              <button
+                                type="button"
+                                className="drf-tray-trash"
+                                disabled={Boolean(mysteryDraft.isPaused) || isMysteryAbilityBusy}
+                                aria-label={`Discard ${card.name} permanently`}
+                                title="Discard permanently for this match"
+                                onClick={() => {
+                                  playCardDiscard(settings.soundEnabled);
+                                  onDismissError();
+                                  if (selectedDraftCardId === card.athleteId) {
+                                    setSelectedDraftCardId(null);
+                                  }
+                                  sendWs({
+                                    type: 'MYSTERY_DRAFT_DISCARD_CARD',
+                                    draftId: mysteryDraft.draftId,
+                                    athleteId: card.athleteId,
+                                  });
+                                }}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="drf-tray-empty flex-1 min-h-0">
+                      <span>
+                        {mysteryDraft?.phase === 'READY'
+                          ? 'Use abilities, then press Ready'
+                          : mysteryDraft?.phase === 'RESOLVING'
+                          ? 'Waiting for rivals to finish'
+                          : 'Your picked cards appear here'}
+                      </span>
+                      {mysteryDraft && mysteryDraft.retiredCount > 0 && (
+                        <small>{mysteryDraft.retiredCount} discarded for game</small>
+                      )}
+                    </div>
+                  )}
+                </ArenaPanel>
+              ) : (
+                <ArenaPanel
+                  title={showcase.title}
+                  meta={showcase.meta}
+                  tone="red"
+                  className="sb-open-discard h-full"
+                  bodyClassName="flex flex-col"
+                >
+                  <div className="sb-auction-card-stage flex-1 min-h-0">
+                    <div className="sb-mystery-card-fit-drawn">
+                      {showcase.card ? (
+                        <PlayerTradingCard
+                          card={showcase.card}
+                          pointsOverride={getSinglePlayerCardBasePoints(
+                            showcase.card,
+                            showcase.isHot ? effectiveSpecialCard?.athleteId : undefined
+                          )}
+                          highlightDiscardPick={showcase.highlight}
+                          leagueBadge={
+                            hasDiverseMode
+                              ? showcase.card.tier === 'LEGEND'
+                                ? '10P'
+                                : normalizeDomesticLeague(showcase.card.domesticLeague)
+                              : undefined
+                          }
+                          isSpecialMatch={showcase.isHot}
+                          isTeammate={isSpecialPlayerTeammate(showcase.card, effectiveSpecialCard)}
+                          inspectActionLabel={showcase.action ? showcase.actionLabel : undefined}
+                          onInspectAction={showcase.action}
+                        />
+                      ) : (
+                        <div className="aspect-[5/7] rounded-xl border-2 border-dashed border-[#3B82F6]/60 bg-[#020A22]/85 flex items-center justify-center text-center px-2 font-display text-[clamp(12px,calc(1.05*var(--vw)),17px)] font-bold text-sky-100">
+                          No card yet
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!showcase.action}
+                    onClick={showcase.action}
+                    className={`sb-open-discard-action shrink-0 h-[clamp(34px,calc(6.4*var(--vh)),46px)] rounded-lg font-display text-[clamp(12px,calc(1.05*var(--vw)),16px)] font-black uppercase tracking-wide whitespace-nowrap transition-all ${
+                      showcase.action && isMySwap
+                        ? 'bg-gradient-to-r from-[#DC2626] via-[#E11D38] to-[#BE123C] text-white shadow-[0_4px_14px_rgba(225,29,56,0.4)] hover:brightness-110 cursor-pointer'
+                        : showcase.action
+                        ? 'bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#EAB308] text-[#3A2304] shadow-[0_0_16px_rgba(250,204,21,0.35)] hover:brightness-105 cursor-pointer'
+                        : 'border border-white/15 bg-white/10 text-white/45 cursor-not-allowed'
+                    }`}
+                  >
+                    {showcase.actionLabel}
+                  </button>
+                </ArenaPanel>
+              )}
 
               <div className="min-h-0">
                 {isEnded ? (
@@ -2302,9 +2472,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode &&
             !isEnded &&
             mysteryDraft &&
-            (mysteryDraft.phase === 'READY'
-              ? mysteryDraft.roundNumber === 0 && !isReadyForDraft
-              : mysteryDraft.phase !== 'RESOLVING' || mysteryDraft.myHand.length > 0) &&
+            (mysteryDraft.phase === 'CLUES' || mysteryDraft.phase === 'PICKING') &&
             hiddenDraftKey !== draftPhaseKey &&
             preMatchStage === 'NONE' &&
             !showMatchIntro &&
@@ -2317,9 +2485,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             !showShieldOverlay &&
             !showPowerFlipPicker &&
             !showHotTradeModal && (
-            mysteryDraft.phase === 'READY' ? (
-              <DraftReadyPrompt onReady={handleDraftReady} onViewSquad={() => setHiddenDraftKey(draftPhaseKey)} />
-            ) : (
             <MysteryDraftPage
               goal={
                 !isHotRevealed
@@ -2335,6 +2500,10 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               myPitchSlots={sm.myPitchSlots}
               myShield={sm.myShield ?? null}
               specialCard={effectiveSpecialCard ?? null}
+              league={sm.league}
+              squadPoints={myLiveScore.totalMatchPoints}
+              questObjective={questState?.myObjective ?? null}
+              hotPlayerRevealed={isHotRevealed}
               serverError={serverError}
               onViewSquad={() => setHiddenDraftKey(draftPhaseKey)}
               onPickCard={(draftId, slotIndex) => {
@@ -2353,7 +2522,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 sendWs({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId, athleteId });
               }}
             />
-            )
           )}
 
           {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (

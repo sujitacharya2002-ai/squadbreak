@@ -70,7 +70,7 @@ export const QuestObjectivePanel: React.FC<QuestObjectivePanelProps> = ({
         )}
         {hotPlayerRevealed ? (
           <Meter
-            label="Teammates"
+            label="Hot Teammates"
             value={`${goal.hotTeammatesCount}/${goal.hotTeammatesRequired}`}
             ratio={goal.chemistryRatio}
             done={goal.teammatesMet}
