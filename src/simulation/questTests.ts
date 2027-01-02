@@ -174,6 +174,9 @@ function testMysteryDraft(league: League) {
   assert.equal(d0.msLeft, DRAFT_TIMES.pick * 1000);
   assert.equal(d0.phase, 'PICKING');
   assert.ok(d0.board.length >= 12, 'Shared draft board must hold at least 12 clued cards');
+  const positions = match.mysteryDraft!.board.map((b) => b.card.position);
+  assert.ok(positions.filter((p) => p === 'GK').length <= 2, 'A board holds 2 goalkeepers at most');
+  assert.ok(new Set(positions).size >= 2, 'A board mixes positions');
   assert.equal(d0.maxPicks, 2);
   assert.equal(d0.myHand.length, 0, 'Cards stay hidden during PICKING');
 

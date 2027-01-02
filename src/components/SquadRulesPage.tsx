@@ -1,5 +1,6 @@
 import React from 'react';
 import { Brain, Gavel, Layers, Lock, Play, Star, Zap } from 'lucide-react';
+import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
 import { AUCTION_BID_TURN_SECONDS } from '../config/auctionConfig';
 import { CARD_TIER_RULES, MODE_SCORING_RULES, TEAMMATE_SYNERGY_RULES } from '../config/rulesConfig';
 import { TRIVIA_RULES } from '../config/triviaConfig';
@@ -48,7 +49,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
 }
 
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Race by reflex to grab 2 clued cards. Then add each to your ${squadWord} or discard it permanently for the game.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Look at the clues for ${DRAFT_TIMES.clues} seconds, then pick ${DRAFT_PICKS_PER_PLAYER} players in ${DRAFT_TIMES.pick} seconds. Add each to your ${squadWord} or discard them for the game.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',

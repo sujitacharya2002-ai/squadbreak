@@ -10,4 +10,4 @@ export const DRAFT_TIMES = {
   othersReady: 30,
 } as const;
 
-export const DRAFT_PICKS_PER_PLAYER = 4;
+export const DRAFT_PICKS_PER_PLAYER = 2;
