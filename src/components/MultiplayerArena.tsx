@@ -101,7 +101,7 @@ import {
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { HotPlayerMysteryPickerModal } from './MysteryDeckPicker';
-import { MysteryDraftCompactPanel, MysteryDraftModal } from './MysteryDraftModal';
+import { DraftReadyPrompt, MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -853,7 +853,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
    * ========================================================================= */
   if (room.match.kind === 'soccer') {
     const sm: SoccerMatchSnapshot = room.match;
-    const isMyDraw = isMyTurn && sm.phase === 'DRAW';
+    // Quest Mode has no turns: everybody plays at the same time, except during a draft
+    const isMyDraw =
+      sm.modeId === 'mode-mystery'
+        ? !isEnded && (sm.mysteryDraft?.phase === 'READY' || sm.mysteryDraft?.phase === 'RESOLVING')
+        : isMyTurn && sm.phase === 'DRAW';
     const isMySwap = isMyTurn && sm.phase === 'SWAP_OR_THROW' && Boolean(sm.myDrawnCard);
 
     const activeModeId = ((sm.modeId ?? sm.ruleIds[0] ?? 'mode-mystery') as GameModeId);
@@ -1178,7 +1182,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
     const participantItems: ArenaParticipantItem[] = sm.seatSummaries.map((s) => {
       const isMe = s.seatIndex === sm.mySeatIndex;
-      const isActive = !isEnded && s.seatIndex === sm.activeSeatIndex;
+      const isActive = !isEnded && s.seatIndex === (isMysteryMode ? sm.mySeatIndex : sm.activeSeatIndex);
       const isInspected = isEnded && inspectedSeatIndex === s.seatIndex;
       const statusLabel = isEnded
         ? isInspected
@@ -1378,21 +1382,25 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
 
     const mysteryDraft = isMysteryMode && !isEnded ? sm.mysteryDraft ?? null : null;
     const draftPhaseKey = mysteryDraft ? `${mysteryDraft.draftId}-${mysteryDraft.phase}` : null;
-    const myDraftProgress = mysteryDraft?.seatProgress.find((s) => s.seatIndex === sm.mySeatIndex);
-    const myDraftPicked = myDraftProgress?.pickedCount ?? 0;
+    const isReadyForDraft = Boolean(
+      mysteryDraft?.seatProgress.find((s) => s.seatIndex === sm.mySeatIndex)?.isReady
+    );
+    const handleDraftReady = () => {
+      playCardDraw(settings.soundEnabled);
+      onDismissError();
+      sendWs({ type: 'MYSTERY_DRAFT_READY' });
+    };
 
     const turnLabel = isEnded
       ? 'MATCH ENDED'
       : isMysteryMode && mysteryDraft
-      ? mysteryDraft.phase === 'PICKING'
-        ? myDraftPicked < mysteryDraft.maxPicks
-          ? `MYSTERY DRAFT · PICK ${mysteryDraft.maxPicks - myDraftPicked} MORE`
-          : 'DRAFT LOCKED · WAITING FOR RIVALS'
+      ? mysteryDraft.phase === 'READY'
+        ? 'USE YOUR CARDS, THEN GET READY'
+        : mysteryDraft.phase === 'RESOLVING' && mysteryDraft.myHand.length > 0
+        ? 'ADD OR DISCARD YOUR NEW PLAYERS'
         : mysteryDraft.phase === 'RESOLVING'
-        ? mysteryDraft.myHand.length > 0
-          ? `USE OR DISCARD · ${mysteryDraft.myHand.length} LEFT`
-          : 'WAITING FOR RIVALS'
-        : 'USE ABILITIES OR START NEXT DRAFT'
+        ? 'USE YOUR CARDS WHILE RIVALS FINISH'
+        : 'THE DRAFT IS OPEN'
       : isMySwap
       ? sm.myDrawnCard && !hasPlaceForPlayer(sm.myPitchSlots, sm.myDrawnCard)
         ? '4 OVERSEAS PLAYERS ALREADY · THROW'
@@ -1588,8 +1596,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     };
 
     const inlineFourPositionDecks = isMysteryMode && mysteryDraft ? (
-      <MysteryDraftCompactPanel
+      <MysteryDraftPanel
         draft={mysteryDraft}
+        seats={room.seats}
         mySeatIndex={sm.mySeatIndex}
         busy={isMysteryAbilityBusy}
         hotPlayerPickReady={isMyHotPlayerPick && hotPlayerPickerHidden}
@@ -1601,11 +1610,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
         }}
         onOpenDraft={() => setHiddenDraftKey(null)}
-        onStartNextDraft={() => {
-          playCardDraw(settings.soundEnabled);
-          onDismissError();
-          sendWs({ type: 'MYSTERY_DRAFT_START_NEXT' });
-        }}
+        onReady={handleDraftReady}
       />
     ) : isMysteryMode ? (
       <div className="w-full h-full flex items-center justify-center text-center px-2 text-xs font-semibold text-sky-200/80">
@@ -2082,11 +2087,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                     : isPowerFlipActive
                     ? 'POWER FLIP'
                     : isMysteryMode && mysteryDraft
-                    ? mysteryDraft.phase === 'PICKING'
-                      ? `PICK ${mysteryDraft.maxPicks}`
+                    ? mysteryDraft.phase === 'READY'
+                      ? 'TIME TO PLAY'
                       : mysteryDraft.phase === 'RESOLVING'
-                      ? 'USE OR DISCARD'
-                      : 'BETWEEN ROUNDS'
+                      ? 'ADD OR DISCARD'
+                      : 'OPEN'
                     : isMySwap
                     ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
@@ -2297,7 +2302,9 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode &&
             !isEnded &&
             mysteryDraft &&
-            (mysteryDraft.phase === 'PICKING' || mysteryDraft.phase === 'RESOLVING') &&
+            (mysteryDraft.phase === 'READY'
+              ? mysteryDraft.roundNumber === 0 && !isReadyForDraft
+              : mysteryDraft.phase !== 'RESOLVING' || mysteryDraft.myHand.length > 0) &&
             hiddenDraftKey !== draftPhaseKey &&
             preMatchStage === 'NONE' &&
             !showMatchIntro &&
@@ -2310,7 +2317,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             !showShieldOverlay &&
             !showPowerFlipPicker &&
             !showHotTradeModal && (
-            <MysteryDraftModal
+            mysteryDraft.phase === 'READY' ? (
+              <DraftReadyPrompt onReady={handleDraftReady} onViewSquad={() => setHiddenDraftKey(draftPhaseKey)} />
+            ) : (
+            <MysteryDraftPage
+              goal={
+                !isHotRevealed
+                  ? `Quest: ${questState?.myObjective.name ?? ''} · First find 5 Gold or higher players`
+                  : `Quest: ${questState?.myObjective.name ?? ''} · Hot Player ${sm.specialCard?.name ?? ''} (${getHotTeammateGroupLabel(effectiveSpecialCard)})`
+              }
+              image={`/assets/squadbreak/${cricket ? 'cricket' : 'stadium'}-night.jpg`}
               draft={mysteryDraft}
               seats={room.seats}
               mySeatIndex={sm.mySeatIndex}
@@ -2335,6 +2351,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 sendWs({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId, athleteId });
               }}
             />
+            )
           )}
 
           {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (

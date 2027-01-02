@@ -1,15 +1,16 @@
 // Quest Mode: every match must go on to its end, whatever the managers do or leave undone.
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
+import { DRAFT_TIMES } from '../config/draftConfig.ts';
 import { SQUAD_ABSENT_MANAGER_SEC } from '../config/squadConfig.ts';
-import { canEnterSquad } from '../data/cricketMatch.ts';
+import { fitsOverseasLimit } from '../data/cricketMatch.ts';
 import { getMultiplayerSoccerModeDef } from '../data/gameModesRegistry.ts';
 import { resolveFormation, type PlayerCard, type Position } from '../data/gddData.ts';
 import { isLegendCard } from '../data/playerMetadata.ts';
 import { scoreSinglePlayerSquad } from '../engine/matchEngine.ts';
 import { createInitialMatchPowerState } from '../engine/powerCardEngine.ts';
 import { MultiplayerRoomManager } from '../server/multiplayerEngine.ts';
-import type { ClientWsMessage, SoccerMatchSnapshot } from '../types/multiplayer.ts';
+import type { ClientWsMessage, MysteryDraftPhase, SoccerMatchSnapshot } from '../types/multiplayer.ts';
 
 mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
 
@@ -34,7 +35,7 @@ interface LiveMatch {
   mysteryDraft?: {
     draftId: string;
     roundNumber: number;
-    phase: 'PICKING' | 'RESOLVING' | 'BETWEEN_ROUNDS';
+    phase: MysteryDraftPhase;
     board: Array<{ slotIndex: number; card: PlayerCard; claimedBySeatIndex: number | null }>;
     handsBySeat: Record<number, PlayerCard[]>;
   } | null;
@@ -117,9 +118,7 @@ function act(m: SoccerMatchSnapshot, seat: number, send: (message: ClientWsMessa
     assert.equal(send({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: draft.draftId, athleteId: card.athleteId }), null);
     return;
   }
-  if (draft.phase === 'BETWEEN_ROUNDS') {
-    send({ type: 'MYSTERY_DRAFT_START_NEXT' });
-  }
+  if (draft.phase === 'READY') send({ type: 'MYSTERY_DRAFT_READY' });
 }
 
 function testMatchEnds(league: League, people: number, isGuestGone = false) {
@@ -145,17 +144,34 @@ function testMatchEnds(league: League, people: number, isGuestGone = false) {
 function testMysteryDraft(league: League) {
   const { send, live, view } = startRoom(league, 2, 2);
   const match = live();
-  if (match.mysteryHotPlayerOffer) {
-    const seat = match.mysteryHotPlayerOffer.seatIndex;
+  // A random squad can hold 5 Gold players at any time
+  const pickHotPlayer = () => {
+    const seat = live().mysteryHotPlayerOffer?.seatIndex;
+    if (seat === undefined) return;
     send(seat, { type: 'MYSTERY_PICK_HOT_PLAYER', offerId: view(seat).mysteryHotPlayerOffer!.offerId, slotIndex: 0 });
-  }
+  };
+  pickHotPlayer();
   // Old draw/discard/turn-card messages must be rejected in Quest Mode
   assert.ok(send(0, { type: 'MYSTERY_PICK_TURN_CARD', offerId: 'old', slotIndex: 0 }));
   assert.ok(send(0, { type: 'SOCCER_DRAW', position: 'GK' }));
   assert.ok(send(0, { type: 'SOCCER_TAKE_DISCARD' }));
 
+  // Nothing starts until both are ready
+  assert.equal(view(0).mysteryDraft?.phase, 'READY');
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_READY' }), null);
+  assert.equal(view(0).mysteryDraft?.phase, 'READY');
+  assert.deepEqual(view(0).mysteryDraft?.seatProgress.map((s) => s.isReady), [true, false]);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_READY' }), null);
+
+  // First a look at the clues, without picking
+  const clues = view(0).mysteryDraft!;
+  assert.equal(clues.phase, 'CLUES');
+  assert.equal(clues.msLeft, DRAFT_TIMES.clues * 1000);
+  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: clues.draftId, slotIndex: 0 }), 'Too early to pick');
+  mock.timers.tick(DRAFT_TIMES.clues * 1000);
+
   const d0 = view(0).mysteryDraft!;
-  assert.ok(d0, 'Mystery Draft must exist at match start');
+  assert.equal(d0.msLeft, DRAFT_TIMES.pick * 1000);
   assert.equal(d0.phase, 'PICKING');
   assert.ok(d0.board.length >= 12, 'Shared draft board must hold at least 12 clued cards');
   assert.equal(d0.maxPicks, 4);
@@ -198,7 +214,9 @@ function testMysteryDraft(league: League) {
   // Place 1 card from seat 0 into a matching slot -> displaced player is also retired
   const placedCard = r0.myHand[1];
   const targetSlot = Object.keys(view(0).myPitchSlots).find(
-    (k) => k.startsWith(`${placedCard.position}-`) && canEnterSquad(view(0).myPitchSlots, placedCard)
+    (k) =>
+      k.startsWith(`${placedCard.position}-`) &&
+      fitsOverseasLimit(Object.values(view(0).myPitchSlots), view(0).myPitchSlots[k], placedCard)
   );
   if (targetSlot) {
     const displaced = view(0).myPitchSlots[targetSlot];
@@ -214,6 +232,7 @@ function testMysteryDraft(league: League) {
     assert.equal(send(0, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r0.draftId, athleteId: placedCard.athleteId }), null);
   }
 
+  pickHotPlayer();
   // Finish resolving remaining cards for both managers
   for (const c of view(0).mysteryDraft!.myHand) {
     retiredIds.add(c.athleteId);
@@ -224,16 +243,39 @@ function testMysteryDraft(league: League) {
     assert.equal(send(1, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r1.draftId, athleteId: c.athleteId }), null);
   }
 
-  // Enters BETWEEN_ROUNDS and starting next draft excludes all retired cards
-  assert.equal(view(0).mysteryDraft?.phase, 'BETWEEN_ROUNDS');
-  assert.equal(send(0, { type: 'MYSTERY_DRAFT_START_NEXT' }), null);
+  // Time to play without a clock. Once one is ready, the other has a limited time.
+  mock.timers.tick(60 * 60_000);
+  assert.equal(view(0).mysteryDraft?.phase, 'READY');
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_READY' }), null);
+  mock.timers.tick(DRAFT_TIMES.othersReady * 1000);
   const nextDraft = live().mysteryDraft!;
-  assert.equal(nextDraft.phase, 'PICKING');
+  assert.equal(nextDraft.phase, 'CLUES');
   assert.equal(nextDraft.roundNumber, 2);
   assert.ok(
     nextDraft.board.every((s) => !retiredIds.has(s.card.athleteId)),
     'Retired cards must never reappear in a future Mystery Draft'
   );
+}
+
+/** The clocks move a round on by themselves, and wait for an ability. */
+function testDraftClocks() {
+  const { mgr, code, send, live, view } = startRoom(LEAGUES[0], 2, 2);
+  if (live().mysteryHotPlayerOffer) return testDraftClocks();
+  const phase = () => view(0).mysteryDraft?.phase;
+  send(0, { type: 'MYSTERY_DRAFT_READY' });
+  // The other manager leaves, so nobody is left to wait for
+  mgr.markDisconnected(code, 1);
+  mock.timers.tick(0);
+  assert.equal(phase(), 'CLUES');
+  mock.timers.tick(DRAFT_TIMES.clues * 1000);
+  send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: view(0).mysteryDraft!.draftId, slotIndex: 2 });
+  mock.timers.tick(DRAFT_TIMES.pick * 1000);
+  assert.equal(phase(), 'RESOLVING');
+  assert.equal(view(0).mysteryDraft!.myHand.length, 1);
+  // Nobody is there: the clock waits
+  mgr.markDisconnected(code, 0);
+  mock.timers.tick(60 * 60_000);
+  assert.equal(phase(), 'RESOLVING');
 }
 
 /** A match waits for a person who is there, but not for one who has left. */
@@ -245,6 +287,7 @@ function testAbsentManager() {
   const initial = snapshot();
   mock.timers.tick(60 * 60_000);
   assert.equal(snapshot(), initial, 'Connected human managers are never auto-drafted');
+  if (!live().mysteryHotPlayerOffer) mgr.handleWsMessage(code, 1, { type: 'MYSTERY_DRAFT_READY' });
   mgr.markDisconnected(code, seat);
   mock.timers.tick(SQUAD_ABSENT_MANAGER_SEC * 1000 + 2500);
   assert.notEqual(snapshot(), initial, 'Absent manager should auto-advance');
@@ -462,6 +505,7 @@ function testSnatchAndShieldRules() {
 for (const league of LEAGUES) testMysteryDraft(league);
 testSnatchAndShieldRules();
 testAbsentManager();
+testDraftClocks();
 const only = process.argv[2];
 for (const league of LEAGUES) {
   if (only && league.league !== only) continue;

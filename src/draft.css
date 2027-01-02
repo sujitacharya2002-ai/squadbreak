@@ -1,0 +1,235 @@
+/* Quest Mode draft page: every card on one page, without scrolling */
+.drf {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, calc(1.4 * var(--vh)), 14px);
+  padding: clamp(8px, calc(2 * var(--vh)), 20px) clamp(12px, calc(2 * var(--vw)), 32px);
+  overflow: hidden;
+  background: #04102e;
+  color: #fff;
+  font-family: var(--font-display);
+}
+.drf-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+}
+.drf > :not(.drf-backdrop) { position: relative; }
+
+.drf-head { display: flex; flex-shrink: 0; align-items: center; gap: clamp(10px, calc(1.4 * var(--vw)), 18px); }
+.drf-round {
+  display: grid;
+  place-items: center;
+  min-width: clamp(44px, calc(5 * var(--vw)), 64px);
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #0b2a78;
+}
+.drf-round small { color: #bcd0ff; font-size: 11px; font-weight: 600; line-height: 1; }
+.drf-round b { font-size: clamp(18px, calc(2.2 * var(--vw)), 28px); font-weight: 900; line-height: 1; }
+.drf-title { flex: 1; min-width: 0; }
+.drf-title h1 {
+  font-size: clamp(20px, calc(2.9 * var(--vw)), 38px);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.drf-title p {
+  margin-top: 3px;
+  overflow: hidden;
+  color: #cfdcff;
+  font-size: clamp(12px, calc(1.2 * var(--vw)), 16px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drf-title p.is-error { color: #ffb4bd; }
+.drf-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: #ffd23f;
+  color: #1f1200;
+}
+.drf-clock svg { width: clamp(16px, calc(1.8 * var(--vw)), 24px); height: auto; }
+.drf-clock b {
+  min-width: 1.2em;
+  font-size: clamp(24px, calc(3.2 * var(--vw)), 42px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+}
+.drf-clock.is-ending { background: #e11d38; color: #fff; }
+
+.drf-board { display: grid; flex: 1; place-items: center; min-height: 0; }
+.drf-cards { display: grid; justify-content: center; }
+
+/* A sealed card, with text that grows with the card */
+.drf-card.drf-card.drf-card {
+  position: relative;
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  gap: calc(var(--card) * 0.05);
+  padding: calc(var(--card) * 0.05);
+  border-radius: calc(var(--card) * 0.09);
+}
+.drf-card.drf-card .sb-mystery-card__icon { height: calc(var(--card) * 0.34); }
+.drf-card.drf-card .sb-mystery-card__icon svg { width: auto; height: 100%; }
+.drf-card.drf-card .sb-mystery-card__icon span { width: calc(var(--card) * 0.36); height: calc(var(--card) * 0.24); }
+.drf-card.drf-card .sb-mystery-card__icon span svg { width: 100%; }
+.drf-card.drf-card small { font-size: max(10px, calc(var(--card) * 0.115)); }
+html[data-screen] .drf-card.drf-card.drf-card strong { font-size: calc(var(--card) * 0.19); letter-spacing: 0; }
+html[data-screen] .drf-card.drf-card.drf-card strong[data-long='true'] { font-size: calc(var(--card) * 0.155); letter-spacing: -0.02em; }
+html[data-screen] .drf-card.drf-card.drf-card strong[data-long='most'] { font-size: calc(var(--card) * 0.13); letter-spacing: -0.02em; }
+.drf-card.is-mine { border-color: #ffd23f; background: #7a4b00; }
+.drf-card.is-taken { border-color: #3b4a78; background: #131c3d; }
+.drf-card.is-taken > :not(.drf-tag) { opacity: 0.35; }
+.drf-tag {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  background: #33416f;
+  font-size: max(10px, calc(var(--card) * 0.115));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-mine > .drf-tag { background: #ffd23f; color: #1f1200; }
+
+/* My new players, and the players they can replace */
+.drf-cell { display: flex; flex-direction: column; gap: 8px; width: var(--card); }
+.drf-place { cursor: pointer; transition: transform 150ms; }
+.drf-place:hover { transform: translateY(-4px); }
+.drf-place:focus-visible, .drf-foot-btn:focus-visible, .drf-actions button:focus-visible, .drf-main-btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.drf-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  border-radius: 7px;
+  background: #15337d;
+  font-size: 14px;
+  font-weight: 800;
+}
+.drf-note svg { width: 15px; height: 15px; color: #67e8f9; }
+.drf-note.is-up { background: #0f7a4f; }
+.drf-note.is-down { background: #9f1239; }
+.is-new .drf-note { background: #ffd23f; color: #1f1200; }
+.drf-empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 7;
+  border: 2px dashed #5f83d8;
+  border-radius: 10px;
+}
+.drf-actions { display: flex; gap: 6px; height: 44px; }
+.drf-actions button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 9px;
+  font-size: clamp(13px, calc(1.2 * var(--vw)), 16px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.drf-actions svg { flex-shrink: 0; width: 16px; height: 16px; }
+.drf-actions button:disabled { cursor: not-allowed; filter: grayscale(0.7) brightness(0.7); }
+.drf-actions .drf-add { background: #ffd23f; color: #1f1200; }
+.drf-actions .drf-discard { background: #be123c; }
+html[data-screen]:not([data-screen='wide']) .drf-discard { flex: 0 0 44px; }
+html[data-screen]:not([data-screen='wide']) .drf-discard span { display: none; }
+
+.drf-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; }
+.drf-picks { display: flex; gap: 6px; }
+.drf-picks li {
+  display: grid;
+  place-items: center;
+  width: clamp(52px, calc(7.4 * var(--vw)), 96px);
+  height: 36px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1.5px dashed #5f83d8;
+  border-radius: 8px;
+  color: #9fb6ee;
+  font-size: clamp(10.5px, calc(1 * var(--vw)), 13px);
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+}
+.drf-picks li.is-full { border: 0; background: #ffd23f; color: #1f1200; }
+.drf-rivals { display: flex; flex: 1; justify-content: center; gap: clamp(8px, calc(1.4 * var(--vw)), 20px); min-width: 0; }
+.drf-rivals li { display: flex; align-items: center; gap: 5px; min-width: 0; color: #cfdcff; font-size: clamp(11px, calc(1.1 * var(--vw)), 15px); font-weight: 600; }
+.drf-rivals span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drf-rivals b { color: #fff; font-variant-numeric: tabular-nums; }
+.drf-rivals svg { width: 16px; height: 16px; color: #34d399; }
+.drf-foot-btn {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: #15337d;
+  font-size: clamp(12px, calc(1.1 * var(--vw)), 15px);
+  font-weight: 700;
+  cursor: pointer;
+}
+.drf-foot-btn svg { width: 17px; height: 17px; }
+html[data-screen='portrait'] .drf-foot { flex-wrap: wrap; }
+html[data-screen='portrait'] .drf-rivals { order: 3; flex-basis: 100%; }
+
+/* In the side panel of the arena */
+.drf-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, calc(0.9 * var(--vh)), 8px);
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-display);
+  text-align: center;
+}
+.drf-panel strong { color: #ffd23f; font-size: clamp(14px, calc(1.5 * var(--vw)), 20px); font-weight: 900; line-height: 1; }
+.drf-panel p { color: #dbe7ff; font-size: clamp(11px, calc(1 * var(--vw)), 14px); font-weight: 600; line-height: 1.2; }
+.drf-panel-icon { width: 20px; height: 20px; color: #ffd23f; }
+.drf-main-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: clamp(32px, calc(5.6 * var(--vh)), 44px);
+  border-radius: 9px;
+  background: #15337d;
+  font-size: clamp(13px, calc(1.25 * var(--vw)), 17px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.drf-main-btn.is-live { background: #ffd23f; color: #1f1200; }
+.drf-main-btn:disabled { cursor: default; opacity: 0.75; }
+.drf-main-btn svg { width: 16px; height: 16px; }
+
+.drf-steps { display: grid; gap: 10px; padding: 16px 20px; }
+.drf-steps li { display: flex; align-items: center; gap: 12px; color: #eaf1ff; font-size: 16px; line-height: 1.25; }
+.drf-steps b { flex-shrink: 0; width: 46px; padding: 5px 0; border-radius: 8px; background: #15337d; color: #ffd23f; font-family: var(--font-display); text-align: center; }

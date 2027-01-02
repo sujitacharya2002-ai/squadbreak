@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { DRAFT_PICKS_PER_PLAYER, DRAFT_TIMES } from '../config/draftConfig';
 import {
   AUCTION_BID_INCREMENT,
   AUCTION_BID_TURN_SECONDS,
@@ -197,12 +198,12 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <Layers color={YELLOW} />,
         title: 'Mystery Draft',
-        text: 'Each round, race by reflex to grab 4 clued cards from the shared board before rivals claim them.',
+        text: `When everyone is ready, look at the clues for ${DRAFT_TIMES.clues} seconds. Then you have ${DRAFT_TIMES.pick} seconds to pick ${DRAFT_PICKS_PER_PLAYER} players before your rivals take them.`,
       },
       {
         icon: <ArrowLeftRight color={BLUE} />,
         title: 'Use or discard forever',
-        text: `After picking 4, add each card to a matching slot in your ${m.squadLabel} or discard it permanently for the game. Replaced players are also discarded forever.`,
+        text: `You have ${DRAFT_TIMES.resolve} seconds to add each new player to your ${m.squadLabel} or discard them. Anyone who leaves is out for the game.`,
       },
       {
         icon: <CircleHelp color={PURPLE} />,

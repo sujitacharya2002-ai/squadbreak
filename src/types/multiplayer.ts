@@ -423,7 +423,8 @@ export interface MysteryTurnOfferSnapshot {
   cards: MysteryCardClueSnapshot[];
 }
 
-export type MysteryDraftPhase = 'PICKING' | 'RESOLVING' | 'BETWEEN_ROUNDS';
+/** READY: time to play until everybody is ready. CLUES: look only. PICKING: take cards. RESOLVING: add or discard them. */
+export type MysteryDraftPhase = 'READY' | 'CLUES' | 'PICKING' | 'RESOLVING';
 
 export interface MysteryDraftCardSlotSnapshot {
   slotIndex: number;
@@ -437,6 +438,8 @@ export interface MysteryDraftSeatProgress {
   pickedCount: number;
   maxPicks: number;
   handRemaining: number;
+  /** Ready for the next draft. Bots and managers who left always are. */
+  isReady: boolean;
 }
 
 export interface MysteryDraftSnapshot {
@@ -454,8 +457,10 @@ export interface MysteryDraftSnapshot {
   latestRetiredCard: PlayerCard | null;
   /** Per-seat progress across all managers. */
   seatProgress: MysteryDraftSeatProgress[];
-  /** Milliseconds until the next draft round starts automatically (BETWEEN_ROUNDS). */
+  /** Milliseconds until this phase ends by itself, or null without a clock. */
   msLeft: number | null;
+  /** The clock stands still while somebody finishes an ability or picks the Hot Player. */
+  isPaused: boolean;
 }
 
 export interface MysteryHotPlayerOfferSnapshot {
@@ -867,7 +872,7 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_DRAFT_PICK_CARD'; draftId: string; slotIndex: number }
   | { type: 'MYSTERY_DRAFT_PLACE_CARD'; draftId: string; athleteId: string; slotKey: string }
   | { type: 'MYSTERY_DRAFT_DISCARD_CARD'; draftId: string; athleteId: string }
-  | { type: 'MYSTERY_DRAFT_START_NEXT' }
+  | { type: 'MYSTERY_DRAFT_READY' }
   | { type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' }
   | { type: 'MYSTERY_PICK_HOT_PLAYER'; offerId: string; slotIndex: number }
   // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)
