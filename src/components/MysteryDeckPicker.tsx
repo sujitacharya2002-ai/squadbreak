@@ -52,7 +52,7 @@ function getTierBadgeTone(value: string): string {
 }
 
 /** Cricket players go by their role: BOWL, not ATK. */
-function clueText(clue: MysteryCardClueSnapshot, cricket: boolean, short = false): string {
+export function clueText(clue: MysteryCardClueSnapshot, cricket: boolean, short = false): string {
   if (!cricket) return clue.clueValue;
   if (clue.clueKind === 'POSITION') return getPositionLabel(clue.clueValue as Position, true);
   if (clue.clueKind === 'CLUB' && short) return getIplTeamCode(clue.clueValue);
@@ -67,7 +67,7 @@ function getClueValueTone(clue: MysteryCardClueSnapshot): string {
 }
 
 /** Front of a sealed card: the picture, what kind of clue it is, and the clue itself. */
-const ClueFace: React.FC<{ clue: MysteryCardClueSnapshot; large?: boolean }> = ({ clue, large = false }) => {
+export const ClueFace: React.FC<{ clue: MysteryCardClueSnapshot; large?: boolean }> = ({ clue, large = false }) => {
   const cricket = useIsCricket();
   const text = clueText(clue, cricket, !large);
   return (

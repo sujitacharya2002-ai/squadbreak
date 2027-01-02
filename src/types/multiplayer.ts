@@ -423,6 +423,41 @@ export interface MysteryTurnOfferSnapshot {
   cards: MysteryCardClueSnapshot[];
 }
 
+export type MysteryDraftPhase = 'PICKING' | 'RESOLVING' | 'BETWEEN_ROUNDS';
+
+export interface MysteryDraftCardSlotSnapshot {
+  slotIndex: number;
+  clue: MysteryCardClueSnapshot;
+  claimedBySeatIndex: number | null;
+  claimedByName: string | null;
+}
+
+export interface MysteryDraftSeatProgress {
+  seatIndex: number;
+  pickedCount: number;
+  maxPicks: number;
+  handRemaining: number;
+}
+
+export interface MysteryDraftSnapshot {
+  draftId: string;
+  roundNumber: number;
+  phase: MysteryDraftPhase;
+  maxPicks: number;
+  /** Shared board of clued sealed cards during PICKING. */
+  board: MysteryDraftCardSlotSnapshot[];
+  /** Private revealed cards drafted by THIS manager (empty for rivals). */
+  myHand: PlayerCard[];
+  /** Total cards permanently discarded for the game so far. */
+  retiredCount: number;
+  /** Latest card permanently discarded (display only — never reclaimable). */
+  latestRetiredCard: PlayerCard | null;
+  /** Per-seat progress across all managers. */
+  seatProgress: MysteryDraftSeatProgress[];
+  /** Milliseconds until the next draft round starts automatically (BETWEEN_ROUNDS). */
+  msLeft: number | null;
+}
+
 export interface MysteryHotPlayerOfferSnapshot {
   offerId: string;
   chooserSeatIndex: number;
@@ -649,6 +684,7 @@ export interface SoccerMatchSnapshot {
   mysteryNoQualifiedWinner?: boolean;
   quest?: QuestMatchSnapshotState | null;
   mysteryTurnOffer?: MysteryTurnOfferSnapshot | null;
+  mysteryDraft?: MysteryDraftSnapshot | null;
   mysteryHotPlayerOffer?: MysteryHotPlayerOfferSnapshot | null;
   myIsHotPlayerChooser?: boolean;
   myCanOpenHotPlayerPick?: boolean;
@@ -826,8 +862,12 @@ export type ClientWsMessage =
   | { type: 'MYSTERY_SNATCH_PICK_TARGET'; attemptId: string; targetSlotKey: string }
   | { type: 'MYSTERY_SNATCH_CONFIRM'; attemptId: string; slotKey: string }
   | { type: 'MYSTERY_SHIELD_SET'; slotKey: string }
-  // Mystery Mode 3-card clue deck & first-to-5 Hot Player picker actions
+  // Mystery Mode 3-card clue deck & Mystery Draft actions & first-to-5 Hot Player picker actions
   | { type: 'MYSTERY_PICK_TURN_CARD'; offerId: string; slotIndex: number }
+  | { type: 'MYSTERY_DRAFT_PICK_CARD'; draftId: string; slotIndex: number }
+  | { type: 'MYSTERY_DRAFT_PLACE_CARD'; draftId: string; athleteId: string; slotKey: string }
+  | { type: 'MYSTERY_DRAFT_DISCARD_CARD'; draftId: string; athleteId: string }
+  | { type: 'MYSTERY_DRAFT_START_NEXT' }
   | { type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' }
   | { type: 'MYSTERY_PICK_HOT_PLAYER'; offerId: string; slotIndex: number }
   // Mystery Mode Power Flip actions (strictly Mystery Mode only — once per player per match)

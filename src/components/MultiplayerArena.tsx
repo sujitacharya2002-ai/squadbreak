@@ -100,7 +100,8 @@ import {
 } from './GameOverlays';
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
-import { HotPlayerMysteryPickerModal, MysteryDeckPicker } from './MysteryDeckPicker';
+import { HotPlayerMysteryPickerModal } from './MysteryDeckPicker';
+import { MysteryDraftCompactPanel, MysteryDraftModal } from './MysteryDraftModal';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -270,6 +271,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
   const [showHotTradeModal, setShowHotTradeModal] = useState(false);
   const [showQuestReveal, setShowQuestReveal] = useState(false);
   const [hotPlayerPickerHidden, setHotPlayerPickerHidden] = useState(false);
+  const [hiddenDraftKey, setHiddenDraftKey] = useState<string | null>(null);
   const [incomingSnatchNotice, setIncomingSnatchNotice] = useState<{
     attemptId: string;
     initiatorName: string;
@@ -333,6 +335,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     );
     setShowQuestReveal(Boolean(questMatchKey && room.status === 'PLAYING' && !alreadySeenQuest));
     setHotPlayerPickerHidden(false);
+    setHiddenDraftKey(null);
     setIncomingSnatchNotice(null);
     lastSeenIncomingSnatchRef.current = null;
     prevMysteryRevealedRef.current = null;
@@ -351,6 +354,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       setShowHotTradeModal(false);
       setShowQuestReveal(false);
       setHotPlayerPickerHidden(false);
+      setHiddenDraftKey(null);
       prevMysteryRevealedRef.current = null;
       prevMysteryQualifiedRef.current = null;
       mysteryRevealOpenRef.current = false;
@@ -427,13 +431,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     setHotPlayerPickerHidden(false);
   }, [soccerHotPlayerOfferId]);
 
-  const soccerMysteryTurnOffer =
-    room.status === 'PLAYING' &&
-    room.match?.kind === 'soccer' &&
-    room.match.modeId === 'mode-mystery'
-      ? room.match.mysteryTurnOffer ?? null
-      : null;
-
   const soccerPowerFlipActive =
     room.status === 'PLAYING' &&
     room.match?.kind === 'soccer' &&
@@ -462,16 +459,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
         return;
       }
       if (soccerIsMysteryMode) {
-        if (!soccerMysteryTurnOffer) return;
-        const idx = ['1', '2', '3'].indexOf(e.key);
-        if (idx === -1 || idx >= soccerMysteryTurnOffer.cards.length) return;
-        e.preventDefault();
-        playCardDraw(settings.soundEnabled);
-        sendWs({
-          type: 'MYSTERY_PICK_TURN_CARD',
-          offerId: soccerMysteryTurnOffer.offerId,
-          slotIndex: idx,
-        });
         return;
       }
       if (!soccerDeckCounts) return;
@@ -489,7 +476,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
     soccerIsMyDraw,
     soccerAbilityBusy,
     soccerIsMysteryMode,
-    soccerMysteryTurnOffer,
     soccerDeckCounts,
     showMenuModal,
     showRulebook,
@@ -1390,8 +1376,23 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       </ArenaPanel>
     );
 
+    const mysteryDraft = isMysteryMode && !isEnded ? sm.mysteryDraft ?? null : null;
+    const draftPhaseKey = mysteryDraft ? `${mysteryDraft.draftId}-${mysteryDraft.phase}` : null;
+    const myDraftProgress = mysteryDraft?.seatProgress.find((s) => s.seatIndex === sm.mySeatIndex);
+    const myDraftPicked = myDraftProgress?.pickedCount ?? 0;
+
     const turnLabel = isEnded
       ? 'MATCH ENDED'
+      : isMysteryMode && mysteryDraft
+      ? mysteryDraft.phase === 'PICKING'
+        ? myDraftPicked < mysteryDraft.maxPicks
+          ? `MYSTERY DRAFT · PICK ${mysteryDraft.maxPicks - myDraftPicked} MORE`
+          : 'DRAFT LOCKED · WAITING FOR RIVALS'
+        : mysteryDraft.phase === 'RESOLVING'
+        ? mysteryDraft.myHand.length > 0
+          ? `USE OR DISCARD · ${mysteryDraft.myHand.length} LEFT`
+          : 'WAITING FOR RIVALS'
+        : 'USE ABILITIES OR START NEXT DRAFT'
       : isMySwap
       ? sm.myDrawnCard && !hasPlaceForPlayer(sm.myPitchSlots, sm.myDrawnCard)
         ? '4 OVERSEAS PLAYERS ALREADY · THROW'
@@ -1400,8 +1401,23 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       ? 'YOUR TURN · DRAW OR PICK'
       : `${activeSeat?.displayName ?? 'RIVAL'}'S TURN`;
 
-    // The right-hand card: the one just drawn, or the open discard
+    // The right-hand card: in Quest Mode show permanently discarded cards; otherwise drawn / open discard
     const showcase = (() => {
+      if (isMysteryMode) {
+        const retiredCard = mysteryDraft?.latestRetiredCard ?? null;
+        const retiredCount = mysteryDraft?.retiredCount ?? 0;
+        return {
+          card: retiredCard,
+          title: 'DISCARDED FOR GAME',
+          meta: retiredCount > 0 ? `${retiredCount} OUT` : 'PERMANENT',
+          isHot: Boolean(
+            retiredCard && effectiveSpecialCard && retiredCard.athleteId === effectiveSpecialCard.athleteId
+          ),
+          highlight: false,
+          actionLabel: 'OUT FOR GAME',
+          action: undefined,
+        };
+      }
       const drawn = isMySwap ? sm.myDrawnCard : null;
       const card = drawn ?? sm.topDiscard ?? null;
       const drawnFits = !drawn || canEnterSquad(sm.myPitchSlots, drawn);
@@ -1571,12 +1587,11 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       sendWs({ type: 'SOCCER_DRAW', position: pos });
     };
 
-    const inlineFourPositionDecks = isMysteryMode ? (
-      <MysteryDeckPicker
-        offer={sm.mysteryTurnOffer}
-        canPick={isMysteryPickAllowed}
-        isMySwap={isMySwap}
-        totalRemaining={totalMysteryDeckCount}
+    const inlineFourPositionDecks = isMysteryMode && mysteryDraft ? (
+      <MysteryDraftCompactPanel
+        draft={mysteryDraft}
+        mySeatIndex={sm.mySeatIndex}
+        busy={isMysteryAbilityBusy}
         hotPlayerPickReady={isMyHotPlayerPick && hotPlayerPickerHidden}
         onReopenHotPlayerPicker={() => setHotPlayerPickerHidden(false)}
         canOpenHotPlayerPick={Boolean(!isEnded && sm.myCanOpenHotPlayerPick)}
@@ -1585,23 +1600,17 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           onDismissError();
           sendWs({ type: 'MYSTERY_OPEN_HOT_PLAYER_PICK' });
         }}
-        waitingText={
-          hotPlayerOffer
-            ? `${hotPlayerOffer.chooserName} picking Hot Player`
-            : isPowerFlipActive
-            ? powerFlipEvent?.myCard
-              ? 'Finish Power Flip first'
-              : 'Rival is using Power Flip'
-            : snatchChooser !== null
-            ? `${room.seats.find((s) => s.seatIndex === snatchChooser)?.displayName ?? 'Rival'} is choosing a Snatch`
-            : `Wait · ${activeSeat?.displayName ?? 'Rival'}'s turn`
-        }
-        onPickCard={(offerId, slotIndex) => {
+        onOpenDraft={() => setHiddenDraftKey(null)}
+        onStartNextDraft={() => {
           playCardDraw(settings.soundEnabled);
           onDismissError();
-          sendWs({ type: 'MYSTERY_PICK_TURN_CARD', offerId, slotIndex });
+          sendWs({ type: 'MYSTERY_DRAFT_START_NEXT' });
         }}
       />
+    ) : isMysteryMode ? (
+      <div className="w-full h-full flex items-center justify-center text-center px-2 text-xs font-semibold text-sky-200/80">
+        Preparing Mystery Draft...
+      </div>
     ) : (
       <div className="sb-mystery-deck-row" role="group" aria-label="Position Decks">
         {POSITIONS.map((pos, idx) => {
@@ -2062,7 +2071,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
               )}
 
               <ArenaPanel
-                title={isMysteryMode ? 'MYSTERY DECK' : "PLAYER'S DECK"}
+                title={isMysteryMode ? 'MYSTERY DRAFT' : "PLAYER'S DECK"}
                 meta={
                   isEnded
                     ? 'ENDED'
@@ -2072,12 +2081,16 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                       : `WAIT · ${hotPlayerOffer.chooserName}`
                     : isPowerFlipActive
                     ? 'POWER FLIP'
+                    : isMysteryMode && mysteryDraft
+                    ? mysteryDraft.phase === 'PICKING'
+                      ? `PICK ${mysteryDraft.maxPicks}`
+                      : mysteryDraft.phase === 'RESOLVING'
+                      ? 'USE OR DISCARD'
+                      : 'BETWEEN ROUNDS'
                     : isMySwap
                     ? `SWAP ${sm.myDrawnCard ? positionLabel(sm.myDrawnCard.position) : ''}`
                     : isMyDraw
-                    ? isMysteryMode
-                      ? 'PICK 1 OF 3'
-                      : 'PICK A DECK'
+                    ? 'PICK A DECK'
                     : `WAIT · ${activeSeat?.displayName ?? 'RIVAL'}`
                 }
                 className="h-full"
@@ -2277,6 +2290,49 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 playCardPlace(settings.soundEnabled);
                 onDismissError();
                 sendWs({ type: 'MYSTERY_PICK_HOT_PLAYER', offerId, slotIndex });
+              }}
+            />
+          )}
+
+          {isMysteryMode &&
+            !isEnded &&
+            mysteryDraft &&
+            (mysteryDraft.phase === 'PICKING' || mysteryDraft.phase === 'RESOLVING') &&
+            hiddenDraftKey !== draftPhaseKey &&
+            preMatchStage === 'NONE' &&
+            !showMatchIntro &&
+            !showQuestReveal &&
+            hasEnteredArena &&
+            !isMyHotPlayerPick &&
+            !hotPlayerOffer &&
+            !isPowerFlipActive &&
+            !showSnatchOverlay &&
+            !showShieldOverlay &&
+            !showPowerFlipPicker &&
+            !showHotTradeModal && (
+            <MysteryDraftModal
+              draft={mysteryDraft}
+              seats={room.seats}
+              mySeatIndex={sm.mySeatIndex}
+              myPitchSlots={sm.myPitchSlots}
+              myShield={sm.myShield ?? null}
+              specialCard={effectiveSpecialCard ?? null}
+              serverError={serverError}
+              onViewSquad={() => setHiddenDraftKey(draftPhaseKey)}
+              onPickCard={(draftId, slotIndex) => {
+                playCardDraw(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_DRAFT_PICK_CARD', draftId, slotIndex });
+              }}
+              onPlaceCard={(draftId, athleteId, slotKey) => {
+                playCardPlace(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_DRAFT_PLACE_CARD', draftId, athleteId, slotKey });
+              }}
+              onDiscardCard={(draftId, athleteId) => {
+                playCardDiscard(settings.soundEnabled);
+                onDismissError();
+                sendWs({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId, athleteId });
               }}
             />
           )}

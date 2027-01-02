@@ -138,8 +138,8 @@ const MODE_META: Record<
     icon: <Gavel color={YELLOW} />,
   },
   mystery: {
-    title: 'Mystery Mode',
-    goal: 'Find the hidden Hot Player.',
+    title: 'Quest Mode',
+    goal: 'Complete the shared mission.',
     art: modeMysteryPhoto,
     icon: <CircleHelp color={PURPLE} />,
   },
@@ -196,18 +196,18 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
     return [
       {
         icon: <Layers color={YELLOW} />,
-        title: 'Draw a card',
-        text: `Draw from any of the ${m.deckCountText}, or take the top card from discard.`,
+        title: 'Mystery Draft',
+        text: 'Each round, race by reflex to grab 4 clued cards from the shared board before rivals claim them.',
       },
       {
         icon: <ArrowLeftRight color={BLUE} />,
-        title: 'Swap or throw',
-        text: 'Place it in an eligible slot in your squad, or throw it on the discard pile.',
+        title: 'Use or discard forever',
+        text: `After picking 4, add each card to a matching slot in your ${m.squadLabel} or discard it permanently for the game. Replaced players are also discarded forever.`,
       },
       {
         icon: <CircleHelp color={PURPLE} />,
         title: 'Reveal the Hot Player',
-        text: `Collect ${MYSTERY.goldPlusToReveal} Gold, Elite or Legend cards to unlock Hot Rush, Snatch, Shield and Power Flip.`,
+        text: `Collect ${MYSTERY.goldPlusToReveal} Gold or higher cards first to choose the Hot Player and unlock Snatch, Shield, HotTrade and Power Flip.`,
       },
       {
         icon: <Star color={PURPLE} />,
@@ -217,12 +217,12 @@ function getRulesFor(sport: RoomSport, mode: RulebookMode): Rule[] {
       {
         icon: <WhistleIcon color={GREEN} />,
         title: 'Blow the final whistle',
-        text: `Finish your final objective with all ${TEAMMATES} teammates still in your ${m.squadLabel} for ${MYSTERY.callerBonus} bonus points.`,
+        text: `Meet the shared Quest objective and ${TEAMMATES} teammates, then call Final Whistle for +10 bonus points.`,
       },
       {
         icon: <Trophy color={YELLOW} />,
-        title: 'Avoid the penalties',
-        text: `If a rival ends it, you lose ${MYSTERY.unrevealedHotPlayerPenalty} points with a hidden Hot Player, or ${MYSTERY.missingTeammatesPenalty} without ${TEAMMATES} teammates.`,
+        title: 'Avoid the penalty',
+        text: `Finishing with fewer than ${TEAMMATES} Hot Teammates deducts ${MYSTERY.missingTeammatesPenalty} points.`,
       },
     ];
   }

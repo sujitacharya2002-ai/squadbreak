@@ -31,7 +31,14 @@ interface LiveMatch {
   turnNumber: number;
   discardPile: PlayerCard[];
   decks: Record<Position, PlayerCard[]>;
-  mysteryTurnOffer: { seatIndex: number; cards: PlayerCard[]; clueKinds: string[] } | null;
+  mysteryDraft?: {
+    draftId: string;
+    roundNumber: number;
+    phase: 'PICKING' | 'RESOLVING' | 'BETWEEN_ROUNDS';
+    board: Array<{ slotIndex: number; card: PlayerCard; claimedBySeatIndex: number | null }>;
+    handsBySeat: Record<number, PlayerCard[]>;
+  } | null;
+  retiredDraftAthleteIds?: string[];
   mysteryHotPlayerOffer: { seatIndex: number } | null;
 }
 
@@ -84,22 +91,35 @@ function act(m: SoccerMatchSnapshot, seat: number, send: (message: ClientWsMessa
     if (powers.length > 0) send({ type: 'MYSTERY_POWER_FLIP_TRIGGER', powerId: pick(powers) });
     return;
   }
-  if (m.activeSeatIndex !== seat) return;
-  if (m.phase === 'DRAW') {
-    if (m.topDiscard && chance(0.3) && !send({ type: 'SOCCER_TAKE_DISCARD' })) return;
-    const offer = m.mysteryTurnOffer;
-    assert.ok(offer && offer.cards.length > 0, 'My turn, but no cards to pick from');
-    assert.equal(send({ type: 'MYSTERY_PICK_TURN_CARD', offerId: offer.offerId, slotIndex: 0 }), null);
+  const draft = m.mysteryDraft;
+  if (!draft) return;
+  if (draft.phase === 'PICKING') {
+    const me = draft.seatProgress.find((s) => s.seatIndex === seat);
+    if (!me || me.pickedCount >= draft.maxPicks) return;
+    const open = draft.board.find((s) => s.claimedBySeatIndex === null);
+    if (open) {
+      send({ type: 'MYSTERY_DRAFT_PICK_CARD', draftId: draft.draftId, slotIndex: open.slotIndex });
+    }
     return;
   }
-  const drawn = m.myDrawnCard!;
-  const points = (key: string) => m.myPitchSlots[key]?.points ?? 0;
-  const places = Object.keys(m.myPitchSlots)
-    .filter((key) => key.startsWith(`${drawn.position}-`))
-    .sort((a, b) => points(a) - points(b));
-  const swap = () => places.some((slotKey) => !send({ type: 'SOCCER_SWAP_SLOT', slotKey }));
-  if (points(places[0]) <= drawn.points && swap()) return;
-  if (send({ type: 'SOCCER_THROW_DRAWN' })) assert.ok(swap(), `${drawn.name} can go neither in nor out`);
+  if (draft.phase === 'RESOLVING') {
+    const card = draft.myHand[0];
+    if (!card) return;
+    const points = (key: string) => m.myPitchSlots[key]?.points ?? 0;
+    const places = Object.keys(m.myPitchSlots)
+      .filter((key) => key.startsWith(`${card.position}-`))
+      .sort((a, b) => points(a) - points(b));
+    if (places[0] && points(places[0]) <= card.points) {
+      if (!send({ type: 'MYSTERY_DRAFT_PLACE_CARD', draftId: draft.draftId, athleteId: card.athleteId, slotKey: places[0] })) {
+        return;
+      }
+    }
+    assert.equal(send({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: draft.draftId, athleteId: card.athleteId }), null);
+    return;
+  }
+  if (draft.phase === 'BETWEEN_ROUNDS') {
+    send({ type: 'MYSTERY_DRAFT_START_NEXT' });
+  }
 }
 
 function testMatchEnds(league: League, people: number, isGuestGone = false) {
@@ -110,53 +130,124 @@ function testMatchEnds(league: League, people: number, isGuestGone = false) {
   let same = 0;
   while (isPlaying()) {
     for (const seat of here) if (isPlaying()) act(view(seat), seat, (message) => send(seat, message));
-    const { turnNumber, activeSeatIndex, phase } = live();
-    const now = `${turnNumber} ${activeSeatIndex} ${phase}`;
+    const { turnNumber, activeSeatIndex, phase, mysteryDraft } = live();
+    const now = `${turnNumber} ${activeSeatIndex} ${phase} ${mysteryDraft?.draftId ?? ''} ${mysteryDraft?.phase ?? ''}`;
     same = now === last ? same + 1 : 0;
     last = now;
-    assert.ok(same < 120, `Stuck at turn ${now}`);
+    assert.ok(same < 200, `Stuck at turn ${now}`);
     mock.timers.tick(700);
   }
   const { finishReason, turnNumber } = view(0);
   console.log(`  ${league.league}, ${people} people${isGuestGone ? ', one gone' : ''}: ${finishReason} ${turnNumber} rounds`);
 }
 
-/** The Mystery Deck: three different clues, three players who fit, and an old tap never blocks the turn. */
-function testMysteryDeck(league: League) {
+/** Mystery Draft: reflex-pick 4 clued cards, lock rival picks, private reveals, permanent discards for game. */
+function testMysteryDraft(league: League) {
   const { send, live, view } = startRoom(league, 2, 2);
   const match = live();
   if (match.mysteryHotPlayerOffer) {
     const seat = match.mysteryHotPlayerOffer.seatIndex;
     send(seat, { type: 'MYSTERY_PICK_HOT_PLAYER', offerId: view(seat).mysteryHotPlayerOffer!.offerId, slotIndex: 0 });
   }
-  const seat = match.activeSeatIndex;
-  const { cards, clueKinds } = match.mysteryTurnOffer!;
-  assert.equal(cards.length, 3);
-  assert.equal(new Set(clueKinds).size, 3, 'Three different clues');
-  assert.ok(cards.every((card) => canEnterSquad(view(seat).myPitchSlots, card)), 'Every card fits the squad');
-  assert.equal(view(1 - seat).mysteryTurnOffer, null, 'A rival does not see the clues');
+  // Old draw/discard/turn-card messages must be rejected in Quest Mode
+  assert.ok(send(0, { type: 'MYSTERY_PICK_TURN_CARD', offerId: 'old', slotIndex: 0 }));
+  assert.ok(send(0, { type: 'SOCCER_DRAW', position: 'GK' }));
+  assert.ok(send(0, { type: 'SOCCER_TAKE_DISCARD' }));
 
-  match.mysteryTurnOffer = null;
-  assert.equal(send(seat, { type: 'MYSTERY_PICK_TURN_CARD', offerId: 'old', slotIndex: 0 }), null);
-  const offer = view(seat).mysteryTurnOffer!;
-  assert.equal(offer.cards.length, 3, 'New cards after an old tap');
-  assert.equal(send(seat, { type: 'MYSTERY_PICK_TURN_CARD', offerId: offer.offerId, slotIndex: 1 }), null);
-  assert.ok(view(seat).myDrawnCard);
-  assert.equal(send(seat, { type: 'SOCCER_THROW_DRAWN' }), null);
-  assert.equal(match.activeSeatIndex, 1 - seat);
+  const d0 = view(0).mysteryDraft!;
+  assert.ok(d0, 'Mystery Draft must exist at match start');
+  assert.equal(d0.phase, 'PICKING');
+  assert.ok(d0.board.length >= 12, 'Shared draft board must hold at least 12 clued cards');
+  assert.equal(d0.maxPicks, 4);
+  assert.equal(d0.myHand.length, 0, 'Cards stay hidden during PICKING');
+
+  // Reflex claim: seat 0 grabs slot 0, rival cannot grab the same slot
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), null);
+  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Double pick rejected');
+  assert.ok(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 0 }), 'Claimed slot locked for rival');
+
+  // Both managers grab 4 cards each
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 1 }), null);
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 2 }), null);
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 3 }), null);
+  assert.ok(send(0, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 4 }), 'Cannot pick a 5th card');
+
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 4 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 5 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 6 }), null);
+  assert.equal(send(1, { type: 'MYSTERY_DRAFT_PICK_CARD', draftId: d0.draftId, slotIndex: 7 }), null);
+
+  // Transitions to RESOLVING with strictly private 4-card hands
+  const r0 = view(0).mysteryDraft!;
+  const r1 = view(1).mysteryDraft!;
+  assert.equal(r0.phase, 'RESOLVING');
+  assert.equal(r1.phase, 'RESOLVING');
+  assert.equal(r0.myHand.length, 4);
+  assert.equal(r1.myHand.length, 4);
+  const r0Ids = new Set(r0.myHand.map((c) => c.athleteId));
+  assert.ok(r1.myHand.every((c) => !r0Ids.has(c.athleteId)), 'Hands are disjoint and private');
+
+  // Discard 1 card from seat 0 -> permanently discarded for the game (not in discardPile)
+  const discardedCard = r0.myHand[0];
+  const retiredIds = new Set<string>([discardedCard.athleteId]);
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r0.draftId, athleteId: discardedCard.athleteId }), null);
+  assert.ok(match.retiredDraftAthleteIds?.includes(discardedCard.athleteId), 'Discarded card must be retired');
+  assert.ok(!match.discardPile.some((c) => c.athleteId === discardedCard.athleteId), 'Discarded card must not enter open discard');
+  assert.equal(view(0).mysteryDraft?.latestRetiredCard?.athleteId, discardedCard.athleteId);
+
+  // Place 1 card from seat 0 into a matching slot -> displaced player is also retired
+  const placedCard = r0.myHand[1];
+  const targetSlot = Object.keys(view(0).myPitchSlots).find(
+    (k) => k.startsWith(`${placedCard.position}-`) && canEnterSquad(view(0).myPitchSlots, placedCard)
+  );
+  if (targetSlot) {
+    const displaced = view(0).myPitchSlots[targetSlot];
+    assert.equal(
+      send(0, { type: 'MYSTERY_DRAFT_PLACE_CARD', draftId: r0.draftId, athleteId: placedCard.athleteId, slotKey: targetSlot }),
+      null
+    );
+    if (displaced) {
+      retiredIds.add(displaced.athleteId);
+      assert.ok(match.retiredDraftAthleteIds?.includes(displaced.athleteId), 'Displaced XI player must be retired');
+    }
+  } else {
+    assert.equal(send(0, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r0.draftId, athleteId: placedCard.athleteId }), null);
+  }
+
+  // Finish resolving remaining cards for both managers
+  for (const c of view(0).mysteryDraft!.myHand) {
+    retiredIds.add(c.athleteId);
+    assert.equal(send(0, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r0.draftId, athleteId: c.athleteId }), null);
+  }
+  for (const c of view(1).mysteryDraft!.myHand) {
+    retiredIds.add(c.athleteId);
+    assert.equal(send(1, { type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId: r1.draftId, athleteId: c.athleteId }), null);
+  }
+
+  // Enters BETWEEN_ROUNDS and starting next draft excludes all retired cards
+  assert.equal(view(0).mysteryDraft?.phase, 'BETWEEN_ROUNDS');
+  assert.equal(send(0, { type: 'MYSTERY_DRAFT_START_NEXT' }), null);
+  const nextDraft = live().mysteryDraft!;
+  assert.equal(nextDraft.phase, 'PICKING');
+  assert.equal(nextDraft.roundNumber, 2);
+  assert.ok(
+    nextDraft.board.every((s) => !retiredIds.has(s.card.athleteId)),
+    'Retired cards must never reappear in a future Mystery Draft'
+  );
 }
 
 /** A match waits for a person who is there, but not for one who has left. */
 function testAbsentManager() {
   const { mgr, code, live } = startRoom(LEAGUES[0], 2, 2);
-  const waitingSeat = () => live().mysteryHotPlayerOffer?.seatIndex ?? live().activeSeatIndex;
+  const waitingSeat = () => live().mysteryHotPlayerOffer?.seatIndex ?? 0;
   const seat = waitingSeat();
+  const snapshot = () => JSON.stringify([live().mysteryHotPlayerOffer, live().mysteryDraft?.board.map((b) => b.claimedBySeatIndex), live().mysteryDraft?.phase]);
+  const initial = snapshot();
   mock.timers.tick(60 * 60_000);
-  assert.equal(waitingSeat(), seat);
-  const before = JSON.stringify([live().mysteryHotPlayerOffer, live().activeSeatIndex]);
+  assert.equal(snapshot(), initial, 'Connected human managers are never auto-drafted');
   mgr.markDisconnected(code, seat);
-  mock.timers.tick(SQUAD_ABSENT_MANAGER_SEC * 1000 + 100);
-  assert.notEqual(JSON.stringify([live().mysteryHotPlayerOffer, live().activeSeatIndex]), before);
+  mock.timers.tick(SQUAD_ABSENT_MANAGER_SEC * 1000 + 2500);
+  assert.notEqual(snapshot(), initial, 'Absent manager should auto-advance');
 }
 
 /** Quest Mode: one Snatch per match (miss or blocked consumes it) and one-player Shield (lost if given away). */
@@ -368,7 +459,7 @@ function testSnatchAndShieldRules() {
   console.log('  Snatch, Shield & -20 missing teammates Quest rules passed');
 }
 
-for (const league of LEAGUES) testMysteryDeck(league);
+for (const league of LEAGUES) testMysteryDraft(league);
 testSnatchAndShieldRules();
 testAbsentManager();
 const only = process.argv[2];

@@ -48,7 +48,7 @@ function auctionSteps(teammateText: string, hasClock: boolean): RuleStep[] {
 }
 
 const mysterySteps = (teammateText: string, squadWord: string): RuleStep[] => [
-  { icon: <Layers color="#FFD23F" />, title: 'Pick a Mystery Card', text: `Each turn, choose 1 of 3 clued Mystery cards. Swap it into your ${squadWord} or throw it away.` },
+  { icon: <Layers color="#FFD23F" />, title: 'Mystery Draft', text: `Race by reflex to grab 4 clued cards. Then add each to your ${squadWord} or discard it permanently for the game.` },
   {
     icon: <Zap color="#38BDF8" />,
     title: 'Unlock the Hot Player',
