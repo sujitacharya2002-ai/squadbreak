@@ -102,7 +102,7 @@ import {
 import { PlayerTradingCard, SpecialHeroCard } from './PlayerTradingCard';
 import { getPowerCardChip, SpecPowerTradingCard } from './PowerTradingCard';
 import { HotPlayerMysteryPickerModal } from './MysteryDeckPicker';
-import { DraftReadyPrompt, MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
+import { MysteryDraftPage, MysteryDraftPanel } from './MysteryDraft';
 import { SnatchButton } from './SnatchButton';
 import { SnatchOverlay } from './SnatchOverlay';
 import { ShieldButton } from './ShieldButton';
@@ -1427,9 +1427,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
       </ArenaPanel>
     );
 
-    const isReadyForDraft = Boolean(
-      mysteryDraft?.seatProgress.find((s) => s.seatIndex === sm.mySeatIndex)?.isReady
-    );
     const handleDraftReady = () => {
       playCardDraw(settings.soundEnabled);
       onDismissError();
@@ -2475,9 +2472,7 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
           {isMysteryMode &&
             !isEnded &&
             mysteryDraft &&
-            (mysteryDraft.phase === 'READY'
-              ? mysteryDraft.roundNumber === 0 && !isReadyForDraft
-              : mysteryDraft.phase === 'CLUES' || mysteryDraft.phase === 'PICKING') &&
+            (mysteryDraft.phase === 'CLUES' || mysteryDraft.phase === 'PICKING') &&
             hiddenDraftKey !== draftPhaseKey &&
             preMatchStage === 'NONE' &&
             !showMatchIntro &&
@@ -2490,9 +2485,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
             !showShieldOverlay &&
             !showPowerFlipPicker &&
             !showHotTradeModal && (
-            mysteryDraft.phase === 'READY' ? (
-              <DraftReadyPrompt onReady={handleDraftReady} onViewSquad={() => setHiddenDraftKey(draftPhaseKey)} />
-            ) : (
             <MysteryDraftPage
               goal={
                 !isHotRevealed
@@ -2530,7 +2522,6 @@ const MatchArena: React.FC<MultiplayerArenaProps> = ({
                 sendWs({ type: 'MYSTERY_DRAFT_DISCARD_CARD', draftId, athleteId });
               }}
             />
-            )
           )}
 
           {isMysteryMode && !isEnded && showSnatchOverlay && sm.snatch && (
